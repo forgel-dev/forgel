@@ -3,8 +3,8 @@
 - Task: `20261223232621_deliver-file-content-observations-whole-`
 - Status: `done`
 - Repository: `main`
-- Steps: 117
-- Finished: 2026-12-24T05:28:44+00:00
+- Steps: 137
+- Finished: 2026-12-24T05:40:59+00:00
 
 ## Requirements
 
@@ -20,23 +20,22 @@
 
 ## Assumptions
 
-- The existing PAGE_CHARS context page remains the single page unit for both file reads and step observations; no new pagination mechanism was introduced.
-- A single file read returns at most one page of numbered content; framing (digest line, header, continuation footer) is bounded and may make the step observation slightly longer than one page, which the existing observation pagination then delivers as first page, tail page and manifest.
+- Page continuations are distinct actions in repeat detection through the page argument while an actual repeated page (same offset, limit and page on unchanged content) is still detected.
 
 ## Test Removals
 
-- tests/test_coding_agent.py::CodingAgentTest.test_read_file_returns_large_files_without_slicing: replaced -> tests/test_coding_agent.py::CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete (the old check asserted one unbounded read of a 10,000-character line, contradicting the one-page bound per read; the replacement checks the one-page bound and reconstructs the complete line from its page continuations)
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 117
-- Estimated input tokens (all calls): 13916723
-- Provider input/output tokens: 19185889 / 141418
-- Provider cache hit/miss tokens: 18833024 / 352865
-- Estimated prompt at the end: 145037 tokens
+- Model calls: 137
+- Estimated input tokens (all calls): 15003398
+- Provider input/output tokens: 20375108 / 149561
+- Provider cache hit/miss tokens: 19949440 / 425668
+- Estimated prompt at the end: 84287 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261223232621_deliver-file-content-observations-whole-.md`)
@@ -213,16 +212,7 @@ A role reading a file longer than one page receives its first page, its tail pag
 
 ## Summary
 
-Fixed the rework defects so every file-content read is bounded to one page and page-reachable with no character cut.
-
-Changes in this pass:
-- Removed the unbounded whole-range reader (repo_tools.read_text_range); every file read now goes through read_text_page, which returns a file whole when it fits one page and otherwise returns one page of content with the stated line extent, correct line numbers for split lines, and a continuation naming the next page and its offset/limit/page arguments.
-- The working agent's read_file now returns one page (sha256 digest prefix + paged content + continuation) and accepts the page parameter; the read cache key includes the page. The working read tool declaration (coding_tools.py) and the read action example expose page, and the multi-file read item declaration accepts page.
-- Added the page parameter to the reviewer's declared read_file action (task_review.py), so this read-only inspection role can express the continuation exactly like the working role and the other inspection roles.
-- Updated docs/agent-context.md section 3 so the statement that a file is delivered page by page with a page continuation matches the working agent's actual read, and clarified that paged file-content observation pages together equal the complete observation.
-- Reworked the checks: replaced the unbounded whole-line read checks with page-bounded completeness checks (the whole line including its end is reconstructed page by page from the working read, the 250k-character line is obtained via its continuation, line ranges are followed page by page to collect every line), adapted the observation paging, recall and long-observation checks to the page-bounded read, and extended tests/test_file_content_read.py to verify working role, read-only role and reviewer role obtain identical complete page-reachable content (including the end of an overlong line), page-splitting line numbering/extent, paged observation delivery with first page/tail page/manifest, no re-read on observation page requests, and stable version-identifying reads.
-
-Verification: ran the task test modules (tests.test_file_content_read, tests.test_coding_agent, tests.test_controller_native, tests.test_task_review_native): 135 tests, all passed.
+Addressed the reviewer defect: the read_file repeat-detection signature in CodingAgent now includes the page argument, so following a read's page continuation (offset and limit unchanged, only page advancing) is no longer treated as a repeated action. Added a run-loop check that drives CodingAgent.run() through every page continuation of a one-line file spanning more than five pages (more than MAX_REPEATED_ACTIONS) and asserts the line end is reached with no repeat warning or skip. The task test modules pass (136 tests).
 
 ## Files Changed
 
@@ -261,646 +251,597 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_file_content_read", "tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call", "tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete", "tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt", "tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines", "tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range"]` → exit 1
 - `["python3", "-m", "unittest", "tests.test_file_content_read", "tests.test_coding_agent", "tests.test_controller_native", "tests.test_task_review_native"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_file_content_read", "tests.test_coding_agent", "tests.test_controller_native", "tests.test_task_review_native"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_coding_agent.CodingAgentTest.test_page_continuations_past_the_repeat_limit_reach_the_line_end", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_file_content_read", "tests.test_coding_agent", "tests.test_controller_native", "tests.test_task_review_native"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_file_content_read", "tests.test_coding_agent", "tests.test_controller_native", "tests.test_task_review_native"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_file_content_read.FileContentReadTest.test_a_file_content_observation_is_delivered_paged_and_complete
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_a_file_content_observation_is_delivered_paged_and_complete", "type": "test_start"}
-passed tests.test_file_content_read.FileContentReadTest.test_a_file_content_observation_is_delivered_paged_and_complete (0.006s)
-FORGEL_TEST_EVENT {"duration": 0.005729, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_a_file_content_observation_is_delivered_paged_and_complete", "type": "test_finish"}
+passed tests.test_file_content_read.FileContentReadTest.test_a_file_content_observation_is_delivered_paged_and_complete (0.004s)
+FORGEL_TEST_EVENT {"duration": 0.003538, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_a_file_content_observation_is_delivered_paged_and_complete", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_a_file_that_fits_one_page_arrives_whole", "type": "test_start"}
 running tests.test_file_content_read.FileContentReadTest.test_a_file_that_fits_one_page_arrives_whole
-passed tests.test_file_content_read.FileContentReadTest.test_a_file_that_fits_one_page_arrives_whole (0.006s)
-FORGEL_TEST_EVENT {"duration": 0.005584, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_a_file_that_fits_one_page_arrives_whole", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included", "type": "test_start"}
+passed tests.test_file_content_read.FileContentReadTest.test_a_file_that_fits_one_page_arrives_whole (0.003s)
 running tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included
-passed tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included (0.005s)
-FORGEL_TEST_EVENT {"duration": 0.00547, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.003134, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_a_file_that_fits_one_page_arrives_whole", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included", "type": "test_start"}
+passed tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.003122, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_a_long_line_is_obtainable_page_by_page_end_included", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_numbering_and_extent_stay_correct_when_pages_split_a_line", "type": "test_start"}
 running tests.test_file_content_read.FileContentReadTest.test_numbering_and_extent_stay_correct_when_pages_split_a_line
-passed tests.test_file_content_read.FileContentReadTest.test_numbering_and_extent_stay_correct_when_pages_split_a_line (0.008s)
-FORGEL_TEST_EVENT {"duration": 0.007567, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_numbering_and_extent_stay_correct_when_pages_split_a_line", "type": "test_finish"}
+passed tests.test_file_content_read.FileContentReadTest.test_numbering_and_extent_stay_correct_when_pages_split_a_line (0.004s)
+FORGEL_TEST_EVENT {"duration": 0.004087, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_numbering_and_extent_stay_correct_when_pages_split_a_line", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_page_requests_do_not_repeat_the_read_and_versions_are_stable", "type": "test_start"}
 running tests.test_file_content_read.FileContentReadTest.test_page_requests_do_not_repeat_the_read_and_versions_are_stable
-passed tests.test_file_content_read.FileContentReadTest.test_page_requests_do_not_repeat_the_read_and_versions_are_stable (0.009s)
-FORGEL_TEST_EVENT {"duration": 0.008605, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_page_requests_do_not_repeat_the_read_and_versions_are_stable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role", "type": "test_start"}
+passed tests.test_file_content_read.FileContentReadTest.test_page_requests_do_not_repeat_the_read_and_versions_are_stable (0.007s)
+FORGEL_TEST_EVENT {"duration": 0.006668, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_page_requests_do_not_repeat_the_read_and_versions_are_stable", "type": "test_finish"}
 running tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role
-passed tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role (0.012s)
-FORGEL_TEST_EVENT {"duration": 0.012138, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role", "type": "test_start"}
+passed tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role (0.010s)
+FORGEL_TEST_EVENT {"duration": 0.009745, "status": "passed", "test": "tests.test_file_content_read.FileContentReadTest.test_read_only_roles_get_the_same_complete_content_as_working_role", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole
-passed tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole (1.275s)
-FORGEL_TEST_EVENT {"duration": 1.274667, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole (1.211s)
+FORGEL_TEST_EVENT {"duration": 1.210823, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_command_output_is_delivered_whole", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite (1.504s)
-FORGEL_TEST_EVENT {"duration": 1.504004, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite (1.196s)
+FORGEL_TEST_EVENT {"duration": 1.196327, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_completion_in_the_same_turn_is_not_split_by_a_requirements_rewrite", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_attempt_does_not_commit", "type": "test_start"}
 running tests.test_coding_agent.CodingAgentTest.test_a_failed_attempt_does_not_commit
-passed tests.test_coding_agent.CodingAgentTest.test_a_failed_attempt_does_not_commit (1.196s)
-FORGEL_TEST_EVENT {"duration": 1.196232, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_attempt_does_not_commit", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_failed_attempt_does_not_commit (0.926s)
+FORGEL_TEST_EVENT {"duration": 0.926405, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_attempt_does_not_commit", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project (1.008s)
-FORGEL_TEST_EVENT {"duration": 1.008121, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project (0.770s)
+FORGEL_TEST_EVENT {"duration": 0.769856, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_complete_output_in_the_project", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_partial_output
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_partial_output", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_partial_output (1.154s)
-FORGEL_TEST_EVENT {"duration": 1.153868, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_partial_output", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_partial_output (0.776s)
+FORGEL_TEST_EVENT {"duration": 0.775599, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_command_keeps_its_partial_output", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_failed_run_reports_the_changed_files
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_run_reports_the_changed_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_failed_run_reports_the_changed_files (1.385s)
-FORGEL_TEST_EVENT {"duration": 1.385455, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_run_reports_the_changed_files", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_failed_run_reports_the_changed_files (0.901s)
+FORGEL_TEST_EVENT {"duration": 0.900887, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_failed_run_reports_the_changed_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_linked_project_runs_tasks_in_another_repository
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_linked_project_runs_tasks_in_another_repository", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_linked_project_runs_tasks_in_another_repository (2.024s)
-FORGEL_TEST_EVENT {"duration": 2.023787, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_linked_project_runs_tasks_in_another_repository", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_linked_project_runs_tasks_in_another_repository (1.554s)
+FORGEL_TEST_EVENT {"duration": 1.554212, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_linked_project_runs_tasks_in_another_repository", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_long_action_reason_is_marked_where_it_is_recorded
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_long_action_reason_is_marked_where_it_is_recorded", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_long_action_reason_is_marked_where_it_is_recorded (1.415s)
-FORGEL_TEST_EVENT {"duration": 1.415221, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_long_action_reason_is_marked_where_it_is_recorded", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_long_action_reason_is_marked_where_it_is_recorded (1.113s)
+FORGEL_TEST_EVENT {"duration": 1.112745, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_long_action_reason_is_marked_where_it_is_recorded", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_continue_the_same_attempt
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_continue_the_same_attempt", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_continue_the_same_attempt (1.861s)
-FORGEL_TEST_EVENT {"duration": 1.861205, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_continue_the_same_attempt", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_continue_the_same_attempt (1.444s)
+FORGEL_TEST_EVENT {"duration": 1.444063, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_continue_the_same_attempt", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_finish_the_task
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_finish_the_task", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_finish_the_task (1.257s)
-FORGEL_TEST_EVENT {"duration": 1.257285, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_finish_the_task", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_finish_the_task (1.197s)
+FORGEL_TEST_EVENT {"duration": 1.196541, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_can_finish_the_task", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_hands_the_attempt_over
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_hands_the_attempt_over", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_hands_the_attempt_over (0.992s)
-FORGEL_TEST_EVENT {"duration": 0.991685, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_hands_the_attempt_over", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_hands_the_attempt_over (0.786s)
+FORGEL_TEST_EVENT {"duration": 0.785645, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_hands_the_attempt_over", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt (1.344s)
-FORGEL_TEST_EVENT {"duration": 1.343701, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt (1.070s)
+FORGEL_TEST_EVENT {"duration": 1.069803, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_progress_checkpoint_without_an_answer_fails_the_attempt", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call (1.002s)
-FORGEL_TEST_EVENT {"duration": 1.00221, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call (0.649s)
+FORGEL_TEST_EVENT {"duration": 0.64917, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_reply_may_carry_several_actions
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_reply_may_carry_several_actions", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_reply_may_carry_several_actions (1.632s)
-FORGEL_TEST_EVENT {"duration": 1.632037, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_reply_may_carry_several_actions", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_reply_may_carry_several_actions (1.144s)
+FORGEL_TEST_EVENT {"duration": 1.144029, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_reply_may_carry_several_actions", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn (1.296s)
-FORGEL_TEST_EVENT {"duration": 1.295676, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn (0.925s)
+FORGEL_TEST_EVENT {"duration": 0.925427, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt
-passed tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt (1.566s)
-FORGEL_TEST_EVENT {"duration": 1.566486, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt (1.130s)
+FORGEL_TEST_EVENT {"duration": 1.130109, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_commits_files_left_by_an_earlier_attempt", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_keeps_previous_work
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_keeps_previous_work", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_keeps_previous_work (1.217s)
-FORGEL_TEST_EVENT {"duration": 1.216987, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_keeps_previous_work", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_keeps_previous_work (0.901s)
+FORGEL_TEST_EVENT {"duration": 0.900865, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_keeps_previous_work", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_says_which_feedback_it_does_not_show
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_says_which_feedback_it_does_not_show", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_says_which_feedback_it_does_not_show (0.816s)
-FORGEL_TEST_EVENT {"duration": 0.816421, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_says_which_feedback_it_does_not_show", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_says_which_feedback_it_does_not_show (0.577s)
+FORGEL_TEST_EVENT {"duration": 0.576518, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_retry_prompt_says_which_feedback_it_does_not_show", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_rework_with_the_work_already_committed_is_done
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_rework_with_the_work_already_committed_is_done", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_rework_with_the_work_already_committed_is_done (1.409s)
-FORGEL_TEST_EVENT {"duration": 1.40866, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_rework_with_the_work_already_committed_is_done", "type": "test_finish"}
-running tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share
+passed tests.test_coding_agent.CodingAgentTest.test_a_rework_with_the_work_already_committed_is_done (0.972s)
+FORGEL_TEST_EVENT {"duration": 0.971694, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_rework_with_the_work_already_committed_is_done", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share (3.146s)
-FORGEL_TEST_EVENT {"duration": 3.145623, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share", "type": "test_finish"}
+running tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share
+passed tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share (2.165s)
+FORGEL_TEST_EVENT {"duration": 2.16547, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_run_record_carries_calls_tokens_and_cache_share", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_successful_long_command_is_kept_in_the_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_successful_long_command_is_kept_in_the_project", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_successful_long_command_is_kept_in_the_project (1.189s)
-FORGEL_TEST_EVENT {"duration": 1.188739, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_successful_long_command_is_kept_in_the_project", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_successful_long_command_is_kept_in_the_project (0.782s)
+FORGEL_TEST_EVENT {"duration": 0.782081, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_successful_long_command_is_kept_in_the_project", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_symlink_into_git_is_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_symlink_into_git_is_rejected", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_symlink_into_git_is_rejected (0.808s)
-FORGEL_TEST_EVENT {"duration": 0.808219, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_symlink_into_git_is_rejected", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_symlink_into_git_is_rejected (0.569s)
+FORGEL_TEST_EVENT {"duration": 0.568529, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_symlink_into_git_is_rejected", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete (0.836s)
-FORGEL_TEST_EVENT {"duration": 0.836461, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete (0.564s)
+FORGEL_TEST_EVENT {"duration": 0.564388, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_write_is_accepted_at_any_size
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_write_is_accepted_at_any_size", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_write_is_accepted_at_any_size (0.847s)
-FORGEL_TEST_EVENT {"duration": 0.847006, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_write_is_accepted_at_any_size", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_write_is_accepted_at_any_size (0.601s)
+FORGEL_TEST_EVENT {"duration": 0.600635, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_write_is_accepted_at_any_size", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_a_write_that_cannot_be_applied_fails_and_says_why
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_write_that_cannot_be_applied_fails_and_says_why", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_write_that_cannot_be_applied_fails_and_says_why (0.848s)
-FORGEL_TEST_EVENT {"duration": 0.848477, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_write_that_cannot_be_applied_fails_and_says_why", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_a_write_that_cannot_be_applied_fails_and_says_why (0.571s)
+FORGEL_TEST_EVENT {"duration": 0.570939, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_write_that_cannot_be_applied_fails_and_says_why", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_agent_env_keeps_docker_client_config
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_env_keeps_docker_client_config", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_agent_env_keeps_docker_client_config (0.813s)
-FORGEL_TEST_EVENT {"duration": 0.813032, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_env_keeps_docker_client_config", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_agent_env_keeps_docker_client_config (0.564s)
+FORGEL_TEST_EVENT {"duration": 0.563603, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_env_keeps_docker_client_config", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_agent_event_records_cost_from_tokens
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_event_records_cost_from_tokens", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_agent_event_records_cost_from_tokens (0.829s)
-FORGEL_TEST_EVENT {"duration": 0.828599, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_event_records_cost_from_tokens", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_agent_event_records_cost_from_tokens (0.567s)
+FORGEL_TEST_EVENT {"duration": 0.566743, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_event_records_cost_from_tokens", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions
-passed tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions (3.106s)
-FORGEL_TEST_EVENT {"duration": 3.106356, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions (1.850s)
+FORGEL_TEST_EVENT {"duration": 1.849956, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_executes_a_batch_of_actions", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_agent_implements_a_task
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_implements_a_task", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_agent_implements_a_task (3.167s)
-FORGEL_TEST_EVENT {"duration": 3.167165, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_implements_a_task", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_agent_implements_a_task (1.915s)
+FORGEL_TEST_EVENT {"duration": 1.915003, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_implements_a_task", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_agent_uses_native_tools_when_the_model_supports_them
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_uses_native_tools_when_the_model_supports_them", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_agent_uses_native_tools_when_the_model_supports_them (2.879s)
-FORGEL_TEST_EVENT {"duration": 2.879257, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_uses_native_tools_when_the_model_supports_them", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_agent_uses_native_tools_when_the_model_supports_them (2.088s)
+FORGEL_TEST_EVENT {"duration": 2.088382, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_agent_uses_native_tools_when_the_model_supports_them", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_an_action_reason_is_recorded
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_an_action_reason_is_recorded", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_an_action_reason_is_recorded (1.617s)
-FORGEL_TEST_EVENT {"duration": 1.616851, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_action_reason_is_recorded", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_an_action_reason_is_recorded (1.175s)
+FORGEL_TEST_EVENT {"duration": 1.175037, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_action_reason_is_recorded", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_an_edit_can_use_the_sha_the_runtime_remembers
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_an_edit_can_use_the_sha_the_runtime_remembers", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_an_edit_can_use_the_sha_the_runtime_remembers (0.842s)
-FORGEL_TEST_EVENT {"duration": 0.841528, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_edit_can_use_the_sha_the_runtime_remembers", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_an_edit_can_use_the_sha_the_runtime_remembers (0.599s)
+FORGEL_TEST_EVENT {"duration": 0.599306, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_edit_can_use_the_sha_the_runtime_remembers", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_an_edit_returns_the_new_sha_for_the_next_edit
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_an_edit_returns_the_new_sha_for_the_next_edit", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_an_edit_returns_the_new_sha_for_the_next_edit (0.912s)
-FORGEL_TEST_EVENT {"duration": 0.912459, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_edit_returns_the_new_sha_for_the_next_edit", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_an_edit_returns_the_new_sha_for_the_next_edit (0.597s)
+FORGEL_TEST_EVENT {"duration": 0.596526, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_edit_returns_the_new_sha_for_the_next_edit", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_an_external_change_conflicts_with_the_remembered_sha
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_an_external_change_conflicts_with_the_remembered_sha", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_an_external_change_conflicts_with_the_remembered_sha (1.070s)
-FORGEL_TEST_EVENT {"duration": 1.069876, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_external_change_conflicts_with_the_remembered_sha", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_an_external_change_conflicts_with_the_remembered_sha (0.592s)
+FORGEL_TEST_EVENT {"duration": 0.591855, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_external_change_conflicts_with_the_remembered_sha", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_an_oversized_observation_keeps_every_prompt_within_budget
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_an_oversized_observation_keeps_every_prompt_within_budget", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_an_oversized_observation_keeps_every_prompt_within_budget (2.359s)
-FORGEL_TEST_EVENT {"duration": 2.35883, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_oversized_observation_keeps_every_prompt_within_budget", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_an_oversized_observation_keeps_every_prompt_within_budget (1.518s)
+FORGEL_TEST_EVENT {"duration": 1.517844, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_oversized_observation_keeps_every_prompt_within_budget", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_an_undecided_completion_falls_back_to_the_agents_files
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_an_undecided_completion_falls_back_to_the_agents_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_an_undecided_completion_falls_back_to_the_agents_files (1.765s)
-FORGEL_TEST_EVENT {"duration": 1.76494, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_undecided_completion_falls_back_to_the_agents_files", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_an_undecided_completion_falls_back_to_the_agents_files (1.279s)
+FORGEL_TEST_EVENT {"duration": 1.278986, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_an_undecided_completion_falls_back_to_the_agents_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_bash_runs_in_the_sandbox_with_a_shell
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_bash_runs_in_the_sandbox_with_a_shell", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_bash_runs_in_the_sandbox_with_a_shell (0.824s)
-FORGEL_TEST_EVENT {"duration": 0.824031, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_bash_runs_in_the_sandbox_with_a_shell", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_bash_runs_in_the_sandbox_with_a_shell (0.602s)
+FORGEL_TEST_EVENT {"duration": 0.602014, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_bash_runs_in_the_sandbox_with_a_shell", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_commands_run_in_the_sandbox_when_configured
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_commands_run_in_the_sandbox_when_configured", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_commands_run_in_the_sandbox_when_configured (1.820s)
-FORGEL_TEST_EVENT {"duration": 1.819625, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_commands_run_in_the_sandbox_when_configured", "type": "test_finish"}
-running tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files
+passed tests.test_coding_agent.CodingAgentTest.test_commands_run_in_the_sandbox_when_configured (1.299s)
+FORGEL_TEST_EVENT {"duration": 1.299353, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_commands_run_in_the_sandbox_when_configured", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files (1.805s)
-FORGEL_TEST_EVENT {"duration": 1.805033, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files", "type": "test_finish"}
+running tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files
+passed tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files (1.350s)
+FORGEL_TEST_EVENT {"duration": 1.35005, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_attributes_earlier_session_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_completion_escalates_unrelated_work
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_escalates_unrelated_work", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_completion_escalates_unrelated_work (2.096s)
-FORGEL_TEST_EVENT {"duration": 2.095969, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_escalates_unrelated_work", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_completion_escalates_unrelated_work (1.427s)
+FORGEL_TEST_EVENT {"duration": 1.426642, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_escalates_unrelated_work", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_completion_ignores_an_artifact
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_ignores_an_artifact", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_completion_ignores_an_artifact (1.925s)
-FORGEL_TEST_EVENT {"duration": 1.925328, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_ignores_an_artifact", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_completion_ignores_an_artifact (1.336s)
+FORGEL_TEST_EVENT {"duration": 1.336254, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_ignores_an_artifact", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_completion_reverts_temporary_files
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_reverts_temporary_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_completion_reverts_temporary_files (1.787s)
-FORGEL_TEST_EVENT {"duration": 1.787272, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_reverts_temporary_files", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_completion_reverts_temporary_files (1.282s)
+FORGEL_TEST_EVENT {"duration": 1.281603, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_completion_reverts_temporary_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_context_handoff_writes_state_and_continues
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_context_handoff_writes_state_and_continues", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_context_handoff_writes_state_and_continues (1.655s)
-[agent] 20261224052711_inspect-and-finish: context handoff to session 2 (~7262/3072 tokens)
-FORGEL_TEST_EVENT {"duration": 1.655197, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_context_handoff_writes_state_and_continues", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_context_handoff_writes_state_and_continues (1.169s)
+[agent] 20261224053943_inspect-and-finish: context handoff to session 2 (~7262/3072 tokens)
+FORGEL_TEST_EVENT {"duration": 1.169025, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_context_handoff_writes_state_and_continues", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_context_page_returns_every_page_without_repeating_the_action
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_context_page_returns_every_page_without_repeating_the_action", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_context_page_returns_every_page_without_repeating_the_action (1.745s)
-FORGEL_TEST_EVENT {"duration": 1.74529, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_context_page_returns_every_page_without_repeating_the_action", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_context_page_returns_every_page_without_repeating_the_action (1.203s)
+FORGEL_TEST_EVENT {"duration": 1.202902, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_context_page_returns_every_page_without_repeating_the_action", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_daemon_processes_a_pending_task
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_daemon_processes_a_pending_task", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_daemon_processes_a_pending_task (3.446s)
-FORGEL_TEST_EVENT {"duration": 3.445947, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_daemon_processes_a_pending_task", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_daemon_processes_a_pending_task (2.400s)
+FORGEL_TEST_EVENT {"duration": 2.400294, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_daemon_processes_a_pending_task", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_dependency_manager_commands_are_allowed
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_dependency_manager_commands_are_allowed", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_dependency_manager_commands_are_allowed (0.843s)
-FORGEL_TEST_EVENT {"duration": 0.84263, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_dependency_manager_commands_are_allowed", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_dependency_manager_commands_are_allowed (0.600s)
+FORGEL_TEST_EVENT {"duration": 0.600266, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_dependency_manager_commands_are_allowed", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_docker_compose_is_allowed
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_docker_compose_is_allowed", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_docker_compose_is_allowed (0.836s)
-FORGEL_TEST_EVENT {"duration": 0.83584, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_docker_compose_is_allowed", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_docker_compose_is_allowed (0.643s)
+FORGEL_TEST_EVENT {"duration": 0.642638, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_docker_compose_is_allowed", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_done_commits_only_the_task_files
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_done_commits_only_the_task_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_done_commits_only_the_task_files (1.779s)
-FORGEL_TEST_EVENT {"duration": 1.779, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_done_commits_only_the_task_files", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_done_commits_only_the_task_files (1.491s)
+FORGEL_TEST_EVENT {"duration": 1.490561, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_done_commits_only_the_task_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_done_without_changes_on_a_rework_fails
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_done_without_changes_on_a_rework_fails", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_done_without_changes_on_a_rework_fails (1.300s)
-FORGEL_TEST_EVENT {"duration": 1.299563, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_done_without_changes_on_a_rework_fails", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_done_without_changes_on_a_rework_fails (0.944s)
+FORGEL_TEST_EVENT {"duration": 0.944338, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_done_without_changes_on_a_rework_fails", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_each_rework_records_its_own_run_and_cost
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_each_rework_records_its_own_run_and_cost", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_each_rework_records_its_own_run_and_cost (3.857s)
-FORGEL_TEST_EVENT {"duration": 3.856784, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_each_rework_records_its_own_run_and_cost", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_each_rework_records_its_own_run_and_cost (2.762s)
+FORGEL_TEST_EVENT {"duration": 2.761951, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_each_rework_records_its_own_run_and_cost", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_edit_file_applies_an_exact_unique_change
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_applies_an_exact_unique_change", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_edit_file_applies_an_exact_unique_change (1.108s)
-FORGEL_TEST_EVENT {"duration": 1.107573, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_applies_an_exact_unique_change", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_edit_file_applies_an_exact_unique_change (0.630s)
+FORGEL_TEST_EVENT {"duration": 0.629614, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_applies_an_exact_unique_change", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_a_stale_or_non_unique_old_text
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_a_stale_or_non_unique_old_text", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_a_stale_or_non_unique_old_text (0.844s)
-FORGEL_TEST_EVENT {"duration": 0.843583, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_a_stale_or_non_unique_old_text", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_a_stale_or_non_unique_old_text (0.594s)
+FORGEL_TEST_EVENT {"duration": 0.594024, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_a_stale_or_non_unique_old_text", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_secret_missing_file_and_no_hash
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_secret_missing_file_and_no_hash", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_secret_missing_file_and_no_hash (0.821s)
-FORGEL_TEST_EVENT {"duration": 0.820712, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_secret_missing_file_and_no_hash", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_secret_missing_file_and_no_hash (0.614s)
+FORGEL_TEST_EVENT {"duration": 0.613503, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_edit_file_rejects_secret_missing_file_and_no_hash", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable (0.838s)
-FORGEL_TEST_EVENT {"duration": 0.837686, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable (0.602s)
+FORGEL_TEST_EVENT {"duration": 0.602148, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_env_local_is_not_readable", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_existing_evidence_survives_report_regeneration
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_existing_evidence_survives_report_regeneration", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_existing_evidence_survives_report_regeneration (0.815s)
-FORGEL_TEST_EVENT {"duration": 0.814633, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_existing_evidence_survives_report_regeneration", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_existing_evidence_survives_report_regeneration (0.595s)
+FORGEL_TEST_EVENT {"duration": 0.594734, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_existing_evidence_survives_report_regeneration", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs
-passed tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs (2.868s)
-FORGEL_TEST_EVENT {"duration": 2.867771, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs (2.285s)
+FORGEL_TEST_EVENT {"duration": 2.285486, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_free_text_queues_a_task_the_daemon_runs", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_handoff_records_the_failing_check_and_next_step", "type": "test_start"}
 running tests.test_coding_agent.CodingAgentTest.test_handoff_records_the_failing_check_and_next_step
-passed tests.test_coding_agent.CodingAgentTest.test_handoff_records_the_failing_check_and_next_step (2.014s)
-[agent] 20261224052734_record-the-handoff: context handoff to session 2 (~6165/3072 tokens)
-[agent] 20261224052734_record-the-handoff: context handoff to session 3 (~7867/3072 tokens)
-FORGEL_TEST_EVENT {"duration": 2.01414, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_handoff_records_the_failing_check_and_next_step", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_handoff_records_the_failing_check_and_next_step (1.679s)
+[agent] 20261224054000_record-the-handoff: context handoff to session 2 (~6162/3072 tokens)
+[agent] 20261224054000_record-the-handoff: context handoff to session 3 (~7864/3072 tokens)
+FORGEL_TEST_EVENT {"duration": 1.678638, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_handoff_records_the_failing_check_and_next_step", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_handoff_state_is_bounded_and_pages_survive_handover
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_handoff_state_is_bounded_and_pages_survive_handover", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_handoff_state_is_bounded_and_pages_survive_handover (2.143s)
-[agent] 20261224052736_keep-the-handoff-state-bounded: context handoff to session 2 (~12251/9000 tokens)
-FORGEL_TEST_EVENT {"duration": 2.142709, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_handoff_state_is_bounded_and_pages_survive_handover", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_handoff_state_is_bounded_and_pages_survive_handover (1.464s)
+[agent] 20261224054001_keep-the-handoff-state-bounded: context handoff to session 2 (~12251/9000 tokens)
+FORGEL_TEST_EVENT {"duration": 1.464045, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_handoff_state_is_bounded_and_pages_survive_handover", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_history_is_not_trimmed_within_a_session
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_history_is_not_trimmed_within_a_session", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_history_is_not_trimmed_within_a_session (1.700s)
-FORGEL_TEST_EVENT {"duration": 1.699564, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_history_is_not_trimmed_within_a_session", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_history_is_not_trimmed_within_a_session (1.214s)
+FORGEL_TEST_EVENT {"duration": 1.213759, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_history_is_not_trimmed_within_a_session", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_list_files_returns_every_entry
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_list_files_returns_every_entry", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_list_files_returns_every_entry (0.944s)
-FORGEL_TEST_EVENT {"duration": 0.94394, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_list_files_returns_every_entry", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_list_files_returns_every_entry (0.745s)
+FORGEL_TEST_EVENT {"duration": 0.745275, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_list_files_returns_every_entry", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt (3.808s)
-FORGEL_TEST_EVENT {"duration": 3.807801, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt (2.918s)
+FORGEL_TEST_EVENT {"duration": 2.918312, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_native_context_page_reads_a_long_observation_page
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_native_context_page_reads_a_long_observation_page", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_native_context_page_reads_a_long_observation_page (1.515s)
-FORGEL_TEST_EVENT {"duration": 1.514859, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_native_context_page_reads_a_long_observation_page", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_native_context_page_reads_a_long_observation_page (1.124s)
+FORGEL_TEST_EVENT {"duration": 1.123559, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_native_context_page_reads_a_long_observation_page", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary (0.811s)
-FORGEL_TEST_EVENT {"duration": 0.810552, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary (0.649s)
+FORGEL_TEST_EVENT {"duration": 0.649042, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_output_caps_keep_the_failure_summary", "type": "test_finish"}
+running tests.test_coding_agent.CodingAgentTest.test_page_continuations_past_the_repeat_limit_reach_the_line_end
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_page_continuations_past_the_repeat_limit_reach_the_line_end", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_page_continuations_past_the_repeat_limit_reach_the_line_end (1.669s)
+FORGEL_TEST_EVENT {"duration": 1.669073, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_page_continuations_past_the_repeat_limit_reach_the_line_end", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected (1.507s)
-FORGEL_TEST_EVENT {"duration": 1.506719, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected (1.049s)
+FORGEL_TEST_EVENT {"duration": 1.048702, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_path_escape_and_secret_files_are_rejected", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_project_shell_scripts_are_allowed
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_project_shell_scripts_are_allowed", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_project_shell_scripts_are_allowed (0.984s)
-FORGEL_TEST_EVENT {"duration": 0.983594, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_project_shell_scripts_are_allowed", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_project_shell_scripts_are_allowed (0.593s)
+FORGEL_TEST_EVENT {"duration": 0.593092, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_project_shell_scripts_are_allowed", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_prompt_observation_pages_a_long_one
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_prompt_observation_pages_a_long_one", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_prompt_observation_pages_a_long_one (0.801s)
-FORGEL_TEST_EVENT {"duration": 0.800537, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_prompt_observation_pages_a_long_one", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_prompt_observation_pages_a_long_one (0.778s)
+FORGEL_TEST_EVENT {"duration": 0.778083, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_prompt_observation_pages_a_long_one", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_read_cache_invalidates_when_content_changes
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_read_cache_invalidates_when_content_changes", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_read_cache_invalidates_when_content_changes (0.768s)
-FORGEL_TEST_EVENT {"duration": 0.767537, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_cache_invalidates_when_content_changes", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_read_cache_invalidates_when_content_changes (0.594s)
+FORGEL_TEST_EVENT {"duration": 0.594459, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_cache_invalidates_when_content_changes", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines
-passed tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines (0.805s)
-FORGEL_TEST_EVENT {"duration": 0.805177, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines", "type": "test_start"}
+passed tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines (0.651s)
+FORGEL_TEST_EVENT {"duration": 0.650991, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_read_files_reads_several_files_in_one_action
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_read_files_reads_several_files_in_one_action", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_read_files_reads_several_files_in_one_action (0.782s)
-FORGEL_TEST_EVENT {"duration": 0.781664, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_files_reads_several_files_in_one_action", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_read_files_reads_several_files_in_one_action (0.596s)
+FORGEL_TEST_EVENT {"duration": 0.59551, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_files_reads_several_files_in_one_action", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_read_files_returns_every_requested_file
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_read_files_returns_every_requested_file", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_read_files_returns_every_requested_file (0.800s)
-FORGEL_TEST_EVENT {"duration": 0.800254, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_files_returns_every_requested_file", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_read_files_returns_every_requested_file (0.638s)
+FORGEL_TEST_EVENT {"duration": 0.638257, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_read_files_returns_every_requested_file", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_reading_different_ranges_is_not_a_repeated_action
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_reading_different_ranges_is_not_a_repeated_action", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_reading_different_ranges_is_not_a_repeated_action (1.519s)
-FORGEL_TEST_EVENT {"duration": 1.519288, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_reading_different_ranges_is_not_a_repeated_action", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_reading_different_ranges_is_not_a_repeated_action (1.175s)
+FORGEL_TEST_EVENT {"duration": 1.175039, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_reading_different_ranges_is_not_a_repeated_action", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range (1.915s)
-FORGEL_TEST_EVENT {"duration": 1.915308, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range (1.418s)
+FORGEL_TEST_EVENT {"duration": 1.418125, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_recall_reads_an_earlier_step_from_the_transcript
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reads_an_earlier_step_from_the_transcript", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_recall_reads_an_earlier_step_from_the_transcript (1.625s)
-FORGEL_TEST_EVENT {"duration": 1.625097, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reads_an_earlier_step_from_the_transcript", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_recall_reads_an_earlier_step_from_the_transcript (1.321s)
+FORGEL_TEST_EVENT {"duration": 1.321302, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reads_an_earlier_step_from_the_transcript", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_recall_reports_an_empty_range_past_the_recorded_steps
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reports_an_empty_range_past_the_recorded_steps", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_recall_reports_an_empty_range_past_the_recorded_steps (1.784s)
-FORGEL_TEST_EVENT {"duration": 1.783617, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reports_an_empty_range_past_the_recorded_steps", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_recall_reports_an_empty_range_past_the_recorded_steps (1.278s)
+FORGEL_TEST_EVENT {"duration": 1.27758, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reports_an_empty_range_past_the_recorded_steps", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_recall_reports_when_selected_steps_exceed_one_page
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reports_when_selected_steps_exceed_one_page", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_recall_reports_when_selected_steps_exceed_one_page (1.646s)
-FORGEL_TEST_EVENT {"duration": 1.645662, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reports_when_selected_steps_exceed_one_page", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_recall_reports_when_selected_steps_exceed_one_page (1.249s)
+FORGEL_TEST_EVENT {"duration": 1.249043, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_recall_reports_when_selected_steps_exceed_one_page", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_resumed_task_reads_previous_state
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_resumed_task_reads_previous_state", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_resumed_task_reads_previous_state (1.234s)
-FORGEL_TEST_EVENT {"duration": 1.234282, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_resumed_task_reads_previous_state", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_resumed_task_reads_previous_state (0.939s)
+FORGEL_TEST_EVENT {"duration": 0.938952, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_resumed_task_reads_previous_state", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_run_accepts_repository_scripts_and_tools
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_run_accepts_repository_scripts_and_tools", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_run_accepts_repository_scripts_and_tools (0.778s)
-FORGEL_TEST_EVENT {"duration": 0.777542, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_run_accepts_repository_scripts_and_tools", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_run_accepts_repository_scripts_and_tools (0.593s)
+FORGEL_TEST_EVENT {"duration": 0.59281, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_run_accepts_repository_scripts_and_tools", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_run_cannot_be_used_to_print_a_file
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_run_cannot_be_used_to_print_a_file", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_run_cannot_be_used_to_print_a_file (0.772s)
-FORGEL_TEST_EVENT {"duration": 0.771804, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_run_cannot_be_used_to_print_a_file", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_run_cannot_be_used_to_print_a_file (0.620s)
+FORGEL_TEST_EVENT {"duration": 0.619991, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_run_cannot_be_used_to_print_a_file", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets (0.979s)
-FORGEL_TEST_EVENT {"duration": 0.979137, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets (0.723s)
+FORGEL_TEST_EVENT {"duration": 0.723259, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_finds_tracked_and_untracked_and_filters_secrets", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_search_files_rejects_invalid_queries
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_rejects_invalid_queries", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_search_files_rejects_invalid_queries (0.851s)
-FORGEL_TEST_EVENT {"duration": 0.850627, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_rejects_invalid_queries", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_search_files_rejects_invalid_queries (0.639s)
+FORGEL_TEST_EVENT {"duration": 0.63946, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_rejects_invalid_queries", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_search_files_respects_glob_and_path
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_respects_glob_and_path", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_search_files_respects_glob_and_path (1.007s)
-FORGEL_TEST_EVENT {"duration": 1.006999, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_respects_glob_and_path", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_search_files_respects_glob_and_path (0.766s)
+FORGEL_TEST_EVENT {"duration": 0.76554, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_respects_glob_and_path", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_search_files_returns_every_match
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_returns_every_match", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_search_files_returns_every_match (0.829s)
-FORGEL_TEST_EVENT {"duration": 0.828533, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_returns_every_match", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_search_files_returns_every_match (0.621s)
+FORGEL_TEST_EVENT {"duration": 0.620805, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_returns_every_match", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_search_files_supports_literal_mode
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_supports_literal_mode", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_search_files_supports_literal_mode (0.992s)
-FORGEL_TEST_EVENT {"duration": 0.99219, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_supports_literal_mode", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_search_files_supports_literal_mode (0.750s)
+FORGEL_TEST_EVENT {"duration": 0.750142, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_files_supports_literal_mode", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_search_reads_a_nested_repository
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_search_reads_a_nested_repository", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_search_reads_a_nested_repository (1.054s)
-FORGEL_TEST_EVENT {"duration": 1.053684, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_reads_a_nested_repository", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_search_reads_a_nested_repository (0.676s)
+FORGEL_TEST_EVENT {"duration": 0.676273, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_search_reads_a_nested_repository", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_signatures_are_content_and_state_aware
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_signatures_are_content_and_state_aware", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_signatures_are_content_and_state_aware (1.244s)
-FORGEL_TEST_EVENT {"duration": 1.243757, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_signatures_are_content_and_state_aware", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_signatures_are_content_and_state_aware (0.789s)
+FORGEL_TEST_EVENT {"duration": 0.788979, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_signatures_are_content_and_state_aware", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_step_limit_stops_the_loop
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_step_limit_stops_the_loop", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_step_limit_stops_the_loop (1.340s)
-FORGEL_TEST_EVENT {"duration": 1.340035, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_step_limit_stops_the_loop", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_step_limit_stops_the_loop (1.215s)
+FORGEL_TEST_EVENT {"duration": 1.215402, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_step_limit_stops_the_loop", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_test_removals_are_recorded
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_test_removals_are_recorded", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_test_removals_are_recorded (1.213s)
-FORGEL_TEST_EVENT {"duration": 1.213438, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_test_removals_are_recorded", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_test_removals_are_recorded (0.947s)
+FORGEL_TEST_EVENT {"duration": 0.947311, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_test_removals_are_recorded", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_coder_prompt_requires_real_e2e
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_coder_prompt_requires_real_e2e", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_coder_prompt_requires_real_e2e (0.792s)
-FORGEL_TEST_EVENT {"duration": 0.792135, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_coder_prompt_requires_real_e2e", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_coder_prompt_requires_real_e2e (0.592s)
+FORGEL_TEST_EVENT {"duration": 0.591886, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_coder_prompt_requires_real_e2e", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_coding_agent_receives_the_process_and_handoffs
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_coding_agent_receives_the_process_and_handoffs", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_coding_agent_receives_the_process_and_handoffs (0.916s)
-FORGEL_TEST_EVENT {"duration": 0.91634, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_coding_agent_receives_the_process_and_handoffs", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_coding_agent_receives_the_process_and_handoffs (0.639s)
+FORGEL_TEST_EVENT {"duration": 0.639311, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_coding_agent_receives_the_process_and_handoffs", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_completion_step_retries_an_incomplete_decision
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_completion_step_retries_an_incomplete_decision", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_completion_step_retries_an_incomplete_decision (1.601s)
-FORGEL_TEST_EVENT {"duration": 1.600618, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_completion_step_retries_an_incomplete_decision", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_completion_step_retries_an_incomplete_decision (1.196s)
+FORGEL_TEST_EVENT {"duration": 1.196165, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_completion_step_retries_an_incomplete_decision", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_commits_the_tasks_files
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_commits_the_tasks_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_commits_the_tasks_files (1.163s)
-FORGEL_TEST_EVENT {"duration": 1.163275, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_commits_the_tasks_files", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_commits_the_tasks_files (0.913s)
+FORGEL_TEST_EVENT {"duration": 0.912636, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_commits_the_tasks_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_escalates_an_unrelated_file
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_escalates_an_unrelated_file", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_escalates_an_unrelated_file (0.980s)
-FORGEL_TEST_EVENT {"duration": 0.979528, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_escalates_an_unrelated_file", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_escalates_an_unrelated_file (0.766s)
+FORGEL_TEST_EVENT {"duration": 0.766382, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_escalates_an_unrelated_file", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_survives_a_non_utf8_file
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_survives_a_non_utf8_file", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_survives_a_non_utf8_file (1.150s)
-FORGEL_TEST_EVENT {"duration": 1.150052, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_survives_a_non_utf8_file", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_survives_a_non_utf8_file (0.871s)
+FORGEL_TEST_EVENT {"duration": 0.870653, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_forced_finalizer_survives_a_non_utf8_file", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_prompt_asks_for_batched_reads
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_prompt_asks_for_batched_reads", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_prompt_asks_for_batched_reads (1.082s)
-FORGEL_TEST_EVENT {"duration": 1.082459, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_prompt_asks_for_batched_reads", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_prompt_asks_for_batched_reads (0.595s)
+FORGEL_TEST_EVENT {"duration": 0.595364, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_prompt_asks_for_batched_reads", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_decides_control_files
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_decides_control_files", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_decides_control_files (1.469s)
-FORGEL_TEST_EVENT {"duration": 1.468841, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_decides_control_files", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_decides_control_files (1.021s)
+FORGEL_TEST_EVENT {"duration": 1.02146, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_decides_control_files", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_has_no_escalate_outcome
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_has_no_escalate_outcome", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_has_no_escalate_outcome (1.146s)
-FORGEL_TEST_EVENT {"duration": 1.146361, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_has_no_escalate_outcome", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_has_no_escalate_outcome (0.825s)
+FORGEL_TEST_EVENT {"duration": 0.824663, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_release_finalizer_has_no_escalate_outcome", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_step_index_says_when_earlier_steps_are_not_listed
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_step_index_says_when_earlier_steps_are_not_listed", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_step_index_says_when_earlier_steps_are_not_listed (0.857s)
-FORGEL_TEST_EVENT {"duration": 0.857281, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_step_index_says_when_earlier_steps_are_not_listed", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_step_index_says_when_earlier_steps_are_not_listed (0.646s)
+FORGEL_TEST_EVENT {"duration": 0.645735, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_step_index_says_when_earlier_steps_are_not_listed", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_carries_project_and_repository_rules
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_carries_project_and_repository_rules", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_carries_project_and_repository_rules (0.898s)
-FORGEL_TEST_EVENT {"duration": 0.897583, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_carries_project_and_repository_rules", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_carries_project_and_repository_rules (0.719s)
+FORGEL_TEST_EVENT {"duration": 0.719028, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_carries_project_and_repository_rules", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_includes_the_carry_over
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_includes_the_carry_over", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_includes_the_carry_over (0.891s)
-FORGEL_TEST_EVENT {"duration": 0.890679, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_includes_the_carry_over", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_includes_the_carry_over (0.733s)
+FORGEL_TEST_EVENT {"duration": 0.733295, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_the_task_prompt_includes_the_carry_over", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_tool_markup_is_retried
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_tool_markup_is_retried", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_tool_markup_is_retried (1.342s)
-FORGEL_TEST_EVENT {"duration": 1.342395, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_tool_markup_is_retried", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_tool_markup_is_retried (0.949s)
+FORGEL_TEST_EVENT {"duration": 0.948677, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_tool_markup_is_retried", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_write_file_accepts_a_large_file
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_accepts_a_large_file", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_write_file_accepts_a_large_file (0.828s)
-FORGEL_TEST_EVENT {"duration": 0.828148, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_accepts_a_large_file", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_write_file_accepts_a_large_file (0.609s)
+FORGEL_TEST_EVENT {"duration": 0.608726, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_accepts_a_large_file", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_write_file_conflicts_on_an_external_change
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_conflicts_on_an_external_change", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_write_file_conflicts_on_an_external_change (0.831s)
-FORGEL_TEST_EVENT {"duration": 0.831002, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_conflicts_on_an_external_change", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_write_file_conflicts_on_an_external_change (0.610s)
+FORGEL_TEST_EVENT {"duration": 0.609777, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_conflicts_on_an_external_change", "type": "test_finish"}
 running tests.test_coding_agent.CodingAgentTest.test_write_file_on_an_existing_file_needs_a_read
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_on_an_existing_file_needs_a_read", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_write_file_on_an_existing_file_needs_a_read (0.840s)
-FORGEL_TEST_EVENT {"duration": 0.84047, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_on_an_existing_file_needs_a_read", "type": "test_finish"}
+passed tests.test_coding_agent.CodingAgentTest.test_write_file_on_an_existing_file_needs_a_read (0.601s)
+FORGEL_TEST_EVENT {"duration": 0.601431, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_write_file_on_an_existing_file_needs_a_read", "type": "test_finish"}
 running tests.test_controller_native.ControllerNativeTest.test_a_failed_structured_call_is_reported_and_work_continues
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_a_failed_structured_call_is_reported_and_work_continues", "type": "test_start"}
-passed tests.test_controller_native.ControllerNativeTest.test_a_failed_structured_call_is_reported_and_work_continues (0.044s)
-FORGEL_TEST_EVENT {"duration": 0.04366, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_a_failed_structured_call_is_reported_and_work_continues", "type": "test_finish"}
-running tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision
+passed tests.test_controller_native.ControllerNativeTest.test_a_failed_structured_call_is_reported_and_work_continues (0.032s)
+FORGEL_TEST_EVENT {"duration": 0.032324, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_a_failed_structured_call_is_reported_and_work_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision", "type": "test_start"}
-passed tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.041715, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision", "type": "test_finish"}
+running tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision
+passed tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision (0.032s)
+FORGEL_TEST_EVENT {"duration": 0.031529, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_a_structured_decision_ignores_free_text_decision", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_declared_sets_hold_only_controller_actions", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_declared_sets_hold_only_controller_actions
-passed tests.test_controller_native.ControllerNativeTest.test_declared_sets_hold_only_controller_actions (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.023247, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_declared_sets_hold_only_controller_actions", "type": "test_finish"}
-running tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action
+passed tests.test_controller_native.ControllerNativeTest.test_declared_sets_hold_only_controller_actions (0.018s)
+FORGEL_TEST_EVENT {"duration": 0.017518, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_declared_sets_hold_only_controller_actions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action", "type": "test_start"}
-passed tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action (0.022s)
-FORGEL_TEST_EVENT {"duration": 0.022409, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action", "type": "test_finish"}
+running tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action
+passed tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.016543, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_declared_sets_never_offer_another_stage_action", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_each_decision_action_at_a_stop_produces_that_decision", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_each_decision_action_at_a_stop_produces_that_decision
-passed tests.test_controller_native.ControllerNativeTest.test_each_decision_action_at_a_stop_produces_that_decision (0.090s)
-FORGEL_TEST_EVENT {"duration": 0.090203, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_each_decision_action_at_a_stop_produces_that_decision", "type": "test_finish"}
+passed tests.test_controller_native.ControllerNativeTest.test_each_decision_action_at_a_stop_produces_that_decision (0.067s)
+FORGEL_TEST_EVENT {"duration": 0.066738, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_each_decision_action_at_a_stop_produces_that_decision", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_fallback_still_reasks_markup_without_tool_support", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_fallback_still_reasks_markup_without_tool_support
-passed tests.test_controller_native.ControllerNativeTest.test_fallback_still_reasks_markup_without_tool_support (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.042232, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_fallback_still_reasks_markup_without_tool_support", "type": "test_finish"}
+passed tests.test_controller_native.ControllerNativeTest.test_fallback_still_reasks_markup_without_tool_support (0.032s)
+FORGEL_TEST_EVENT {"duration": 0.031528, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_fallback_still_reasks_markup_without_tool_support", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_inspection_actions_declare_the_information_they_need", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_inspection_actions_declare_the_information_they_need
-passed tests.test_controller_native.ControllerNativeTest.test_inspection_actions_declare_the_information_they_need (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.02294, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_inspection_actions_declare_the_information_they_need", "type": "test_finish"}
+passed tests.test_controller_native.ControllerNativeTest.test_inspection_actions_declare_the_information_they_need (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.01725, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_inspection_actions_declare_the_information_they_need", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_markup_answer_with_native_call_is_not_asked_again", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_markup_answer_with_native_call_is_not_asked_again
-passed tests.test_controller_native.ControllerNativeTest.test_markup_answer_with_native_call_is_not_asked_again (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.041945, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_markup_answer_with_native_call_is_not_asked_again", "type": "test_finish"}
+passed tests.test_controller_native.ControllerNativeTest.test_markup_answer_with_native_call_is_not_asked_again (0.032s)
+FORGEL_TEST_EVENT {"duration": 0.031593, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_markup_answer_with_native_call_is_not_asked_again", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_markup_answer_without_native_call_is_not_asked_again", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_markup_answer_without_native_call_is_not_asked_again
-passed tests.test_controller_native.ControllerNativeTest.test_markup_answer_without_native_call_is_not_asked_again (0.041s)
-FORGEL_TEST_EVENT {"duration": 0.041195, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_markup_answer_without_native_call_is_not_asked_again", "type": "test_finish"}
+passed tests.test_controller_native.ControllerNativeTest.test_markup_answer_without_native_call_is_not_asked_again (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.029618, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_markup_answer_without_native_call_is_not_asked_again", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_native_prompt_asks_for_declared_actions_not_json", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_native_prompt_asks_for_declared_actions_not_json
-passed tests.test_controller_native.ControllerNativeTest.test_native_prompt_asks_for_declared_actions_not_json (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055077, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_native_prompt_asks_for_declared_actions_not_json", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry", "type": "test_start"}
+passed tests.test_controller_native.ControllerNativeTest.test_native_prompt_asks_for_declared_actions_not_json (0.040s)
+FORGEL_TEST_EVENT {"duration": 0.040209, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_native_prompt_asks_for_declared_actions_not_json", "type": "test_finish"}
 running tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry
-passed tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry (0.057s)
-FORGEL_TEST_EVENT {"duration": 0.056587, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry", "type": "test_start"}
+passed tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry (0.040s)
+FORGEL_TEST_EVENT {"duration": 0.040307, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_native_transport_errors_keep_the_existing_retry", "type": "test_finish"}
 running tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped
-passed tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped (0.072s)
-running tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome
-FORGEL_TEST_EVENT {"duration": 0.072152, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped", "type": "test_start"}
+passed tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052612, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_repeated_inspection_and_context_calls_are_not_capped", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome", "type": "test_start"}
-passed tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome (0.150s)
-FORGEL_TEST_EVENT {"duration": 0.150394, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues", "type": "test_start"}
+running tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome
+passed tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome (0.115s)
+FORGEL_TEST_EVENT {"duration": 0.114849, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_and_text_decisions_reach_the_same_outcome", "type": "test_finish"}
 running tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues
-passed tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues (0.044s)
-FORGEL_TEST_EVENT {"duration": 0.043654, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues", "type": "test_start"}
+passed tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues (0.039s)
+FORGEL_TEST_EVENT {"duration": 0.03934, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_context_page_returns_the_page_and_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_inspection_calls_return_real_evidence_in_order", "type": "test_start"}
 running tests.test_controller_native.ControllerNativeTest.test_structured_inspection_calls_return_real_evidence_in_order
-passed tests.test_controller_native.ControllerNativeTest.test_structured_inspection_calls_return_real_evidence_in_order (0.051s)
-FORGEL_TEST_EVENT {"duration": 0.051396, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_inspection_calls_return_real_evidence_in_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages", "type": "test_start"}
+passed tests.test_controller_native.ControllerNativeTest.test_structured_inspection_calls_return_real_evidence_in_order (0.036s)
 running tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages
-passed tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages (0.048s)
-FORGEL_TEST_EVENT {"duration": 0.047756, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages", "type": "test_finish"}
-running tests.test_task_review_native.ReviewDeclarationTest.test_each_review_action_declares_its_inputs
+FORGEL_TEST_EVENT {"duration": 0.03637, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_structured_inspection_calls_return_real_evidence_in_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages", "type": "test_start"}
+passed tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages (0.033s)
+FORGEL_TEST_EVENT {"duration": 0.033387, "status": "passed", "test": "tests.test_controller_native.ControllerNativeTest.test_text_path_keeps_inspection_and_context_pages", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_each_review_action_declares_its_inputs", "type": "test_start"}
+running tests.test_task_review_native.ReviewDeclarationTest.test_each_review_action_declares_its_inputs
 passed tests.test_task_review_native.ReviewDeclarationTest.test_each_review_action_declares_its_inputs (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000378, "status": "passed", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_each_review_action_declares_its_inputs", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000218, "status": "passed", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_each_review_action_declares_its_inputs", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_the_declaration_offers_only_review_stage_actions", "type": "test_start"}
 running tests.test_task_review_native.ReviewDeclarationTest.test_the_declaration_offers_only_review_stage_actions
 passed tests.test_task_review_native.ReviewDeclarationTest.test_the_declaration_offers_only_review_stage_actions (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_the_declaration_offers_only_review_stage_actions", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000192, "status": "passed", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_the_declaration_offers_only_review_stage_actions", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000133, "status": "passed", "test": "tests.test_task_review_native.ReviewDeclarationTest.test_the_declaration_offers_only_review_stage_actions", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused
-passed tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused (0.709s)
-FORGEL_TEST_EVENT {"duration": 0.709447, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused", "type": "test_start"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused (0.390s)
+FORGEL_TEST_EVENT {"duration": 0.390166, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_call_outside_the_review_actions_is_refused", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_a_text_only_native_answer_is_not_accepted_as_a_verdict
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_text_only_native_answer_is_not_accepted_as_a_verdict", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_a_text_only_native_answer_is_not_accepted_as_a_verdict (0.696s)
-FORGEL_TEST_EVENT {"duration": 0.696135, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_text_only_native_answer_is_not_accepted_as_a_verdict", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_a_text_only_native_answer_is_not_accepted_as_a_verdict (0.390s)
+FORGEL_TEST_EVENT {"duration": 0.39019, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_a_text_only_native_answer_is_not_accepted_as_a_verdict", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_native_and_text_paths_record_the_same_review
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_and_text_paths_record_the_same_review", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_native_and_text_paths_record_the_same_review (1.554s)
-FORGEL_TEST_EVENT {"duration": 1.554266, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_and_text_paths_record_the_same_review", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_native_and_text_paths_record_the_same_review (1.104s)
+FORGEL_TEST_EVENT {"duration": 1.103885, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_and_text_paths_record_the_same_review", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_native_fail_records_findings_from_the_call_not_prose
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_fail_records_findings_from_the_call_not_prose", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_native_fail_records_findings_from_the_call_not_prose (0.565s)
-FORGEL_TEST_EVENT {"duration": 0.564967, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_fail_records_findings_from_the_call_not_prose", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_native_fail_records_findings_from_the_call_not_prose (0.383s)
+FORGEL_TEST_EVENT {"duration": 0.382868, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_fail_records_findings_from_the_call_not_prose", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_native_pass_records_verdict_from_the_declared_action
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_pass_records_verdict_from_the_declared_action", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_native_pass_records_verdict_from_the_declared_action (0.520s)
-FORGEL_TEST_EVENT {"duration": 0.519768, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_pass_records_verdict_from_the_declared_action", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_native_pass_records_verdict_from_the_declared_action (0.381s)
+FORGEL_TEST_EVENT {"duration": 0.381198, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_pass_records_verdict_from_the_declared_action", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_native_research_action_runs_before_the_decision
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_research_action_runs_before_the_decision", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_native_research_action_runs_before_the_decision (0.546s)
-FORGEL_TEST_EVENT {"duration": 0.545865, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_research_action_runs_before_the_decision", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_native_research_action_runs_before_the_decision (0.394s)
+FORGEL_TEST_EVENT {"duration": 0.393873, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_native_research_action_runs_before_the_decision", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_repeated_unstructured_answers_keep_asking
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_repeated_unstructured_answers_keep_asking", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_repeated_unstructured_answers_keep_asking (0.603s)
-FORGEL_TEST_EVENT {"duration": 0.603191, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_repeated_unstructured_answers_keep_asking", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_repeated_unstructured_answers_keep_asking (0.433s)
+FORGEL_TEST_EVENT {"duration": 0.432521, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_repeated_unstructured_answers_keep_asking", "type": "test_finish"}
 running tests.test_task_review_native.TaskReviewNativeTest.test_text_fallback_keeps_pass_and_fail_outcomes
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_text_fallback_keeps_pass_and_fail_outcomes", "type": "test_start"}
-passed tests.test_task_review_native.TaskReviewNativeTest.test_text_fallback_keeps_pass_and_fail_outcomes (0.902s)
-FORGEL_TEST_EVENT {"duration": 0.901741, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_text_fallback_keeps_pass_and_fail_outcomes", "type": "test_finish"}
+passed tests.test_task_review_native.TaskReviewNativeTest.test_text_fallback_keeps_pass_and_fail_outcomes (0.612s)
+FORGEL_TEST_EVENT {"duration": 0.612116, "status": "passed", "test": "tests.test_task_review_native.TaskReviewNativeTest.test_text_fallback_keeps_pass_and_fail_outcomes", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 135 tests in 149.378s
+Ran 136 tests in 110.213s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 135, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 136, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_file: src/forgel/repo_tools.py — Inspect current read implementation to make the working-agent read page-bounded
-- read_file: tests/test_file_content_read.py — Review the new tests that assert unbounded working-agent read
-- search_files: read_text_range|read_text_page|def _execute|_execute_repo_action @ src/forgel/coding_agent.py — Locate the working-agent read execution path
-- search_files: read_file|page @ src/forgel/task_review.py — Find reviewer read_file declaration to add page parameter
-- search_files: read|page|truncat|cut @ docs/agent-context.md — Review documentation section on file-content delivery
-- read_file: src/forgel/coding_agent.py — Inspect the working-agent action execution and observation page delivery
-- read_file: src/forgel/task_review.py — Inspect reviewer read_file tool declaration
-- read_file: docs/agent-context.md — Read documentation section 3
-- read_file: src/forgel/context_window.py — Understand the existing pagination unit and paged observation rendering
-- search_files: def _prompt_observation|def _context_page|_read_cache|_known_sha @ src/forgel/coding_agent.py — Find observation delivery and read cache code
-- search_files: read_text_range|MAX_READ_CHARS|read_text_page @ . — Find all usages of the unbounded read helper before removing it
-- read_file: tests/test_coding_agent.py — Inspect the working-agent read tests asserting unbounded delivery
-- search_files: read_file @ src/forgel/coding_tools.py — Find working-agent read_file tool declaration
-- read_file: src/forgel/coding_tools.py — Inspect working-agent read_file declaration
-- read_file: tests/test_coding_agent.py — Inspect tests using read_text_range as expected working read result
-- search_files: class .*Review|research|execute_repo_action|actor=|def _run_actions|def _action @ src/forgel/task_review.py — Locate reviewer research action execution path for AC3 test
-- read_file: tests/test_coding_agent.py — Read the observation paging test around line 3160
-- read_file: src/forgel/task_review.py — Inspect reviewer research action execution
-- search_files: "read_file" @ src/forgel — Verify every reading role declares read_file with page
-- search_files: page @ tests/test_controller_native.py — Check tests previously added for controller page parameter
-- search_files: class Action|def action_specs|parameters @ src/forgel/task_review.py — Inspect Action schema shape for tests
-- search_files: ^class Action|^Action = |@dataclass @ src/forgel/task_review.py — Find the Action schema structure in task_review
-- read_file: tests/test_controller_native.py — Check the assertions about inspection tool parameters
-- search_files: from \.native_tools import|Action @ src/forgel/task_review.py — Find Action origin and attributes
-- search_files: class Action @ src/forgel/native_tools.py — Inspect Action dataclass attributes
-- read_file: src/forgel/native_tools.py — Inspect Action dataclass fields
-- edit_file: src/forgel/repo_tools.py — Remove the unbounded whole-range read so every file read is page-bounded
-- edit_file: src/forgel/coding_agent.py — Import the page-bounded reader for the working agent
-- edit_file: src/forgel/coding_agent.py — Make the working-agent read return one page with a page continuation
-- edit_file: src/forgel/coding_agent.py — Include the page number in the read cache key type
-- edit_file: src/forgel/coding_tools.py — Declare the page parameter on the working-agent read tool
-- edit_file: src/forgel/task_review.py — Give the reviewer read-only role the page continuation parameter
-- edit_file: docs/agent-context.md — Align the documentation statement with the delivered observation pages
-- edit_file: src/forgel/coding_agent.py — Show the page continuation in the working agent's read action example
-- edit_file: src/forgel/coding_tools.py — Allow a page continuation per file in a multi-file read declaration
-- search_files: def manifest_entries @ src/forgel — Confirm reviewer observation can run on a legacy layout in the test
-- read_file: tests/test_file_content_read.py — Re-read the header of the test file before rewriting it
-- search_files: manifest_entries @ src/forgel — Locate manifest_entries used by reviewer observation
-- search_files: def entries @ src/forgel/program_manifest.py — Check manifest entries behaviour for legacy layouts in tests
-- read_file: src/forgel/program_manifest.py — Read program manifest entries for test setup
-- write_file: tests/test_file_content_read.py — Rewrite the file-content checks for page-bounded complete reads and the reviewer role
-- read_file: tests/test_coding_agent.py — See the rest of the recall test before rewriting it
-- read_file: tests/test_coding_agent.py — Read test imports to swap the read helper
-- read_file: tests/test_coding_agent.py — Read the recall of several steps test assertions
-- edit_file: tests/test_coding_agent.py — Use the page-bounded reader in the coding-agent tests
-- edit_file: tests/test_coding_agent.py — Replace the unbounded-read expectation with bounded, page-reachable completeness checks
-- search_files: read_text_range @ tests/test_coding_agent.py — Locate remaining unbounded read references in coding-agent tests
-- read_file: tests/test_coding_agent.py — Read the two context_page tests to adapt their expected read page
-- read_file: tests/test_coding_agent.py — Read the recall test to adapt it to a long step observation
-- search_files: exit \{|exit_code|exit %d|f"exit|observation = |def _run @ src/forgel/coding_agent.py — Determine the exact command observation format for the recall test
-- search_files: _cap\(|MAX_OBSERVATION|def _cap @ src/forgel/coding_agent.py — Check whether any post-read character cap hides file content
-- read_file: src/forgel/coding_agent.py — Check exact run observation text for the recall test
-- search_files: def _recall|step \{|\[.*\]\\n @ src/forgel/coding_agent.py — Check recall output format to compute expected total in the test
-- search_files: def _looks_like_file_inspection @ src/forgel/coding_agent.py — Confirm the test command is allowed as a run command
-- read_file: src/forgel/coding_agent.py — Read recall formatting
-- read_file: src/forgel/coding_agent.py — Read the file-inspection guard for run
-- edit_file: tests/test_coding_agent.py — Take the first page the working read now returns as the expected observation
-- edit_file: tests/test_coding_agent.py — The first read page carries the continuation rather than the file tail
-- edit_file: tests/test_coding_agent.py — Compute the expected paged observation from the page-bounded read
-- edit_file: tests/test_coding_agent.py — Produce a long step observation through command output for the recall test
-- edit_file: tests/test_coding_agent.py — Drop the unused revert entry after switching the step to a command observation
-- run: ['python3', '-m', 'unittest', 'tests.test_file_content_read', 'tests.test_coding_agent', 'tests.test_controller_native', 'tests.test_task_review_native'] — Run the affected test modules after making every read page-bounded
-- read_file: src/forgel/program_manifest.py — Check default repository path for legacy layout
-- read_file: src/forgel/coding_agent.py — Check recall character range slicing
-- search_files: def test_read_file_pages_by_lines @ tests/test_coding_agent.py — Read the line-paging test to adapt to page-bounded reads
-- read_file: tests/test_task_review_native.py — See how review tests set up a repository manifest
-- read_file: tests/test_coding_agent.py — Read the line-paging test
-- search_files: def metadata|def set_entries|def json_path|\.forgel|program\.yaml @ src/forgel/program_manifest.py — Find how to set a main repository manifest in the test layout
-- search_files: def metadata|def repo_path|def __init__|kind == @ src/forgel/layout.py — Check ProjectLayout metadata source for legacy tests
-- read_file: src/forgel/program_manifest.py — Read set_entries to configure the test manifest
-- read_file: src/forgel/layout.py — Read layout metadata location
-- read_file: src/forgel/layout.py — Check legacy repo path resolution
-- search_files: LAYOUT_MARKER|LINKED_MARKER @ src/forgel/layout.py — Confirm the layout metadata file name
-- edit_file: tests/test_coding_agent.py — Import re for parsing read page continuations
-- edit_file: tests/test_file_content_read.py — Give the reviewer's observation a main repository manifest
-- edit_file: tests/test_coding_agent.py — Expect the read page continuation in the paged file-content observation
-- edit_file: tests/test_coding_agent.py — Follow pages and line ranges to prove all lines are reachable page by page
-- edit_file: tests/test_coding_agent.py — Account for the trailing newline of the command output in the range start
-- edit_file: tests/test_coding_agent.py — Verify the ranged recall reaches the tail of the observation
-- run: ['python3', '-m', 'unittest', 'tests.test_file_content_read', 'tests.test_coding_agent.CodingAgentTest.test_a_read_is_the_same_view_on_every_call', 'tests.test_coding_agent.CodingAgentTest.test_a_working_read_is_bounded_to_one_page_and_complete', 'tests.test_coding_agent.CodingAgentTest.test_long_step_observations_are_delivered_paged_in_the_prompt', 'tests.test_coding_agent.CodingAgentTest.test_read_file_pages_by_lines', 'tests.test_coding_agent.CodingAgentTest.test_recall_pages_a_long_step_and_reads_any_character_range'] — Verify the fixed tests before the full module run
-- edit_file: tests/test_coding_agent.py — Exclude the digest and header lines from the page content size
-- run: ['python3', '-m', 'unittest', 'tests.test_file_content_read', 'tests.test_coding_agent', 'tests.test_controller_native', 'tests.test_task_review_native'] — Re-run the affected modules after the last fix
-- search_files: read_text_range @ . — Confirm the unbounded read helper is fully removed
-- read_file: docs/agent-context.md — Review documentation wording around file content delivery and cut statements
+- search_files: _signature|MAX_REPEATED_ACTIONS|MAX_REPEAT_CORRECTIONS|repeated action @ src/forgel/coding_agent.py — Find the repeat-detection signature and loop logic to fix the reviewer defect.
+- search_files: def run\(|def _execute\( @ src/forgel/coding_agent.py — Locate run() and _execute() for the loop test.
+- read_file: src/forgel/coding_agent.py — Read the _signature method.
+- read_file: src/forgel/coding_agent.py — Read the repeat-action handling in the run loop.
+- search_files: page @ src/forgel/coding_agent.py — Find every place the read page argument is used in the coding agent.
+- read_file: src/forgel/coding_agent.py — Check how read_file handles page in _execute.
+- search_files: read_files @ src/forgel/coding_agent.py — Check whether read_files items accept page and how they are executed.
+- read_file: src/forgel/coding_agent.py — Check read_files sub-item handling for page.
+- search_files: \.run\( @ tests/test_coding_agent.py — Find how existing tests drive CodingAgent.run().
+- read_file: tests/test_file_content_read.py — Inspect the new test module to add a run-loop page test.
+- read_file: tests/test_coding_agent.py — See how a scripted model drives the coding agent run loop.
+- search_files: class ScriptedModelClient|tool_calls @ src/forgel/model.py — Inspect ScriptedModelClient support for native tool calls.
+- search_files: tool_calls|responses|class .*Client @ tests/test_coding_agent.py — Find scripted native tool-call responses used in run-loop tests.
+- read_file: src/forgel/model.py — Read ScriptedModelClient to see how responses produce tool calls.
+- read_file: tests/test_coding_agent.py — Read the existing paged read run-loop test to model a stronger one.
+- read_file: tests/test_coding_agent.py — Read the kept-the-tail run-loop test for the scripted pattern.
+- read_file: tests/test_coding_agent.py — Read the coding agent test setup for adding a run-loop page test.
+- search_files: PAGE_CHARS @ src/forgel/context_window.py — Know the page size to build a file spanning more than MAX_REPEATED_ACTIONS pages.
+- read_file: src/forgel/repo_tools.py — Review read_text_page continuation text format to drive the run loop test.
+- read_file: src/forgel/repo_tools.py — Read the remainder of read_text_page to know the continuation format.
+- search_files: MAX_READ_CHARS @ . — Check whether the unused MAX_READ_CHARS constant remains from the previous pass.
+- search_files: _cap\( @ src/forgel/agent.py — Check whether _cap still truncates file-content observations in the agent.
+- search_files: _cap\( @ src/forgel/planner.py — Check whether _cap still truncates file-content observations in the planner.
+- edit_file: src/forgel/coding_agent.py — Distinguish successive page continuations of the same read in repeat detection.
+- read_file: tests/test_coding_agent.py — Find the boundary of the existing paged read run-loop test to place a new test.
+- edit_file: tests/test_coding_agent.py — Add a real run-loop check that page continuations past the repeat limit remain reachable and reach the line end.
+- run: ['python3', '-m', 'unittest', 'tests.test_coding_agent.CodingAgentTest.test_page_continuations_past_the_repeat_limit_reach_the_line_end', '-v'] — Verify the run-loop page continuation reaches the line end past the repeat limit.
+- run: ['python3', '-m', 'unittest', 'tests.test_file_content_read', 'tests.test_coding_agent', 'tests.test_controller_native', 'tests.test_task_review_native'] — Run the task test modules after the fix.
