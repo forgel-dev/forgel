@@ -86,7 +86,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -103,11 +103,15 @@
     {
       "status": "running",
       "at": "2026-12-24T15:00:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-24T15:05:00+00:00"
     }
   ],
   "created_at": "2026-12-24T14:21:59+00:00",
   "started_at": "2026-12-24T14:28:45+00:00",
-  "finished_at": "2026-12-24T15:00:48+00:00",
+  "finished_at": "2026-12-24T15:05:00+00:00",
   "result": {
     "summary": "Implemented bounded forwarded client operations and made the declared daemon-contract end-to-end gate deterministic and order-independent.\n\nProduct changes:\n- Forwarded client operations now wait for an answer within a bounded time (5 seconds) when the selected endpoint is not backed by a recorded live daemon. This applies to a trusted socket occupied by a listener that never answers or trickles bytes: reads use an absolute deadline, so trickled bytes never extend the wait, and the failure is a clear refusal message. No daemon is started in place of that listener. Untrusted listeners still receive no connection and draw the existing clear refusal with the documented trust rule unchanged.\n- Operations served by a real daemon (recorded live daemon owner) remain unbounded in duration and keep their streamed output, questions, interruption and result unchanged.\n- The daemon-record probe reads the ledger read-only, avoiding migrations and side effects on every forwarded operation.\n- The `endpoint_rule` e2e scenario now proves through the real product CLI and the daemon's direct lifecycle operations: with no daemon running, a forwarded operation starts one and returns its documented result within a bounded time on both standard and fallback endpoints, and a second operation is served by the same daemon; an untrusted listener at the selected location is refused clearly within a bounded time, receives nothing and starts no daemon; a trusted listener that never answers fails clearly within a bounded time instead of hanging. The scenario starts from minimal fresh homes, isolates HOME and cwd, and reports timings/outcomes with fact names naming broken properties.\n- Scenario progress is counted only after it is actually reported; missing/lost progress reports make the run red.\n- Documentation updated: `docs/daemon-api.md` states bounded completion/refusal, zero contact for untrusted listeners, and that a real daemon's operation is not cut short; `tests/e2e/README.md` states the gate scenarios are order-independent and start from fully reset state.\n\nVerification performed:\n- Unit suites for daemon API, daemon API e2e driver, daemon lock, daemon lifecycle, daemon questions/interrupt, daemon event stream and command forwarding passed.\n- The full declared daemon-contract e2e run passed in both scenario orders (exit 0, reset 1.30s vs 37.49s limit).\n- Every named scenario passed when run alone: daemon_lifecycle, endpoint_rule, contract_errors, live_delivery, questions_and_answers, interrupt_in_flight, protocol_version, progress_reaches_watchdog.\n- `make lint` passed.",
     "files_changed": [
@@ -836,6 +840,15 @@
         "tag": "v0.18.0-alpha.21"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
