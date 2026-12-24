@@ -3378,6 +3378,83 @@ class CodingAgentTest(unittest.TestCase):
         self.assertEqual(entries[0]["step"], 1)
         self.assertEqual(entries[1]["action"], "list_files")
 
+    def test_page_continuations_past_the_repeat_limit_reach_the_line_end(
+        self,
+    ) -> None:
+        body = "START-LONG-LINE-" + "x" * 50_000 + "-END-OF-LINE"
+        path = self.repo / "one-line.txt"
+        path.write_text(body, encoding="utf-8")
+
+        actions: list[dict[str, object]] = [
+            {"action": "read_file", "path": "one-line.txt"}
+        ]
+        page = 1
+        while True:
+            result = read_text_page(
+                path, 1, 2000, display="one-line.txt", page=page
+            )
+            match = re.search(
+                r"offset=(\d+), limit=(\d+), page=(\d+)", result
+            )
+            if match is None:
+                break
+            offset, limit, page = (int(value) for value in match.groups())
+            actions.append(
+                {
+                    "action": "read_file",
+                    "path": "one-line.txt",
+                    "offset": offset,
+                    "limit": limit,
+                    "page": page,
+                }
+            )
+        pages = len(actions)
+        self.assertGreater(pages, 5)
+
+        responses = [json.dumps(action) for action in actions]
+        responses += [
+            json.dumps(
+                {"action": "done", "summary": "read the line to its end"}
+            ),
+            json.dumps(
+                {
+                    "commit": [],
+                    "revert": ["one-line.txt"],
+                    "ignore": [],
+                    "escalate": [],
+                }
+            ),
+        ]
+        task = create_task(
+            self.layout,
+            "Follow a read page by page to the line end",
+            ["Read every page"],
+            ["The last character of the line is reached"],
+            repo_id="main",
+            test_command=[],
+        )
+        client = ScriptedModelClient(responses)
+        observations: list[str] = []
+        original = CodingAgent._execute
+
+        def recording(agent, layout, repo, action, *args, **kwargs):
+            result = original(agent, layout, repo, action, *args, **kwargs)
+            if action.get("action") == "read_file":
+                observations.append(result[0])
+            return result
+
+        with patch.object(CodingAgent, "_execute", recording):
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=lambda _m: None)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertEqual(len(observations), pages)
+        self.assertTrue(observations[-1].rstrip().endswith("-END-OF-LINE"))
+        for request in client.requests:
+            text = "\n".join(message.content for message in request)
+            self.assertNotIn("You have repeated", text)
+            self.assertNotIn("repeated action skipped", text)
+
     def test_native_context_page_reads_a_long_observation_page(self) -> None:
         body = (
             "BEGIN-NATIVE-"

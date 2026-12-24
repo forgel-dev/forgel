@@ -3735,7 +3735,8 @@ Files:
                 digest = "invalid"
             return (
                 f"read_file:{path}:"
-                f"{action.get('offset', '')}:{action.get('limit', '')}:{digest}"
+                f"{action.get('offset', '')}:{action.get('limit', '')}:"
+                f"{action.get('page', '')}:{digest}"
             )
         if kind == "delete_file":
             return f"{kind}:{path}"
