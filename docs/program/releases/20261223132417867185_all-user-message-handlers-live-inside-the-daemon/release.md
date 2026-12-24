@@ -4,7 +4,7 @@
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
 - Status: failed
-- Finalized: 2026-12-24T20:59:29+00:00
+- Finalized: 2026-12-24T21:00:31+00:00
 
 ## Repositories
 
