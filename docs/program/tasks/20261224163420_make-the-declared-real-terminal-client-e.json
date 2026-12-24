@@ -90,7 +90,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_gate",
+    "tests.test_questions"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "User messages handled inside the daemon: step-level preemption and chat-agent routing",
@@ -134,7 +140,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -143,11 +149,381 @@
     {
       "status": "running",
       "at": "2026-12-24T17:00:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-24T17:42:10+00:00"
     }
   ],
   "created_at": "2026-12-24T16:34:20+00:00",
   "started_at": "2026-12-24T17:00:26+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-24T17:42:10+00:00",
+  "result": {
+    "summary": "Hardened the declared real-terminal client e2e gate so it completes the whole declared scenario set with a reported outcome for every scenario and clean state between scenarios. Each scenario now runs inside an isolated try/finally: start and finish progress are always reported, a failed reset, scenario exception, cleanup failure or engine-worker failure is recorded as a failed check with evidence and never stops later scenarios; the gate also adds explicit progress-coverage, duration/reset-budget and post-run process-cleanup checks. Every previously ignored or repeated wait now fails with a named check and observed screen within a stated limit (including bounded history loops, question waits/answers, resize work waits, interrupts, session startup and scrolling), and setup subprocesses are bounded. The terminal driver (tests/e2e/terminal_driver.py) now starts Xvfb and xterm in their own sessions, detects a dead display or terminal as a named GateError instead of crashing or blocking, and tears down the terminal process tree and pipes before the next scenario. The pending-question list check now requires both the question position and the remaining count, question scenarios stop cleanly after a bounded missed screen, and the README documents the gate's per-scenario outcomes, bounded waits and cleanup. The engine question hand-off already supplied every pending question with prompt, ordered label/description options and multi_select and recorded grouped deliveries; regression coverage was added for several pending questions reported together and delivered only after the last settles. Verified with the full declared real-terminal run (46/46 scenarios passed in 744.4s, progress 46/46, cleanup green), reordered subset runs, a temporary failure-injection check that later scenarios still ran, and the unit tests below.",
+    "files_changed": [
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_gate.py",
+      "tests/test_questions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "HANDLED_OPERATIONS\\|\"answer\"",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "LIST_QUESTIONS\\|question_list\\|pending_questions\\|api_questions",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(os.environ.get('FORGEL_REPO_CODE','')); print(os.path.exists('/code'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_list",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_list,task_accept,task_send_back",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/agent/20261224163420_make-the-declared-real-terminal-client-e.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "src/forgel/api_questions.py",
+          "src/forgel/questions.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lT",
+          "src/forgel/questions.py",
+          "src/forgel/live.py",
+          "src/forgel/api_questions.py",
+          "tests/e2e/terminal_driver.py",
+          "tests/test_client_terminal_gate.py",
+          "tests/test_questions.py",
+          "docs/program/specs/20261224163420_make-the-declared-real-terminal-client-e.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lt",
+          "tests",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_client_terminal_e2e",
+          "tests/test_e2e.py",
+          "tests/test_test_progress.py",
+          "tests/test_client_terminal_verify.py",
+          "tests/test_client_terminal_project_modes.py",
+          "tests/test_client_terminal_identity.py",
+          "tests/test_client_terminal_resume.py",
+          "tests/test_client_terminal_work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "pending-question\\|question list\\|real-terminal",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program/specs",
+          "-name",
+          "20261224*",
+          "-maxdepth",
+          "1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program/agent",
+          "-name",
+          "20261224*review.md",
+          "-maxdepth",
+          "1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._tmp_question_screen_debug"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_questions"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=question_list,task_accept,task_send_back",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=task_send_back,startup_identity,question_list,task_accept",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "self\\.terminal\\|self\\.xvfb\\|self\\._x\\|self\\.window",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._tmp_failure_debug"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_work_state",
+          "tests.test_questions",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._tmp_dead_display_debug"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests._tmp_dead_display_debug"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=task_send_back,session_exit,question_list,startup_identity,task_accept",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_questions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_questions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001315, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically\npassed tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000161, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed\npassed tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000101, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty\npassed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty (0.000s)\nrunning tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read\nFORGEL_TEST_EVENT {\"duration\": 0.000296, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000315, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read\npassed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read (0.000s)\nrunning tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository (0.245s)\nFORGEL_TEST_EVENT {\"duration\": 0.244999, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.7e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal (0.000s)\nrunning tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named\nFORGEL_TEST_EVENT {\"duration\": 4.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000955, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000234, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared (0.199s)\nFORGEL_TEST_EVENT {\"duration\": 0.199272, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children\npassed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children (0.245s)\nFORGEL_TEST_EVENT {\"duration\": 0.244689, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough (0.000s)\nrunning tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining\nFORGEL_TEST_EVENT {\"duration\": 0.000341, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.9e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining (0.000s)\nrunning tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain\npassed tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain (0.000s)\nrunning tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused\npassed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused (0.000s)\nrunning tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step\nFORGEL_TEST_EVENT {\"duration\": 7.4e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step (0.000s)\nrunning tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.000334, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order (0.002s)\nrunning tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is\nFORGEL_TEST_EVENT {\"duration\": 0.001571, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001099, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000102, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in (0.000s)\nrunning tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set\npassed tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.9e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals\npassed tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals (0.006s)\nFORGEL_TEST_EVENT {\"duration\": 0.006285, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000146, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears\npassed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears (0.000s)\nrunning tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly\npassed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly (0.203s)\nFORGEL_TEST_EVENT {\"duration\": 0.203106, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_an_empty_multi_select_answer_is_refused_and_asked_again\", \"type\": \"test_start\"}\nrunning tests.test_questions.ClientQuestionCommandTest.test_an_empty_multi_select_answer_is_refused_and_asked_again\npassed tests.test_questions.ClientQuestionCommandTest.test_an_empty_multi_select_answer_is_refused_and_asked_again (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022283, \"status\": \"passed\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_an_empty_multi_select_answer_is_refused_and_asked_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_declines_a_question\", \"type\": \"test_start\"}\nrunning tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_declines_a_question\npassed tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_declines_a_question (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.016383, \"status\": \"passed\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_declines_a_question\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_records_one_choice_and_returns_the_decision\", \"type\": \"test_start\"}\nrunning tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_records_one_choice_and_returns_the_decision\npassed tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_records_one_choice_and_returns_the_decision (0.015s)\nFORGEL_TEST_EVENT {\"duration\": 0.015397, \"status\": \"passed\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_the_answer_command_records_one_choice_and_returns_the_decision\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_the_questions_command_lists_the_pending_decisions_in_order\", \"type\": \"test_start\"}\nrunning tests.test_questions.ClientQuestionCommandTest.test_the_questions_command_lists_the_pending_decisions_in_order\npassed tests.test_questions.ClientQuestionCommandTest.test_the_questions_command_lists_the_pending_decisions_in_order (0.015s)\nFORGEL_TEST_EVENT {\"duration\": 0.015207, \"status\": \"passed\", \"test\": \"tests.test_questions.ClientQuestionCommandTest.test_the_questions_command_lists_the_pending_decisions_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.GateQuestionTest.test_an_approval_gate_is_never_a_question_and_gets_no_answer\", \"type\": \"test_start\"}\nrunning tests.test_questions.GateQuestionTest.test_an_approval_gate_is_never_a_question_and_gets_no_answer\npassed tests.test_questions.GateQuestionTest.test_an_approval_gate_is_never_a_question_and_gets_no_answer (0.618s)\nFORGEL_TEST_EVENT {\"duration\": 0.617992, \"status\": \"passed\", \"test\": \"tests.test_questions.GateQuestionTest.test_an_approval_gate_is_never_a_question_and_gets_no_answer\", \"type\": \"test_finish\"}\nrunning tests.test_questions.PlannerQuestionTest.test_a_declined_planner_question_resumes_when_answered_later\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_a_declined_planner_question_resumes_when_answered_later\", \"type\": \"test_start\"}\npassed tests.test_questions.PlannerQuestionTest.test_a_declined_planner_question_resumes_when_answered_later (0.069s)\nFORGEL_TEST_EVENT {\"duration\": 0.069235, \"status\": \"passed\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_a_declined_planner_question_resumes_when_answered_later\", \"type\": \"test_finish\"}\nrunning tests.test_questions.PlannerQuestionTest.test_a_direct_planner_question_is_recorded_and_pauses_no_plan\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_a_direct_planner_question_is_recorded_and_pauses_no_plan\", \"type\": \"test_start\"}\npassed tests.test_questions.PlannerQuestionTest.test_a_direct_planner_question_is_recorded_and_pauses_no_plan (0.031s)\nFORGEL_TEST_EVENT {\"duration\": 0.031018, \"status\": \"passed\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_a_direct_planner_question_is_recorded_and_pauses_no_plan\", \"type\": \"test_finish\"}\nrunning tests.test_questions.PlannerQuestionTest.test_planning_resumes_from_the_recorded_owner_answer\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_planning_resumes_from_the_recorded_owner_answer\", \"type\": \"test_start\"}\npassed tests.test_questions.PlannerQuestionTest.test_planning_resumes_from_the_recorded_owner_answer (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.067593, \"status\": \"passed\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_planning_resumes_from_the_recorded_owner_answer\", \"type\": \"test_finish\"}\nrunning tests.test_questions.PlannerQuestionTest.test_the_planner_does_not_proceed_while_the_question_is_open\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_the_planner_does_not_proceed_while_the_question_is_open\", \"type\": \"test_start\"}\npassed tests.test_questions.PlannerQuestionTest.test_the_planner_does_not_proceed_while_the_question_is_open (0.045s)\nFORGEL_TEST_EVENT {\"duration\": 0.044678, \"status\": \"passed\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_the_planner_does_not_proceed_while_the_question_is_open\", \"type\": \"test_finish\"}\nrunning tests.test_questions.PlannerQuestionTest.test_the_planner_records_its_question_and_resumes_with_the_answer\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_the_planner_records_its_question_and_resumes_with_the_answer\", \"type\": \"test_start\"}\npassed tests.test_questions.PlannerQuestionTest.test_the_planner_records_its_question_and_resumes_with_the_answer (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.084285, \"status\": \"passed\", \"test\": \"tests.test_questions.PlannerQuestionTest.test_the_planner_records_its_question_and_resumes_with_the_answer\", \"type\": \"test_finish\"}\nrunning tests.test_questions.ProductQuestionTest.test_the_product_agent_reports_a_declined_decision\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.ProductQuestionTest.test_the_product_agent_reports_a_declined_decision\", \"type\": \"test_start\"}\npassed tests.test_questions.ProductQuestionTest.test_the_product_agent_reports_a_declined_decision (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.018806, \"status\": \"passed\", \"test\": \"tests.test_questions.ProductQuestionTest.test_the_product_agent_reports_a_declined_decision\", \"type\": \"test_finish\"}\nrunning tests.test_questions.ProductQuestionTest.test_the_product_agent_suspends_and_resumes_with_the_answer\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.ProductQuestionTest.test_the_product_agent_suspends_and_resumes_with_the_answer\", \"type\": \"test_start\"}\npassed tests.test_questions.ProductQuestionTest.test_the_product_agent_suspends_and_resumes_with_the_answer (0.025s)\nFORGEL_TEST_EVENT {\"duration\": 0.024904, \"status\": \"passed\", \"test\": \"tests.test_questions.ProductQuestionTest.test_the_product_agent_suspends_and_resumes_with_the_answer\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionReportingTest.test_a_question_and_its_answer_survive_following_again\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_question_and_its_answer_survive_following_again\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionReportingTest.test_a_question_and_its_answer_survive_following_again (0.620s)\nFORGEL_TEST_EVENT {\"duration\": 0.620036, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_question_and_its_answer_survive_following_again\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionReportingTest.test_a_question_raised_while_the_session_is_open_appears\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_question_raised_while_the_session_is_open_appears\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionReportingTest.test_a_question_raised_while_the_session_is_open_appears (1.224s)\nFORGEL_TEST_EVENT {\"duration\": 1.223773, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_question_raised_while_the_session_is_open_appears\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_session_following_every_project_reports_each_with_its_project\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionReportingTest.test_a_session_following_every_project_reports_each_with_its_project\npassed tests.test_questions.QuestionReportingTest.test_a_session_following_every_project_reports_each_with_its_project (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.014134, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_session_following_every_project_reports_each_with_its_project\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionReportingTest.test_a_session_following_one_project_reports_only_its_questions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_session_following_one_project_reports_only_its_questions\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionReportingTest.test_a_session_following_one_project_reports_only_its_questions (0.620s)\nFORGEL_TEST_EVENT {\"duration\": 0.61954, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_session_following_one_project_reports_only_its_questions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_waiting_question_never_displaces_the_reported_work\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionReportingTest.test_a_waiting_question_never_displaces_the_reported_work\npassed tests.test_questions.QuestionReportingTest.test_a_waiting_question_never_displaces_the_reported_work (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.013071, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_a_waiting_question_never_displaces_the_reported_work\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionReportingTest.test_an_answered_question_stops_waiting_and_is_no_longer_pending\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_an_answered_question_stops_waiting_and_is_no_longer_pending\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionReportingTest.test_an_answered_question_stops_waiting_and_is_no_longer_pending (0.216s)\nFORGEL_TEST_EVENT {\"duration\": 0.215899, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_an_answered_question_stops_waiting_and_is_no_longer_pending\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionReportingTest.test_an_idle_session_reports_the_question_with_its_options\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_an_idle_session_reports_the_question_with_its_options\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionReportingTest.test_an_idle_session_reports_the_question_with_its_options (0.012s)\nFORGEL_TEST_EVENT {\"duration\": 0.011906, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_an_idle_session_reports_the_question_with_its_options\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionReportingTest.test_several_pending_questions_are_reported_and_delivered_as_a_group\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionReportingTest.test_several_pending_questions_are_reported_and_delivered_as_a_group\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionReportingTest.test_several_pending_questions_are_reported_and_delivered_as_a_group (0.220s)\nFORGEL_TEST_EVENT {\"duration\": 0.220244, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionReportingTest.test_several_pending_questions_are_reported_and_delivered_as_a_group\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_a_chosen_option_is_delivered_with_its_label_and_description\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_a_chosen_option_is_delivered_with_its_label_and_description\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_a_chosen_option_is_delivered_with_its_label_and_description (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.010039, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_a_chosen_option_is_delivered_with_its_label_and_description\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_a_declined_question_holds_and_then_settles_its_delivery\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionTest.test_a_declined_question_holds_and_then_settles_its_delivery\npassed tests.test_questions.QuestionTest.test_a_declined_question_holds_and_then_settles_its_delivery (0.012s)\nFORGEL_TEST_EVENT {\"duration\": 0.012266, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_a_declined_question_holds_and_then_settles_its_delivery\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_a_declined_question_tells_the_agent_no_decision_was_given\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_a_declined_question_tells_the_agent_no_decision_was_given\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_a_declined_question_tells_the_agent_no_decision_was_given (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.010069, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_a_declined_question_tells_the_agent_no_decision_was_given\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_a_granted_agent_puts_a_question_with_options_and_own_words\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_a_granted_agent_puts_a_question_with_options_and_own_words\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_a_granted_agent_puts_a_question_with_options_and_own_words (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.008778, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_a_granted_agent_puts_a_question_with_options_and_own_words\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_a_multi_select_answer_carries_the_chosen_options_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_a_multi_select_answer_carries_the_chosen_options_in_order\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_a_multi_select_answer_carries_the_chosen_options_in_order (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.010076, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_a_multi_select_answer_carries_the_chosen_options_in_order\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_a_single_select_answer_is_one_thing_and_text_is_carried_exactly\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_a_single_select_answer_is_one_thing_and_text_is_carried_exactly\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_a_single_select_answer_is_one_thing_and_text_is_carried_exactly (0.011s)\nFORGEL_TEST_EVENT {\"duration\": 0.010553, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_a_single_select_answer_is_one_thing_and_text_is_carried_exactly\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_an_agent_granted_later_can_ask_without_changing_the_mechanism\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionTest.test_an_agent_granted_later_can_ask_without_changing_the_mechanism\npassed tests.test_questions.QuestionTest.test_an_agent_granted_later_can_ask_without_changing_the_mechanism (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.00946, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_an_agent_granted_later_can_ask_without_changing_the_mechanism\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_an_agent_without_the_capability_cannot_put_a_question\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_an_agent_without_the_capability_cannot_put_a_question\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_an_agent_without_the_capability_cannot_put_a_question (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.00907, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_an_agent_without_the_capability_cannot_put_a_question\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_an_answer_is_handed_over_once_its_whole_delivery_is_settled\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_an_answer_is_handed_over_once_its_whole_delivery_is_settled\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_an_answer_is_handed_over_once_its_whole_delivery_is_settled (0.017s)\nFORGEL_TEST_EVENT {\"duration\": 0.017049, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_an_answer_is_handed_over_once_its_whole_delivery_is_settled\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_an_answer_is_recorded_against_its_own_question_only\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionTest.test_an_answer_is_recorded_against_its_own_question_only\npassed tests.test_questions.QuestionTest.test_an_answer_is_recorded_against_its_own_question_only (0.016s)\nrunning tests.test_questions.QuestionTest.test_an_empty_multi_select_answer_is_refused_and_the_question_stays\nFORGEL_TEST_EVENT {\"duration\": 0.015548, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_an_answer_is_recorded_against_its_own_question_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_an_empty_multi_select_answer_is_refused_and_the_question_stays\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_an_empty_multi_select_answer_is_refused_and_the_question_stays (0.012s)\nFORGEL_TEST_EVENT {\"duration\": 0.012193, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_an_empty_multi_select_answer_is_refused_and_the_question_stays\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_only_a_granted_agent_receives_an_answer\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionTest.test_only_a_granted_agent_receives_an_answer\npassed tests.test_questions.QuestionTest.test_only_a_granted_agent_receives_an_answer (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.01262, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_only_a_granted_agent_receives_an_answer\", \"type\": \"test_finish\"}\nrunning tests.test_questions.QuestionTest.test_several_pending_questions_are_one_ordered_list_and_route\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_several_pending_questions_are_one_ordered_list_and_route\", \"type\": \"test_start\"}\npassed tests.test_questions.QuestionTest.test_several_pending_questions_are_one_ordered_list_and_route (0.017s)\nFORGEL_TEST_EVENT {\"duration\": 0.01675, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_several_pending_questions_are_one_ordered_list_and_route\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_the_owner_typed_words_are_recorded_exactly_as_typed\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionTest.test_the_owner_typed_words_are_recorded_exactly_as_typed\npassed tests.test_questions.QuestionTest.test_the_owner_typed_words_are_recorded_exactly_as_typed (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.009715, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_the_owner_typed_words_are_recorded_exactly_as_typed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_questions.QuestionTest.test_the_question_and_its_answer_stay_in_the_history_with_the_asker\", \"type\": \"test_start\"}\nrunning tests.test_questions.QuestionTest.test_the_question_and_its_answer_stay_in_the_history_with_the_asker\npassed tests.test_questions.QuestionTest.test_the_question_and_its_answer_stay_in_the_history_with_the_asker (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.015706, \"status\": \"passed\", \"test\": \"tests.test_questions.QuestionTest.test_the_question_and_its_answer_stay_in_the_history_with_the_asker\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 60 tests in 5.057s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 60, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The full declared real-terminal run was executed directly against the sibling client repository installed by the gate; it passed all 46 scenarios and the new cleanup/progress checks.",
+      "The new wait limits (setup, git fixture setup, scroll and process cleanup) were chosen within the gate's existing duration budget and stated as constants in the gate."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 104,
+      "estimated_input_tokens": 25464394,
+      "provider_input_tokens": 29694168,
+      "provider_output_tokens": 88177,
+      "cache_hit_tokens": 29285760,
+      "cache_miss_tokens": 408408,
+      "estimated_tokens": 412244,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0d2e7ab27794d627f32910773299288bcfb282e6",
+      "head": "82f0a648f2d46cc4cff8f4948fbcdef74d78eb5f",
+      "commit": "82f0a648f2d46cc4cff8f4948fbcdef74d78eb5f",
+      "commits": [
+        "82f0a648f2d46cc4cff8f4948fbcdef74d78eb5f"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261224163420_make-the-declared-real-terminal-client-e.md"
+  },
   "request": ""
 }
