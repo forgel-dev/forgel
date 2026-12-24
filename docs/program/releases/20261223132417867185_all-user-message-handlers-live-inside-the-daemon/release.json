@@ -7,7 +7,7 @@
   "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
   "scope": {},
   "created_at": "2026-12-23T13:50:07+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261223164610_restore-the-engine-unit-suite-to-green-a",
     "20261223232621_deliver-file-content-observations-whole-",
@@ -42,9 +42,9 @@
     }
   },
   "audit": {
-    "rounds": 3,
-    "verdict": "fail",
-    "summary": "The release delivers the owner's request in substance: user messages are taken up inside the daemon at a step boundary for every agent, the chat agent answers, respecs a task, replans the current release confined to it and records unrelated requests on the roadmap whenever a release is current, and long command output is delivered complete or page by page to the coder, QA, the failure context, the reviewer and the auditor with failed output kept as a durable artifact, the fixed listing/search caps and the last documentation passages removed, and a declared real end-to-end scenario proving the tail, the paging, the bounded handoff and the withheld-tail failures (run_control_e2e.py exit 0). Several earlier audit findings are resolved: run_daemon_api_e2e.py now exits 0 (16 scenarios, bounded forwarded operations) and the read-only inspection limits (200-entry listing, 100 matches, 300-character match line) and their documentation are gone (task 14). All four recorded owner questions are answered and the release follows them. Two blocking defects remain, both in the main repository: (1) task 14 added context_page to the adoption role's native declaration, which breaks the repository's unit suite (2456 tests, 1 failure: tests/test_converted_roles_native.py::test_the_converted_roles_adoption_check_is_green) and the declared e2e scenario converted_roles_native_tools in run_planner_gates_native_e2e.py (exit 1); (2) the declared real-terminal client e2e command run_client_terminal_e2e.py exits 137 — the watchdog stopped it after the question_list scenario hung for 600 s in an X display handshake against the idle Xvfb, so the last declared scenarios (task_accept, task_send_back) never ran and the mandatory real-terminal verification of the client surface was not obtained. The client repository's unit suite passes (1159 tests).",
+    "rounds": 4,
+    "verdict": "pass",
+    "summary": "The audited release (User messages handled inside the daemon: step-level preemption and chat-agent routing, including the added requirement to remove hard character truncation of command output) is delivered and verified. All fifteen tasks of the release (0-14) are done with QA and review pass; both unit gates the runtime ran for this audit exit 0 (main engine suite and the client repository suite), and all eight declared end-to-end commands exit 0, including run_release_session_e2e.py (step-boundary pickup, other-agent preemption, task respec, confined replan, roadmap recording in every current-release state, immediate start with no current release), run_control_e2e.py (long_output_reaches_reading_roles with real review and audit tails) and run_planner_gates_native_e2e.py (converted_roles_native_tools). The earlier audit round's failures (the adoption declaration check and the client terminal gate) are resolved: the current run results are green and the record's coverage claims about failing gates are stale and corrected in the matrix below.\n\nThe owner's four recorded questions are all answered (q-f651bc460810 selection criteria, q-8399274988fb daemon forwarding/lifecycle, q-f043c429db91 planner gates, q-c0c4bc127209 roadmap recording while a release is current) and the delivered routing behaviour follows them; no ambiguity was closed by an assumption, no owner decision attributed to the owner is missing from the conversation, and the later roadmap releases (HTTP REST daemon API, parallel project work) are out of scope and untouched. Versioning is an internal alpha (0.18.0-alpha.24), which is correct before publication.\n\nFive minor, non-blocking code observations and one stale-record observation are reported; none breaks the product, loses or leaks data, breaks a contract or leaves a required check unverified.",
     "report": "docs/program/releases/20261223132417867185_all-user-message-handlers-live-inside-the-daemon/audit.md",
     "task_ids": [
       "20261223135007_preempt-any-agent-s-background-work-only",
@@ -61,7 +61,8 @@
       "20261223232621_deliver-file-content-observations-whole-",
       "20261223232621_prove-long-command-output-tail-included-",
       "20261224142159_a-forwarded-client-operation-never-hangs",
-      "20261224142159_deliver-every-inspection-observation-com"
+      "20261224142159_deliver-every-inspection-observation-com",
+      "20261224163420_make-the-declared-real-terminal-client-e"
     ],
     "revisions": {
       "20261223135007_preempt-any-agent-s-background-work-only": "done|c6da648d8dec68f4a03f184e2b3da65ab01a89d0|0",
@@ -78,69 +79,133 @@
       "20261223232621_deliver-file-content-observations-whole-": "done|a769dfad7d2ca40b437c7d638378c75fce70b156|0",
       "20261223232621_prove-long-command-output-tail-included-": "done|8c7327a6cef043258a7bf2d9d5af86a105c66c7c|0",
       "20261224142159_a-forwarded-client-operation-never-hangs": "done|f155320f10342e01abbc24915862c59d8b69795e|0",
-      "20261224142159_deliver-every-inspection-observation-com": "done|5fd1cc69c8f0405e021f53cf6fd3138c60497fff|0"
+      "20261224142159_deliver-every-inspection-observation-com": "done|e5129e2558f174b48b734749c313c2030ac939e2|0",
+      "20261224163420_make-the-declared-real-terminal-client-e": "done|82f0a648f2d46cc4cff8f4948fbcdef74d78eb5f|0"
     },
-    "at": "2026-12-24T16:34:20+00:00",
+    "at": "2026-12-24T19:38:51+00:00",
     "phase": "done",
-    "calls": 46,
+    "calls": 54,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict is consistent with the recorded evidence: the main unit suite exits 1 and two declared e2e commands exit non-zero (exit 1 and exit 137), and both findings name the exact failed checks with actionable routes, so the release cannot ship as green.",
+        "reason": "The pass is consistent with the recorded evidence: both unit suites and all eight declared e2e commands exited 0, all fifteen tasks (0-14) are done with passing review, no blocking finding is recorded, and each requirement is covered with evidence; the six findings are minor, in-scope and supported by the diff.",
         "errors": [],
-        "at": "2026-12-24T16:34:20+00:00",
-        "verdict": "fail",
-        "findings": 2,
+        "at": "2026-12-24T19:38:50+00:00",
+        "verdict": "pass",
+        "findings": 6,
         "retained_findings": [
           {
             "index": 1,
             "finding": {
               "kind": "code_defect",
-              "severity": "major",
+              "severity": "minor",
               "repo_id": "main",
-              "issue": "Task 14 added context_page to the adoption role's native declaration, which makes the main repository's unit suite and a declared e2e scenario fail on their recorded check that the adoption role declares only its stage action.",
-              "behavior": "The delivery inspection role (choosing the control and end-to-end folders) no longer satisfies its recorded contract: it now declares an extra tool beside its stage action, so the repository's own unit check for the converted roles and the declared native-tools end-to-end scenario fail. The release cannot ship with the repository's unit gate red and a declared e2e command failing.",
-              "task_id": "20261224142159_deliver-every-inspection-observation-com",
-              "evidence": "Unit run 1 (main repository, /Users/okalistratov/Documents/sites/metaharness): exit 1, 'Ran 2456 tests ... FAILED (failures=1)' — tests/test_converted_roles_native.py line 65 ConvertedRolesScenarioTest.test_the_converted_roles_adoption_check_is_green, first check False with \"chosen={'control': '.forgel/control', 'e2e': 'e2e-suite'} errors=[] turns=4 tools=['context_page', 'choose_paths']\" (units pages 173). e2e run 8 (run_planner_gates_native_e2e.py): exit 1 — 'FAIL the adoption role declares only its stage action natively and reaches its path choice from structured calls [... tools=['context_page', 'choose_paths']]' (e2e pages 29, 33). Cause in the diff: src/forgel/adopt_layout.py adoption_declaration() now appends context_page_action() (+ context_window import and a dispatch branch), while tests/test_converted_roles_native.py and tests/e2e/run_planner_gates_native_e2e.py were left unchanged; task 14's files_changed list updates tests/test_adoption_init_dependency_native.py only.",
-              "suggestion": "Align the adoption role's declaration with the recorded converted-roles check the same way the other read-only roles were aligned for paging, and run the whole repository unit suite plus the declared native-tools e2e command before finishing.",
-              "action": "rework",
-              "feedback": [
-                "The repository's full unit suite (tests/test_converted_roles_native.py::ConvertedRolesScenarioTest::test_the_converted_roles_adoption_check_is_green) and the declared end-to-end scenario converted_roles_native_tools in tests/e2e/run_planner_gates_native_e2e.py fail because src/forgel/adopt_layout.py adds context_page to adoption_declaration(), so the adoption role's native tools are ['context_page', 'choose_paths'] while those checks require the adoption role to declare only its adoption-stage action.",
-                "Make the delivered adoption paging and the recorded check agree without dropping the paging behaviour and without weakening the check's intent: the adoption role's declared tool set must satisfy the recorded expectation just as the other read-only roles do, where the shared read-only page action is allowed beside the stage actions.",
-                "Before completing, run the whole repository unit suite (not only the new tests) and the declared e2e command that exercises the converted roles, and confirm both are green."
-              ]
+              "task_id": "20261223163325_stop-cutting-command-output-by-character",
+              "issue": "The watchdog capture now holds every captured chunk of a command's output in process memory until the command ends, with MAX_OUTPUT bounding only the judge sample.",
+              "behavior": "A very long or noisy command makes the engine process retain the whole output in memory (as a chunk list and again as one joined string when returned and preserved), where previously the retained text was capped; nothing is truncated, so the memory peak grows with output size.",
+              "evidence": "src/forgel/watchdog.py _Capture.append (new lines ~1214-1222): `self.chunks.append(text)` for every chunk; _Capture.text() joins all chunks; only `self.sampled` is bounded, and keep_output() writes capture.text() while the caller also receives capture.text() through watch_process.",
+              "suggestion": "Keep the judge sample bounded as now, but spool the complete output to the capture's temporary log and read it back once at the end so the engine does not hold an unbounded second copy in memory while the command runs.",
+              "action": "none",
+              "feedback": []
             },
-            "text": "Task 14 added context_page to the adoption role's native declaration, which makes the main repository's unit suite and a declared e2e scenario fail on their recorded check that the adoption role declares only its stage action.",
+            "text": "The watchdog capture now holds every captured chunk of a command's output in process memory until the command ends, with MAX_OUTPUT bounding only the judge sample.",
             "supported": true,
-            "reason": "The recorded main-repo unit run fails exactly on the converted-roles adoption check because the adoption role now declares context_page beside choose_paths, and the declared native-tools e2e scenario fails on the same check; the cause matches a change in src/forgel/adopt_layout.py with no corresponding update to the checks.",
-            "evidence": "Unit run 1 (main) exit 1: 'Ran 2456 tests ... FAILED (failures=1)', tests/test_converted_roles_native.py:65 test_the_converted_roles_adoption_check_is_green, detail \"tools=['context_page', 'choose_paths']\" (units page 173). e2e run 8 (run_planner_gates_native_e2e.py) exit 1: 'FAIL the adoption role declares only its stage action natively ... tools=[\\'context_page\\', \\'choose_paths\\']' with summary failed=2 (e2e pages 29 and 35). Diff stat shows tests/test_converted_roles_native.py and run_planner_gates_native_e2e.py untouched while adopt_layout.py and tests/test_adoption_init_dependency_native.py changed."
+            "reason": "The new _Capture keeps every captured chunk in an unbounded in-memory list while only the judge sample is bounded, so the retained memory grows with output size.",
+            "evidence": "diff src/forgel/watchdog.py _Capture.__init__/append/text: `self.chunks.append(text)` for every chunk, `room = MAX_OUTPUT - self.sampled` bounds only `self.sample`, and `text()` returns `\"\".join(self.chunks)`; keep_output() in watch_process preserves `capture.text()` and returns `capture.text()`."
           },
           {
             "index": 2,
             "finding": {
-              "kind": "requirement_gap",
-              "severity": "major",
+              "kind": "code_defect",
+              "severity": "minor",
               "repo_id": "main",
-              "issue": "The declared real-terminal client e2e command does not complete: it hangs in the question_list scenario and is stopped by the watchdog with exit 137, so the mandatory real-terminal verification of the client surface was not obtained for this release.",
-              "behavior": "The declared real-terminal end-to-end run of the installed client against the running engine must reach a deterministic pass or fail for every declared scenario in one run; today it stops in the pending-question list scenario and the task-acceptance and send-back scenarios never run, so no real-terminal verification of the client surface exists for this release.",
-              "evidence": "e2e run 6 (run_client_terminal_e2e.py) exit 137: 'the watchdog stopped the command: For the past 600s the tree is unchanged — no output growth, no test events since question_list started ... the main thread of PID 25616 blocked indefinitely in XOpenDisplay/xcb_connect_to_fd's select waiting for an X handshake reply from the idle Xvfb' (elapsed_seconds 1200.0; process tree shows Xvfb :3151 idle with two connections). The output shows scenarios through question_multi passing, then nothing (e2e pages 12-24); the declared scenario list ends with question_list,task_accept,task_send_back, of which the last two produced no result.",
-              "suggestion": "Make the pending-question scenario's terminal and display interaction bounded and reliable so the whole declared scenario set completes in one run, and re-run the declared command to green.",
-              "action": "new_task",
-              "task": {
-                "title": "Make the declared real-terminal client e2e complete and pass for every declared scenario",
-                "request": "The declared real-terminal end-to-end run of the delivered client against the running engine must complete every declared scenario in one run and report a deterministic outcome for each, with no scenario blocking on the terminal or the display and no later scenario left unrun. The pending-question list scenario must show the pending questions with their options on the live terminal screen and finish the owner's interaction; task acceptance and sending a task back must then run and report their results. The run must be stopped or failed only by a checked behaviour regressing, never by lack of progress, and a regression in any scenario must still fail the run naming the broken behaviour.",
-                "acceptance": [
-                  "The declared real-terminal end-to-end command runs the whole declared scenario set in one command and exits 0 with every declared scenario reporting a pass, including the pending-question list, task acceptance and sending a task back.",
-                  "The pending-question list scenario visibly lists the pending questions with their options on the live terminal screen and completes the owner's interaction, and no scenario waits without progress long enough for the run to be stopped.",
-                  "A regression in any declared real-terminal scenario still fails the run, naming the broken behaviour, and the failure is deterministic rather than a hang."
-                ],
-                "repo_id": "main"
-              }
+              "task_id": "20261223163325_stop-cutting-command-output-by-character",
+              "issue": "CommandOutputStore._resolve accepts absolute paths unchanged and joins relative references without confining them to the store directory, and render() prints that path back as the artifact source.",
+              "behavior": "Preserved command output is not confined to the project's command-output directory when read by reference: an absolute path or a reference containing '..' resolves outside the store, so any caller that ever passes a reference taken from a record or from the rendered '[source: ...]' line could read an arbitrary file.",
+              "evidence": "src/forgel/command_output.py CommandOutputStore._resolve: `path = Path(artifact); return path if path.is_absolute() else self.directory / path`; read()/page()/render() use it without normalisation or containment. No untrusted caller exists in this change set (callers pass only paths produced by preserve()), so the risk is latent.",
+              "suggestion": "Resolve references against the store directory and refuse absolute paths and '..' components, so a preserved-output reference can only name an artifact of the store.",
+              "action": "none",
+              "feedback": []
             },
-            "text": "The declared real-terminal client e2e command does not complete: it hangs in the question_list scenario and is stopped by the watchdog with exit 137, so the mandatory real-terminal verification of the client surface was not obtained for this release.",
+            "text": "CommandOutputStore._resolve accepts absolute paths unchanged and joins relative references without confining them to the store directory, and render() prints that path back as the artifact source.",
             "supported": true,
-            "reason": "The declared real-terminal client e2e command was stopped by the watchdog after the question_list scenario produced no progress for 600 s, and the run summary shows that scenario terminated rather than passed, leaving the remaining declared scenarios unrun; the mandatory real-terminal verification of the client surface is therefore not on record.",
-            "evidence": "e2e run 6 (run_client_terminal_e2e.py) exit 137: 'the watchdog stopped the command: For the past 600s the tree is unchanged ... blocked indefinitely in XOpenDisplay/xcb_connect_to_fd's select' with elapsed_seconds 1200.0 (e2e pages 12-13); run summary 'failed: 0, passed: 43, skipped: 0, status: terminated, terminated: 1' with run_client_terminal_e2e.py::question_list status 'terminated' and no result for task_accept or task_send_back (e2e page 25)."
+            "reason": "The store resolves references without confining them to its directory, so an absolute path or '..' reference escapes the command-output store, and render() echoes that resolved path as the source.",
+            "evidence": "diff src/forgel/command_output.py: `def _resolve(self, artifact): path = Path(artifact); return path if path.is_absolute() else self.directory / path`, used by read(), page() and render() (`source=str(path)`). No caller in the change set passes an untrusted reference, so it is latent."
+          },
+          {
+            "index": 3,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261223135007_respec-a-task-named-by-a-user-request-wi",
+              "issue": "Task reference resolution now falls back to a plain substring search over every task's title, summary, requirements, acceptance, constraints and full specification document.",
+              "behavior": "An owner command whose task reference matches no id, title or summary is silently applied to the one task whose specification merely contains that string, with no word boundary and no exclusion of id-shaped references; a generic word that happens to occur in exactly one task's specification can therefore execute a lifecycle action (pause, resume, cancel, respec) against a task the owner did not name. The exact-match list inside the fallback is unreachable because any title/summary equality would already have been collected by the earlier substring pass.",
+              "evidence": "src/forgel/tasks.py _task_content/_content_matches/resolve_task (new lines ~821-897); src/forgel/runtime_ops.py _task routes every task command through resolve_task; task records routinely name other task ids ('superseded by ...'), which are searched as ordinary content.",
+              "suggestion": "Keep content-based resolution for descriptive references only, require whole-word/phrase matches, and never fall back to content when the reference is id-shaped; drop the unreachable exact-match list.",
+              "action": "none",
+              "feedback": []
+            },
+            "text": "Task reference resolution now falls back to a plain substring search over every task's title, summary, requirements, acceptance, constraints and full specification document.",
+            "supported": true,
+            "reason": "Task resolution falls back to a plain casefolded substring search over full task text (including the specification document) with no word boundary or id-shape guard, and the exact-match list inside that fallback can never fire because any title/summary equality was already collected earlier.",
+            "evidence": "diff src/forgel/tasks.py: new `_task_content`/`_content_matches` and in `resolve_task` the `if not matches: matches = _content_matches(layout, tasks, needle)` block containing an `exact` list on title/summary equality that the preceding title/summary substring pass already covers."
+          },
+          {
+            "index": 4,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261223163325_deliver-full-command-output-tail-include",
+              "issue": "The suggested follow-up request in a recall manifest is built from the first selected step rather than from the requested window start.",
+              "behavior": "If a recall window starts before the first recorded step in it, the manifest's suggested request selects a different set of steps than the character offsets were computed against, so an agent following the suggestion reads the wrong characters. With the current contiguous step numbering the two coincide, so the defect is latent.",
+              "evidence": "src/forgel/coding_agent.py _recall hunk: selection is `first <= step < first + size` while `request` is `'{\"action\": \"recall\", \"from\": ' + selected[0].get(\"step\") + ', \"count\": ' + size ...` (new lines ~700-760).",
+              "suggestion": "Build the suggested request from the requested window (`first`, `size`) so repeating it selects exactly the same steps the offsets were computed on.",
+              "action": "none",
+              "feedback": []
+            },
+            "text": "The suggested follow-up request in a recall manifest is built from the first selected step rather than from the requested window start.",
+            "supported": true,
+            "reason": "The manifest's suggested recall request is built from the first selected step while the character offsets are computed for the requested window, so the suggestion can select different steps when the window is not aligned.",
+            "evidence": "diff src/forgel/coding_agent.py _recall: `request` is built with `{selected[0].get(\"step\")}` and `count = size`, while selection is `first <= step < first + size`; the finding notes the current contiguous numbering makes it latent."
+          },
+          {
+            "index": 5,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261223232621_deliver-file-content-observations-whole-",
+              "issue": "A read_file page whose numbered body already fills one page exceeds the page constant once its header and continuation footer are added, so the working agent receives it re-paged as an overlapping first page and tail page.",
+              "behavior": "Every full read_file page reaches the agent roughly twice (first page plus an overlapping tail page) and is announced as a multi-page observation retrievable by context_page, although it is a single file page; the content is not lost, but the prompt doubles and the manifest is misleading.",
+              "evidence": "src/forgel/repo_tools.py _text_pages caps the body at PAGE_CHARS and read_text_page then adds a header and continuation footer; src/forgel/coding_agent.py _prompt_observation/_paged_text splits any observation longer than PAGE_CHARS with ContextWindow.section, which emits page 1 and the tail page.",
+              "suggestion": "Keep the delivered read_file page (header, body and continuation) within one page, or deliver an observation that is already one file page once and whole instead of re-paging it.",
+              "action": "none",
+              "feedback": []
+            },
+            "text": "A read_file page whose numbered body already fills one page exceeds the page constant once its header and continuation footer are added, so the working agent receives it re-paged as an overlapping first page and tail page.",
+            "supported": true,
+            "reason": "A read_file page's body is capped at PAGE_CHARS and then gets a header and continuation footer, so the delivered text can exceed PAGE_CHARS and is re-paged by the agent's observation delivery into an overlapping first and tail page.",
+            "evidence": "diff src/forgel/repo_tools.py _text_pages (page body bounded by PAGE_CHARS) and read_text_page (adds `header` and `footer` around the body); diff src/forgel/context_window.py deliver()/section() pages any stored observation with more than one page, and src/forgel/coding_agent.py _prompt_observation/_paged_text applies it to read_file observations."
+          },
+          {
+            "index": 6,
+            "finding": {
+              "kind": "process_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "issue": "The release record's requirement coverage matrix is stale with respect to the delivered tree and the task list.",
+              "behavior": "The recorded matrix still reports a failing main unit run and failing e2e commands (run_planner_gates_native_e2e, run_client_terminal_e2e) and lists only tasks 0-12, while the release holds tasks 0-14 and the runtime's run_results for this audit are all green; a reader of the record alone would draw the wrong conclusion about the release state.",
+              "evidence": "observation.coverage rows for 'Every role that inspects a project read-only' and 'Keep every existing requirement' mention unit run 1 exit 1 and e2e exit 1/137 and call tasks 13-14 missing; observation.run_results show exit_code 0 for both unit suites and all eight e2e commands; tasks array indexes 0-14.",
+              "suggestion": "The coverage matrix submitted with this audit replaces the stale claims.",
+              "action": "none",
+              "feedback": []
+            },
+            "text": "The release record's requirement coverage matrix is stale with respect to the delivered tree and the task list.",
+            "supported": true,
+            "reason": "The record's coverage narrative lags the delivered tree and task list, while the authoritative recorded run results are green; the auditor's own matrix restores the correct picture.",
+            "evidence": "Recorded evidence: run_results show exit_code 0 for both unit commands and all eight e2e commands, and the tasks array carries fifteen tasks (0-14); the auditor's coverage rows replace the older matrix and cite those runs."
           }
         ],
         "rejected_findings": [],
@@ -149,7 +214,7 @@
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "unit",
@@ -184,7 +249,7 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-              "exit_code": 137
+              "exit_code": 0
             },
             {
               "kind": "e2e",
@@ -194,7 +259,7 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
-              "exit_code": 1
+              "exit_code": 0
             }
           ],
           "tasks": [
@@ -375,6 +440,25 @@
               ],
               "qa_status": "pass",
               "review_status": "pass"
+            },
+            {
+              "id": "20261224163420_make-the-declared-real-terminal-client-e",
+              "status": "done",
+              "acceptance": [
+                "One invocation of the declared real-terminal end-to-end run reports success only when every declared scenario reports a pass, and the reported set includes the pending-question list, task acceptance and sending a task back.",
+                "In a run where one declared scenario fails, that scenario is reported as failed with the observed evidence, and every other declared scenario still runs and reports its own outcome in the same run.",
+                "Each declared scenario's start and finished outcome are reported while the run is still going, and the run concludes with an outcome for every declared scenario it started.",
+                "When an expected screen, terminal response or engine state never appears, the affected check fails within its stated limit, names the missing behaviour together with the observed screen or state, and the run continues with the next declared scenario.",
+                "The whole declared set finishes within the run's declared duration budget, the reset between scenarios stays within its declared share, and no terminal, display or engine process started by the run remains afterwards.",
+                "With several questions pending at once, the live terminal screen shows every pending question's prompt and every option's label and description, states the position of the question being answered and how many remain, and after the owner answers each question the session returns to its normal input.",
+                "Each answer is recorded against its own question only, and the asking agent receives the group's answers together only after the last question of the group is settled.",
+                "The task acceptance and task send-back scenarios in the same declared run report the engine's outcome for a finished task and never a refusal as an unknown request; the engine's records afterwards show the accepted task finished unchanged with the confirmation recorded, and the sent-back task waiting for implementation again with the stated reason.",
+                "The pending-question list, task acceptance and task send-back scenarios each pass when run alone, inside the full declared set and in another order, each starting from fully reset state.",
+                "When a declared behaviour is absent, the run is red with a failed check naming that behaviour and the evidence it observed; no declared scenario is reported skipped or passed when its behaviour could not be observed.",
+                "The declared scenario list, the scenarios the run executes and the project's declared end-to-end scenario list stay the same set in the same order, and each declared scenario is an executable step of the run."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
             }
           ],
           "known_repos": [
@@ -389,39 +473,74 @@
     "findings": [
       {
         "kind": "code_defect",
-        "severity": "major",
+        "severity": "minor",
         "repo_id": "main",
-        "issue": "Task 14 added context_page to the adoption role's native declaration, which makes the main repository's unit suite and a declared e2e scenario fail on their recorded check that the adoption role declares only its stage action.",
-        "behavior": "The delivery inspection role (choosing the control and end-to-end folders) no longer satisfies its recorded contract: it now declares an extra tool beside its stage action, so the repository's own unit check for the converted roles and the declared native-tools end-to-end scenario fail. The release cannot ship with the repository's unit gate red and a declared e2e command failing.",
-        "task_id": "20261224142159_deliver-every-inspection-observation-com",
-        "evidence": "Unit run 1 (main repository, /Users/okalistratov/Documents/sites/metaharness): exit 1, 'Ran 2456 tests ... FAILED (failures=1)' — tests/test_converted_roles_native.py line 65 ConvertedRolesScenarioTest.test_the_converted_roles_adoption_check_is_green, first check False with \"chosen={'control': '.forgel/control', 'e2e': 'e2e-suite'} errors=[] turns=4 tools=['context_page', 'choose_paths']\" (units pages 173). e2e run 8 (run_planner_gates_native_e2e.py): exit 1 — 'FAIL the adoption role declares only its stage action natively and reaches its path choice from structured calls [... tools=['context_page', 'choose_paths']]' (e2e pages 29, 33). Cause in the diff: src/forgel/adopt_layout.py adoption_declaration() now appends context_page_action() (+ context_window import and a dispatch branch), while tests/test_converted_roles_native.py and tests/e2e/run_planner_gates_native_e2e.py were left unchanged; task 14's files_changed list updates tests/test_adoption_init_dependency_native.py only.",
-        "suggestion": "Align the adoption role's declaration with the recorded converted-roles check the same way the other read-only roles were aligned for paging, and run the whole repository unit suite plus the declared native-tools e2e command before finishing.",
-        "action": "rework",
-        "feedback": [
-          "The repository's full unit suite (tests/test_converted_roles_native.py::ConvertedRolesScenarioTest::test_the_converted_roles_adoption_check_is_green) and the declared end-to-end scenario converted_roles_native_tools in tests/e2e/run_planner_gates_native_e2e.py fail because src/forgel/adopt_layout.py adds context_page to adoption_declaration(), so the adoption role's native tools are ['context_page', 'choose_paths'] while those checks require the adoption role to declare only its adoption-stage action.",
-          "Make the delivered adoption paging and the recorded check agree without dropping the paging behaviour and without weakening the check's intent: the adoption role's declared tool set must satisfy the recorded expectation just as the other read-only roles do, where the shared read-only page action is allowed beside the stage actions.",
-          "Before completing, run the whole repository unit suite (not only the new tests) and the declared e2e command that exercises the converted roles, and confirm both are green."
-        ]
+        "task_id": "20261223163325_stop-cutting-command-output-by-character",
+        "issue": "The watchdog capture now holds every captured chunk of a command's output in process memory until the command ends, with MAX_OUTPUT bounding only the judge sample.",
+        "behavior": "A very long or noisy command makes the engine process retain the whole output in memory (as a chunk list and again as one joined string when returned and preserved), where previously the retained text was capped; nothing is truncated, so the memory peak grows with output size.",
+        "evidence": "src/forgel/watchdog.py _Capture.append (new lines ~1214-1222): `self.chunks.append(text)` for every chunk; _Capture.text() joins all chunks; only `self.sampled` is bounded, and keep_output() writes capture.text() while the caller also receives capture.text() through watch_process.",
+        "suggestion": "Keep the judge sample bounded as now, but spool the complete output to the capture's temporary log and read it back once at the end so the engine does not hold an unbounded second copy in memory while the command runs.",
+        "action": "none",
+        "feedback": []
       },
       {
-        "kind": "requirement_gap",
-        "severity": "major",
+        "kind": "code_defect",
+        "severity": "minor",
         "repo_id": "main",
-        "issue": "The declared real-terminal client e2e command does not complete: it hangs in the question_list scenario and is stopped by the watchdog with exit 137, so the mandatory real-terminal verification of the client surface was not obtained for this release.",
-        "behavior": "The declared real-terminal end-to-end run of the installed client against the running engine must reach a deterministic pass or fail for every declared scenario in one run; today it stops in the pending-question list scenario and the task-acceptance and send-back scenarios never run, so no real-terminal verification of the client surface exists for this release.",
-        "evidence": "e2e run 6 (run_client_terminal_e2e.py) exit 137: 'the watchdog stopped the command: For the past 600s the tree is unchanged — no output growth, no test events since question_list started ... the main thread of PID 25616 blocked indefinitely in XOpenDisplay/xcb_connect_to_fd's select waiting for an X handshake reply from the idle Xvfb' (elapsed_seconds 1200.0; process tree shows Xvfb :3151 idle with two connections). The output shows scenarios through question_multi passing, then nothing (e2e pages 12-24); the declared scenario list ends with question_list,task_accept,task_send_back, of which the last two produced no result.",
-        "suggestion": "Make the pending-question scenario's terminal and display interaction bounded and reliable so the whole declared scenario set completes in one run, and re-run the declared command to green.",
-        "action": "new_task",
-        "task": {
-          "title": "Make the declared real-terminal client e2e complete and pass for every declared scenario",
-          "request": "The declared real-terminal end-to-end run of the delivered client against the running engine must complete every declared scenario in one run and report a deterministic outcome for each, with no scenario blocking on the terminal or the display and no later scenario left unrun. The pending-question list scenario must show the pending questions with their options on the live terminal screen and finish the owner's interaction; task acceptance and sending a task back must then run and report their results. The run must be stopped or failed only by a checked behaviour regressing, never by lack of progress, and a regression in any scenario must still fail the run naming the broken behaviour.",
-          "acceptance": [
-            "The declared real-terminal end-to-end command runs the whole declared scenario set in one command and exits 0 with every declared scenario reporting a pass, including the pending-question list, task acceptance and sending a task back.",
-            "The pending-question list scenario visibly lists the pending questions with their options on the live terminal screen and completes the owner's interaction, and no scenario waits without progress long enough for the run to be stopped.",
-            "A regression in any declared real-terminal scenario still fails the run, naming the broken behaviour, and the failure is deterministic rather than a hang."
-          ],
-          "repo_id": "main"
-        }
+        "task_id": "20261223163325_stop-cutting-command-output-by-character",
+        "issue": "CommandOutputStore._resolve accepts absolute paths unchanged and joins relative references without confining them to the store directory, and render() prints that path back as the artifact source.",
+        "behavior": "Preserved command output is not confined to the project's command-output directory when read by reference: an absolute path or a reference containing '..' resolves outside the store, so any caller that ever passes a reference taken from a record or from the rendered '[source: ...]' line could read an arbitrary file.",
+        "evidence": "src/forgel/command_output.py CommandOutputStore._resolve: `path = Path(artifact); return path if path.is_absolute() else self.directory / path`; read()/page()/render() use it without normalisation or containment. No untrusted caller exists in this change set (callers pass only paths produced by preserve()), so the risk is latent.",
+        "suggestion": "Resolve references against the store directory and refuse absolute paths and '..' components, so a preserved-output reference can only name an artifact of the store.",
+        "action": "none",
+        "feedback": []
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261223135007_respec-a-task-named-by-a-user-request-wi",
+        "issue": "Task reference resolution now falls back to a plain substring search over every task's title, summary, requirements, acceptance, constraints and full specification document.",
+        "behavior": "An owner command whose task reference matches no id, title or summary is silently applied to the one task whose specification merely contains that string, with no word boundary and no exclusion of id-shaped references; a generic word that happens to occur in exactly one task's specification can therefore execute a lifecycle action (pause, resume, cancel, respec) against a task the owner did not name. The exact-match list inside the fallback is unreachable because any title/summary equality would already have been collected by the earlier substring pass.",
+        "evidence": "src/forgel/tasks.py _task_content/_content_matches/resolve_task (new lines ~821-897); src/forgel/runtime_ops.py _task routes every task command through resolve_task; task records routinely name other task ids ('superseded by ...'), which are searched as ordinary content.",
+        "suggestion": "Keep content-based resolution for descriptive references only, require whole-word/phrase matches, and never fall back to content when the reference is id-shaped; drop the unreachable exact-match list.",
+        "action": "none",
+        "feedback": []
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261223163325_deliver-full-command-output-tail-include",
+        "issue": "The suggested follow-up request in a recall manifest is built from the first selected step rather than from the requested window start.",
+        "behavior": "If a recall window starts before the first recorded step in it, the manifest's suggested request selects a different set of steps than the character offsets were computed against, so an agent following the suggestion reads the wrong characters. With the current contiguous step numbering the two coincide, so the defect is latent.",
+        "evidence": "src/forgel/coding_agent.py _recall hunk: selection is `first <= step < first + size` while `request` is `'{\"action\": \"recall\", \"from\": ' + selected[0].get(\"step\") + ', \"count\": ' + size ...` (new lines ~700-760).",
+        "suggestion": "Build the suggested request from the requested window (`first`, `size`) so repeating it selects exactly the same steps the offsets were computed on.",
+        "action": "none",
+        "feedback": []
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261223232621_deliver-file-content-observations-whole-",
+        "issue": "A read_file page whose numbered body already fills one page exceeds the page constant once its header and continuation footer are added, so the working agent receives it re-paged as an overlapping first page and tail page.",
+        "behavior": "Every full read_file page reaches the agent roughly twice (first page plus an overlapping tail page) and is announced as a multi-page observation retrievable by context_page, although it is a single file page; the content is not lost, but the prompt doubles and the manifest is misleading.",
+        "evidence": "src/forgel/repo_tools.py _text_pages caps the body at PAGE_CHARS and read_text_page then adds a header and continuation footer; src/forgel/coding_agent.py _prompt_observation/_paged_text splits any observation longer than PAGE_CHARS with ContextWindow.section, which emits page 1 and the tail page.",
+        "suggestion": "Keep the delivered read_file page (header, body and continuation) within one page, or deliver an observation that is already one file page once and whole instead of re-paging it.",
+        "action": "none",
+        "feedback": []
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The release record's requirement coverage matrix is stale with respect to the delivered tree and the task list.",
+        "behavior": "The recorded matrix still reports a failing main unit run and failing e2e commands (run_planner_gates_native_e2e, run_client_terminal_e2e) and lists only tasks 0-12, while the release holds tasks 0-14 and the runtime's run_results for this audit are all green; a reader of the record alone would draw the wrong conclusion about the release state.",
+        "evidence": "observation.coverage rows for 'Every role that inspects a project read-only' and 'Keep every existing requirement' mention unit run 1 exit 1 and e2e exit 1/137 and call tasks 13-14 missing; observation.run_results show exit_code 0 for both unit suites and all eight e2e commands; tasks array indexes 0-14.",
+        "suggestion": "The coverage matrix submitted with this audit replaces the stale claims.",
+        "action": "none",
+        "feedback": []
       }
     ],
     "coverage": [
@@ -433,32 +552,32 @@
           13
         ],
         "acceptance": [
-          "An owner message is taken up after the single step in progress inside the daemon's loop; every command-line engine operation is processed in the daemon's main loop while start, stop and status stay direct; the first command with no daemon starts exactly one daemon and completes through it within a bounded time."
+          "An owner message is taken up after the single step in progress inside the daemon loop; every engine command is processed in the daemon loop while start, stop and status stay direct; a forwarded operation with no daemon starts exactly one daemon and completes within a bounded time, and an unexpected listener is refused clearly with nothing sent and no daemon started."
         ],
-        "evidence": "Unit run 1 (main): tests/test_owner_message_interruption.py 136 tests passed, tests/test_daemon_api.py and tests/test_daemon_api_e2e.py passed (the whole main suite exits 1 on an unrelated adoption check, see finding 1); e2e run_release_session_e2e.py exit 0 incl. daemon_command_surface; e2e run_daemon_api_e2e.py exit 0 (16 scenarios PASS in both orders, endpoint_rule/lifecycle/contract_errors bounded). The record's earlier claim that run_daemon_api_e2e.py exits 1 is stale and corrected here."
+        "evidence": "run_results: unit main exit 0 (tests/test_owner_message_interruption.py, tests/test_command_forwarding.py, tests/test_daemon_api.py incl. EndpointRuleTest.test_a_long_operation_of_a_real_daemon_is_not_cut_short, test_a_trusted_listener_that_never_answers_fails_in_bounded_time, test_trickled_bytes_do_not_extend_the_bounded_wait, tests/test_daemon_api_e2e.py pass); e2e run_release_session_e2e.py exit 0 (daemon_command_surface), run_daemon_api_e2e.py exit 0 (16 scenarios, both orders)."
       },
       {
-        "requirement": "A user message preempts any agent's background work only after its current step (one model call or one tool call, for every agent, not just the coder) without aborting the task; control passes to the chat agent until it finishes; messages are handled one at a time in arrival order and the work resumes from the step it reached",
+        "requirement": "A user message preempts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task; control passes to the chat agent until it finishes; messages are handled one at a time in arrival order and the work resumes from the step it reached",
         "tasks": [
           0,
           1,
           5
         ],
         "acceptance": [
-          "The message is handled after the step in progress for the coding agent and for another agent; the suspended work stays suspended while the chat agent handles it; the task resumes from the step it reached; a second message waits."
+          "The message is handled after the step in progress for the coding agent and for another agent; suspended work stays suspended while the chat agent handles it; the task resumes from the step it reached; a second message waits."
         ],
-        "evidence": "Unit run 1: tests/test_owner_message_interruption.py (136 tests OK), tests/test_work_state.py OK; e2e owner_message_step_boundary, owner_message_other_agent, owner_message_work_actions PASS in run_release_session_e2e.py (exit 0) in both scenario orders."
+        "evidence": "run_results: unit main exit 0 (tests/test_owner_message_interruption.py 136 tests, tests/test_work_state.py); e2e run_release_session_e2e.py exit 0: owner_message_step_boundary, owner_message_other_agent, owner_message_work_actions PASS in both scenario orders."
       },
       {
-        "requirement": "The chat agent answers a question directly from the live work state (current release, current task, queued tasks, roadmap, control flow)",
+        "requirement": "The chat agent answers a question directly from the live work state (roadmap, current release and stage, current and queued tasks, control flow)",
         "tasks": [
           5,
           1
         ],
         "acceptance": [
-          "A question taken up mid-work is answered from the live work state and answering it changes no work record."
+          "A question taken up mid-work is answered from the live work state, and answering it changes no work record."
         ],
-        "evidence": "tests/test_work_state.py WorkStateInTheChatPromptTest (answering a question changes no work record, prompt built from fresh state) passed in unit run 1; e2e owner_message_step_boundary check 'answered from the roadmap, release, task and control flow' PASS."
+        "evidence": "run_results: unit main exit 0 (tests/test_work_state.py WorkStateInTheChatPromptTest); e2e owner_message_step_boundary check 'answered from the roadmap, release, task and control flow' PASS (run_release_session_e2e.py exit 0)."
       },
       {
         "requirement": "A request that changes a task's requirements respecs that task: the current task continues afterwards under the new requirements, a queued task stays queued and the coder returns to the current one",
@@ -469,7 +588,7 @@
         "acceptance": [
           "The named task's requirements are rewritten; a running task continues from the step it reached without restarting; a queued task stays queued in order; an ambiguous or unmatched reference changes nothing and is reported."
         ],
-        "evidence": "Unit run 1: tests/test_runtime_ops.py, tests/test_tasks.py, tests/test_coding_agent.py, tests/test_owner_message_interruption.py, tests/test_work_state.py passed; e2e owner_message_task_respec PASS (run_release_session_e2e.py exit 0)."
+        "evidence": "run_results: unit main exit 0 (tests/test_runtime_ops.py, tests/test_tasks.py, tests/test_coding_agent.py incl. test_a_requirements_rewrite_during_a_tool_batch_waits_for_the_turn, tests/test_owner_message_interruption.py); e2e owner_message_task_respec PASS (run_release_session_e2e.py exit 0)."
       },
       {
         "requirement": "A request that changes the current release replans that release confined to it (no sizing; roadmap, product description, other releases and decisions untouched) and the release continues under the new plan (D-153)",
@@ -478,12 +597,12 @@
           1
         ],
         "acceptance": [
-          "A change to the running release's requirements replans that release alone at the step boundary; completed tasks stay completed; the unfinished task is recorded as replaced; the release continues with the new plan's tasks."
+          "A change to the release's requirements replans that release alone at the step boundary; completed tasks stay completed; the superseded task is recorded; the release continues with the new plan's tasks and nothing around it changes."
         ],
-        "evidence": "Unit run 1: tests/test_confined_replan.py (26 tests OK), tests/test_chat_router.py, tests/test_release_train.py passed; e2e owner_message_confined_replan, confined_replan, release_lifecycle PASS (run_release_session_e2e.py exit 0)."
+        "evidence": "run_results: unit main exit 0 (tests/test_confined_replan.py 26 tests, tests/test_chat_router.py, tests/test_release_train.py); e2e owner_message_confined_replan and confined_replan PASS (run_release_session_e2e.py exit 0)."
       },
       {
-        "requirement": "A new unrelated request is recorded on the roadmap while any release is current (planned, running, paused, between tasks) and handed immediately to sizing and planning when no release is current (none, finished or owner-stopped) (q-c0c4bc127209)",
+        "requirement": "A new unrelated request is recorded on the roadmap whenever a release is current (planned, running, paused, between tasks) and handed immediately to sizing and planning when no release is current (none, finished or owner-stopped) (q-c0c4bc127209)",
         "tasks": [
           2,
           1
@@ -491,21 +610,43 @@
         "acceptance": [
           "With a current release in each of those states the request is recorded as one roadmap entry with no sizing, planning, new release or new task; with no current release it is sized and planned at once; the current release keeps its plan, tasks and state."
         ],
-        "evidence": "Unit run 1: tests/test_current_release_roadmap_routing.py (10 tests) passed; e2e owner_message_roadmap_request, owner_message_new_request, owner_message_planned_release_request, owner_message_paused_release_request, owner_message_between_tasks_request, owner_message_after_finished_release, owner_message_after_stopped_release PASS in both orders (run_release_session_e2e.py exit 0)."
+        "evidence": "run_results: unit main exit 0 (tests/test_current_release_roadmap_routing.py); e2e owner_message_roadmap_request, owner_message_new_request, owner_message_planned_release_request, owner_message_paused_release_request, owner_message_between_tasks_request, owner_message_after_finished_release, owner_message_after_stopped_release PASS in both orders (run_release_session_e2e.py exit 0)."
+      },
+      {
+        "requirement": "Chat-agent routing decides between direct answer, task respec, current-release replan and roadmap recording (or immediate start), and rejects a release replan for a single-task or unrelated request",
+        "tasks": [
+          3,
+          4,
+          5
+        ],
+        "acceptance": [
+          "A question changes no work; a single-task change goes to task respec and never to a release replan; a release-level change goes to replanning the current release; an unrelated request is recorded, not replanned."
+        ],
+        "evidence": "run_results: unit main exit 0 (tests/test_chat_router.py SelectionAndAgentTest.test_a_release_change_is_routed_to_replanning_that_release, test_a_single_task_change_is_not_routed_to_a_release_replan, test_an_action_that_cannot_run_is_reported_as_not_carried_out); reviews of tasks 3, 4, 5; e2e owner_message_* scenarios exit 0."
       },
       {
         "requirement": "Long command output reaches QA, the coding agent, the failure-context builders, the task reviewer and the release auditor in full or page by page with access to any part, including the tail (D-155; owner respec)",
         "tasks": [
           6,
           9,
-          11,
           12,
           14
         ],
         "acceptance": [
-          "A single-step observation longer than one page is delivered as first page, tail page and a manifest; any page is requested without repeating the step; QA output, the failure context, the review material and the audit material carry the complete output or its pages with the tail recorded; a withheld tail fails the review and the audit naming it."
+          "A single-step observation longer than one page is delivered as first page, tail page and manifest; any page is requested without repeating the step; QA output, failure context, review material and audit material carry the complete output or its pages with the tail; a withheld tail fails the review and the audit naming it."
         ],
-        "evidence": "Unit run 1: tests/test_coding_agent.py, tests/test_command_output.py, tests/test_task_qa.py, tests/test_task_review.py, tests/test_task_review_native.py, tests/test_release_train.py, tests/test_sandbox.py, tests/test_watchdog.py, tests/test_repo_init.py, tests/test_file_content_read.py, tests/test_session_context.py passed; e2e run_control_e2e.py exit 0: long_output_reaches_reading_roles PASS with 16 checks (output 406591 chars, 51 pages, tail exact, reviewer/auditor tails, withheld tails fail)."
+        "evidence": "run_results: unit main exit 0 (tests/test_coding_agent.py, tests/test_command_output.py, tests/test_task_qa.py, tests/test_task_review.py, tests/test_task_review_native.py, tests/test_release_train.py incl. test_a_long_failed_command_reaches_the_auditor_first_and_tail, tests/test_controller.py, tests/test_sandbox.py, tests/test_watchdog.py, tests/test_repo_init.py, tests/test_file_content_read.py, tests/test_session_context.py); e2e run_control_e2e.py exit 0: long_output_reaches_reading_roles PASS with real review and audit tails, exact end text, one command execution."
+      },
+      {
+        "requirement": "When a command fails (non-zero exit, judged hung, or refused to start) its complete output is preserved as a durable artifact independent of the run and readable page by page by the reading roles",
+        "tasks": [
+          9,
+          12
+        ],
+        "acceptance": [
+          "A failed long command leaves a durable record holding the complete output including the tail, readable page by page; the preserved output outlives the run; a successful long command's output is also kept page-reachable; the diagnostic text never replaces the output."
+        ],
+        "evidence": "run_results: unit main exit 0 (tests/test_command_output.py PreservedArtifactTest, tests/test_sandbox.py, tests/test_watchdog.py, tests/test_task_qa.py, tests/test_repo_init.py, tests/test_controller.py); e2e long_output_reaches_reading_roles check 'the complete output stayed kept and reachable page by page' PASS."
       },
       {
         "requirement": "No hard character truncation exists in command output or observations, and every other place where output or observations are cut by a limit so the tail is unreachable even page by page is inspected and fixed (D-155)",
@@ -515,44 +656,32 @@
           14
         ],
         "acceptance": [
-          "Command execution paths apply no fixed character budget; long output and observations are delivered whole or paged with every part reachable; listings and searches return every entry/match with no cut matching line; formerly limited places keep the discarded text reachable to the reading roles."
+          "Command execution paths apply no fixed character budget; long output and observations are delivered whole or paged with every part reachable; listings and searches return every entry and match, and no matching line is cut; formerly limited places keep the discarded text reachable to the reading roles."
         ],
-        "evidence": "Diff verified: repo_tools MAX_LIST_ENTRIES/MAX_SEARCH_RESULTS/300-char match cut removed and read_text_page paged with no line cut; coding_agent MAX_LIST_ENTRIES/MAX_SEARCH_RESULTS/MAX_BATCH_READS/list-search caps removed (_cap now a no-op); sandbox _cap/MAX_OUTPUT, task_qa MAX_OUTPUT, repo_init MAX_OUTPUT, watchdog capture, session_context 240-char cut, specs 12k tree cut, agent.py overview caps removed; docs/agent-context.md section 3 no longer presents the 200-entry/100-match limits. Unit run 1: tests/test_inspection_observation_delivery.py, tests/test_repo_init.py, tests/test_sandbox.py, tests/test_watchdog.py, tests/test_task_qa.py passed."
+        "evidence": "Diff verified: sandbox _cap/MAX_OUTPUT removed; watchdog complete capture, task_qa MAX_OUTPUT removed, repo_init MAX_OUTPUT/READ_BYTES removed, repo_tools MAX_READ_CHARS/MAX_LIST_ENTRIES/MAX_SEARCH_RESULTS and 300-char match cut removed with line-preserving paging, coding_agent caps removed, agent.py overview and _doc_excerpt whole, controller escalation cut removed, specs tree cut removed, session_context 240-char cut replaced by bounded reference; run_results unit main exit 0 (tests/test_inspection_observation_delivery.py, tests/test_file_content_read.py, tests/test_command_output.py)."
       },
       {
-        "requirement": "When a command fails (non-zero exit, judged hung, or refused to start) its complete output is preserved as a durable artifact independent of the run and the process, readable page by page by the reading roles",
-        "tasks": [
-          9,
-          12
-        ],
-        "acceptance": [
-          "A failed long command leaves a durable record holding the complete output including the tail, readable through the engine page by page; the preserved output outlives the run and the store that wrote it; a successful long command's output is also kept page-reachable."
-        ],
-        "evidence": "tests/test_command_output.py PreservedArtifactTest (11 tests: failed complete output, outlives the store, tail reachable page by page, pruning, project record location) and tests/test_sandbox.py, test_watchdog.py, test_task_qa.py, test_repo_init.py passed in unit run 1; e2e long_output_reaches_reading_roles 'the complete output stayed kept and reachable page by page' PASS (run_control_e2e.py exit 0)."
-      },
-      {
-        "requirement": "Single-step observations are paged (first page, tail page, manifest; any page requested without re-running the action; full observation kept; recall by character range; handoff state bounded so an output larger than the context window causes no endless handoff) (owner respec)",
+        "requirement": "Single-step observations are paged (first page, tail page and manifest; any page requested without re-running the action; full observation kept; recall by character range; handoff state bounded so an output larger than the context window causes no endless handoff) (owner respec)",
         "tasks": [
           6,
           8,
-          11,
-          14
+          11
         ],
         "acceptance": [
-          "Paged delivery for command output, file content and search results; page requests and character-range recall; bounded handoff; an oversized observation keeps every prompt within budget, its tail reachable and no repeated handoff."
+          "Paged delivery for command output, file content and search results; page requests and character-range recall served without repeating the step; the handoff state carries no observation above the context budget; an oversized observation keeps every prompt within budget, its tail reachable and no repeated handoff."
         ],
-        "evidence": "Unit run 1: tests/test_coding_agent.py (paged prompt, context_page without repeating, recall ranges, oversized budget, bounded handoff), tests/test_file_content_read.py, tests/test_session_context.py, tests/test_context_window.py passed; e2e long_output_reaches_reading_roles: 'the prompt after the long step carried the first page, the tail page and the manifest', 'every model prompt stayed within the context budget', 'the state handed to the next session carried no observation larger than the context budget', 'the run continued past the oversized observation without a second handoff' PASS."
+        "evidence": "run_results: unit main exit 0 (tests/test_coding_agent.py test_long_step_observations_are_delivered_paged_in_the_prompt, test_context_page_returns_every_page_without_repeating_the_action, test_handoff_state_is_bounded_and_pages_survive_handover, test_native_context_page_reads_a_long_observation_page; tests/test_file_content_read.py; tests/test_session_context.py; tests/test_context_window.py); e2e run_control_e2e.py exit 0: 'the prompt after the long step carried the first page, the tail page and the manifest', 'every model prompt stayed within the context budget', 'the state handed to the next session carried no observation larger than the context budget', 'the run continued past the oversized observation without a second handoff' PASS."
       },
       {
-        "requirement": "A declared real end-to-end scenario proves paginated delivery, tail reachability, no repeated handoff and the reviewer/auditor tail with a deterministic outcome and reset state (e2e rules; D-122)",
+        "requirement": "A declared real end-to-end scenario proves paginated delivery, tail reachability, no repeated handoff and the reviewer/auditor tail with a deterministic outcome and reset state (D-122)",
         "tasks": [
           8,
           12
         ],
         "acceptance": [
-          "Running the scenario passes and reports the first page, tail page and manifest, the exact end text, a page obtained without re-running the command, the ranged read-back, the complete output kept, the bounded handoff state, no second handoff, the reviewer/auditor tail and the withheld-tail failures; it fails naming the broken property when any is withheld."
+          "Running the scenario passes and reports the first page, tail page and manifest, the exact end text, a page obtained without re-running the command, the ranged read-back, the complete output kept, the bounded handoff state, no second handoff, the reviewer and auditor tails, and it fails naming the broken property when any is withheld."
         ],
-        "evidence": "e2e run_control_e2e.py exit 0, scenario long_output_reaches_reading_roles PASS with 16 named checks; tests/test_e2e.py judge red/green tests passed in unit run 1."
+        "evidence": "run_results: e2e run_control_e2e.py exit 0, scenario long_output_reaches_reading_roles PASS with 16 named checks from fresh per-case state; unit main exit 0 (tests/test_e2e.py LongOutputScenarioJudgementTest red/green property tests); environment.yaml declares the scenario in the control gate."
       },
       {
         "requirement": "Every role that inspects a project read-only (planning, requirements writing, product, controller, review, dependency, adoption, chat) receives inspection observations complete or page by page, and no fixed entry or match count leaves the remainder unreachable",
@@ -560,9 +689,9 @@
           14
         ],
         "acceptance": [
-          "An inspection observation larger than one page reaches a read-only role as first page, tail page and manifest with a page served without repeating the inspection; a repository listing and a search return every entry/match with every character reachable; no documentation presents a bounded listing or search as normal."
+          "An inspection observation larger than one page reaches a read-only role as first page, tail page and manifest with a page served without repeating the inspection; a repository listing and a search return every entry and match with every character reachable; no documentation presents a bounded listing or search as normal."
         ],
-        "evidence": "tests/test_inspection_observation_delivery.py passed in unit run 1; but the adopted change to src/forgel/adopt_layout.py (context_page added to adoption_declaration) breaks the pre-existing unit test tests/test_converted_roles_native.py::test_the_converted_roles_adoption_check_is_green (unit run 1 exit 1) and the declared e2e scenario converted_roles_native_tools (run_planner_gates_native_e2e.py exit 1) — see finding 1."
+        "evidence": "run_results: unit main exit 0 (tests/test_inspection_observation_delivery.py: Planner, Product, Controller, Review, Dependency, Chat, RequirementsWriter, RepoInit, Adoption paging tests; tests/test_converted_roles_native.py); e2e run_planner_gates_native_e2e.py exit 0 (converted_roles_native_tools)."
       },
       {
         "requirement": "Tests verify that the tail of long output reaches the audit, QA and the failure context, and do not lock in truncation",
@@ -577,7 +706,7 @@
         "acceptance": [
           "Tests show the tail reaching QA, the failure context, the release audit and the review and fail when the tail is dropped; no test asserts a cut command output, file line or observation as expected behaviour."
         ],
-        "evidence": "Truncation-asserting tests were replaced (test_a_command_output_is_delivered_whole, test_a_long_output_is_delivered_whole, bounded session-context reference); tests/test_task_qa.py, tests/test_release_train.py (withheld tail fails the audit), tests/test_task_review.py (withheld tail fails the review), tests/test_command_output.py, tests/test_e2e.py LongOutputScenarioJudgementTest passed in unit run 1; diff review found no truncation-locking test."
+        "evidence": "Diff: truncation-asserting expectations replaced (test_a_command_output_is_delivered_whole, test_watchdog test_a_long_output_is_delivered_whole, bounded handoff reference); new/reworked tests in tests/test_task_qa.py, tests/test_controller.py, tests/test_release_train.py (withheld tail fails the audit naming it), tests/test_task_review.py and test_task_review_native.py (withheld tail fails the review naming it), tests/test_command_output.py, tests/test_e2e.py LongOutputScenarioJudgementTest; all pass in unit main exit 0."
       },
       {
         "requirement": "Documentation must not describe truncation of command output or observations as normal; it describes complete or page-by-page delivery, recall by character range and a bounded handoff state; documentation is verified by reading (D-143, D-155)",
@@ -590,10 +719,10 @@
         "acceptance": [
           "Reading the text: command output and step observations are described as complete or page by page with the tail reachable; recall by character range and the bounded handoff state are described; no passage presents truncation or a fixed listing/search limit as normal; no automated test reads a documentation file."
         ],
-        "evidence": "Read in diff: README.md, docs/agent-context.md (sections 2-6 and closing statement), docs/engine-behaviour.md, docs/daemon-api.md; 200-entry/100-match passages removed; task 7, 11, 12 and 14 reviews pass on the text; no documentation-reading test appears in the diff."
+        "evidence": "Read in diff: README.md, docs/agent-context.md (sections 2-6 and closing statement), docs/engine-behaviour.md, docs/daemon-api.md, tests/e2e/README.md; the 200-entry/100-match/240-char passages are removed; reviews of tasks 7, 11, 12 and 14 pass on the text; no documentation-reading test is in the diff (tests/test_daemon_api_e2e.py DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation passes)."
       },
       {
-        "requirement": "Keep every existing requirement and task of the release unchanged; only the command-output requirement was added (D-154)",
+        "requirement": "Keep every existing requirement and task of the release unchanged; only the command-output requirement was added (D-154); the unit gates and all declared e2e gates are green",
         "tasks": [
           0,
           1,
@@ -612,67 +741,130 @@
           14
         ],
         "acceptance": [
-          "The pre-existing tasks and their requirements are present and delivered; no existing requirement was narrowed, substituted or removed; the unit and declared e2e gates are green."
+          "The pre-existing tasks and requirements are present and delivered; no existing requirement was narrowed, substituted or removed; the unit and declared e2e gates are green."
         ],
-        "evidence": "Task list 0-14 all done with QA and review pass (the record's coverage listing only 0-12 is stale); client repository unit suite exit 0 (1159 tests); but the main unit suite exits 1 and two declared e2e commands fail (run_planner_gates_native_e2e.py exit 1, run_client_terminal_e2e.py exit 137) — see findings 1 and 2."
+        "evidence": "run_results: unit main exit 0 (metaharness), unit client repo exit 0 (code); all eight e2e commands exit 0 (run_self_hosting, run_client, run_session, run_control, run_release_session, run_client_terminal, run_daemon_api, run_planner_gates_native). The record's coverage text claiming a failing unit run and failing e2e commands is stale and corrected here."
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict is consistent with the recorded evidence: the main unit suite exits 1 and two declared e2e commands exit non-zero (exit 1 and exit 137), and both findings name the exact failed checks with actionable routes, so the release cannot ship as green.",
+      "reason": "The pass is consistent with the recorded evidence: both unit suites and all eight declared e2e commands exited 0, all fifteen tasks (0-14) are done with passing review, no blocking finding is recorded, and each requirement is covered with evidence; the six findings are minor, in-scope and supported by the diff.",
       "errors": [],
-      "at": "2026-12-24T16:34:20+00:00",
-      "calls": 4,
+      "at": "2026-12-24T19:38:50+00:00",
+      "calls": 9,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "minor",
             "repo_id": "main",
-            "issue": "Task 14 added context_page to the adoption role's native declaration, which makes the main repository's unit suite and a declared e2e scenario fail on their recorded check that the adoption role declares only its stage action.",
-            "behavior": "The delivery inspection role (choosing the control and end-to-end folders) no longer satisfies its recorded contract: it now declares an extra tool beside its stage action, so the repository's own unit check for the converted roles and the declared native-tools end-to-end scenario fail. The release cannot ship with the repository's unit gate red and a declared e2e command failing.",
-            "task_id": "20261224142159_deliver-every-inspection-observation-com",
-            "evidence": "Unit run 1 (main repository, /Users/okalistratov/Documents/sites/metaharness): exit 1, 'Ran 2456 tests ... FAILED (failures=1)' — tests/test_converted_roles_native.py line 65 ConvertedRolesScenarioTest.test_the_converted_roles_adoption_check_is_green, first check False with \"chosen={'control': '.forgel/control', 'e2e': 'e2e-suite'} errors=[] turns=4 tools=['context_page', 'choose_paths']\" (units pages 173). e2e run 8 (run_planner_gates_native_e2e.py): exit 1 — 'FAIL the adoption role declares only its stage action natively and reaches its path choice from structured calls [... tools=['context_page', 'choose_paths']]' (e2e pages 29, 33). Cause in the diff: src/forgel/adopt_layout.py adoption_declaration() now appends context_page_action() (+ context_window import and a dispatch branch), while tests/test_converted_roles_native.py and tests/e2e/run_planner_gates_native_e2e.py were left unchanged; task 14's files_changed list updates tests/test_adoption_init_dependency_native.py only.",
-            "suggestion": "Align the adoption role's declaration with the recorded converted-roles check the same way the other read-only roles were aligned for paging, and run the whole repository unit suite plus the declared native-tools e2e command before finishing.",
-            "action": "rework",
-            "feedback": [
-              "The repository's full unit suite (tests/test_converted_roles_native.py::ConvertedRolesScenarioTest::test_the_converted_roles_adoption_check_is_green) and the declared end-to-end scenario converted_roles_native_tools in tests/e2e/run_planner_gates_native_e2e.py fail because src/forgel/adopt_layout.py adds context_page to adoption_declaration(), so the adoption role's native tools are ['context_page', 'choose_paths'] while those checks require the adoption role to declare only its adoption-stage action.",
-              "Make the delivered adoption paging and the recorded check agree without dropping the paging behaviour and without weakening the check's intent: the adoption role's declared tool set must satisfy the recorded expectation just as the other read-only roles do, where the shared read-only page action is allowed beside the stage actions.",
-              "Before completing, run the whole repository unit suite (not only the new tests) and the declared e2e command that exercises the converted roles, and confirm both are green."
-            ]
+            "task_id": "20261223163325_stop-cutting-command-output-by-character",
+            "issue": "The watchdog capture now holds every captured chunk of a command's output in process memory until the command ends, with MAX_OUTPUT bounding only the judge sample.",
+            "behavior": "A very long or noisy command makes the engine process retain the whole output in memory (as a chunk list and again as one joined string when returned and preserved), where previously the retained text was capped; nothing is truncated, so the memory peak grows with output size.",
+            "evidence": "src/forgel/watchdog.py _Capture.append (new lines ~1214-1222): `self.chunks.append(text)` for every chunk; _Capture.text() joins all chunks; only `self.sampled` is bounded, and keep_output() writes capture.text() while the caller also receives capture.text() through watch_process.",
+            "suggestion": "Keep the judge sample bounded as now, but spool the complete output to the capture's temporary log and read it back once at the end so the engine does not hold an unbounded second copy in memory while the command runs.",
+            "action": "none",
+            "feedback": []
           },
-          "text": "Task 14 added context_page to the adoption role's native declaration, which makes the main repository's unit suite and a declared e2e scenario fail on their recorded check that the adoption role declares only its stage action.",
+          "text": "The watchdog capture now holds every captured chunk of a command's output in process memory until the command ends, with MAX_OUTPUT bounding only the judge sample.",
           "supported": true,
-          "reason": "The recorded main-repo unit run fails exactly on the converted-roles adoption check because the adoption role now declares context_page beside choose_paths, and the declared native-tools e2e scenario fails on the same check; the cause matches a change in src/forgel/adopt_layout.py with no corresponding update to the checks.",
-          "evidence": "Unit run 1 (main) exit 1: 'Ran 2456 tests ... FAILED (failures=1)', tests/test_converted_roles_native.py:65 test_the_converted_roles_adoption_check_is_green, detail \"tools=['context_page', 'choose_paths']\" (units page 173). e2e run 8 (run_planner_gates_native_e2e.py) exit 1: 'FAIL the adoption role declares only its stage action natively ... tools=[\\'context_page\\', \\'choose_paths\\']' with summary failed=2 (e2e pages 29 and 35). Diff stat shows tests/test_converted_roles_native.py and run_planner_gates_native_e2e.py untouched while adopt_layout.py and tests/test_adoption_init_dependency_native.py changed."
+          "reason": "The new _Capture keeps every captured chunk in an unbounded in-memory list while only the judge sample is bounded, so the retained memory grows with output size.",
+          "evidence": "diff src/forgel/watchdog.py _Capture.__init__/append/text: `self.chunks.append(text)` for every chunk, `room = MAX_OUTPUT - self.sampled` bounds only `self.sample`, and `text()` returns `\"\".join(self.chunks)`; keep_output() in watch_process preserves `capture.text()` and returns `capture.text()`."
         },
         {
           "index": 2,
           "finding": {
-            "kind": "requirement_gap",
-            "severity": "major",
+            "kind": "code_defect",
+            "severity": "minor",
             "repo_id": "main",
-            "issue": "The declared real-terminal client e2e command does not complete: it hangs in the question_list scenario and is stopped by the watchdog with exit 137, so the mandatory real-terminal verification of the client surface was not obtained for this release.",
-            "behavior": "The declared real-terminal end-to-end run of the installed client against the running engine must reach a deterministic pass or fail for every declared scenario in one run; today it stops in the pending-question list scenario and the task-acceptance and send-back scenarios never run, so no real-terminal verification of the client surface exists for this release.",
-            "evidence": "e2e run 6 (run_client_terminal_e2e.py) exit 137: 'the watchdog stopped the command: For the past 600s the tree is unchanged — no output growth, no test events since question_list started ... the main thread of PID 25616 blocked indefinitely in XOpenDisplay/xcb_connect_to_fd's select waiting for an X handshake reply from the idle Xvfb' (elapsed_seconds 1200.0; process tree shows Xvfb :3151 idle with two connections). The output shows scenarios through question_multi passing, then nothing (e2e pages 12-24); the declared scenario list ends with question_list,task_accept,task_send_back, of which the last two produced no result.",
-            "suggestion": "Make the pending-question scenario's terminal and display interaction bounded and reliable so the whole declared scenario set completes in one run, and re-run the declared command to green.",
-            "action": "new_task",
-            "task": {
-              "title": "Make the declared real-terminal client e2e complete and pass for every declared scenario",
-              "request": "The declared real-terminal end-to-end run of the delivered client against the running engine must complete every declared scenario in one run and report a deterministic outcome for each, with no scenario blocking on the terminal or the display and no later scenario left unrun. The pending-question list scenario must show the pending questions with their options on the live terminal screen and finish the owner's interaction; task acceptance and sending a task back must then run and report their results. The run must be stopped or failed only by a checked behaviour regressing, never by lack of progress, and a regression in any scenario must still fail the run naming the broken behaviour.",
-              "acceptance": [
-                "The declared real-terminal end-to-end command runs the whole declared scenario set in one command and exits 0 with every declared scenario reporting a pass, including the pending-question list, task acceptance and sending a task back.",
-                "The pending-question list scenario visibly lists the pending questions with their options on the live terminal screen and completes the owner's interaction, and no scenario waits without progress long enough for the run to be stopped.",
-                "A regression in any declared real-terminal scenario still fails the run, naming the broken behaviour, and the failure is deterministic rather than a hang."
-              ],
-              "repo_id": "main"
-            }
+            "task_id": "20261223163325_stop-cutting-command-output-by-character",
+            "issue": "CommandOutputStore._resolve accepts absolute paths unchanged and joins relative references without confining them to the store directory, and render() prints that path back as the artifact source.",
+            "behavior": "Preserved command output is not confined to the project's command-output directory when read by reference: an absolute path or a reference containing '..' resolves outside the store, so any caller that ever passes a reference taken from a record or from the rendered '[source: ...]' line could read an arbitrary file.",
+            "evidence": "src/forgel/command_output.py CommandOutputStore._resolve: `path = Path(artifact); return path if path.is_absolute() else self.directory / path`; read()/page()/render() use it without normalisation or containment. No untrusted caller exists in this change set (callers pass only paths produced by preserve()), so the risk is latent.",
+            "suggestion": "Resolve references against the store directory and refuse absolute paths and '..' components, so a preserved-output reference can only name an artifact of the store.",
+            "action": "none",
+            "feedback": []
           },
-          "text": "The declared real-terminal client e2e command does not complete: it hangs in the question_list scenario and is stopped by the watchdog with exit 137, so the mandatory real-terminal verification of the client surface was not obtained for this release.",
+          "text": "CommandOutputStore._resolve accepts absolute paths unchanged and joins relative references without confining them to the store directory, and render() prints that path back as the artifact source.",
           "supported": true,
-          "reason": "The declared real-terminal client e2e command was stopped by the watchdog after the question_list scenario produced no progress for 600 s, and the run summary shows that scenario terminated rather than passed, leaving the remaining declared scenarios unrun; the mandatory real-terminal verification of the client surface is therefore not on record.",
-          "evidence": "e2e run 6 (run_client_terminal_e2e.py) exit 137: 'the watchdog stopped the command: For the past 600s the tree is unchanged ... blocked indefinitely in XOpenDisplay/xcb_connect_to_fd's select' with elapsed_seconds 1200.0 (e2e pages 12-13); run summary 'failed: 0, passed: 43, skipped: 0, status: terminated, terminated: 1' with run_client_terminal_e2e.py::question_list status 'terminated' and no result for task_accept or task_send_back (e2e page 25)."
+          "reason": "The store resolves references without confining them to its directory, so an absolute path or '..' reference escapes the command-output store, and render() echoes that resolved path as the source.",
+          "evidence": "diff src/forgel/command_output.py: `def _resolve(self, artifact): path = Path(artifact); return path if path.is_absolute() else self.directory / path`, used by read(), page() and render() (`source=str(path)`). No caller in the change set passes an untrusted reference, so it is latent."
+        },
+        {
+          "index": 3,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261223135007_respec-a-task-named-by-a-user-request-wi",
+            "issue": "Task reference resolution now falls back to a plain substring search over every task's title, summary, requirements, acceptance, constraints and full specification document.",
+            "behavior": "An owner command whose task reference matches no id, title or summary is silently applied to the one task whose specification merely contains that string, with no word boundary and no exclusion of id-shaped references; a generic word that happens to occur in exactly one task's specification can therefore execute a lifecycle action (pause, resume, cancel, respec) against a task the owner did not name. The exact-match list inside the fallback is unreachable because any title/summary equality would already have been collected by the earlier substring pass.",
+            "evidence": "src/forgel/tasks.py _task_content/_content_matches/resolve_task (new lines ~821-897); src/forgel/runtime_ops.py _task routes every task command through resolve_task; task records routinely name other task ids ('superseded by ...'), which are searched as ordinary content.",
+            "suggestion": "Keep content-based resolution for descriptive references only, require whole-word/phrase matches, and never fall back to content when the reference is id-shaped; drop the unreachable exact-match list.",
+            "action": "none",
+            "feedback": []
+          },
+          "text": "Task reference resolution now falls back to a plain substring search over every task's title, summary, requirements, acceptance, constraints and full specification document.",
+          "supported": true,
+          "reason": "Task resolution falls back to a plain casefolded substring search over full task text (including the specification document) with no word boundary or id-shape guard, and the exact-match list inside that fallback can never fire because any title/summary equality was already collected earlier.",
+          "evidence": "diff src/forgel/tasks.py: new `_task_content`/`_content_matches` and in `resolve_task` the `if not matches: matches = _content_matches(layout, tasks, needle)` block containing an `exact` list on title/summary equality that the preceding title/summary substring pass already covers."
+        },
+        {
+          "index": 4,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261223163325_deliver-full-command-output-tail-include",
+            "issue": "The suggested follow-up request in a recall manifest is built from the first selected step rather than from the requested window start.",
+            "behavior": "If a recall window starts before the first recorded step in it, the manifest's suggested request selects a different set of steps than the character offsets were computed against, so an agent following the suggestion reads the wrong characters. With the current contiguous step numbering the two coincide, so the defect is latent.",
+            "evidence": "src/forgel/coding_agent.py _recall hunk: selection is `first <= step < first + size` while `request` is `'{\"action\": \"recall\", \"from\": ' + selected[0].get(\"step\") + ', \"count\": ' + size ...` (new lines ~700-760).",
+            "suggestion": "Build the suggested request from the requested window (`first`, `size`) so repeating it selects exactly the same steps the offsets were computed on.",
+            "action": "none",
+            "feedback": []
+          },
+          "text": "The suggested follow-up request in a recall manifest is built from the first selected step rather than from the requested window start.",
+          "supported": true,
+          "reason": "The manifest's suggested recall request is built from the first selected step while the character offsets are computed for the requested window, so the suggestion can select different steps when the window is not aligned.",
+          "evidence": "diff src/forgel/coding_agent.py _recall: `request` is built with `{selected[0].get(\"step\")}` and `count = size`, while selection is `first <= step < first + size`; the finding notes the current contiguous numbering makes it latent."
+        },
+        {
+          "index": 5,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261223232621_deliver-file-content-observations-whole-",
+            "issue": "A read_file page whose numbered body already fills one page exceeds the page constant once its header and continuation footer are added, so the working agent receives it re-paged as an overlapping first page and tail page.",
+            "behavior": "Every full read_file page reaches the agent roughly twice (first page plus an overlapping tail page) and is announced as a multi-page observation retrievable by context_page, although it is a single file page; the content is not lost, but the prompt doubles and the manifest is misleading.",
+            "evidence": "src/forgel/repo_tools.py _text_pages caps the body at PAGE_CHARS and read_text_page then adds a header and continuation footer; src/forgel/coding_agent.py _prompt_observation/_paged_text splits any observation longer than PAGE_CHARS with ContextWindow.section, which emits page 1 and the tail page.",
+            "suggestion": "Keep the delivered read_file page (header, body and continuation) within one page, or deliver an observation that is already one file page once and whole instead of re-paging it.",
+            "action": "none",
+            "feedback": []
+          },
+          "text": "A read_file page whose numbered body already fills one page exceeds the page constant once its header and continuation footer are added, so the working agent receives it re-paged as an overlapping first page and tail page.",
+          "supported": true,
+          "reason": "A read_file page's body is capped at PAGE_CHARS and then gets a header and continuation footer, so the delivered text can exceed PAGE_CHARS and is re-paged by the agent's observation delivery into an overlapping first and tail page.",
+          "evidence": "diff src/forgel/repo_tools.py _text_pages (page body bounded by PAGE_CHARS) and read_text_page (adds `header` and `footer` around the body); diff src/forgel/context_window.py deliver()/section() pages any stored observation with more than one page, and src/forgel/coding_agent.py _prompt_observation/_paged_text applies it to read_file observations."
+        },
+        {
+          "index": 6,
+          "finding": {
+            "kind": "process_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "issue": "The release record's requirement coverage matrix is stale with respect to the delivered tree and the task list.",
+            "behavior": "The recorded matrix still reports a failing main unit run and failing e2e commands (run_planner_gates_native_e2e, run_client_terminal_e2e) and lists only tasks 0-12, while the release holds tasks 0-14 and the runtime's run_results for this audit are all green; a reader of the record alone would draw the wrong conclusion about the release state.",
+            "evidence": "observation.coverage rows for 'Every role that inspects a project read-only' and 'Keep every existing requirement' mention unit run 1 exit 1 and e2e exit 1/137 and call tasks 13-14 missing; observation.run_results show exit_code 0 for both unit suites and all eight e2e commands; tasks array indexes 0-14.",
+            "suggestion": "The coverage matrix submitted with this audit replaces the stale claims.",
+            "action": "none",
+            "feedback": []
+          },
+          "text": "The release record's requirement coverage matrix is stale with respect to the delivered tree and the task list.",
+          "supported": true,
+          "reason": "The record's coverage narrative lags the delivered tree and task list, while the authoritative recorded run results are green; the auditor's own matrix restores the correct picture.",
+          "evidence": "Recorded evidence: run_results show exit_code 0 for both unit commands and all eight e2e commands, and the tasks array carries fifteen tasks (0-14); the auditor's coverage rows replace the older matrix and cite those runs."
         }
       ],
       "rejected_findings": [],
@@ -681,7 +873,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "unit",
@@ -716,7 +908,7 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-            "exit_code": 137
+            "exit_code": 0
           },
           {
             "kind": "e2e",
@@ -726,7 +918,7 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
-            "exit_code": 1
+            "exit_code": 0
           }
         ],
         "tasks": [
@@ -907,6 +1099,25 @@
             ],
             "qa_status": "pass",
             "review_status": "pass"
+          },
+          {
+            "id": "20261224163420_make-the-declared-real-terminal-client-e",
+            "status": "done",
+            "acceptance": [
+              "One invocation of the declared real-terminal end-to-end run reports success only when every declared scenario reports a pass, and the reported set includes the pending-question list, task acceptance and sending a task back.",
+              "In a run where one declared scenario fails, that scenario is reported as failed with the observed evidence, and every other declared scenario still runs and reports its own outcome in the same run.",
+              "Each declared scenario's start and finished outcome are reported while the run is still going, and the run concludes with an outcome for every declared scenario it started.",
+              "When an expected screen, terminal response or engine state never appears, the affected check fails within its stated limit, names the missing behaviour together with the observed screen or state, and the run continues with the next declared scenario.",
+              "The whole declared set finishes within the run's declared duration budget, the reset between scenarios stays within its declared share, and no terminal, display or engine process started by the run remains afterwards.",
+              "With several questions pending at once, the live terminal screen shows every pending question's prompt and every option's label and description, states the position of the question being answered and how many remain, and after the owner answers each question the session returns to its normal input.",
+              "Each answer is recorded against its own question only, and the asking agent receives the group's answers together only after the last question of the group is settled.",
+              "The task acceptance and task send-back scenarios in the same declared run report the engine's outcome for a finished task and never a refusal as an unknown request; the engine's records afterwards show the accepted task finished unchanged with the confirmation recorded, and the sent-back task waiting for implementation again with the stated reason.",
+              "The pending-question list, task acceptance and task send-back scenarios each pass when run alone, inside the full declared set and in another order, each starting from fully reset state.",
+              "When a declared behaviour is absent, the run is red with a failed check naming that behaviour and the evidence it observed; no declared scenario is reported skipped or passed when its behaviour could not be observed.",
+              "The declared scenario list, the scenarios the run executes and the project's declared end-to-end scenario list stay the same set in the same order, and each declared scenario is an executable step of the run."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
           }
         ],
         "known_repos": [
@@ -935,6 +1146,14 @@
     {
       "status": "running",
       "at": "2026-12-23T23:26:21+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-24T19:38:51+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-24T19:38:55+00:00"
     }
   ],
   "roadmap_entry": {
@@ -943,6 +1162,15 @@
     "index": 1
   },
   "next_at": "",
-  "revision": 21,
-  "error_retries": 0
+  "revision": 29,
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.18.0-alpha.24",
+      "to": "0.18.0"
+    }
+  ],
+  "versions_finalized": true
 }

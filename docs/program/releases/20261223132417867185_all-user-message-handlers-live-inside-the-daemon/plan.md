@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-23T13:50:07+00:00
 - Plan: `20261223162001_user-messages-handled-inside-the-daemon-`
 
@@ -46,10 +46,10 @@ Keep every existing requirement and task of the current release unchanged. Add o
 - `20261223232621_prove-long-command-output-tail-included-` — Prove long command output, tail included, reaches the release auditor and the reviewer (main, done)
 - `20261224142159_a-forwarded-client-operation-never-hangs` — A forwarded client operation never hangs and the daemon-contract end-to-end gate passes in any order (main, done)
 - `20261224142159_deliver-every-inspection-observation-com` — Deliver every inspection observation completely or page by page to the read-only roles (main, done)
-- `20261224163420_make-the-declared-real-terminal-client-e` — Make the declared real-terminal client e2e complete and pass for every declared scenario (main, pending)
+- `20261224163420_make-the-declared-real-terminal-client-e` — Make the declared real-terminal client e2e complete and pass for every declared scenario (main, done)
 
 ## Audit
 
-- Rounds: 3
-- Verdict: fail
+- Rounds: 4
+- Verdict: pass
 - Report: `docs/program/releases/20261223132417867185_all-user-message-handlers-live-inside-the-daemon/audit.md`
