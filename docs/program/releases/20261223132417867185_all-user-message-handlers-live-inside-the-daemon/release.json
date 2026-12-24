@@ -7,7 +7,7 @@
   "plan_id": "20261223162001_user-messages-handled-inside-the-daemon-",
   "scope": {},
   "created_at": "2026-12-23T13:50:07+00:00",
-  "status": "finalizing",
+  "status": "failed",
   "tasks": [
     "20261223164610_restore-the-engine-unit-suite-to-green-a",
     "20261223232621_deliver-file-content-observations-whole-",
@@ -34,11 +34,13 @@
       "preset": "python",
       "planned_version": "0.18.0",
       "version": "0.18.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
+      "status": "failed",
+      "tag": "v0.18.0",
+      "sha": "6cf79df635865942041b8b9f66ac31c1c94a5e16",
       "release": "",
-      "detail": ""
+      "detail": "branch push failed: push failed (no force-push is attempted): Connection closed by 140.82.121.3 port 22\nfatal: Не удалось прочитать из внешнего репозитория.\n\nУдостоверьтесь, что у вас есть необходимые права доступа\nи репозиторий существует.",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -1128,7 +1130,7 @@
     }
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-24T20:38:04+00:00",
   "detail": "",
   "state_history": [
     {
@@ -1154,6 +1156,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-24T19:38:55+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-24T20:38:04+00:00"
     }
   ],
   "roadmap_entry": {
@@ -1161,8 +1167,8 @@
     "functionality": "All user-message handlers live inside the daemon: a user message interrupts any agent's background work only after its current step completes (one model call or one tool call, for every agent, not just the coder) without aborting the task, then control passes to the chat agent until it finishes. The chat agent routes the request: answer a question directly, respec a task whose requirements changed (the current task continues afterwards, a queued task stays queued and the coder returns to the current one), replan the release for a change to the current release, and either record an unrelated request on the roadmap while a release has work in progress or start it immediately when there is no current release — covered by unit tests and a real end-to-end run.",
     "index": 1
   },
-  "next_at": "",
-  "revision": 29,
+  "next_at": "2026-12-24T20:39:04+00:00",
+  "revision": 31,
   "error_retries": 0,
   "version_replacements": [
     {

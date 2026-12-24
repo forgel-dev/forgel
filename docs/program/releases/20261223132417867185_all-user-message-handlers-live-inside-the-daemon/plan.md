@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: User messages handled inside the daemon: step-level preemption and chat-agent routing
 - Class: minor
-- Status: finalizing
+- Status: failed
 - Created: 2026-12-23T13:50:07+00:00
 - Plan: `20261223162001_user-messages-handled-inside-the-daemon-`
 
@@ -27,7 +27,7 @@ Keep every existing requirement and task of the current release unchanged. Add o
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.17.0, releases 0.18.0
+- `main` — failed, preset python, base 0.17.0, releases 0.18.0
 
 ## Tasks
 
