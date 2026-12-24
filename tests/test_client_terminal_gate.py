@@ -8,9 +8,12 @@ failure instead of a skipped pass.
 
 from __future__ import annotations
 
+import io
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -36,11 +39,14 @@ from run_client_terminal_e2e import (  # noqa: E402
     GateError,
     Steps,
     empty_task_list_stated,
+    leftover_processes,
     local_task_refusal,
     prepare,
+    question_list_progress,
     restore_projects,
     scenario_selection,
     snapshot_projects,
+    wait_no_leftovers,
 )
 
 
@@ -234,6 +240,127 @@ class BridgeStateTest(unittest.TestCase):
             self.assertEqual(
                 bridge.answers[ENTER_MESSAGE]["reply"], ENTER_ANSWER
             )
+
+
+class QuestionListProgressTest(unittest.TestCase):
+    """The pending-question list states its position and remaining count."""
+
+    def test_the_live_list_states_the_position_and_how_many_remain(self) -> None:
+        self.assertTrue(
+            question_list_progress(
+                "  1 of 3 \u00b7 2 still waiting\n"
+                "\u276f Which order should the first list answer be?\n"
+            )
+        )
+
+    def test_a_total_alone_is_not_the_position_and_remaining(self) -> None:
+        self.assertFalse(question_list_progress("3 questions pending"))
+        self.assertFalse(question_list_progress("1 of 3"))
+
+    def test_a_remaining_count_without_the_position_is_not_enough(self) -> None:
+        self.assertFalse(question_list_progress("2 still waiting"))
+
+
+class TerminalWaitBoundTest(unittest.TestCase):
+    """A wait returns within its stated limit with what it last observed."""
+
+    def test_a_wait_that_times_out_returns_the_last_screen_promptly(self) -> None:
+        terminal = object.__new__(terminal_driver.Terminal)
+        observed = ["first screen", "second screen"]
+        calls = [0]
+
+        def screen() -> str:
+            calls[0] += 1
+            return observed[min(calls[0] - 1, len(observed) - 1)]
+
+        terminal.screen = screen  # type: ignore[method-assign]
+        started = time.monotonic()
+        screen = terminal.wait_for(
+            lambda value: value == "never shown", timeout=0.2, interval=0.05
+        )
+        elapsed = time.monotonic() - started
+        self.assertEqual(screen, "second screen")
+        self.assertLess(elapsed, 2.0)
+        self.assertGreaterEqual(calls[0], 2)
+
+    def test_a_wait_returns_as_soon_as_the_screen_appears(self) -> None:
+        terminal = object.__new__(terminal_driver.Terminal)
+        terminal.screen = lambda: "ready forgel> "  # type: ignore[method-assign]
+        self.assertEqual(
+            terminal.wait_for(lambda value: "forgel> " in value, timeout=5.0),
+            "ready forgel> ",
+        )
+
+
+class DeadDisplayTest(unittest.TestCase):
+    """A dead display ends the check with a named failure."""
+
+    def test_a_dead_display_names_the_failure_and_what_it_observed(self) -> None:
+        class DeadProcess:
+            stdout = None
+
+            def __init__(self) -> None:
+                self.stderr = io.StringIO("the display server exited")
+
+            def poll(self) -> int:
+                return 1
+
+        terminal = object.__new__(terminal_driver.Terminal)
+        terminal._closed = False
+        terminal.xvfb = DeadProcess()
+        terminal.terminal = DeadProcess()
+        with self.assertRaises(terminal_driver.GateError) as caught:
+            terminal._check_display()
+        message = str(caught.exception)
+        self.assertIn("display", message)
+        self.assertIn("no longer running", message)
+        self.assertIn("the display server exited", message)
+
+
+class ProcessCleanupTest(unittest.TestCase):
+    """The terminal's processes and children are ended within a limit."""
+
+    def test_a_terminated_session_ends_the_leader_and_its_children(self) -> None:
+        process = subprocess.Popen(
+            ["sh", "-c", "sleep 30 & wait"],
+            start_new_session=True,
+        )
+        self.addCleanup(process.wait)
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            if len(terminal_driver.session_processes(process.pid)) > 1:
+                break
+            time.sleep(0.05)
+        self.assertGreater(
+            len(terminal_driver.session_processes(process.pid)), 1
+        )
+        terminal_driver.terminate_process_tree(process.pid, grace=2.0)
+        process.wait(timeout=5)
+        self.assertEqual(
+            terminal_driver.session_processes(process.pid), []
+        )
+
+    def test_a_leftover_process_is_found_and_cleared(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "run-home"
+            home.mkdir()
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    "import time; time.sleep(30)",
+                    str(home),
+                ]
+            )
+            try:
+                found = leftover_processes(home, [])
+                self.assertTrue(
+                    any(str(process.pid) in item for item in found), found
+                )
+            finally:
+                process.terminate()
+                process.wait(timeout=10)
+            self.assertEqual(wait_no_leftovers(home, [], timeout=2.0), [])
 
 
 class MissingCapabilityTest(unittest.TestCase):

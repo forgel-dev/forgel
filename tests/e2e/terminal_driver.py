@@ -19,6 +19,7 @@ import ctypes.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -298,6 +299,89 @@ class GateError(RuntimeError):
     """The client could not be driven on a real terminal."""
 
 
+def _process_table() -> list[tuple[int, int, str]]:
+    """The live processes of the machine: pid, parent and state."""
+
+    try:
+        completed = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,stat="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    rows: list[tuple[int, int, str]] = []
+    for line in completed.stdout.splitlines():
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        try:
+            rows.append((int(parts[0]), int(parts[1]), parts[2]))
+        except ValueError:
+            continue
+    return rows
+
+
+def session_processes(leader: int) -> list[int]:
+    """Every live process of the tree started under leader."""
+
+    if leader <= 1:
+        return []
+    rows = _process_table()
+    if not rows:
+        return []
+    members = {
+        pid
+        for pid, _parent, state in rows
+        if not state.startswith("Z") and pid == leader
+    }
+    changed = True
+    while changed:
+        changed = False
+        for pid, parent, state in rows:
+            if state.startswith("Z") or pid in members:
+                continue
+            if parent in members:
+                members.add(pid)
+                changed = True
+    current = os.getpid()
+    members.discard(current)
+    return sorted(members)
+
+
+def terminate_process_tree(leader: int, grace: float = 10.0) -> None:
+    """End the leader and every process of the session it started, bounded."""
+
+    if leader <= 1:
+        return
+    members = session_processes(leader)
+    if leader not in members and leader != os.getpid():
+        members.append(leader)
+    for pid in sorted(members, reverse=True):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    deadline = time.monotonic() + max(0.0, grace)
+    while time.monotonic() < deadline:
+        if not [
+            pid
+            for pid in session_processes(leader)
+            if pid != os.getpid()
+        ]:
+            return
+        time.sleep(0.1)
+    for pid in session_processes(leader):
+        if pid == os.getpid():
+            continue
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
 def tail(text: str, limit: int = 400) -> str:
     return " ".join(str(text).split())[-limit:]
 
@@ -477,41 +561,53 @@ class Terminal:
         self.display_name = display
         self.columns = columns
         self.rows = rows
-        self.xvfb = subprocess.Popen(
-            ["Xvfb", display, "-screen", "0", "1280x960x24"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        if not self._wait_for_display():
-            raise GateError(
-                f"the display {display} did not start: {self._errors(self.xvfb)}"
-            )
-        self.env = dict(env, DISPLAY=display, TERM="xterm")
-        self.terminal = subprocess.Popen(
-            [
-                "xterm",
-                "-display",
-                display,
-                "-geometry",
-                f"{columns}x{rows}",
-                "-xrm",
-                "XTerm*VT100.Translations: #override \\n"
-                " Shift Ctrl <Key>c: copy-selection(CLIPBOARD) \\n"
-                " Shift Ctrl <Key>v: insert-selection(CLIPBOARD)",
-                "-e",
-                *command,
-            ],
-            cwd=str(cwd),
-            env=self.env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
+        self.xvfb: subprocess.Popen[str] | None = None
+        self.terminal: subprocess.Popen[str] | None = None
+        self._x: _X11 | None = None
+        self.window: _Window | None = None
         self.last = ""
-        self._x = _X11(display)
-        self.window = self._terminal_window()
-        self.focus()
+        self._closed = False
+        try:
+            self.xvfb = subprocess.Popen(
+                ["Xvfb", display, "-screen", "0", "1280x960x24"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                start_new_session=True,
+            )
+            if not self._wait_for_display():
+                raise GateError(
+                    f"the display {display} did not start: "
+                    f"{self._errors(self.xvfb)}"
+                )
+            self.env = dict(env, DISPLAY=display, TERM="xterm")
+            self.terminal = subprocess.Popen(
+                [
+                    "xterm",
+                    "-display",
+                    display,
+                    "-geometry",
+                    f"{columns}x{rows}",
+                    "-xrm",
+                    "XTerm*VT100.Translations: #override \\n"
+                    " Shift Ctrl <Key>c: copy-selection(CLIPBOARD) \\n"
+                    " Shift Ctrl <Key>v: insert-selection(CLIPBOARD)",
+                    "-e",
+                    *command,
+                ],
+                cwd=str(cwd),
+                env=self.env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                start_new_session=True,
+            )
+            self._x = _X11(display)
+            self.window = self._terminal_window()
+            self.focus()
+        except Exception:
+            self.close()
+            raise
 
     # -- lifecycle ------------------------------------------------------
     def _wait_for_display(self, timeout: float = 20.0) -> bool:
@@ -525,7 +621,9 @@ class Terminal:
         return False
 
     @staticmethod
-    def _errors(process: subprocess.Popen) -> str:
+    def _errors(process: subprocess.Popen[str] | None) -> str:
+        if process is None:
+            return "it was never started"
         if process.poll() is None:
             return "it is still running"
         stream = process.stderr
@@ -546,7 +644,7 @@ class Terminal:
                         item.get_geometry().width * item.get_geometry().height
                     ),
                 )
-            if self.terminal.poll() is not None:
+            if self.terminal is None or self.terminal.poll() is not None:
                 break
             time.sleep(0.2)
         raise GateError(
@@ -557,36 +655,103 @@ class Terminal:
     def ended(self, timeout: float = 30.0) -> bool:
         """Whether the program the terminal ran has ended and it closed."""
 
+        process = self.terminal
+        if process is None:
+            return True
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if self.terminal.poll() is not None:
+            if process.poll() is not None:
                 return True
             time.sleep(0.1)
         return False
 
+    def _check_display(self) -> None:
+        """Fail clearly when the display or the terminal is already gone."""
+
+        if self._closed:
+            raise GateError("the real terminal session has already ended")
+        if self.xvfb is None or self.xvfb.poll() is not None:
+            raise GateError(
+                "the real display of the terminal is no longer running: "
+                + self._errors(self.xvfb)
+            )
+        if self.terminal is None or self.terminal.poll() is not None:
+            raise GateError(
+                "the real terminal emulator is no longer running: "
+                + self._errors(self.terminal)
+            )
+
     def close(self) -> None:
+        """End the connection, the terminal, its children and its display."""
+
+        if self._closed:
+            return
+        self._closed = True
         # The connection goes first: a client whose display is torn down
-        # under it has no way to close cleanly.
-        self._x.close()
-        for process in (self.terminal, self.xvfb):
-            if process.poll() is None:
-                process.terminate()
-        for process in (self.terminal, self.xvfb):
+        # under it has no way to close cleanly. A display that is already
+        # gone is never touched again, so its lost connection cannot end the
+        # run instead of the scenario.
+        x = self._x
+        self._x = None
+        display_alive = self.xvfb is not None and self.xvfb.poll() is None
+        if x is not None and display_alive:
             try:
-                process.wait(timeout=10)
+                x.close()
+            except Exception:  # noqa: BLE001 - the display may already be gone
+                pass
+        processes = [
+            process
+            for process in (self.terminal, self.xvfb)
+            if process is not None
+        ]
+        for process in processes:
+            terminate_process_tree(process.pid, grace=0.0)
+        for process in processes:
+            try:
+                process.terminate()
+            except OSError:
+                pass
+        deadline = time.monotonic() + 10.0
+        for process in processes:
+            remaining = max(0.0, deadline - time.monotonic())
+            try:
+                process.wait(timeout=remaining)
             except subprocess.TimeoutExpired:
-                process.kill()
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+        for process in processes:
+            terminate_process_tree(process.pid, grace=2.0)
+            try:
                 process.wait(timeout=5)
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+            for pipe in (
+                process.stdin,
+                process.stdout,
+                process.stderr,
+            ):
+                if pipe is not None:
+                    try:
+                        pipe.close()
+                    except OSError:
+                        pass
+        self.terminal = None
+        self.xvfb = None
 
     # -- real terminal events -------------------------------------------
     def focus(self) -> None:
+        self._check_display()
         self._x.focus(self.window)
 
     def press(self, name: str, ctrl: bool = False, shift: bool = False) -> None:
+        self._check_display()
         self._x.press(name, ctrl=ctrl, shift=shift)
 
     def type(self, text: str, delay: float = 0.02) -> None:
         for character in text:
+            self._check_display()
             self._x.character(character)
             if delay:
                 time.sleep(delay)
@@ -607,6 +772,7 @@ class Terminal:
     def scrolling(self, up: bool = True, turns: int = 3) -> None:
         button = 4 if up else 5
         for _ in range(turns):
+            self._check_display()
             self._x.wheel(button)
             time.sleep(0.02)
         time.sleep(0.15)
@@ -614,6 +780,7 @@ class Terminal:
     def resize(self, columns: int, rows: int) -> None:
         """Resize the window; the terminal reflows and signals the session."""
 
+        self._check_display()
         self.columns = columns
         self.rows = rows
         self._x.resize(self.window, columns * 7 + 8, rows * 15 + 15)
@@ -621,24 +788,29 @@ class Terminal:
 
     # -- what the terminal shows -----------------------------------------
     def owns(self, name: str = "PRIMARY") -> bool:
+        self._check_display()
         return self._x.owns(name)
 
     def selection(self, name: str = "PRIMARY") -> str:
+        self._check_display()
         return self._x.selection(name)
 
     def select(self, start: tuple[int, int], end: tuple[int, int]) -> str:
+        self._check_display()
         self._x.drag(self.window, start, end)
         return self._x.selection("PRIMARY")
 
     def point(self, where: tuple[int, int]) -> None:
         """Move the pointer over the window without pressing a button."""
 
+        self._check_display()
         self._x.point(self.window, where)
         time.sleep(0.2)
 
     def row_y(self, row: int) -> int:
         """The vertical middle of one rendered row of the window."""
 
+        self._check_display()
         geometry = self.window.get_geometry()
         cell = max(1.0, geometry.height / float(max(1, self.rows)))
         return max(2, min(geometry.height - 3, int((row + 0.5) * cell)))
@@ -646,6 +818,7 @@ class Terminal:
     def screen(self) -> str:
         """The whole visible screen, from the terminal's own selection."""
 
+        self._check_display()
         geometry = self.window.get_geometry()
         self.last = self.select(
             (1, 1), (geometry.width - 1, geometry.height - 1)
@@ -655,6 +828,7 @@ class Terminal:
     def band(self, first: int, last: int) -> str:
         """A band of rendered rows, from the terminal's own selection."""
 
+        self._check_display()
         geometry = self.window.get_geometry()
         top = self.row_y(max(0, min(first, last)))
         bottom = self.row_y(min(self.rows - 1, max(first, last)))
@@ -672,7 +846,7 @@ class Terminal:
 
         if not rows:
             return None
-
+        self._check_display()
         geometry = self.window.get_geometry()
         data, stride, step, order = self._x.image(self.window)
         byteorder = "little" if order == 0 else "big"
@@ -706,6 +880,7 @@ class Terminal:
     def copy(self) -> str:
         """Copy the selection with the terminal's own key, then read it back."""
 
+        self._check_display()
         self.press("c", ctrl=True, shift=True)
         time.sleep(0.4)
         return self.selection("CLIPBOARD")
@@ -742,14 +917,16 @@ class Terminal:
         timeout: float = 60.0,
         interval: float = 0.1,
     ) -> str:
-        deadline = time.monotonic() + timeout
+        deadline = time.monotonic() + max(0.0, timeout)
         screen = ""
-        while time.monotonic() < deadline:
+        while True:
             screen = self.screen()
             if match(screen):
                 return screen
-            time.sleep(interval)
-        return screen
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return screen
+            time.sleep(min(interval, remaining))
 
 
 # The characters a message uses, by the name of their key on a keyboard.

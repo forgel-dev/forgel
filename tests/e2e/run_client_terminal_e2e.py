@@ -182,8 +182,14 @@ SEND_TIMEOUT = 90.0
 # How long the model service holds its answer to the activity request, so the
 # entry it reports stays the live one while the view is read and toggled.
 DETAILS_HOLD = 6.0
-# The longest answer the scenario scrolls back through, in wheel turns.
+# The longest answer the scenario scrolls back through, in wheel turns, and
+# how long scrolling it may take before the search is reported as not found.
 SCROLL_LIMIT = 400
+SCROLL_SECONDS = 120.0
+# Bounds for the run's own setup steps and the final process cleanup check.
+SETUP_TIMEOUT = 180.0
+GIT_TIMEOUT = 60.0
+CLEANUP_TIMEOUT = 10.0
 # How long the working-state area may take to show work that has moved. The
 # section follows the work while the session stays open, so a longer wait means
 # it does not.
@@ -1012,6 +1018,20 @@ def drawn_text(screen: str) -> str:
     return "".join(screen.split())
 
 
+def question_list_progress(screen: str) -> bool:
+    """Whether the screen states the question position and how many remain."""
+
+    folded = screen.casefold()
+    position = bool(re.search(r"\b1\s*(?:of|/)\s*3\b", folded))
+    remaining = bool(
+        re.search(
+            r"\b2\s+(?:still\s+waiting|remaining|left|more)\b",
+            folded,
+        )
+    )
+    return position and remaining
+
+
 def decision_reported(screen: str, outcome: str, status: str = "") -> bool:
     """Whether the terminal reports the owner's decision as the engine's outcome.
 
@@ -1621,6 +1641,7 @@ def install_client(home: Path, root: Path) -> tuple[Path, str]:
         check=True,
         capture_output=True,
         text=True,
+        timeout=SETUP_TIMEOUT,
     )
     installed = subprocess.run(
         [
@@ -1752,7 +1773,13 @@ def prepare_project(
             "fixture",
         ],
     ):
-        subprocess.run(command, cwd=str(repo), check=False, capture_output=True)
+        subprocess.run(
+            command,
+            cwd=str(repo),
+            check=False,
+            capture_output=True,
+            timeout=GIT_TIMEOUT,
+        )
     write_text(
         layout.control / "forgel.toml",
         render_project_config(name),
@@ -1890,6 +1917,53 @@ def display_number() -> str:
     # share a server or a selection.
     base = 1000 + (os.getpid() * 7919 + time.time_ns()) % 50000
     return ":%d" % base
+
+
+def leftover_processes(home: Path, displays: Sequence[str]) -> list[str]:
+    """Processes still running that belong to this run's home or displays."""
+
+    try:
+        completed = subprocess.run(
+            ["ps", "-axo", "pid=,stat=,command="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ["the process table could not be read"]
+    markers = [str(home), *[f" {display}" for display in displays]]
+    found: list[str] = []
+    current = os.getpid()
+    for line in completed.stdout.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 3:
+            continue
+        try:
+            pid = int(parts[0])
+        except ValueError:
+            continue
+        if pid == current or parts[1].startswith("Z"):
+            continue
+        command = parts[2]
+        if any(marker in command for marker in markers) or any(
+            command.endswith(display) for display in displays
+        ):
+            found.append("%d: %s" % (pid, tail(command, 200)))
+    return found
+
+
+def wait_no_leftovers(
+    home: Path, displays: Sequence[str], timeout: float = CLEANUP_TIMEOUT
+) -> list[str]:
+    """Wait, bounded, until no process of this run remains."""
+
+    deadline = time.monotonic() + timeout
+    leftovers = leftover_processes(home, displays)
+    while leftovers and time.monotonic() < deadline:
+        time.sleep(0.2)
+        leftovers = leftover_processes(home, displays)
+    return leftovers
 
 
 def scenario_selection(raw: str) -> list[str]:
@@ -2171,10 +2245,17 @@ class Steps:
         terminal = Terminal(
             [str(self.launcher)], cwd or self.repo, values, display, 100, 30
         )
-        terminal.wait_for(
+        screen = terminal.wait_for(
             lambda value: PROMPT in value and first_frame_drawn(value),
             timeout=30,
         )
+        if not (PROMPT in screen and first_frame_drawn(screen)):
+            terminal.close()
+            raise GateError(
+                "the installed client did not draw its prompt and first frame "
+                "on the real terminal within 30s; the terminal showed: "
+                + tail(screen, 700)
+            )
         return terminal
 
     def _second_session(
@@ -2236,7 +2317,7 @@ class Steps:
 
     def _question_shown(
         self, name: str, screen: str, specs: Sequence[dict[str, Any]]
-    ) -> None:
+    ) -> bool:
         wanted: list[str] = []
         for spec in specs:
             wanted.append(spec["prompt"])
@@ -2254,6 +2335,7 @@ class Steps:
                 tail(screen, 900),
             ),
         )
+        return not missing
 
     def _answered_question(
         self, asked: dict[str, Any], timeout: float = 60.0
@@ -2420,6 +2502,15 @@ class Steps:
             lambda screen: needle in screen, timeout=timeout
         )
         self._locate_prompt()
+        if needle not in self.screen:
+            self._add(
+                "terminal: the awaited response %r appears within its limit"
+                % needle,
+                False,
+                "waited up to %.0fs for %r to appear on the terminal; it "
+                "did not appear; the observed screen shows: %s"
+                % (timeout, needle, tail(self.screen, 800)),
+            )
         return self.screen
 
     def _send(self, text: str, delay: float = 0.02) -> None:
@@ -2438,7 +2529,21 @@ class Steps:
         )
         self.screen = screen
         self._locate_prompt()
-        return PROMPT in screen
+        ready = (
+            PROMPT in screen
+            and WORKING not in live_state(screen_lines(screen))
+            and not indicator_text(screen)
+        )
+        if not ready:
+            self._add(
+                "terminal: the session returns to its prompt and ready input "
+                "within its limit",
+                False,
+                "waited up to %.0fs for the prompt with the working state and "
+                "indicator gone; the observed screen shows: %s"
+                % (timeout, tail(screen, 800)),
+            )
+        return ready
 
     def _greeting(self) -> str:
         return (self.repo / "app" / "greeting.py").read_text(encoding="utf-8")
@@ -2448,7 +2553,12 @@ class Steps:
 
         seen = 0
         screen = self._read()
-        while needle not in screen and seen < SCROLL_LIMIT:
+        deadline = time.monotonic() + SCROLL_SECONDS
+        while (
+            needle not in screen
+            and seen < SCROLL_LIMIT
+            and time.monotonic() < deadline
+        ):
             self.terminal.scrolling(up=True, turns=turns)
             seen += turns
             screen = self.terminal.screen()
@@ -2463,7 +2573,12 @@ class Steps:
 
         seen = 0
         screen = self.terminal.screen()
-        while PROMPT not in screen and seen < SCROLL_LIMIT:
+        deadline = time.monotonic() + SCROLL_SECONDS
+        while (
+            PROMPT not in screen
+            and seen < SCROLL_LIMIT
+            and time.monotonic() < deadline
+        ):
             self.terminal.scrolling(up=False, turns=8)
             seen += 8
             screen = self.terminal.screen()
@@ -2846,7 +2961,17 @@ class Steps:
         wanted, wanted_counts = expected_state(moved_work(SELECTED_WORK))
         terminal.type(MESSAGE, delay=0.02)
         terminal.press("Return")
-        terminal.wait_for(lambda value: ANSWER in value, timeout=SEND_TIMEOUT)
+        answered = terminal.wait_for(
+            lambda value: ANSWER in value, timeout=SEND_TIMEOUT
+        )
+        self._add(
+            "work movement: the message sent while the session stayed open is "
+            "answered within its limit",
+            ANSWER in answered,
+            "waited up to %.0fs for the answer %r while the work moved; the "
+            "observed screen shows: %s"
+            % (SEND_TIMEOUT, ANSWER, tail(answered, 700)),
+        )
         screen = terminal.wait_for(
             lambda value: wanted
             <= self._named(self._area(value), self.selected_tokens),
@@ -4707,13 +4832,28 @@ class Steps:
             for _turn in range(HISTORY_TURNS):
                 terminal.type(MESSAGE, delay=0.005)
                 terminal.press("Return")
-                terminal.wait_for(
+                settled = terminal.wait_for(
                     lambda value: ANSWER in value
                     and PROMPT in value
                     and WORKING
                     not in self._state_row(value).casefold(),
                     timeout=SEND_TIMEOUT,
                 )
+                if not (
+                    ANSWER in settled
+                    and PROMPT in settled
+                    and WORKING
+                    not in self._state_row(settled).casefold()
+                ):
+                    self._add(
+                        "bounded history: every completed turn is answered and "
+                        "returns to the prompt within its limit",
+                        False,
+                        "waited up to %.0fs for the answer %r with the prompt "
+                        "and no working state; the observed screen shows: %s"
+                        % (SEND_TIMEOUT, ANSWER, tail(settled, 700)),
+                    )
+                    return
                 time.sleep(0.1)
         finally:
             terminal.close()
@@ -4830,12 +4970,26 @@ class Steps:
             terminal.kill_line()
             terminal.type(RESIZE_WORK_MESSAGE, delay=0.005)
             terminal.press("Return")
-            terminal.wait_for(
+            started = terminal.wait_for(
                 lambda value: WORKING in value
                 or bool(indicator_text(value))
                 or bool(action_entries(value)),
                 timeout=SEND_TIMEOUT,
             )
+            if not (
+                WORKING in started
+                or indicator_text(started)
+                or action_entries(started)
+            ):
+                self._add(
+                    "resize live: the work content appears on the terminal "
+                    "before the window is resized",
+                    False,
+                    "waited up to %.0fs for the working state, indicator or "
+                    "action entry; the observed screen shows: %s"
+                    % (SEND_TIMEOUT, tail(started, 800)),
+                )
+                return
             work_judged: list[tuple[bool, str]] = []
             for columns, rows in sizes:
                 resized, ok, why = self._clean_after_resize(
@@ -5696,7 +5850,18 @@ class Steps:
     # -- 16. interrupting a running answer -----------------------------
     def interrupt(self) -> None:
         self._ask(SLOW_MESSAGE)
-        self.terminal.wait_for(lambda value: WORKING in value, timeout=90)
+        started = self.terminal.wait_for(
+            lambda value: WORKING in value, timeout=90
+        )
+        if WORKING not in started:
+            self._add(
+                "interrupt: the slow request is in flight before it is "
+                "interrupted",
+                False,
+                "waited up to 90s for the working state %r; the observed "
+                "screen shows: %s" % (WORKING, tail(started, 800)),
+            )
+            return
         self.terminal.interrupt()
         screen = self._wait("nterrupt")
         self._add(
@@ -5889,12 +6054,13 @@ class Steps:
                 ),
             )
             screen = self._question_waited(terminal, [PICK_QUESTION])
-            self._question_shown(
+            if not self._question_shown(
                 "question: a single-select question shows its text, every "
                 "option's label and description and offers an answer",
                 screen,
                 [PICK_QUESTION],
-            )
+            ):
+                return
             option = PICK_QUESTION["options"][int(PICK_QUESTION["pick"])]
             for _ in range(int(PICK_QUESTION["pick"])):
                 terminal.press("Down")
@@ -5960,12 +6126,13 @@ class Steps:
         )
         try:
             screen = self._question_waited(terminal, [TYPED_QUESTION])
-            self._question_shown(
+            if not self._question_shown(
                 "question: a single-select question offers a free-text answer "
                 "beside its ready-made options",
                 screen,
                 [TYPED_QUESTION],
-            )
+            ):
+                return
             text = str(TYPED_QUESTION["text"])
             terminal.type(text)
             terminal.press("Return")
@@ -6011,12 +6178,13 @@ class Steps:
         )
         try:
             screen = self._question_waited(terminal, [MULTI_QUESTION])
-            self._question_shown(
+            if not self._question_shown(
                 "question: a multi-select question shows a checkbox option "
                 "with its label and description and its own free-text form",
                 screen,
                 [MULTI_QUESTION],
-            )
+            ):
+                return
             checked = tuple(int(index) for index in MULTI_QUESTION["checked"])
             for index in range(len(MULTI_QUESTION["options"])):
                 if index:
@@ -6073,31 +6241,35 @@ class Steps:
         )
         try:
             screen = self._question_waited(terminal, LIST_QUESTIONS)
-            self._question_shown(
+            if not self._question_shown(
                 "questions: several pending questions are presented together "
                 "as one list",
                 screen,
                 LIST_QUESTIONS,
-            )
-            marks = (
-                "1 of 3",
-                "1/3",
-                "3 questions",
-                "3 pending",
-                "2 remaining",
-                "2 more",
-            )
+            ):
+                return
             self._add(
                 "questions: the list marks which question is being answered "
                 "and how many remain after it",
-                any(mark in screen.casefold() for mark in marks),
+                question_list_progress(screen),
                 "expected the list to state the position of the question being "
-                "answered and how many wait after it; the screen shows: %s"
-                % tail(screen, 900),
+                "answered (1 of 3) and how many wait after it (2 still "
+                "waiting); the screen shows: %s" % tail(screen, 900),
             )
-            for item in asked:
+            for spec, item in zip(LIST_QUESTIONS, asked):
                 terminal.press("Return")
-                self._answered_question(item)
+                answered = self._answered_question(item)
+                if answered.status == question_store.PENDING:
+                    observed = terminal.screen()
+                    self._add(
+                        "questions: the owner's answer to %r is recorded for "
+                        "that question" % spec["prompt"],
+                        False,
+                        "waited up to 60s for the answer to question %r to be "
+                        "recorded; it stayed pending; the observed screen "
+                        "shows: %s" % (item["id"], tail(observed, 800)),
+                    )
+                    return
             final = terminal.wait_for(
                 lambda value: PROMPT in value
                 and QUESTION_FORM not in value,
@@ -6769,7 +6941,18 @@ class Steps:
         )
         self.terminal.kill_line()
         self._ask(RESIZE_MESSAGE)
-        self.terminal.wait_for(lambda value: WORKING in value, timeout=90)
+        started = self.terminal.wait_for(
+            lambda value: WORKING in value, timeout=90
+        )
+        if WORKING not in started:
+            self._add(
+                "resize cleanup: the request for the resized answer is in "
+                "flight before the window is resized",
+                False,
+                "waited up to 90s for the working state %r; the observed "
+                "screen shows: %s" % (WORKING, tail(started, 800)),
+            )
+            return
         for columns, rows in ((58, 18), (125, 36), (74, 24), (100, 30)):
             self.terminal.resize(columns, rows)
             time.sleep(0.4)
@@ -7075,40 +7258,45 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         session_reported = [False]
         scenario_started = time.monotonic()
         reset_seconds = 0.0
+        started_scenarios: list[str] = []
+        reported_outcomes: dict[str, bool] = {}
         for name in requested:
             test = f"{Path(__file__).name}::{name}"
             scenario_progress.start(test)
-            reset_started = time.monotonic()
-            hold_engine_daemon(home, engine, values)
-            restore_projects(snapshot, projects_dir)
-            restore_projects(client_snapshot, client_home)
-            if work_home.exists():
-                shutil.rmtree(work_home)
-            fixture.ledger.set_session(0, fixture.selected)
-            bridge.reset()
-            configure_bridge(bridge)
-            reset_seconds += time.monotonic() - reset_started
-            steps = Steps(
-                checks,
-                fixture,
-                bridge,
-                launcher,
-                values,
-                display,
-                display_counter,
-                session_reported,
-                client_version,
-                engine_version,
-            )
+            started_scenarios.append(name)
+            reported = len(checks)
+            steps: Steps | None = None
             parked_work: list[tuple[ProjectLayout, str, str]] = []
             parked_releases: list[tuple[ProjectLayout, dict[str, Any], str]] = []
-            if name in {"command", "slash", "hand_typed"}:
-                # These steps send the resume command, which lifts the daemon
-                # pause; no fixture work may remain for the daemon to advance.
-                parked_work = steps._park_work()
-                parked_releases = steps._park_releases()
-            reported = len(checks)
+            reset_started = time.monotonic()
             try:
+                hold_engine_daemon(home, engine, values)
+                restore_projects(snapshot, projects_dir)
+                restore_projects(client_snapshot, client_home)
+                if work_home.exists():
+                    shutil.rmtree(work_home)
+                fixture.ledger.set_session(0, fixture.selected)
+                bridge.reset()
+                configure_bridge(bridge)
+                reset_seconds += time.monotonic() - reset_started
+                steps = Steps(
+                    checks,
+                    fixture,
+                    bridge,
+                    launcher,
+                    values,
+                    display,
+                    display_counter,
+                    session_reported,
+                    client_version,
+                    engine_version,
+                )
+                if name in {"command", "slash", "hand_typed"}:
+                    # These steps send the resume command, which lifts the
+                    # daemon pause; no fixture work may remain for the daemon
+                    # to advance.
+                    parked_work = steps._park_work()
+                    parked_releases = steps._park_releases()
                 getattr(steps, name)()
             except Exception as exc:  # noqa: BLE001 - one scenario never stops the set
                 add(
@@ -7119,25 +7307,82 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                     % (type(exc).__name__, exc),
                 )
             finally:
-                if name in {"command", "slash", "hand_typed"}:
-                    steps._hold_daemon()
-                    steps._restore_releases(parked_releases)
-                    steps._restore_work(parked_work)
-                steps.close()
-            if not [item for item in checks[reported:] if item[2].strip()]:
-                add(
-                    checks,
-                    f"{name}: the step reports the outcome it judged",
-                    False,
-                    "the step finished without judging anything on the screen, "
-                    "so its behaviour was neither observed nor passed",
+                if steps is not None:
+                    if name in {"command", "slash", "hand_typed"}:
+                        try:
+                            steps._hold_daemon()
+                            steps._restore_releases(parked_releases)
+                            steps._restore_work(parked_work)
+                        except Exception as exc:  # noqa: BLE001
+                            add(
+                                checks,
+                                f"{name}: the parked fixture work is restored "
+                                "after the scenario",
+                                False,
+                                "restoring the parked work failed: %s: %s"
+                                % (type(exc).__name__, exc),
+                            )
+                    try:
+                        steps.close()
+                    except Exception as exc:  # noqa: BLE001
+                        add(
+                            checks,
+                            f"{name}: the scenario's terminal sessions and "
+                            "display are ended before the next scenario",
+                            False,
+                            "closing the scenario's sessions failed: %s: %s"
+                            % (type(exc).__name__, exc),
+                        )
+                    steps = None
+                if engine is not None and values is not None:
+                    try:
+                        hold_engine_daemon(home, engine, values)
+                    except Exception as exc:  # noqa: BLE001
+                        add(
+                            checks,
+                            f"{name}: the engine worker the scenario started "
+                            "is ended before the next scenario",
+                            False,
+                            "stopping the engine worker failed: %s: %s"
+                            % (type(exc).__name__, exc),
+                        )
+                if not [
+                    item for item in checks[reported:] if item[2].strip()
+                ]:
+                    add(
+                        checks,
+                        f"{name}: the step reports the outcome it judged",
+                        False,
+                        "the step finished without judging anything on the "
+                        "screen, so its behaviour was neither observed nor "
+                        "passed",
+                    )
+                passed = bool(checks[reported:]) and all(
+                    ok for _n, ok, _d in checks[reported:]
                 )
-            scenario_progress.finish(
-                test,
-                bool(checks[reported:])
-                and all(ok for _n, ok, _d in checks[reported:]),
-            )
+                reported_outcomes[name] = passed
+                scenario_progress.finish(test, passed)
         elapsed = time.monotonic() - scenario_started
+        missing_progress = [
+            name
+            for name in requested
+            if name not in started_scenarios or name not in reported_outcomes
+        ]
+        add(
+            checks,
+            "scenario progress: every scenario reported its start and its "
+            "finished outcome while the run proceeded",
+            not missing_progress
+            and len(reported_outcomes) == len(requested),
+            "started %d of %d scenario(s) and reported the finished outcome "
+            "of %d; missing: %s"
+            % (
+                len(started_scenarios),
+                len(requested),
+                len(reported_outcomes),
+                ", ".join(missing_progress) or "none",
+            ),
+        )
         add(
             checks,
             "state reset: the run stays within its duration budget and the "
@@ -7153,6 +7398,23 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 reset_seconds,
                 max(1.0, elapsed * RESET_SHARE_LIMIT),
             ),
+        )
+        if engine is not None and values is not None:
+            stop_engine_daemon(engine, values)
+        displays = [
+            ":%d" % (int(display.lstrip(":")) + index)
+            for index in range(1, display_counter[0] + 1)
+        ]
+        leftovers = wait_no_leftovers(home, displays)
+        add(
+            checks,
+            "cleanup: no terminal, display or engine process started by the "
+            "run remains afterwards",
+            not leftovers,
+            "still running: " + "; ".join(leftovers)
+            if leftovers
+            else "every terminal, display and engine process started by the "
+            "run has ended",
         )
     finally:
         if engine is not None and values is not None:

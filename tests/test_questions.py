@@ -8,6 +8,7 @@ import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from forgel import approvals
@@ -1127,6 +1128,108 @@ class QuestionReportingTest(ProjectCase):
             questions.deliveries(self.layout, questions.PRODUCT), []
         )
 
+
+    def test_several_pending_questions_are_reported_and_delivered_as_a_group(
+        self,
+    ) -> None:
+        first = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Where does the data live?",
+            OPTIONS,
+        )
+        second = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Which surface do we ship first?",
+            [LOCAL, SERVER],
+            multi_select=True,
+        )
+        third = questions.ask(
+            self.layout,
+            questions.PRODUCT,
+            "Which exports do you need?",
+            [SERVER, NONE],
+        )
+        session = self.open_live(self.project_id)
+        reported: list[dict[str, Any]] = []
+        for _ in range(3):
+            event = self.wait_for(
+                session, lambda item: item.get("event") == "question"
+            )
+            self.assertIsNotNone(event, "a pending question was not reported")
+            assert event is not None
+            reported.append(event)
+        self.assertEqual(
+            [item["id"] for item in reported],
+            [first.id, second.id, third.id],
+        )
+        self.assertEqual(
+            [item["prompt"] for item in reported],
+            [
+                "Where does the data live?",
+                "Which surface do we ship first?",
+                "Which exports do you need?",
+            ],
+        )
+        self.assertEqual(
+            [
+                [option["label"] for option in item["options"]]
+                for item in reported
+            ],
+            [
+                ["Local file", "Server database", "No storage"],
+                ["Local file", "Server database"],
+                ["Server database", "No storage"],
+            ],
+        )
+        self.assertTrue(
+            all(
+                option["description"]
+                for item in reported
+                for option in item["options"]
+            )
+        )
+        self.assertEqual(
+            [item["multi_select"] for item in reported],
+            [False, True, False],
+        )
+        self.assertTrue(all(item["free_text"] for item in reported))
+
+        questions.answer(self.layout, first.id, ["Local file"])
+        settled = self.wait_for(
+            session,
+            lambda item: item.get("event") == "question_settled"
+            and item.get("id") == first.id,
+        )
+        self.assertIsNotNone(settled, "the first answer was not reported settled")
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+        questions.answer(self.layout, second.id, ["Server database"])
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
+        questions.answer(self.layout, third.id, ["No storage"])
+        ready = questions.deliveries(self.layout, questions.PRODUCT)
+        self.assertEqual(
+            [item.id for item in ready], [first.id, second.id, third.id]
+        )
+        self.assertEqual(
+            [
+                (item["prompt"], [choice["label"] for choice in item["choices"]])
+                for item in (questions.decision(question) for question in ready)
+            ],
+            [
+                ("Where does the data live?", ["Local file"]),
+                ("Which surface do we ship first?", ["Server database"]),
+                ("Which exports do you need?", ["No storage"]),
+            ],
+        )
+        questions.deliver(self.layout, ready)
+        self.assertEqual(
+            questions.deliveries(self.layout, questions.PRODUCT), []
+        )
 
     def test_a_waiting_question_never_displaces_the_reported_work(self) -> None:
         created = task_store.create_task(

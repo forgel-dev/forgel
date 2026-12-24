@@ -395,7 +395,9 @@ text with its line breaks reached the engine once. It poses agent questions
 through the engine's own question mechanism: a single-select question answered
 by picking an option, a single-select question answered in the owner's own
 words, a multi-select question answered with checked options and typed text, and
-three questions pending at once shown as one list and answered one after the
+three questions pending at once shown as one ordered list carrying every
+question's prompt and every option's label and description, stating which
+question is being answered and how many remain, and answered one after the
 other, with each answer checked against the question that asked it and the
 asking agent's delivery. It proves the declared project modes: a project set by
 the owner's command and a project taken from the startup folder each show only
@@ -459,6 +461,19 @@ depend on opens that output through the session's own interface first, so it is
 exercised on a real terminal even when it runs alone. A step that cannot be
 exercised, an unknown scenario, and a required terminal capability that is
 absent are failures of the run, never a skip or a pass.
+
+The run reports every declared scenario's start and its finished outcome as it
+proceeds, and one failed scenario never stops the remaining declared scenarios:
+each still runs and reports its own outcome in the same run, and the run
+succeeds only when every declared scenario reports a pass. Every wait for a
+screen, a terminal action, an engine state, a display or a running process is
+bounded; when the awaited outcome does not appear, the check fails naming the
+missing behaviour with the screen or state it observed, and the run continues
+with the next declared scenario. Each scenario's terminal session, display and
+the processes it started are ended before the next scenario begins, and the run
+reports that no such process remains afterwards; the whole declared set stays
+within its stated duration budget and the reset between scenarios within its
+share.
 
 Two no-project scenarios are not declared and not run: `no_project` (a session
 with no project selected showing the daemon's work for every project) and
