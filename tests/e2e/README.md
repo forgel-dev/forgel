@@ -503,13 +503,28 @@ continuing with the recorded answer, interruption of an in-flight request with
 the part already delivered recorded in the conversation, and the clear
 incompatibility statement for a protocol version the daemon does not support.
 
-Every scenario starts from its own fresh engine home, so a scenario run alone
-reports the same outcome as inside the whole set, and the run repeats the set in
-another order to show it. One scenario proves that the structured progress
-events of the scenarios reach the watchdog while the run is still going and that
-a run without them, or one that loses them, is red. Correctness of the API
-documentation itself is judged by reviewing its text; no check of this gate
-reads documentation.
+The `endpoint_rule` scenario drives the product's own client surface across both
+documented listening configurations. With no daemon running, a forwarded client
+operation starts one daemon, completes within a bounded time and returns its
+documented result on the standard endpoint and on the fallback endpoint; a
+second operation is served by the same daemon and no second daemon appears. A
+live listener at the selected location that the client may not trust draws a
+clear refusal within a bounded time, receives no connection and no payload, and
+no daemon is started; a trusted listener that does not answer as the daemon
+fails clearly within a bounded time instead of hanging. A missing property names
+the broken behaviour in the failed check.
+
+Every scenario is order-independent and starts from fully reset state of its own
+fresh engine home, so no scenario depends on state left by another: each gives
+the same outcome when run alone, inside the whole set, or in another order, and
+the run repeats the set in another order to show it. The reset stays proportionate by preparing only a
+small temporary project and engine home per scenario and discarding it
+afterwards. One scenario proves that the structured progress events of the
+scenarios reach the watchdog while the run is still going and that a run without
+them, or one that loses them, is red; a run in which a scenario's progress
+reports are missing is reported as failed, never as passed or skipped.
+Correctness of the API documentation itself is judged by reviewing its text; no
+check of this gate reads documentation.
 
 ## Planner gates native gate
 

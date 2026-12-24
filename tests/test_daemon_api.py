@@ -1456,16 +1456,46 @@ class EndpointRuleTest(unittest.TestCase):
         standard, alternate = forwarding.socket_paths(home)
         self.assertEqual(alternate, _documented_alternate(home))
         self.addCleanup(self._stop, home, work, userhome)
+        started = time.monotonic()
         completed = _cli_process(
             home,
             userhome,
             ["projects", "--json", "--home", str(home)],
             work,
         )
+        self.assertLess(time.monotonic() - started, 20.0)
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertTrue(json.loads(completed.stdout.strip())["ok"])
         self.assertFalse(standard.exists())
         self.assertTrue(alternate.exists())
+        status = _cli_process(
+            home,
+            userhome,
+            ["daemon", "--status", "--json", "--home", str(home)],
+            work,
+        )
+        self.assertEqual(status.returncode, 0, status.stderr)
+        first = json.loads(status.stdout.strip())
+        self.assertTrue(first["running"], first)
+        second_op = _cli_process(
+            home,
+            userhome,
+            ["active", "--json", "--home", str(home)],
+            work,
+        )
+        self.assertEqual(second_op.returncode, 0, second_op.stderr)
+        self.assertTrue(json.loads(second_op.stdout.strip())["ok"])
+        status = _cli_process(
+            home,
+            userhome,
+            ["daemon", "--status", "--json", "--home", str(home)],
+            work,
+        )
+        self.assertEqual(status.returncode, 0, status.stderr)
+        self.assertEqual(
+            int(json.loads(status.stdout.strip())["pid"]),
+            int(first["pid"]),
+        )
         self._stop(home, work, userhome)
         self.assertFalse(alternate.exists())
 
@@ -1557,6 +1587,182 @@ class EndpointRuleTest(unittest.TestCase):
         ):
             self.assertIsNone(forwarding._connect_endpoint(home))
         self._received_nothing(listener)
+
+    def _silent_listener(
+        self, path: Path, mode: int
+    ) -> tuple[socket.socket, threading.Event]:
+        """A trusted listener that accepts and never answers."""
+
+        listener = self._listener(path, mode)
+        accepted = threading.Event()
+        stop = threading.Event()
+
+        def hold() -> None:
+            listener.settimeout(5)
+            try:
+                connection, _address = listener.accept()
+            except OSError:
+                return
+            accepted.set()
+            try:
+                stop.wait(20)
+            finally:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+
+        thread = threading.Thread(target=hold, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(stop.set)
+        return listener, accepted
+
+    def _run_forward(
+        self, home: Path, argv: list[str]
+    ) -> tuple[int, str, str, float]:
+        out, err = io.StringIO(), io.StringIO()
+        started = time.monotonic()
+        old_cwd = os.getcwd()
+        os.chdir(self.root)
+        try:
+            with redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(argv)
+        finally:
+            os.chdir(old_cwd)
+        return code, out.getvalue(), err.getvalue(), time.monotonic() - started
+
+    def test_a_trusted_listener_that_never_answers_fails_in_bounded_time(
+        self,
+    ) -> None:
+        home = self.root / "silent" / "home"
+        home.mkdir(parents=True)
+        standard, _alternate = forwarding.socket_paths(home)
+        listener, accepted = self._silent_listener(standard, 0o600)
+        with mock.patch.object(forwarding, "REPLY_SECONDS", 0.5):
+            code, out, err, elapsed = self._run_forward(
+                home, ["projects", "--json", "--home", str(home)]
+            )
+        self.assertNotEqual(code, 0)
+        self.assertLess(elapsed, 3.0)
+        self.assertTrue(accepted.wait(5))
+        payload = json.loads(out.strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("did not answer", payload["error"])
+        self.assertIn("refusing", payload["error"])
+        self.assertIn("did not answer", err)
+        self.assertTrue(standard.exists())
+        self.assertFalse((home / "daemon.log").exists())
+        settings = _settings(home)
+        ledger = Ledger(settings.db_path)
+        try:
+            self.assertFalse(
+                daemon_module.daemon_status(settings, ledger)["running"]
+            )
+        finally:
+            ledger.close()
+        listener.close()
+
+    def test_trickled_bytes_do_not_extend_the_bounded_wait(self) -> None:
+        home = self.root / "trickle" / "home"
+        home.mkdir(parents=True)
+        standard, _alternate = forwarding.socket_paths(home)
+        listener = self._listener(standard, 0o600)
+        stop = threading.Event()
+        accepted = threading.Event()
+
+        def trickle() -> None:
+            listener.settimeout(5)
+            try:
+                connection, _address = listener.accept()
+            except OSError:
+                return
+            accepted.set()
+            try:
+                while not stop.is_set():
+                    connection.sendall(b" ")
+                    if stop.wait(0.05):
+                        break
+            except OSError:
+                pass
+            finally:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+
+        thread = threading.Thread(target=trickle, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(stop.set)
+        try:
+            with mock.patch.object(forwarding, "REPLY_SECONDS", 0.5):
+                code, out, err, elapsed = self._run_forward(
+                    home, ["projects", "--json", "--home", str(home)]
+                )
+        finally:
+            stop.set()
+        self.assertNotEqual(code, 0)
+        self.assertTrue(accepted.wait(5))
+        self.assertLess(elapsed, 3.0)
+        payload = json.loads(out.strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("did not answer", payload["error"])
+        self.assertIn("did not answer", err)
+        self.assertFalse((home / "daemon.log").exists())
+
+    def test_a_forwarded_operation_refuses_an_untrusted_listener(
+        self,
+    ) -> None:
+        home = self.root / "untrusted" / "home"
+        home.mkdir(parents=True)
+        os.chmod(home, 0o755)
+        standard, _alternate = forwarding.socket_paths(home)
+        listener = self._listener(standard, 0o666)
+        code, out, err, elapsed = self._run_forward(
+            home, ["projects", "--json", "--home", str(home)]
+        )
+        self.assertNotEqual(code, 0)
+        self.assertLess(elapsed, 5.0)
+        payload = json.loads(out.strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("refusing to connect", payload["error"])
+        self.assertIn("refusing to connect", err)
+        self._received_nothing(listener)
+        self.assertFalse((home / "daemon.log").exists())
+        settings = _settings(home)
+        ledger = Ledger(settings.db_path)
+        try:
+            self.assertFalse(
+                daemon_module.daemon_status(settings, ledger)["running"]
+            )
+        finally:
+            ledger.close()
+
+    def test_a_long_operation_of_a_real_daemon_is_not_cut_short(self) -> None:
+        home, work, userhome = _fixture(self.root / "long-operation")
+        self.addCleanup(self._stop, home, work, userhome)
+        from forgel import entry as entry_module
+
+        real_execute = entry_module.execute
+
+        def slow_execute(argv: list[str]) -> int:
+            time.sleep(0.6)
+            return real_execute(argv)
+
+        with _running_daemon(home):
+            with mock.patch.object(forwarding, "REPLY_SECONDS", 0.2):
+                with mock.patch(
+                    "forgel.entry.execute", side_effect=slow_execute
+                ):
+                    code, out, err, elapsed = self._run_forward(
+                        home, ["projects", "--json", "--home", str(home)]
+                    )
+        self.assertEqual(code, 0, out + err)
+        self.assertGreaterEqual(elapsed, 0.5)
+        payload = json.loads(out.strip())
+        self.assertTrue(payload["ok"], payload)
+        self.assertEqual(payload["kind"], "projects")
 
     def test_an_endpoint_that_cannot_be_made_private_is_not_exposed(
         self,

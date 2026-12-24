@@ -64,6 +64,11 @@ _KINDS = {
 
 CONNECT_SECONDS = 10.0
 REQUEST_SECONDS = 30.0
+# How long a client waits for an answer from an endpoint that no recorded
+# live daemon backs. Such a listener is unexpected, so the client fails with a
+# clear refusal instead of waiting on it; a real daemon's operation may take
+# as long as the work takes.
+REPLY_SECONDS = 5.0
 
 
 def standard_socket_path(home: Path | str) -> Path:
@@ -140,12 +145,14 @@ def endpoint_trust(path: Path) -> tuple[str, str]:
     )
 
 
-def _read_frame(reader: "FrameReader") -> dict[str, Any] | None:
-    item = reader.read()
+def _read_frame(
+    reader: "FrameReader", deadline: float | None = None
+) -> dict[str, Any] | None:
+    item = reader.read(deadline=deadline)
     if item is None:
         return None
     if not isinstance(item, dict):
-        return None
+        raise ValueError("the frame is not a JSON object")
     return item
 
 
@@ -156,7 +163,14 @@ class FrameReader:
         self.connection = connection
         self.buffer = bytearray()
 
-    def read(self) -> Any | None:
+    def read(self, deadline: float | None = None) -> Any | None:
+        """Read one frame; fail at ``deadline`` regardless of trickled bytes.
+
+        ``deadline`` is an absolute moment on the monotonic clock. When it is
+        set, a listener that sends bytes without completing a frame cannot
+        extend the wait.
+        """
+
         while True:
             index = self.buffer.find(b"\n")
             if index >= 0:
@@ -168,6 +182,11 @@ class FrameReader:
                     return json.loads(line.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise ValueError("the frame is not valid JSON") from exc
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("timed out waiting for the daemon")
+                self.connection.settimeout(remaining)
             chunk = self.connection.recv(65536)
             if not chunk:
                 return None
@@ -1075,9 +1094,40 @@ def _start_daemon(
     return daemon_module.ensure_daemon(settings, ledger, log)
 
 
+def _recorded_daemon(settings: Any) -> bool:
+    """Whether this engine home records a live daemon that owns its lock."""
+
+    from .daemon import _live_daemon_owner
+    from .ledger import Ledger
+
+    db_path = Path(settings.db_path)
+    if not db_path.exists():
+        return False
+    try:
+        ledger = Ledger(db_path, read_only=True)
+    except Exception:  # noqa: BLE001 - an unreadable record is no daemon
+        return False
+    try:
+        return _live_daemon_owner(ledger) is not None
+    except Exception:  # noqa: BLE001 - an unreadable record is no daemon
+        return False
+    finally:
+        try:
+            ledger.close()
+        except Exception:  # noqa: BLE001 - closing a probe never fails
+            pass
+
+
 def _connect_or_start(
     arguments: Sequence[str],
-) -> tuple[socket.socket, Path, Path]:
+) -> tuple[socket.socket, Path, Path, bool]:
+    """Return the connection, its endpoint, the home and whether a daemon runs.
+
+    The last value says whether a live daemon is recorded for this home. An
+    endpoint already open while none is recorded is an unexpected listener,
+    so its answer is awaited only for a bounded time.
+    """
+
     from .config import Settings
     from .ledger import Ledger
 
@@ -1085,7 +1135,7 @@ def _connect_or_start(
     found = _connect_endpoint(settings.home)
     if found is not None:
         connection, path = found
-        return connection, path, settings.home
+        return connection, path, settings.home, _recorded_daemon(settings)
     from .daemon import _live_daemon_owner
 
     ledger = Ledger(settings.db_path)
@@ -1095,7 +1145,7 @@ def _connect_or_start(
             waited = _wait_connect_endpoint(settings.home, 2.0)
             if waited is not None:
                 connection, path = waited
-                return connection, path, settings.home
+                return connection, path, settings.home, True
             endpoints = ", ".join(
                 str(item) for item in socket_paths(settings.home)
             )
@@ -1133,7 +1183,7 @@ def _connect_or_start(
             f"({endpoints})" + detail
         )
     connection, path = waited
-    return connection, path, settings.home
+    return connection, path, settings.home, True
 
 
 def _stdin_context() -> dict[str, bool]:
@@ -1231,7 +1281,7 @@ def forward(arguments: Sequence[str]) -> int:
 
     _prepare_environment(arguments)
     try:
-        connection, _path, _home = _connect_or_start(arguments)
+        connection, path, _home, recorded = _connect_or_start(arguments)
     except DaemonUnavailable as exc:
         _failure_envelope(arguments, str(exc))
         return 1
@@ -1241,6 +1291,13 @@ def forward(arguments: Sequence[str]) -> int:
         )
         return 1
 
+    # A recorded live daemon is the one serving the operation: its work may
+    # take as long as it takes and reports progress on its own connection.
+    # Without one, a trusted socket is an unexpected listener, so the wait for
+    # its answer is bounded and trickled bytes never extend it.
+    reply_deadline = (
+        None if recorded else time.monotonic() + REPLY_SECONDS
+    )
     sender = _Sender(connection)
     reader = FrameReader(connection)
     stdin_thread: threading.Thread | None = None
@@ -1267,10 +1324,22 @@ def forward(arguments: Sequence[str]) -> int:
             request.get("operation") == "say"
             and "--json" in arguments
         )
+        if reply_deadline is not None:
+            connection.settimeout(
+                max(0.001, reply_deadline - time.monotonic())
+            )
         sender.send(request)
         while True:
             try:
-                frame = _read_frame(reader)
+                frame = _read_frame(reader, deadline=reply_deadline)
+            except TimeoutError:
+                _failure_envelope(
+                    arguments,
+                    f"the daemon endpoint at {path} did not answer as the "
+                    f"daemon within {REPLY_SECONDS:g} seconds; refusing to "
+                    "wait indefinitely",
+                )
+                return 1
             except ValueError:
                 _failure_envelope(
                     arguments, "the daemon sent an unreadable reply"

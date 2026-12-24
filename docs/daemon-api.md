@@ -44,14 +44,15 @@ The rule is complete and deterministic:
      daemon and connects to the standard endpoint; the alternate endpoint is
      never used merely because the standard endpoint did not answer.
    - When a socket exists at the standard endpoint and it is not private to
-     the current user, the client never connects to it and reports a clear
-     daemon-unavailable failure.
+     the current user, the client never connects to it: that listener receives
+     no connection, no request and no request context, and the client reports a
+     clear daemon-unavailable failure naming the refusal.
    - When no socket exists at the standard endpoint, the client inspects the
      alternate endpoint in the same way: a socket there that is private to the
      current user is the endpoint, a socket there that is not private to the
-     current user is never connected to and the client reports a clear
-     daemon-unavailable failure, and no socket there means no daemon is
-     listening.
+     current user is never connected to: it receives no connection, no request
+     and no request context, and the client reports a clear daemon-unavailable
+     failure naming the refusal; no socket there means no daemon is listening.
 3. When no endpoint accepts a connection, the client starts a daemon and then
    connects to the endpoint that daemon listens on by applying the inspection
    above: the standard endpoint first, and the alternate endpoint only when no
@@ -63,6 +64,15 @@ the current user; it never sends them to any other endpoint. No other endpoint
 is used. A client operation invoked while no daemon is running starts a daemon
 first and completes through it. When a daemon is already running, that daemon
 serves the operation and no second daemon is started.
+
+When a socket private to the current user exists at the selected endpoint but
+the listener there does not answer as the daemon does, the client fails with a
+clear message within a bounded time instead of waiting indefinitely, and it
+starts no daemon in place of that listener. A client never waits indefinitely
+when the listening location does not answer as the daemon. An operation that a
+daemon serves is not cut short by that bounded wait: it may take as long as its
+work takes and still delivers its streamed output, questions, interruption and
+result unchanged.
 
 ## Transport
 

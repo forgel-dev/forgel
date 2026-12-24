@@ -660,12 +660,16 @@ class Ledger:
     ) -> dict[str, Any] | None:
         """The live daemon lock, or None when it is absent or stale."""
 
-        conn = self._lock()
-        with self._lock_mutex:
-            row = conn.execute(
-                "SELECT pid, host, started_at, heartbeat_at, version "
-                "FROM daemon_lock WHERE id = 1"
-            ).fetchone()
+        query = (
+            "SELECT pid, host, started_at, heartbeat_at, version "
+            "FROM daemon_lock WHERE id = 1"
+        )
+        if self.read_only:
+            row = self._conn.execute(query).fetchone()
+        else:
+            conn = self._lock()
+            with self._lock_mutex:
+                row = conn.execute(query).fetchone()
         if row is None or self._lock_stale(row, stale_seconds):
             return None
         return dict(row)

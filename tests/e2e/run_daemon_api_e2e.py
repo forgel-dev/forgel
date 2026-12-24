@@ -35,7 +35,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -69,6 +69,10 @@ SCENARIO_ORDER: tuple[str, ...] = (
 
 # How much of the scenario time the fresh-state setup and teardown may take.
 RESET_SHARE_LIMIT = 0.75
+
+# The bounded time within which a forwarded client operation must finish or
+# be refused, including process start and daemon start on a loaded machine.
+FORWARD_BOUND_SECONDS = 20.0
 
 # Markers of the model roles of the deterministic provider stand-in.
 CLASSIFY_MARKER = "You classify the owner's message"
@@ -483,6 +487,8 @@ def _engine_environment(home: Path) -> dict[str, str]:
         for key, value in os.environ.items()
         if not key.startswith(("FORGEL_", "GITHUB_"))
     }
+    user_home = home / "user"
+    user_home.mkdir(parents=True, exist_ok=True)
     path = os.pathsep.join(
         item
         for item in (str(ROOT / "src"), environment.get("PYTHONPATH", ""))
@@ -490,6 +496,7 @@ def _engine_environment(home: Path) -> dict[str, str]:
     )
     environment.update(
         {
+            "HOME": str(user_home),
             "PYTHONPATH": path,
             "FORGEL_HOME": str(home),
             "FORGEL_MODEL_MODE": "bridge",
@@ -1214,62 +1221,102 @@ def _long_home(root: Path) -> Path:
     return home
 
 
-def _prepare_project_home(home: Path) -> None:
+def _fresh_home(root: Path) -> Path:
+    home = root / "home"
     home.mkdir(parents=True, exist_ok=True)
-    settings = Settings(
-        home=home,
-        registry_path=ROOT / "registry" / "recipes.json",
-        templates_path=ROOT / "src" / "forgel" / "templates",
-        jurisdiction_path=ROOT / "jurisdiction",
-        qa_runtime="local",
-        peak_policy="off_peak",
-    )
-    ledger = Ledger(settings.db_path)
+    return home
+
+
+def _client_operation(
+    home: Path,
+    operation: Sequence[str] | None = None,
+    *,
+    extra_env: Mapping[str, str] | None = None,
+    timeout: float = FORWARD_BOUND_SECONDS,
+) -> dict[str, Any]:
+    """Run one forwarded client operation through the real product CLI."""
+
+    environment = _engine_environment(home)
+    if extra_env:
+        environment.update(
+            {str(key): str(value) for key, value in extra_env.items()}
+        )
+    command = [
+        sys.executable,
+        "-m",
+        "forgel",
+        *(operation or ["projects", "--json"]),
+        "--home",
+        str(home),
+    ]
+    started = time.monotonic()
     try:
-        create_project(settings, ledger, "demo", "A small local tool.")
-    finally:
-        ledger.close()
+        completed = subprocess.run(
+            command,
+            cwd=str(home),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "code": -1,
+            "stdout": "",
+            "stderr": "",
+            "elapsed": time.monotonic() - started,
+            "timed_out": True,
+            "payload": {},
+        }
+    stdout = completed.stdout or ""
+    stderr = completed.stderr or ""
+    payload: dict[str, Any] = {}
+    text = stdout.strip()
+    if text:
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            value = None
+        if isinstance(value, dict):
+            payload = value
+    return {
+        "code": int(completed.returncode),
+        "stdout": stdout,
+        "stderr": stderr,
+        "elapsed": time.monotonic() - started,
+        "timed_out": False,
+        "payload": payload,
+    }
 
 
-def _client_operation(home: Path) -> tuple[int, str, str]:
-    completed = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "forgel",
-            "projects",
-            "--json",
-            "--home",
-            str(home),
-        ],
-        cwd=str(ROOT),
-        env=_engine_environment(home),
-        capture_output=True,
-        text=True,
-        timeout=180,
-        check=False,
-    )
-    return (
-        int(completed.returncode),
-        completed.stdout or "",
-        completed.stderr or "",
-    )
+def _endpoints_for(home: Path, tempdir: Path) -> tuple[Path, Path]:
+    """The standard and alternate endpoints of ``home`` from the contract."""
+
+    root = home.expanduser().resolve()
+    digest = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:24]
+    return root / "daemon.sock", Path(tempdir) / f"forgel-{digest}.sock"
 
 
 def endpoint_rule_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
     standard = observed["standard"]
     alternate = observed["alternate"]
     unexpected = observed["unexpected"]
+    silent = observed["silent"]
     return {
         "the standard endpoint serves the client and stays private to the "
         "current user": (
             standard["stopped_before"]
             and standard["operation_ok"]
+            and standard["bounded"]
             and standard["daemon_running"]
             and standard["standard_present"]
             and standard["standard_trusted"]
-            and standard["alternate_absent"]
+            and not standard["alternate_present"]
             and standard["contract_call_ok"]
+            and standard["second_operation_ok"]
+            and standard["second_bounded"]
+            and standard["single_daemon"]
             and standard["stopped_after"]
             and standard["endpoint_removed"]
         ),
@@ -1277,27 +1324,215 @@ def endpoint_rule_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
         "current user when the standard location is not usable": (
             alternate["stopped_before"]
             and alternate["operation_ok"]
+            and alternate["bounded"]
             and alternate["daemon_running"]
-            and alternate["standard_absent"]
+            and not alternate["standard_present"]
             and alternate["alternate_present"]
             and alternate["alternate_trusted"]
             and alternate["contract_call_ok"]
+            and alternate["second_operation_ok"]
+            and alternate["second_bounded"]
+            and alternate["single_daemon"]
             and alternate["stopped_after"]
             and alternate["endpoint_removed"]
         ),
-        "a client operation with no daemon running starts a daemon and "
-        "completes through it on both endpoints": (
+        "a forwarded client operation with no daemon running starts a daemon "
+        "and completes within a bounded time in both listening "
+        "configurations, and exactly one daemon serves it": (
             standard["operation_ok"]
+            and standard["bounded"]
             and standard["daemon_running"]
+            and standard["single_daemon"]
             and alternate["operation_ok"]
+            and alternate["bounded"]
             and alternate["daemon_running"]
+            and alternate["single_daemon"]
         ),
-        "an unexpected listener on the alternate endpoint is refused clearly "
-        "and receives nothing": (
-            unexpected["refused"]
+        "an unexpected listener that the client may not trust is refused "
+        "clearly within a bounded time, receives nothing and starts no "
+        "daemon": (
+            unexpected["bounded"]
+            and unexpected["refused"]
             and unexpected["message"]
             and unexpected["received_nothing"]
             and unexpected["no_daemon_started"]
+        ),
+        "a trusted listener that does not answer as the daemon fails clearly "
+        "within a bounded time instead of hanging": (
+            silent["bounded"]
+            and silent["failed"]
+            and silent["message"]
+            and silent["no_daemon_started"]
+        ),
+    }
+
+
+def _operation_code(outcome: Mapping[str, Any]) -> int:
+    try:
+        return int(outcome.get("code"))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _observe_forwarded_auto_start(
+    lifecycle: Lifecycle,
+    client: ContractClient,
+    home: Path,
+) -> dict[str, Any]:
+    """A forwarded operation with no daemon running, then one through it."""
+
+    standard, alternate = client.endpoints()
+    before = lifecycle.status()
+    first = _client_operation(home)
+    after = lifecycle.status()
+    first_payload = first.get("payload") or {}
+    first_ok = (
+        _operation_code(first) == 0
+        and first_payload.get("ok") is True
+        and str(first_payload.get("kind") or "") == "projects"
+    )
+    pid = int(after.get("pid") or 0)
+    second = _client_operation(home, ["active", "--json"])
+    after_second = lifecycle.status()
+    second_payload = second.get("payload") or {}
+    second_ok = (
+        _operation_code(second) == 0
+        and second_payload.get("ok") is True
+        and str(second_payload.get("kind") or "") == "active"
+    )
+    call = client.call("projects")
+    observed = {
+        "stopped_before": before["stopped"] and before["running"] is False,
+        "operation_ok": first_ok,
+        "bounded": (
+            not first["timed_out"]
+            and float(first["elapsed"]) <= FORWARD_BOUND_SECONDS
+        ),
+        "daemon_running": (
+            bool(after["running"]) and pid > 0 and _alive(pid)
+        ),
+        "standard_present": standard.exists(),
+        "standard_trusted": (
+            client._endpoint_state(standard)[0] == "trusted"
+        ),
+        "alternate_present": alternate.exists(),
+        "alternate_trusted": (
+            client._endpoint_state(alternate)[0] == "trusted"
+        ),
+        "contract_call_ok": (
+            call.ok and str(call.payload.get("kind") or "") == "projects"
+        ),
+        "second_operation_ok": second_ok,
+        "second_bounded": (
+            not second["timed_out"]
+            and float(second["elapsed"]) <= FORWARD_BOUND_SECONDS
+        ),
+        "single_daemon": (
+            bool(after_second["running"])
+            and int(after_second.get("pid") or 0) == pid
+            and _alive(pid)
+        ),
+        "first_code": first["code"],
+        "first_elapsed": round(float(first["elapsed"]), 2),
+        "first_timed_out": first["timed_out"],
+        "second_code": second["code"],
+        "second_elapsed": round(float(second["elapsed"]), 2),
+        "second_timed_out": second["timed_out"],
+    }
+    lifecycle.stop()
+    observed["stopped_after"] = not lifecycle.status()["running"]
+    observed["endpoint_removed"] = (
+        not standard.exists() and not alternate.exists()
+    )
+    return observed
+
+
+def _observe_untrusted_listener(
+    home: Path,
+    path: Path,
+    extra_env: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """A live listener the client may not trust, exercised by the real CLI."""
+
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        listener.bind(str(path))
+        os.chmod(path, 0o666)
+        listener.listen(8)
+        outcome = _client_operation(home, extra_env=extra_env)
+        listener.settimeout(0.2)
+        try:
+            connection, _address = listener.accept()
+        except OSError:
+            received = False
+        else:
+            received = True
+            connection.close()
+    finally:
+        try:
+            listener.close()
+        except OSError:
+            pass
+    payload = outcome.get("payload") or {}
+    message = str(payload.get("error") or "")
+    stderr = str(outcome.get("stderr") or "")
+    status = Lifecycle(home).status()
+    return {
+        "bounded": (
+            not outcome["timed_out"]
+            and float(outcome["elapsed"]) <= FORWARD_BOUND_SECONDS
+        ),
+        "refused": (
+            _operation_code(outcome) != 0 and payload.get("ok") is False
+        ),
+        "message": (
+            "refusing to connect" in message
+            and "refusing to connect" in stderr
+        ),
+        "error": message,
+        "received_nothing": not received,
+        "no_daemon_started": (
+            not (home / "daemon.log").exists()
+            and status["stopped"]
+            and status["running"] is False
+        ),
+    }
+
+
+def _observe_silent_listener(home: Path, path: Path) -> dict[str, Any]:
+    """A trusted listener that never answers the client."""
+
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        listener.bind(str(path))
+        os.chmod(path, 0o600)
+        listener.listen(8)
+        outcome = _client_operation(home)
+    finally:
+        try:
+            listener.close()
+        except OSError:
+            pass
+    payload = outcome.get("payload") or {}
+    message = str(payload.get("error") or "")
+    stderr = str(outcome.get("stderr") or "")
+    status = Lifecycle(home).status()
+    return {
+        "bounded": (
+            not outcome["timed_out"]
+            and float(outcome["elapsed"]) <= FORWARD_BOUND_SECONDS
+        ),
+        "failed": (
+            _operation_code(outcome) != 0 and payload.get("ok") is False
+        ),
+        "message": (
+            "did not answer" in message and "did not answer" in stderr
+        ),
+        "error": message,
+        "no_daemon_started": (
+            not (home / "daemon.log").exists()
+            and status["stopped"]
+            and status["running"] is False
         ),
     }
 
@@ -1316,134 +1551,73 @@ def scenario_endpoint_rule() -> dict[str, Any]:
         reset_seconds += time.monotonic() - moment
         return root
 
-    def prepare(home: Path) -> None:
-        nonlocal reset_seconds
-        moment = time.monotonic()
-        _prepare_project_home(home)
-        reset_seconds += time.monotonic() - moment
-
     try:
-        standard_root = fresh()
-        standard_home = standard_root / "home"
-        prepare(standard_home)
+        standard_home = _fresh_home(fresh())
         standard_lifecycle = Lifecycle(standard_home)
         lifecycles.append(standard_lifecycle)
-        client = ContractClient(standard_home)
-        standard, alternate = client.endpoints()
-        before = standard_lifecycle.status()
-        code, stdout, _stderr = _client_operation(standard_home)
-        after = standard_lifecycle.status()
-        payload = json.loads(stdout.strip()) if stdout.strip() else {}
-        call = client.call("projects")
-        observed["standard"] = {
-            "stopped_before": before["stopped"] and before["running"] is False,
-            "operation_ok": (
-                code == 0
-                and bool(payload.get("ok"))
-                and str(payload.get("kind") or "") == "projects"
-            ),
-            "daemon_running": (
-                bool(after["running"]) and int(after["pid"]) > 0
-            ),
-            "standard_present": standard.exists(),
-            "standard_trusted": (
-                client._endpoint_state(standard)[0] == "trusted"
-            ),
-            "alternate_absent": not alternate.exists(),
-            "contract_call_ok": (
-                call.ok and str(call.payload.get("kind") or "") == "projects"
-            ),
-        }
-        standard_lifecycle.stop()
-        observed["standard"]["stopped_after"] = not (
-            standard_lifecycle.status()["running"]
+        observed["standard"] = _observe_forwarded_auto_start(
+            standard_lifecycle,
+            ContractClient(standard_home),
+            standard_home,
         )
-        observed["standard"]["endpoint_removed"] = not standard.exists()
 
-        alternate_root = fresh()
-        alternate_home = _long_home(alternate_root / "long")
-        prepare(alternate_home)
+        alternate_home = _long_home(fresh() / "long")
         alternate_lifecycle = Lifecycle(alternate_home)
         lifecycles.append(alternate_lifecycle)
-        long_client = ContractClient(alternate_home)
-        long_standard, long_alternate = long_client.endpoints()
-        long_before = alternate_lifecycle.status()
-        code, stdout, _stderr = _client_operation(alternate_home)
-        long_after = alternate_lifecycle.status()
-        payload = json.loads(stdout.strip()) if stdout.strip() else {}
-        long_call = long_client.call("projects")
-        observed["alternate"] = {
-            "stopped_before": (
-                long_before["stopped"] and long_before["running"] is False
-            ),
-            "operation_ok": (
-                code == 0
-                and bool(payload.get("ok"))
-                and str(payload.get("kind") or "") == "projects"
-            ),
-            "daemon_running": (
-                bool(long_after["running"]) and int(long_after["pid"]) > 0
-            ),
-            "standard_absent": not long_standard.exists(),
-            "alternate_present": long_alternate.exists(),
-            "alternate_trusted": (
-                long_client._endpoint_state(long_alternate)[0] == "trusted"
-            ),
-            "contract_call_ok": (
-                long_call.ok
-                and str(long_call.payload.get("kind") or "") == "projects"
-            ),
-        }
-        alternate_lifecycle.stop()
-        observed["alternate"]["stopped_after"] = not (
-            alternate_lifecycle.status()["running"]
-        )
-        observed["alternate"]["endpoint_removed"] = not (
-            long_alternate.exists()
+        observed["alternate"] = _observe_forwarded_auto_start(
+            alternate_lifecycle,
+            ContractClient(alternate_home),
+            alternate_home,
         )
 
-        refusal_root = fresh()
-        refusal_home = refusal_root / "home"
-        refusal_home.mkdir(parents=True, exist_ok=True)
+        untrusted_standard_home = _fresh_home(fresh())
+        os.chmod(untrusted_standard_home, 0o755)
+        untrusted_standard, _unused_alternate = _endpoints_for(
+            untrusted_standard_home, Path(tempfile.gettempdir())
+        )
+        standard_refusal = _observe_untrusted_listener(
+            untrusted_standard_home, untrusted_standard
+        )
+
+        untrusted_alternate_home = _fresh_home(fresh())
+        moment = time.monotonic()
         shared = Path(tempfile.mkdtemp(prefix="s"))
         roots.append(shared)
         os.chmod(shared, 0o755)
-        previous_tempdir = tempfile.tempdir
-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            tempfile.tempdir = str(shared)
-            refusal_client = ContractClient(refusal_home)
-            _refusal_standard, refusal_alternate = (
-                refusal_client.endpoints()
-            )
-            listener.bind(str(refusal_alternate))
-            os.chmod(refusal_alternate, 0o666)
-            listener.listen(8)
-            refused = False
-            reason = ""
-            try:
-                refusal_client.connect(timeout=1.0)
-            except ContractUnavailable as exc:
-                refused = True
-                reason = str(exc)
-            listener.settimeout(0.2)
-            try:
-                listener.accept()
-                received = True
-            except OSError:
-                received = False
-        finally:
-            tempfile.tempdir = previous_tempdir
-            try:
-                listener.close()
-            except OSError:
-                pass
+        reset_seconds += time.monotonic() - moment
+        _unused_standard, untrusted_alternate = _endpoints_for(
+            untrusted_alternate_home, shared
+        )
+        alternate_refusal = _observe_untrusted_listener(
+            untrusted_alternate_home,
+            untrusted_alternate,
+            extra_env={"TMPDIR": str(shared)},
+        )
         observed["unexpected"] = {
-            "refused": refused,
-            "message": "refusing to connect" in reason,
-            "received_nothing": not received,
-            "no_daemon_started": not (refusal_home / "daemon.log").exists(),
+            key: all(
+                bool(item.get(key))
+                for item in (standard_refusal, alternate_refusal)
+            )
+            for key in (
+                "bounded",
+                "refused",
+                "message",
+                "received_nothing",
+                "no_daemon_started",
+            )
         }
+        observed["unexpected"]["errors"] = [
+            str(item.get("error") or "")
+            for item in (standard_refusal, alternate_refusal)
+        ]
+
+        silent_home = _fresh_home(fresh())
+        silent_standard, _silent_alternate = _endpoints_for(
+            silent_home, Path(tempfile.gettempdir())
+        )
+        observed["silent"] = _observe_silent_listener(
+            silent_home, silent_standard
+        )
 
         facts = endpoint_rule_facts(observed)
         missing = [name for name, held in facts.items() if not held]
@@ -1455,8 +1629,8 @@ def scenario_endpoint_rule() -> dict[str, Any]:
         checks = [
             (
                 "the daemon endpoint rule holds for the standard and "
-                "alternate configurations, client auto-start and an "
-                "unexpected listener",
+                "alternate configurations, forwarded client auto-start, "
+                "an untrusted listener and a trusted silent listener",
                 all(facts.values()),
                 detail,
             )
@@ -3171,17 +3345,17 @@ _REPORTED_LOCK = threading.Lock()
 
 
 def _report_start(test: str) -> None:
+    scenario_progress.start(test)
     with _REPORTED_LOCK:
         entry = _REPORTED.setdefault(test, {"started": 0, "finished": 0})
         entry["started"] += 1
-    scenario_progress.start(test)
 
 
 def _report_finish(test: str, passed: bool) -> None:
+    scenario_progress.finish(test, passed)
     with _REPORTED_LOCK:
         entry = _REPORTED.setdefault(test, {"started": 0, "finished": 0})
         entry["finished"] += 1
-    scenario_progress.finish(test, passed)
 
 
 SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {

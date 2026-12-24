@@ -13,9 +13,11 @@ import importlib.util
 import io
 import shlex
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from forgel import test_wrapper
 from forgel.environment import command_argv, load_environment
@@ -317,6 +319,56 @@ def _version() -> dict[str, Any]:
     }
 
 
+def _endpoint() -> dict[str, Any]:
+    def served() -> dict[str, Any]:
+        return {
+            "stopped_before": True,
+            "operation_ok": True,
+            "bounded": True,
+            "daemon_running": True,
+            "standard_present": True,
+            "standard_trusted": True,
+            "alternate_present": False,
+            "alternate_trusted": False,
+            "contract_call_ok": True,
+            "second_operation_ok": True,
+            "second_bounded": True,
+            "single_daemon": True,
+            "stopped_after": True,
+            "endpoint_removed": True,
+        }
+
+    standard = served()
+    alternate = served()
+    alternate.update(
+        {
+            "standard_present": False,
+            "standard_trusted": False,
+            "alternate_present": True,
+            "alternate_trusted": True,
+        }
+    )
+    return {
+        "standard": standard,
+        "alternate": alternate,
+        "unexpected": {
+            "bounded": True,
+            "refused": True,
+            "message": True,
+            "received_nothing": True,
+            "no_daemon_started": True,
+            "errors": ["", ""],
+        },
+        "silent": {
+            "bounded": True,
+            "failed": True,
+            "message": True,
+            "no_daemon_started": True,
+            "error": "the daemon endpoint did not answer",
+        },
+    }
+
+
 def _progress() -> dict[str, Any]:
     starts = [
         {
@@ -554,6 +606,106 @@ class FactRegressionTest(unittest.TestCase):
             lambda o: o["status_before"].update({"stopped": False}),
             "the status operation reports no daemon before the start",
         )
+
+    def test_the_endpoint_facts_fail_on_a_regression(self) -> None:
+        self.assertEqual(
+            [name for name, held in self.driver.endpoint_rule_facts(_endpoint()).items() if not held],
+            [],
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["standard"].update({"bounded": False}),
+            "a forwarded client operation with no daemon running starts a "
+            "daemon and completes within a bounded time in both listening "
+            "configurations, and exactly one daemon serves it",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["standard"].update({"single_daemon": False}),
+            "a forwarded client operation with no daemon running starts a "
+            "daemon and completes within a bounded time in both listening "
+            "configurations, and exactly one daemon serves it",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["alternate"].update({"bounded": False}),
+            "a forwarded client operation with no daemon running starts a "
+            "daemon and completes within a bounded time in both listening "
+            "configurations, and exactly one daemon serves it",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["unexpected"].update({"message": False}),
+            "an unexpected listener that the client may not trust is refused "
+            "clearly within a bounded time, receives nothing and starts no "
+            "daemon",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["unexpected"].update({"received_nothing": False}),
+            "an unexpected listener that the client may not trust is refused "
+            "clearly within a bounded time, receives nothing and starts no "
+            "daemon",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["unexpected"].update({"no_daemon_started": False}),
+            "an unexpected listener that the client may not trust is refused "
+            "clearly within a bounded time, receives nothing and starts no "
+            "daemon",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["silent"].update({"bounded": False}),
+            "a trusted listener that does not answer as the daemon fails "
+            "clearly within a bounded time instead of hanging",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["silent"].update({"message": False}),
+            "a trusted listener that does not answer as the daemon fails "
+            "clearly within a bounded time instead of hanging",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["standard"].update({"alternate_present": True}),
+            "the standard endpoint serves the client and stays private to "
+            "the current user",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["alternate"].update({"stopped_after": False}),
+            "the alternate endpoint serves the client and is private to the "
+            "current user when the standard location is not usable",
+        )
+
+    def test_a_hanging_client_operation_is_reported_as_timed_out(self) -> None:
+        import subprocess
+
+        def hang(*_args: Any, **_kwargs: Any) -> Any:
+            raise subprocess.TimeoutExpired(["forgel"], 0.1)
+
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(
+                self.driver.subprocess, "run", side_effect=hang
+            ):
+                outcome = self.driver._client_operation(
+                    Path(folder), timeout=0.1
+                )
+        self.assertTrue(outcome["timed_out"])
+        self.assertEqual(outcome["code"], -1)
+        self.assertGreaterEqual(outcome["elapsed"], 0.0)
+        self.assertEqual(outcome["payload"], {})
 
     def test_the_error_facts_fail_on_a_regression(self) -> None:
         self._assert_fact_turns_red(
