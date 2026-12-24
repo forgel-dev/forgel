@@ -617,7 +617,9 @@ class TaskQATest(unittest.TestCase):
             [
                 "python",
                 "-c",
-                "import sys; sys.stdout.write('" + body + "'); sys.exit(1)",
+                "import sys; sys.stdout.write("
+                "'BEGIN-MARKER-' + 'Q' * 300000 + '-MIDDLE-MARKER-' "
+                "+ 'R' * 10000 + '-TAIL-MARKER'); sys.exit(1)",
             ]
         )
         result = run_task_qa(
@@ -650,7 +652,9 @@ class TaskQATest(unittest.TestCase):
             [
                 "python",
                 "-c",
-                "import sys; sys.stdout.write('" + body + "')",
+                "import sys; sys.stdout.write("
+                "'BEGIN-MARKER-' + 'S' * 300000 + '-MIDDLE-MARKER-' "
+                "+ 'T' * 10000 + '-TAIL-MARKER')",
             ]
         )
         result = run_task_qa(
@@ -661,14 +665,13 @@ class TaskQATest(unittest.TestCase):
             log=lambda _m: None,
         )
         self.assertEqual(result.status, "pass", result.output)
+        self.assertIn(body, result.output)
         store = command_output.CommandOutputStore.for_layout(self.layout)
         artifact = store.latest()
         self.assertIsNotNone(artifact)
         assert artifact is not None
         kept = store.read(artifact)
-        self.assertIn("BEGIN-MARKER-", kept)
-        self.assertIn("-MIDDLE-MARKER-", kept)
-        self.assertIn("-TAIL-MARKER", kept)
+        self.assertIn(body, kept)
         last = store.page(artifact, store.pages(artifact))
         self.assertIn("-TAIL-MARKER", last)
 
