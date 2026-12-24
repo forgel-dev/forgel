@@ -140,7 +140,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -157,11 +157,15 @@
     {
       "status": "running",
       "at": "2026-12-24T17:42:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-24T17:46:43+00:00"
     }
   ],
   "created_at": "2026-12-24T16:34:20+00:00",
   "started_at": "2026-12-24T17:00:26+00:00",
-  "finished_at": "2026-12-24T17:42:10+00:00",
+  "finished_at": "2026-12-24T17:46:43+00:00",
   "result": {
     "summary": "Hardened the declared real-terminal client e2e gate so it completes the whole declared scenario set with a reported outcome for every scenario and clean state between scenarios. Each scenario now runs inside an isolated try/finally: start and finish progress are always reported, a failed reset, scenario exception, cleanup failure or engine-worker failure is recorded as a failed check with evidence and never stops later scenarios; the gate also adds explicit progress-coverage, duration/reset-budget and post-run process-cleanup checks. Every previously ignored or repeated wait now fails with a named check and observed screen within a stated limit (including bounded history loops, question waits/answers, resize work waits, interrupts, session startup and scrolling), and setup subprocesses are bounded. The terminal driver (tests/e2e/terminal_driver.py) now starts Xvfb and xterm in their own sessions, detects a dead display or terminal as a named GateError instead of crashing or blocking, and tears down the terminal process tree and pipes before the next scenario. The pending-question list check now requires both the question position and the remaining count, question scenarios stop cleanly after a bounded missed screen, and the README documents the gate's per-scenario outcomes, bounded waits and cleanup. The engine question hand-off already supplied every pending question with prompt, ordered label/description options and multi_select and recorded grouped deliveries; regression coverage was added for several pending questions reported together and delivered only after the last settles. Verified with the full declared real-terminal run (46/46 scenarios passed in 744.4s, progress 46/46, cleanup green), reordered subset runs, a temporary failure-injection check that later scenarios still ran, and the unit tests below.",
     "files_changed": [
@@ -799,6 +803,15 @@
         "tag": "v0.18.0-alpha.24"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
