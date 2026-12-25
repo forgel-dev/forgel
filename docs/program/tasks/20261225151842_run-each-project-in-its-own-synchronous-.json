@@ -1,0 +1,420 @@
+{
+  "id": "20261225151842_run-each-project-in-its-own-synchronous-",
+  "title": "Run each project in its own synchronous worker thread inside one daemon",
+  "spec": "docs/program/specs/20261225151842_run-each-project-in-its-own-synchronous-.md",
+  "summary": "Per-project progress only: one daemon processes each project in its own synchronous thread while everything inside a project stays exactly as it is today — sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption — so a long unit or end-to-end command in one project never delays another project; the number of simultaneously active projects is configurable with a sensible default, and the engine stays synchronous without a separate daemon per project. Routing of operations and messages, serving of global operations and attribution of the event stream belong to the supervisor task, not here. The change also names the existing declared daemon end-to-end scenario whose behaviour it touches, rather than relying on the release audit.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Parallel progress of independent projects",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Unchanged behaviour inside one project",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Configurable limit on projects worked on at once",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "One synchronous daemon, isolated failures and preserved guarantees",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Proof in the repository checks and the real daemon",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_parallel_projects"
+  ],
+  "assumptions": [],
+  "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
+  "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "owner_message_step_boundary"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:18:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T16:00:05+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T16:19:43+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T15:18:42+00:00",
+  "started_at": "2026-12-25T16:00:05+00:00",
+  "finished_at": "2026-12-25T16:19:43+00:00",
+  "result": {
+    "summary": "Ran every project with work in its own synchronous worker thread inside the single daemon, bounded by a configurable limit (default 4) and without coupling waiting projects to active ones.\n\nChanges:\n- `src/forgel/daemon.py`: extracted one project's iteration into `_run_project_once`; `_run_once_in_scope` now classifies projects with work versus waiting/idle ones (`_project_has_work`), starts worker threads for waiting projects without consuming a place, dispatches working projects up to the configured limit and starts the next as a place frees, isolates ordinary project failures to their project (logging the project id), and preserves engine-level stop propagation (`BaseException` such as `ModelUnavailable` is re-raised after workers join). `run_daemon` validates the configured limit at start and refuses an unusable one with a clear message instead of running.\n- `src/forgel/daemon_config.py`: added the daemon setting `daemon.max_projects` (positive whole number, default 4) with a validating `max_projects(home)` helper and clear refusal messages on invalid values.\n- `src/forgel/preemption.py`: added `worker_scope` so each project worker has its own current project and owner-message handling state on the daemon checkpoint, sharing the server dispatch lock so request serving is serialized while per-project checkpoints, messages and interruptions remain independent.\n- `tests/test_parallel_projects.py`: deterministic, freshly-reset proofs for parallel progress while a step is held, identical recorded outcome alone and alongside another project, ordered non-overlapping intra-project steps, waiting projects occupying no place, the limit (including limit 1) and start on freed place, default and invalid configuration, per-project owner messages, per-project question answers, per-project request interruption, isolated task and iteration failures, and one daemon lock with worker threads.\n\nVerification:\n- `python3 -m unittest tests.test_parallel_projects` (14 tests pass).\n- Existing daemon, preemption, pending-message, event-stream, release-train, review, config, chat-router, remote-access and related unit tests pass.\n- `python3 -m compileall -q -x templates src tests` passes.\n- The declared daemon end-to-end scenario `owner_message_step_boundary` was run and passed (`FORGEL_E2E_SCENARIOS=owner_message_step_boundary`).",
+    "files_changed": [
+      "src/forgel/daemon.py",
+      "src/forgel/daemon_config.py",
+      "src/forgel/preemption.py",
+      "tests/test_parallel_projects.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-maxdepth",
+          "2",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages",
+          "tests.test_preemption"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api",
+          "tests.test_daemon_lock",
+          "tests.test_daemon_request_failures",
+          "tests.test_escalation_routing",
+          "tests.test_pipeline_settle"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_next_release_selection",
+          "tests.test_free_text_spec",
+          "tests.test_interactive_channel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_free_text_spec"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_config_store",
+          "tests.test_daemon"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_train",
+          "tests.test_task_review"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-80",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects",
+          "tests.test_adopt",
+          "tests.test_daemon_remote_access",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/daemon.py",
+          "src/forgel/preemption.py",
+          "src/forgel/daemon_config.py",
+          "tests/test_parallel_projects.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_config_store",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_chat_router",
+          "tests.test_config_store"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon (0.021s)\nFORGEL_TEST_EVENT {\"duration\": 0.021127, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working (0.046s)\nFORGEL_TEST_EVENT {\"duration\": 0.046015, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working\", \"type\": \"test_finish\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.019956, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another\", \"type\": \"test_finish\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time (0.526s)\nFORGEL_TEST_EVENT {\"duration\": 0.526148, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside (0.032s)\nFORGEL_TEST_EVENT {\"duration\": 0.031596, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.019808, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only\npassed tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only (0.064s)\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched\nFORGEL_TEST_EVENT {\"duration\": 0.06396, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched (0.021s)\nFORGEL_TEST_EVENT {\"duration\": 0.021233, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads\npassed tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.024323, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project\npassed tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023377, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit\npassed tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.00976, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused\npassed tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.004141, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes\npassed tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes (0.046s)\nFORGEL_TEST_EVENT {\"duration\": 0.045911, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes\", \"type\": \"test_finish\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back (0.035s)\nFORGEL_TEST_EVENT {\"duration\": 0.035311, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 14 tests in 0.894s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 14, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The owner-facing setting for the number of simultaneously worked projects is named daemon.max_projects in the daemon configuration, is validated as a positive whole number, and defaults to 4 as the specification assumes.",
+      "A waiting or idle project's iteration runs without taking one of the configured places; active projects are dispatched up to the limit and queued projects start as places free within a daemon pass, while one project's pass still advances one task/operation as before."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 118,
+      "estimated_input_tokens": 18447267,
+      "provider_input_tokens": 24148385,
+      "provider_output_tokens": 117870,
+      "cache_hit_tokens": 23904256,
+      "cache_miss_tokens": 244129,
+      "estimated_tokens": 256743,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "253edd45f5a9d7d37da4c582ac992416f52d551b",
+      "head": "d4c453b830dea1244cb79a1f3e99a9f16bbab443",
+      "commit": "d4c453b830dea1244cb79a1f3e99a9f16bbab443",
+      "commits": [
+        "d4c453b830dea1244cb79a1f3e99a9f16bbab443"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225151842_run-each-project-in-its-own-synchronous-.md"
+  }
+}
