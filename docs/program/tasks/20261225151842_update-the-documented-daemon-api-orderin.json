@@ -77,7 +77,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -94,11 +94,15 @@
     {
       "status": "running",
       "at": "2026-12-25T18:24:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T18:25:26+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T18:21:48+00:00",
-  "finished_at": "2026-12-25T18:24:32+00:00",
+  "finished_at": "2026-12-25T18:25:26+00:00",
   "result": {
     "summary": "Updated the published daemon API contract (`docs/daemon-api.md`) to state the per-project ordering and concurrency semantics of the daemon API.\n\nWhat changed:\n- Rewrote the **Ordering and concurrency** section: operations addressed to the same project are serialized in arrival order and never overlap; operations of different projects may run at the same time and a long-running piece of work in one project (a long command, a long test run or a wait for an owner decision) neither delays nor blocks another project's operation; the relative order between projects is undefined; an operation naming a project runs in that project's order and against that project, and an unknown project fails with `operation_failed` without falling back to another project.\n- Added the classification of operations that address no project (`GET /v1/handshake`, `projects` and `active`, `session` and `use`, `project-for`, `history`, daemon-wide `pause` and `resume`, and `GET /v1/events`) and stated they are not queued behind any project's running operation and complete without waiting for it.\n- Stated that cross-project operations without a project scope (`interrupt`, `answer`/decline) act on their target without being queued behind the work they act on, and that reads report state as it stands at the moment of the read and are not ordered relative to a project's running operation.\n- Scoped owner-message preemption and interruption to the project they name, stating they never suspend, end or delay another project's work, and preserved the guarantees for no lost/reordered (within a project)/duplicated operations and shared question and running-request state.\n- Restated live-event delivery for per-project order: events of one project arrive in the order the work happened for that project, events of different projects may interleave with undefined relative order, project attribution separates them, a subscription reports each project in scope independently without one withholding or reordering another's events, and the \"nothing is running\" statement stays per scope. Rewrote the subscription and runtime-activity wording that previously attributed ordering to one processing sequence.\n- Added a statement in **Compatibility version** that the supported version stays `1` and a client written against the earlier ordering wording continues to be served.\n- Added a pointer from the Operations introduction to the ordering rules, and stated in the `interrupt` operation that it never suspends, ends or delays another project's work.\n\nNo contract operations, parameters, result fields, error codes or behaviour were changed; no tests were added because documentation is verified by review only.",
     "files_changed": [
@@ -325,6 +329,15 @@
         "tag": "v0.20.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
