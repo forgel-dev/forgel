@@ -143,10 +143,22 @@ socket.create_connection = _create_connection
 _original_getaddrinfo = socket.getaddrinfo
 
 
+def _is_literal_ip(host):
+    try:
+        ipaddress.ip_address(host.split("%", 1)[0])
+    except ValueError:
+        return False
+    return True
+
+
 def _getaddrinfo(host, port, *args, **kwargs):
     if isinstance(host, bytes):
         host = host.decode("ascii", "replace")
-    if isinstance(host, str) and not _is_local(host):
+    if (
+        isinstance(host, str)
+        and not _is_local(host)
+        and not _is_literal_ip(host)
+    ):
         _refuse("resolve", (host, port))
     return _original_getaddrinfo(host, port, *args, **kwargs)
 
@@ -170,7 +182,7 @@ def _guard_argv(argv: Sequence[str], guard_root: str) -> list[str]:
                     item for item in value.split(os.pathsep) if item
                 ]
                 if guard_root not in parts:
-                    parts.insert(0, guard_root)
+                    parts.append(guard_root)
                 items[index] = "PYTHONPATH=" + os.pathsep.join(parts)
             index += 1
     return items
@@ -908,7 +920,7 @@ def run_wrapped(
         item for item in current_pythonpath.split(os.pathsep) if item
     ]
     if str(guard_root) not in parts:
-        parts.insert(0, str(guard_root))
+        parts.append(str(guard_root))
     child_env["PYTHONPATH"] = os.pathsep.join(parts)
     child_argv = _guard_argv(child_argv, str(guard_root))
     try:
