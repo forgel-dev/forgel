@@ -110,7 +110,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -123,13 +123,25 @@
     {
       "status": "done",
       "at": "2026-12-25T20:53:35+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T20:53:35+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-25T21:05:33+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-25T21:05:38+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
-  "started_at": "2026-12-25T18:25:32+00:00",
-  "finished_at": "2026-12-25T20:53:35+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Declared and implemented the end-to-end proof for parallel projects, preserved per-project guarantees and the SQLite minimum-version refusal, plus the genuinely older SQLite library the refusal case loads.\n\n- Added three named scenarios to the daemon API end-to-end gate (`parallel_projects`, `parallel_invariants`, `sqlite_version_refusal`) and declared them in `environment.yaml` under the daemon gate so the declaration matches the scenarios the gate offers.\n- `parallel_projects` drives the real daemon with two adopted projects and real git repositories: both projects start work concurrently under shipped defaults, a real long-running command in one project is held until the scenario releases it, the other project completes work and answers operations, global operations answer while held, one event stream attributes every event and keeps order, per-project operations stay serial and ordered while projects overlap, an invalid request and unsupported protocol version get their statements, and both projects reach their outcomes.\n- `parallel_invariants` runs three independently reset cases: owner questions of every supported form (single-select, multi-select with several choices and free text, and several questions as one ordered list) answered in their project with continuation while the other project works; an in-flight request interrupted with the partial delivered recorded while the other project continues; and an owner message preempting background work after one completed step with the completed step recorded and the task resumed, while the other project continues undisturbed.\n- `sqlite_version_refusal` checks the declared stack carries a genuine older SQLite library, runs the unmodified engine start and installation diagnostic in the runtime that really loads it, requires clear refusal naming the actually loaded version, the minimum and instructions with clean state, and requires the compliant library to start the engine, serve projects and pass the diagnostic; a missing older library turns the scenario red naming the missing capability.\n- Extended `environment/sqlite_version.py`, `environment/build_sqlite.sh` and `environment/Dockerfile` so the declared end-to-end stack compiles and keeps the pinned older SQLite release beside the compliant one without installing it as the runtime library; the engine product image is unchanged.\n- Updated gate documentation in `tests/e2e/README.md` and the environment contract comment; added unit tests for declarations, fact regressions and the SQLite stack contract.\n\nVerification: the added/changed unit tests pass; the two new parallel scenarios pass locally on the real daemon and give the same outcomes in reversed order; existing daemon API scenarios touched by shared responder changes still pass; the SQLite scenario locally reports the red missing-capability path because the built stack image is not present in this sandbox, and its present-library logic is covered by unit fact/helper tests.",
+    "summary": "Declared and implemented the end-to-end proof for parallel projects, preserved per-project guarantees and the SQLite minimum-version refusal, plus the genuinely older SQLite library the refusal case loads.\n\n- Added three named scenarios to the daemon API end-to-end gate (`parallel_projects`, `parallel_invariants`, `sqlite_version_refusal`) and declared them in `environment.yaml` under the daemon gate so the declaration matches the scenarios the gate offers.\n- `parallel_projects` drives the real daemon with two adopted projects and real git repositories: both projects start work concurrently under shipped defaults, a real long-running command in one project is held until the scenario releases it, the other project completes work and answers operations, global operations answer while held, one event stream attributes every event and keeps order, per-project operations stay serial and ordered while projects overlap, an invalid request and unsupported protocol version get their statements, and both projects reach their outcomes.\n- `parallel_invariants` runs three independently reset cases: owner questions of every supported form (single-select, multi-select with several choices and free text, and several questions as one ordered list) answered in their project with continuation while the other project works; an in-flight request interrupted with the partial delivered recorded while the other project continues; and an owner message preempting background work after one completed step with the completed step recorded and the task resumed, while the other project continues undisturbed.\n- `sqlite_version_refusal` checks the declared stack carries a genuine older SQLite library, runs the unmodified engine start and installation diagnostic in the runtime that really loads it, requires clear refusal naming the actually loaded version, the minimum and instructions with clean state, and requires the compliant library to start the engine, serve projects and pass the diagnostic; a missing older library turns the scenario red naming the missing capability.\n- Extended `environment/sqlite_version.py`, `environment/build_sqlite.sh` and `environment/Dockerfile` so the declared end-to-end stack compiles and keeps the pinned older SQLite release beside the compliant one without installing it as the runtime library; the engine product image is unchanged.\n- Updated gate documentation in `tests/e2e/README.md` and the environment contract comment; added unit tests for declarations, fact regressions and the SQLite stack contract.\n\nVerification: the added/changed unit tests pass; the two new parallel scenarios pass locally on the real daemon and give the same outcomes in reversed order; existing daemon API scenarios touched by shared responder changes still pass; the SQLite scenario locally reports the red missing-capability path because the built stack image is not present in this sandbox, and its present-library logic is covered by unit fact/helper tests.; the reviewer produced no verdict",
     "files_changed": [
       "environment.yaml",
       "environment/Dockerfile",
@@ -485,7 +497,67 @@
         "d4223396f9ecd9dded8e063ee112a0f3458593be"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.md"
+    "report": "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=parallel_projects,parallel_invariants python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_daemon_api_e2e tests.test_image_sqlite",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=parallel_projects,parallel_invariants python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_api_e2e tests.test_image_sqlite",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "error",
+      "summary": "Reviewer model call failed: the watchdog stopped the call: The guarded call's transport counters have been frozen for the entire 600s window (0 bytes read, bytes_written stuck at 397639, idle 600s), output shows no growth, and the tree is unchanged apart from the judge's own ps probes — the main thread just joins while the reader thread sits in poll on an SSL socket that is moving no bytes, so the operation cannot finish on its own.",
+      "requirements": [],
+      "blocking": [],
+      "report": "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md"
+    },
+    "attempts": 1,
+    "last_failure": {
+      "kind": "infrastructure",
+      "message": "Reviewer model call failed: the watchdog stopped the call: The guarded call's transport counters have been frozen for the entire 600s window (0 bytes read, bytes_written stuck at 397639, idle 600s), output shows no growth, and the tree is unchanged apart from the judge's own ps probes — the main thread just joins while the reader thread sits in poll on an SSL socket that is moving no bytes, so the operation cannot finish on its own.",
+      "retryable": true
+    },
+    "retry_after": "2026-12-25T21:06:38+00:00"
   }
 }
