@@ -83,7 +83,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -120,11 +120,15 @@
     {
       "status": "running",
       "at": "2026-12-25T15:37:15+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T15:40:00+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T15:33:34+00:00",
-  "finished_at": "2026-12-25T15:37:15+00:00",
+  "finished_at": "2026-12-25T15:40:00+00:00",
   "result": {
     "summary": "Implemented the SQLite minimum-version requirement and fixed the two review defects from the previous attempt.\n\nThis retry changed the guard placement:\n- `src/forgel/entry.py` (`main`) no longer refuses a relayed invocation on the invoking client process's own SQLite library before the daemon path is examined. Exempt diagnostics (`version`, `doctor`) run locally on a non-compliant machine; flag-only invocations (`--help`, `--version`) are not refused because they touch no database.\n- `src/forgel/entry.py` (`execute`) now applies the refusal only to non-exempt, non-flag commands, so `forgel --help` and `forgel --version` end successfully on an old library instead of failing with the SQLite refusal.\n- `src/forgel/forwarding.py` (`forward`) removed the client-side early refusal and instead catches the refusal raised only when the local engine path actually attempts to open the ledger, so a client with an old local library can still relay to a remote daemon or an already-running compliant daemon, while a truly local non-compliant engine still returns the readable refusal envelope.\n\nThe rest of the task from the earlier attempt remains: shared numeric version comparison and refusal wording in `src/forgel/sqlite_requirement.py`, guards in `Ledger`, conversation connections, daemon start/loop and daemon request execution, the storage-library check in `forgel doctor` that skips opening the ledger while failing, and the installation requirements text in `docs/install.md` stating the 3.51.3 minimum and behaviour.\n\nTests added in `tests/test_sqlite_requirement.py` cover comparison boundaries, refusal wording, no-database guarantees, the identity report, flag-only invocations on an old library, a remote relay path reached before any local refusal, an already-running compliant daemon serving a client whose reported local library is old, and the doctor check on compliant and old libraries. The recorded command baseline fixture was updated for the new doctor check line.\n\nVerified with the task test command: 21 tests passed, including `tests.test_sqlite_requirement`, `tests.test_doctor`, and the command-forwarding direct-baseline comparison; related `tests.test_cli_entry`, `tests.test_engine_version` and `tests.test_daemon_lifecycle` also passed (33 tests).",
     "files_changed": [
@@ -653,6 +657,15 @@
         "tag": "v0.20.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
