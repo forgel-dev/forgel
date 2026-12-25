@@ -31,15 +31,16 @@ Not in this release: rewriting Forgel Code, the SDK, the Telegram bot and the we
 
 ## Tasks
 
-- `20261225050538_add-revocable-remote-access-tokens-and-o` — Add revocable remote access tokens and opt-in network exposure behind a TLS-terminating reverse proxy (main, pending)
-- `20261225050538_deliver-the-interactive-work-channel-ove` — Deliver the interactive work channel over HTTP in real time (main, pending)
-- `20261225050538_document-the-http-rest-daemon-api-contra` — Document the HTTP REST daemon API contract, its access model and remote setup (main, pending)
-- `20261225050538_make-clients-connect-to-a-remote-daemon-` — Make clients connect to a remote daemon with an explicit address and token and fail clearly when one is missing (main, pending)
-- `20261225050538_prove-the-http-daemon-api-local-remote-a` — Prove the HTTP daemon API local, remote and revoked-token behaviour in a declared end-to-end run (main, pending)
-- `20261225050538_serve-daemon-client-operations-over-http` — Serve daemon client operations over HTTP on the loopback interface with automatic local access (main, pending)
+- `20261225050538_add-revocable-remote-access-tokens-and-o` — Add revocable remote access tokens and opt-in network exposure behind a TLS-terminating reverse proxy (main, done)
+- `20261225050538_deliver-the-interactive-work-channel-ove` — Deliver the interactive work channel over HTTP in real time (main, done)
+- `20261225050538_document-the-http-rest-daemon-api-contra` — Document the HTTP REST daemon API contract, its access model and remote setup (main, done)
+- `20261225050538_make-clients-connect-to-a-remote-daemon-` — Make clients connect to a remote daemon with an explicit address and token and fail clearly when one is missing (main, done)
+- `20261225050538_prove-the-http-daemon-api-local-remote-a` — Prove the HTTP daemon API local, remote and revoked-token behaviour in a declared end-to-end run (main, done)
+- `20261225050538_serve-daemon-client-operations-over-http` — Serve daemon client operations over HTTP on the loopback interface with automatic local access (main, done)
+- `20261225125904_repository-unit-test-gate-green-without-` — Repository unit test gate green without external network access (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-/audit.md`
