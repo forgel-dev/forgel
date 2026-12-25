@@ -149,7 +149,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -166,11 +166,15 @@
     {
       "status": "running",
       "at": "2026-12-25T11:54:53+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T11:58:50+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
   "started_at": "2026-12-25T11:39:02+00:00",
-  "finished_at": "2026-12-25T11:54:52+00:00",
+  "finished_at": "2026-12-25T11:58:50+00:00",
   "result": {
     "summary": "Added the declared end-to-end proof of the HTTP daemon API access behaviour to the existing daemon API gate.\n\nThe daemon API end-to-end driver (`tests/e2e/run_daemon_api_e2e.py`) gained four named, selectable scenarios, each with its own fresh engine home (own daemon, its own generated local credential and endpoint record, its own token store and project state) and each judged by fact functions that name the broken property when a single observation regresses:\n\n- `http_local_access` — a same-machine client with nothing configured performs the documented client operations over HTTP, its generated credential and endpoint stay private to the current user on the loopback interface and appear in no reply, command output or project record; an access with no credential, with a foreign credential, or through a non-private access file is refused and the daemon keeps serving; the same scenario exercises the real-time channel over HTTP (streamed reply text and live work events arriving while the operation is still in flight and before its result, an owner question with its options and the applied answer, the continuing work, an interruption of an in-flight request and the operation result) with no repeated client request.\n- `http_remote_token_access` — the owner creates a named token through the product's own token operation (secret shown only at creation and stored in no readable form), lists name/creation time/last use with no secret; a client from another machine reaches the daemon through a real TLS-terminating reverse proxy (a real TLS listener over the repository's end-to-end certificate material) while a direct TLS handshake against the daemon's own listener fails, and receives the same service in real time as a local client, which keeps being served.\n- `http_access_refusals` — the same token is served before revocation and refused afterwards with the documented structured error, before any work starts and disclosing no project, work or session information; a remote request with no token is refused the same way; a direct plaintext request claiming a non-local origin (and one reporting plaintext) is refused, serves nothing and produces no token; a daemon with its default configuration stays local-only and refuses remote access until the owner enables network access; the local client keeps being served after revocation.\n- `remote_target_validation` — a remote target with an address but no token, and one with a token but no address, each fail with the documented clear error naming what is missing, leak no supplied token, and start no daemon, no endpoint record and no process; the same invocation with nothing configured still uses the same-machine path.\n\nThe driver's HTTP client was extended minimally so a client of another machine can supply its own transport and handshake headers (adding a TLS-terminating proxy and a remote client built on the documented contract alone), and a response stream now stops safely before its connection is closed so a reader thread cannot misread a reused descriptor. `environment.yaml` declares the four new scenarios under the daemon API gate, and `tests/e2e/README.md` describes them. `tests/test_daemon_api_e2e.py` gained a test class that feeds each new judgement a passing observation and then a single regressed value (revoked or missing token served, secret in the store or listing, TLS terminated by the daemon, lost progress, events only after completion, lost interruption or answer, default daemon reachable, local daemon started for a remote target, reset state leaking) and confirms it turns red with the property named, plus a check that the four scenarios are declared under the daemon API gate.\n\nVerification: the four new scenarios were run individually and together (the gate replays the set in reverse order and checks the reset share, which came out at 0.05s against a 34.48s limit); the existing `live_delivery` and `interrupt_in_flight` scenarios were re-run to confirm the shared client change keeps them green; `python3 -m unittest tests.test_daemon_api_e2e` (29 tests) and `tests.test_e2e_policy`/`tests.test_e2e` pass.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
@@ -911,6 +915,15 @@
         "tag": "v0.19.0-alpha.6"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
