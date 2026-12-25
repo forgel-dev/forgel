@@ -1,0 +1,161 @@
+{
+  "id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+  "title": "Prove the HTTP daemon API local, remote and revoked-token behaviour in a declared end-to-end run",
+  "spec": "docs/program/specs/20261225050538_prove-the-http-daemon-api-local-remote-a.md",
+  "summary": "Add a declared real end-to-end scenario that drives the finished stack: a local client reaches the daemon over HTTP with automatic local access and no configured token, runs an operation and receives its streamed output, question prompt, answer, interruption and result plus the live work-event stream in real time; a remote client framed as arriving through a TLS-terminating reverse proxy authenticates with an owner-created token and receives the same service; a revoked or missing token and a direct non-local plaintext attempt are refused with clear structured errors; and a remote address with no address or token set yields the documented clear error without starting a local daemon. The scenario resets state between cases, proves the real behaviour rather than a stub, and fails whenever any of these properties regresses.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Declared scenarios and their deterministic, real-stack proof",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The run turns red on any regression of the proved properties",
+      "requirements": [
+        3
+      ],
+      "acceptance": [
+        3
+      ]
+    },
+    {
+      "title": "Trusted same-machine access over HTTP with nothing configured",
+      "requirements": [
+        4,
+        5,
+        7
+      ],
+      "acceptance": [
+        4,
+        7
+      ]
+    },
+    {
+      "title": "Real-time delivery over HTTP without polling",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Remote access through the protected channel with an owner-created token",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Coexistence of the two access types",
+      "requirements": [
+        11
+      ],
+      "acceptance": [
+        11
+      ]
+    },
+    {
+      "title": "Refusal of revoked, missing and plaintext remote access and safe default exposure",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "A remote target without address or token fails clearly and starts nothing locally",
+      "requirements": [
+        15
+      ],
+      "acceptance": [
+        15
+      ]
+    },
+    {
+      "title": "The declaration is kept by the repository gate",
+      "requirements": [
+        16
+      ],
+      "acceptance": [
+        16
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261225005630_migrate-the-daemon-api-from-a-local-unix",
+  "plan_goal": "Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.\n\n1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.\n2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.\n3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.\n4. Two access types:\n   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).\n   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.\n5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.\n\nNot in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration.",
+  "release_id": "20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "TLS-terminating reverse proxy in front of the daemon",
+      "interface": "Test fixture `TLSReverseProxy` in the daemon API e2e driver: a real local TLS listener on 127.0.0.1 (ephemeral port, real TLS handshake with a fixture self-signed certificate) that terminates TLS for the remote client and forwards the plaintext HTTP request to the daemon's local listener, adding the forwarded-origin headers (`X-Forwarded-For`, `X-Forwarded-Proto: https`, `Forwarded: for=<origin>;proto=https`). The remote client case connects over TLS to this proxy (its URL/address is the only remote endpoint), while the direct non-local plaintext attempt connects straight to the daemon's local listener without these headers, and the daemon itself never terminates TLS. The daemon-side HTTP implementation and this fixture share the same forwarded-origin header names.",
+      "docs": "Owner decision q-054640e167b9: the protected channel for token transfer over the network is provided only behind a TLS-terminating reverse proxy. Environment contract: environment.yaml lines 100-102 ('No command touches the network, Docker or cloud resources') and line 112 (declared daemon API e2e gate). Structured error/framing contract of the daemon API: docs/daemon-api.md lines 188-210 (structured `error.code`/`message` failure shape, `ok` false, stable codes) and 654-663 (daemon life cycle stays direct).",
+      "mode": "stub",
+      "evidence": "No reverse-proxy service exists in this environment: environment.yaml declares only `build: environment`, `mounts: [code]`, e2e commands and `env` (no proxy service or port); environment/Dockerfile is `FROM python:3.12-slim` plus git/ca-certificates/xvfb/xterm/X11 libraries (runs the suite offline); compose.yaml and deploy/compose.yaml define only the `forgel` and `sandbox` (dockerd) services, no TLS proxy. tests/e2e/README.md lines 500-542 documents the declared daemon API gate as a real local daemon run that never touches the network or Docker, which is why a local fixture is needed. The owner decision q-054640e167b9 (given in the specification) fixes the proxy's contract: TLS termination for non-local clients, forwarding to the daemon's local listener, conveying the remote origin; the daemon refuses direct remote plaintext. The stub below implements exactly that contract deterministically and streams responses unbuffered so streamed output, questions, answers, interruption and the live work-event stream stay live. It reads the fixture certificate from an `openssl`-generated self-signed certificate (fails clearly if `openssl` is absent rather than skipping), and uses a documentation-range remote origin (203.0.113.10) so no real address is used.",
+      "stub": "\"\"\"Deterministic local stand-in for the TLS-terminating reverse proxy.\n\nTest fixture for the declared daemon API end-to-end run. The real reverse\nproxy is infrastructure outside the product and is not available in the\noffline test environment (environment.yaml: \"No command touches the network,\nDocker or cloud resources\"), so this fixture runs a real local TLS listener:\nit terminates TLS with a self-signed certificate and forwards the plaintext\nHTTP request to the daemon's local listener, adding the forwarded-origin\nheaders that convey a remote client's origin and that it arrived over https.\nResponse and request bytes are relayed as they arrive, so streamed output,\nquestion prompts, answers, interruption and the live work-event stream stay\nlive.\n\nThe daemon itself never terminates TLS; it refuses a direct remote plaintext\nrequest and accepts a token-bearing remote request only with these forwarding\nheaders over its local listener.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport shutil\nimport socket\nimport ssl\nimport subprocess\nimport threading\nfrom pathlib import Path\n\n# The remote origin the proxy reports by default: an address from the\n# documentation range, so the scenario is deterministic and never uses a real\n# machine's address.\nDEFAULT_REMOTE_ORIGIN = \"203.0.113.10\"\n\n_HEAD_END = b\"\\r\\n\\r\\n\"\n\n\ndef self_signed_certificate(directory: Path) -> tuple[Path, Path]:\n    \"\"\"Create (once) the fixture certificate and key used to terminate TLS.\"\"\"\n\n    directory = Path(directory)\n    directory.mkdir(parents=True, exist_ok=True)\n    cert = directory / \"proxy.crt\"\n    key = directory / \"proxy.key\"\n    if cert.exists() and key.exists():\n        return cert, key\n    openssl = shutil.which(\"openssl\")\n    if not openssl:\n        raise RuntimeError(\n            \"the TLS reverse-proxy fixture needs the openssl command to make \"\n            \"its self-signed certificate\"\n        )\n    subprocess.run(\n        [\n            openssl,\n            \"req\",\n            \"-x509\",\n            \"-newkey\",\n            \"rsa:2048\",\n            \"-nodes\",\n            \"-keyout\",\n            str(key),\n            \"-out\",\n            str(cert),\n            \"-days\",\n            \"1\",\n            \"-subj\",\n            \"/CN=localhost\",\n            \"-addext\",\n            \"subjectAltName=DNS:localhost,IP:127.0.0.1\",\n        ],\n        check=True,\n        capture_output=True,\n        text=True,\n    )\n    return cert, key\n\n\ndef forwarding_headers(head_lines: list[bytes], remote_origin: str) -> list[bytes]:\n    \"\"\"The request head with the proxy's forwarded-origin headers set.\"\"\"\n\n    drop = {b\"x-forwarded-for\", b\"x-forwarded-proto\", b\"forwarded\"}\n    kept = [\n        line\n        for line in head_lines[1:]\n        if line.split(b\":\", 1)[0].strip().lower() not in drop\n    ]\n    origin = remote_origin.encode(\"ascii\")\n    kept.extend(\n        [\n            b\"X-Forwarded-For: \" + origin,\n            b\"X-Forwarded-Proto: https\",\n            b\"Forwarded: for=\" + origin + b\";proto=https\",\n        ]\n    )\n    return [head_lines[0], *kept]\n\n\nclass TLSReverseProxy:\n    \"\"\"A real local TLS-terminating reverse proxy in front of the daemon.\"\"\"\n\n    def __init__(\n        self,\n        upstream: tuple[str, int],\n        directory: Path,\n        remote_origin: str = DEFAULT_REMOTE_ORIGIN,\n    ) -> None:\n        self.upstream = (str(upstream[0]), int(upstream[1]))\n        self.directory = Path(directory)\n        self.remote_origin = remote_origin\n        self.address: tuple[str, int] = (\"127.0.0.1\", 0)\n        self._listener: socket.socket | None = None\n        self._running = threading.Event()\n        self._thread: threading.Thread | None = None\n        self._context: ssl.SSLContext | None = None\n        self._connections: list[socket.socket] = []\n        self._lock = threading.Lock()\n\n    def start(self) -> tuple[str, int]:\n        cert, key = self_signed_certificate(self.directory)\n        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)\n        context.load_cert_chain(certfile=str(cert), keyfile=str(key))\n        self._context = context\n        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n        listener.bind((\"127.0.0.1\", 0))\n        listener.listen(8)\n        listener.settimeout(0.2)\n        self._listener = listener\n        self.address = listener.getsockname()\n        self._running.set()\n        self._thread = threading.Thread(target=self._serve, daemon=True)\n        self._thread.start()\n        return self.address\n\n    def client_context(self) -> ssl.SSLContext:\n        \"\"\"The client-side TLS context that trusts only this fixture.\"\"\"\n\n        cert, _key = self_signed_certificate(self.directory)\n        return ssl.create_default_context(cafile=str(cert))\n\n    def _serve(self) -> None:\n        assert self._listener is not None\n        while self._running.is_set():\n            try:\n                connection, _address = self._listener.accept()\n            except socket.timeout:\n                continue\n            except OSError:\n                break\n            threading.Thread(\n                target=self._handle, args=(connection,), daemon=True\n            ).start()\n\n    def _handle(self, raw: socket.socket) -> None:\n        connection: socket.socket = raw\n        try:\n            assert self._context is not None\n            raw.settimeout(30.0)\n            connection = self._context.wrap_socket(raw, server_side=True)\n            connection.settimeout(None)\n            with self._lock:\n                self._connections.append(connection)\n            buffer = b\"\"\n            while _HEAD_END not in buffer:\n                chunk = connection.recv(65536)\n                if not chunk:\n                    return\n                buffer += chunk\n            head, _separator, rest = buffer.partition(_HEAD_END)\n            lines = head.split(b\"\\r\\n\")\n            forwarded = forwarding_headers(lines, self.remote_origin)\n            upstream = socket.create_connection(self.upstream, timeout=30.0)\n            upstream.settimeout(None)\n            try:\n                upstream.sendall(b\"\\r\\n\".join(forwarded) + _HEAD_END + rest)\n                back = threading.Thread(\n                    target=self._pump, args=(upstream, connection), daemon=True\n                )\n                back.start()\n                self._pump(connection, upstream)\n                back.join(timeout=30.0)\n            finally:\n                upstream.close()\n        except (OSError, ssl.SSLError):\n            pass\n        finally:\n            try:\n                connection.close()\n            except OSError:\n                pass\n\n    @staticmethod\n    def _pump(source: socket.socket, sink: socket.socket) -> None:\n        try:\n            while True:\n                chunk = source.recv(65536)\n                if not chunk:\n                    break\n                sink.sendall(chunk)\n        except OSError:\n            pass\n        finally:\n            try:\n                sink.shutdown(socket.SHUT_WR)\n            except OSError:\n                pass\n\n    def stop(self) -> None:\n        self._running.clear()\n        with self._lock:\n            connections = list(self._connections)\n            self._connections.clear()\n        for connection in connections:\n            try:\n                connection.shutdown(socket.SHUT_RDWR)\n            except OSError:\n                pass\n            try:\n                connection.close()\n            except OSError:\n                pass\n        if self._listener is not None:\n            try:\n                self._listener.close()\n            except OSError:\n                pass\n            self._listener = None\n        if self._thread is not None:\n            self._thread.join(timeout=5.0)\n            self._thread = None\n\n    def __enter__(self) -> \"TLSReverseProxy\":\n        self.start()\n        return self\n\n    def __exit__(self, *_exc: object) -> None:\n        self.stop()"
+    },
+    {
+      "name": "Model provider API (external, answered deterministically in the run)",
+      "interface": "The engine's model client is configured in file-bridge mode for the e2e daemon, so no network call is made: environment `FORGEL_MODEL_MODE=bridge`, `FORGEL_MODEL_BRIDGE_DIR=<home>/bridge`, `FORGEL_MODEL_API_KEY=` (empty), `FORGEL_PEAK_POLICY=off_peak`, `FORGEL_PEAK_HOURS=0-24` (tests/e2e/run_daemon_api_e2e.py `_engine_environment`, lines 482-512). The engine writes `<id>.request.json` and polls for `<id>.response.txt` (streamed answer pieces) / `<id>.response.json` / `<id>.error.json` (src/forgel/model.py `BridgeModelClient`, lines 654-798; selected by `_build_model_client` lines 1076-1080). The scenario's deterministic provider stand-in `ModelBridge` (tests/e2e/run_daemon_api_e2e.py lines 621-735) is the driver that answers each request from the scripted e2e expectations; reuse/extend it in the new declared scenario. Declared e2e command: `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py` (environment.yaml line 112; named scenarios line 118).",
+      "docs": "tests/e2e/README.md 'Daemon API gate' lines 500-519: the declared entry starts a real local daemon; 'only the external model provider is answered by a deterministic stand-in outside the product'. src/forgel/model.py module docstring lines 1-7 and LOCAL_ANSWER_MODES line 36 ('script', 'bridge', 'subagent' ask no model provider, spend no provider budget). environment.yaml lines 100-102: 'No command touches the network, Docker or cloud resources.'",
+      "mode": "direct",
+      "evidence": "tests/e2e/run_daemon_api_e2e.py lines 498-511 set FORGEL_MODEL_MODE=bridge and FORGEL_MODEL_BRIDGE_DIR to a per-home bridge directory with an empty API key; lines 621-735 implement class ModelBridge, 'Deterministic stand-in for the external model provider (file bridge)', which answers request files with response files. src/forgel/model.py lines 1065-1080 build BridgeModelClient when FORGEL_MODEL_MODE is 'bridge' or 'subagent', and lines 654-798 define its request/response file contract. tests/e2e/README.md lines 506-519 state the daemon API gate's only substitution is the external model provider, driven by the script, off the network. environment.yaml line 112 declares this gate and lines 100-102 forbid network, Docker and cloud resources, so the deterministic file-bridge interface is the available local/test interface for this dependency.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "http_local_access",
+        "http_remote_token_access",
+        "http_access_refused",
+        "remote_client_without_credentials"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T05:05:38+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T05:05:38+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml"
+  }
+}
