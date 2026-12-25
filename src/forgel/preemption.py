@@ -66,6 +66,10 @@ class Controller:
         # message waits for the one in progress; background work and the work
         # of a submitted command do not hold a message back.
         self.handling = 0
+        # Requests from the shared server are served by one thread at a time,
+        # so a slow request in one project never blocks another project's own
+        # step or mixes two requests together.
+        self.dispatch_lock = threading.RLock()
 
     def current_slot(self) -> ProjectSlot | None:
         return self.slots[-1] if self.slots else None
@@ -175,25 +179,35 @@ class Controller:
                     pass
         return "message" if owner_message else "request"
 
+    def _take_server_request(self, slot: ProjectSlot | None) -> str | None:
+        if self.server is None:
+            return None
+        if self.handling == 0:
+            held = self.server.take_deferred()
+            if held is not None:
+                return self._serve_request(slot, held)
+        item = self.server.take_pending_request()
+        if item is None:
+            return None
+        connection, reader, request = item
+        if request.get("operation") == "say" and self.handling > 0:
+            # An owner message never interrupts the handling of
+            # another message; it starts once the running one ends.
+            self.server.defer_request(connection, reader, request)
+            return "deferred"
+        return self._serve_request(slot, item)
+
     def _take_one(self) -> str:
         slot = self.current_slot()
-        if self.server is not None:
-            if self.handling == 0:
-                held = self.server.take_deferred()
-                if held is not None:
-                    return self._serve_request(slot, held)
-            item = self.server.take_pending_request()
-            if item is not None:
-                connection, reader, request = item
-                if (
-                    request.get("operation") == "say"
-                    and self.handling > 0
-                ):
-                    # An owner message never interrupts the handling of
-                    # another message; it starts once the running one ends.
-                    self.server.defer_request(connection, reader, request)
-                    return "deferred"
-                return self._serve_request(slot, item)
+        if self.server is not None and self.dispatch_lock.acquire(
+            blocking=False
+        ):
+            try:
+                started = self._take_server_request(slot)
+            finally:
+                self.dispatch_lock.release()
+            if started is not None:
+                return started
         if slot is None or self.handling > 0:
             return ""
         from . import pending
@@ -288,6 +302,35 @@ def daemon_scope(
     finally:
         if getattr(_state, "controller", None) is controller:
             _state.controller = None
+
+
+@contextlib.contextmanager
+def worker_scope(controller: Controller) -> Iterator[Controller]:
+    """Give one project worker thread its own checkpoint onto the daemon.
+
+    The worker has its own current project and owner-message handling state,
+    so a step in one project is suspended only by its own messages and never
+    by another project's work. Requests from the shared server are served
+    under the daemon's dispatch lock.
+    """
+
+    worker = Controller(
+        controller.settings,
+        controller.ledger,
+        controller.log,
+        controller.server,
+        controller.client,
+    )
+    worker.dispatch_lock = controller.dispatch_lock
+    previous = getattr(_state, "controller", None)
+    _state.controller = worker
+    try:
+        yield worker
+    finally:
+        if getattr(_state, "controller", None) is worker:
+            _state.controller = (
+                previous if isinstance(previous, Controller) else None
+            )
 
 
 @contextlib.contextmanager

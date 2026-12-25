@@ -19,8 +19,14 @@ from typing import Any, Mapping
 
 CONFIG_FILENAME = "config.toml"
 
+DEFAULT_MAX_PROJECTS = 4
+
 DEFAULTS: dict[str, dict[str, Any]] = {
-    "daemon": {"interval": 2.0, "network_access": False},
+    "daemon": {
+        "interval": 2.0,
+        "network_access": False,
+        "max_projects": DEFAULT_MAX_PROJECTS,
+    },
     "models": {"base_url": "https://api.deepseek.com/v1"},
 }
 
@@ -28,6 +34,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 SCHEMA: dict[str, tuple[str, float | None, float | None]] = {
     "daemon.interval": ("float", 0.1, 3600.0),
     "daemon.network_access": ("bool", None, None),
+    "daemon.max_projects": ("int", 1, None),
     "models.base_url": ("str", None, None),
 }
 
@@ -71,6 +78,18 @@ def get_value(home: Path, key: str) -> Any:
     return load_config(home).get(section, {}).get(name)
 
 
+def max_projects(home: Path) -> int:
+    """How many projects the daemon works on at the same time."""
+
+    value = get_value(home, "daemon.max_projects")
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise DaemonConfigError(
+            "daemon.max_projects must be a positive whole number; "
+            f"got {value!r}"
+        )
+    return value
+
+
 def value_source(home: Path, key: str) -> str:
     section, _, name = key.partition(".")
     raw = _read_raw(home)
@@ -104,8 +123,17 @@ def parse_value(key: str, raw: str) -> Any:
     try:
         value = float(raw) if kind == "float" else int(raw)
     except ValueError as exc:
+        if kind == "int":
+            raise DaemonConfigError(
+                f"{key} must be a positive whole number"
+            ) from exc
         raise DaemonConfigError(f"{key} must be a {kind}") from exc
     if minimum is not None and value < minimum:
+        if kind == "int":
+            raise DaemonConfigError(
+                f"{key} must be a positive whole number of at least "
+                f"{minimum:g}"
+            )
         raise DaemonConfigError(f"{key} must be at least {minimum:g}")
     if maximum is not None and value > maximum:
         raise DaemonConfigError(f"{key} must be at most {maximum:g}")

@@ -7,7 +7,9 @@ on again; new work starts a new iteration.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import queue
 import shlex
 import signal
 import socket
@@ -16,6 +18,7 @@ import sys
 import threading
 import time
 import traceback
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -26,6 +29,7 @@ from . import (
     escalation_routing,
     model_adapters,
     project_resolution,
+    questions,
     selection as release_selection,
     specs,
     tasks,
@@ -1710,17 +1714,18 @@ def run_once(
 
     with preemption.daemon_scope(
         settings, ledger, log, client=client
-    ):
-        return _run_once_in_scope(settings, ledger, log, client)
+    ) as controller:
+        return _run_once_in_scope(
+            settings, ledger, log, client, controller=controller
+        )
 
 
-def _run_once_in_scope(
-    settings: Settings,
-    ledger: Ledger,
-    log: Callable[[str], None] = print,
-    client: ModelClient | None = None,
-) -> list[str]:
-    processed: list[str] = []
+def _unique_projects(
+    ledger: Ledger, log: Callable[[str], None]
+) -> list[dict[str, Any]]:
+    """The projects to work on, skipping a second record of one workspace."""
+
+    projects: list[dict[str, Any]] = []
     seen: dict[str, str] = {}
     for project in ledger.list_projects():
         project_id = project["id"]
@@ -1733,155 +1738,323 @@ def _run_once_in_scope(
             )
             continue
         seen[workspace] = project_id
-        for task_id in retry_failed_pushes(settings, ledger, project):
-            log(
-                f"[daemon] {project_id}: pushed {task_id} "
-                "after an earlier failure"
-            )
-        layout = ProjectLayout.detect(project["workspace"])
-        adapter = adapter_for(project_model_name(layout.control))
-        policy = model_adapters.project_policy(settings, layout.control)
-        held = not answers_supplied_locally(client) and adapter.defer(
-            policy, settings.peak_hours
+        projects.append(project)
+    return projects
+
+
+def _project_has_work(
+    ledger: Ledger, project: dict[str, Any], layout: ProjectLayout
+) -> bool:
+    """Whether the project has work to advance now.
+
+    A waiting project - one waiting for an owner answer, a human decision at a
+    staging gate, a paused task, a stopped release or an unblocked task - has
+    no work in progress and never takes one of the places kept for projects
+    being worked on.
+    """
+
+    project_id = str(project["id"])
+    if pending.waiting(layout):
+        return True
+    if project_is_done(ledger, project_id):
+        return True
+    if eligible_pending_task(layout) is not None:
+        return True
+    if any(
+        str(task.get("status") or "") in {"running", "review", "failed"}
+        for task in tasks.list_tasks(layout)
+    ):
+        return True
+    if (
+        release_selection.active_release(layout) is None
+        and release_selection.candidates(layout)
+    ):
+        return True
+    if questions.pending(layout):
+        return False
+    if tasks.waiting_pending(layout):
+        return False
+    if tasks.blocked_pending(layout):
+        return False
+    if stopped_release(layout) is not None:
+        return False
+    if any(
+        str(task.get("status") or "") == "paused"
+        for task in tasks.list_tasks(layout)
+    ):
+        return False
+    if awaits_approval(ledger, project_id):
+        return False
+    if has_blocking_reconciliation(Path(project["workspace"])):
+        return False
+    if layout.metadata().get("mode") == "brownfield":
+        return False
+    return True
+
+
+def _run_project_once(
+    settings: Settings,
+    ledger: Ledger,
+    project: dict[str, Any],
+    client: ModelClient | None,
+    log: Callable[[str], None],
+) -> bool:
+    """Advance one project through one synchronous iteration."""
+
+    project_id = str(project["id"])
+    processed = False
+    for task_id in retry_failed_pushes(settings, ledger, project):
+        log(
+            f"[daemon] {project_id}: pushed {task_id} "
+            "after an earlier failure"
         )
-        if not held:
-            # The boundary of the previous working cycle: nothing is running
-            # for this project now, so its result is recorded and the owner's
-            # messages are decided against it before new work begins.
-            waiting = pending.waiting(layout)
-            if waiting:
-                queued_client = _project_client(
-                    settings, layout, client, log
-                )
-                if queued_client is not None:
-                    for path, message in waiting:
-                        if not _take_up_message(
-                            settings,
-                            ledger,
-                            project,
-                            layout,
-                            path,
-                            message,
-                            queued_client,
-                            log,
-                        ):
-                            break
-                    processed.append(project_id)
-        try:
-            routed = escalation_routing.route_escalated_files(
-                settings,
-                ledger,
-                project,
-                layout,
-                log,
+    layout = ProjectLayout.detect(project["workspace"])
+    adapter = adapter_for(project_model_name(layout.control))
+    policy = model_adapters.project_policy(settings, layout.control)
+    held = not answers_supplied_locally(client) and adapter.defer(
+        policy, settings.peak_hours
+    )
+    if not held:
+        # The boundary of the previous working cycle: nothing is running
+        # for this project now, so its result is recorded and the owner's
+        # messages are decided against it before new work begins.
+        waiting = pending.waiting(layout)
+        if waiting:
+            queued_client = _project_client(
+                settings, layout, client, log
             )
-        except Exception as exc:  # noqa: BLE001 - keep the daemon up
-            log(
-                f"[escalations] {project_id}: routing failed: {exc}"
-            )
-            routed = []
-        if routed:
-            for action in routed:
-                log(f"[escalations] {project_id}: {action}")
-            processed.append(project_id)
-        if project_is_done(ledger, project_id):
-            actions = _project_releases(
-                settings, ledger, project, layout, client, log
-            )
-            if any(
-                action.startswith(RELEASE_WORK_ACTIONS)
-                for action in actions
-            ):
-                processed.append(project_id)
-            continue
-        layout = ProjectLayout.detect(project["workspace"])
-        for task_id in accept_parked_green_tasks(
-            settings, ledger, project, layout
-        ):
-            log(
-                f"[daemon] {project_id}: auto-accepted {task_id} "
-                "(green review)"
-            )
-        recovered = tasks.recover_running(layout)
-        for task in recovered:
-            log(
-                f"[daemon] {project_id}: recovered interrupted task "
-                f"{task['id']} ({task['status']})"
-            )
-        for task in tasks.reconcile_accepted(layout):
-            log(
-                f"[daemon] {project_id}: settled accepted task "
-                f"{task['id']} to done"
-            )
-        release_actions = _project_releases(
+            if queued_client is not None:
+                for path, message in waiting:
+                    if not _take_up_message(
+                        settings,
+                        ledger,
+                        project,
+                        layout,
+                        path,
+                        message,
+                        queued_client,
+                        log,
+                    ):
+                        break
+                processed = True
+    try:
+        routed = escalation_routing.route_escalated_files(
+            settings,
+            ledger,
+            project,
+            layout,
+            log,
+        )
+    except Exception as exc:  # noqa: BLE001 - keep the daemon up
+        log(
+            f"[escalations] {project_id}: routing failed: {exc}"
+        )
+        routed = []
+    if routed:
+        for action in routed:
+            log(f"[escalations] {project_id}: {action}")
+        processed = True
+    if project_is_done(ledger, project_id):
+        actions = _project_releases(
             settings, ledger, project, layout, client, log
         )
         if any(
             action.startswith(RELEASE_WORK_ACTIONS)
-            for action in release_actions
+            for action in actions
         ):
-            processed.append(project_id)
-        with preemption.project_scope(
-            project,
-            layout,
-            settings=settings,
-            ledger=ledger,
-            client=client,
-            log=log,
+            processed = True
+        return processed
+    layout = ProjectLayout.detect(project["workspace"])
+    for task_id in accept_parked_green_tasks(
+        settings, ledger, project, layout
+    ):
+        log(
+            f"[daemon] {project_id}: auto-accepted {task_id} "
+            "(green review)"
+        )
+    recovered = tasks.recover_running(layout)
+    for task in recovered:
+        log(
+            f"[daemon] {project_id}: recovered interrupted task "
+            f"{task['id']} ({task['status']})"
+        )
+    for task in tasks.reconcile_accepted(layout):
+        log(
+            f"[daemon] {project_id}: settled accepted task "
+            f"{task['id']} to done"
+        )
+    release_actions = _project_releases(
+        settings, ledger, project, layout, client, log
+    )
+    if any(
+        action.startswith(RELEASE_WORK_ACTIONS)
+        for action in release_actions
+    ):
+        processed = True
+    with preemption.project_scope(
+        project,
+        layout,
+        settings=settings,
+        ledger=ledger,
+        client=client,
+        log=log,
+    ):
+        chosen_next = _select_next_release(
+            settings, ledger, project, layout, client, log
+        )
+    if chosen_next.get("changed"):
+        processed = True
+    if chosen_next.get("status") in {
+        "rejected",
+        "unavailable",
+        "error",
+    }:
+        # Candidates exist and none was chosen; starting pending work
+        # would substitute an arbitrary choice for the selection.
+        return processed
+    task = eligible_pending_task(layout)
+    if task is None and tasks.waiting_pending(layout):
+        return processed
+    if task is None and stopped_release(layout) is not None:
+        # The owner stopped the release: no further task of it starts
+        # work until the owner resumes it.
+        log(f"[daemon] {project_id}: release stopped by the owner")
+        return processed
+    if task is not None:
+        if _run_task(
+            settings, ledger, project, layout, task, client, log
         ):
-            chosen_next = _select_next_release(
-                settings, ledger, project, layout, client, log
-            )
-        if chosen_next.get("changed"):
-            processed.append(project_id)
-        if chosen_next.get("status") in {
-            "rejected",
-            "unavailable",
-            "error",
-        }:
-            # Candidates exist and none was chosen; starting pending work
-            # would substitute an arbitrary choice for the selection.
-            continue
-        task = eligible_pending_task(layout)
-        if task is None and tasks.waiting_pending(layout):
-            continue
-        if task is None and stopped_release(layout) is not None:
-            # The owner stopped the release: no further task of it starts
-            # work until the owner resumes it.
-            log(f"[daemon] {project_id}: release stopped by the owner")
-            continue
-        if task is not None:
-            if _run_task(
-                settings, ledger, project, layout, task, client, log
-            ):
-                processed.append(project_id)
-            continue
-        if any(
-            str(item.get("status") or "") == "paused"
-            for item in tasks.list_tasks(layout)
-        ):
-            # A pause holds only its own task; other pending tasks were
-            # already offered above. With nothing runnable left, report it.
-            log(f"[daemon] {project['id']}: task paused")
-            continue
-        if layout.metadata().get("mode") == "brownfield":
-            # No pending task: idle. A blocked/retrying task is visible in
-            # the project state instead of a log line on every cycle.
-            continue
-        if awaits_approval(ledger, project_id):
-            log(f"[daemon] {project_id}: waiting for staging approval")
-            continue
-        workspace = Path(project["workspace"])
-        if has_blocking_reconciliation(workspace):
-            log(f"[daemon] {project_id}: waiting for a reconciliation decision")
-            continue
-        try:
-            log(f"[daemon] {project_id}: running iteration")
-            Orchestrator(settings, ledger).run(project_id)
-            processed.append(project_id)
-        except Exception as exc:  # noqa: BLE001 - one project must not kill the daemon
-            log(f"[daemon] {project_id}: stopped: {exc}")
+            processed = True
+        return processed
+    if any(
+        str(item.get("status") or "") == "paused"
+        for item in tasks.list_tasks(layout)
+    ):
+        # A pause holds only its own task; other pending tasks were
+        # already offered above. With nothing runnable left, report it.
+        log(f"[daemon] {project['id']}: task paused")
+        return processed
+    if layout.metadata().get("mode") == "brownfield":
+        # No pending task: idle. A blocked/retrying task is visible in
+        # the project state instead of a log line on every cycle.
+        return processed
+    if awaits_approval(ledger, project_id):
+        log(f"[daemon] {project_id}: waiting for staging approval")
+        return processed
+    workspace = Path(project["workspace"])
+    if has_blocking_reconciliation(workspace):
+        log(f"[daemon] {project_id}: waiting for a reconciliation decision")
+        return processed
+    try:
+        log(f"[daemon] {project_id}: running iteration")
+        Orchestrator(settings, ledger).run(project_id)
+        processed = True
+    except Exception as exc:  # noqa: BLE001 - one project must not kill the daemon
+        log(f"[daemon] {project_id}: stopped: {exc}")
     return processed
+
+
+def _run_once_in_scope(
+    settings: Settings,
+    ledger: Ledger,
+    log: Callable[[str], None] = print,
+    client: ModelClient | None = None,
+    *,
+    controller: preemption.Controller | None = None,
+) -> list[str]:
+    """Work on every project now, each in its own synchronous worker thread.
+
+    At most the configured number of projects with work in progress run at
+    once; a waiting project holds no place and never delays the others.
+    """
+
+    from . import daemon_config
+
+    limit = daemon_config.max_projects(Path(settings.home))
+    projects = _unique_projects(ledger, log)
+    ordered_ids = [str(project["id"]) for project in projects]
+    results: dict[str, bool] = {}
+    results_lock = threading.Lock()
+    completed: queue.Queue[str] = queue.Queue()
+    fatal: list[BaseException] = []
+    fatal_lock = threading.Lock()
+    threads: list[threading.Thread] = []
+    working: deque[dict[str, Any]] = deque()
+    waiting: list[dict[str, Any]] = []
+    for project in projects:
+        try:
+            layout = ProjectLayout.detect(project["workspace"])
+            has_work = _project_has_work(ledger, project, layout)
+        except Exception:  # noqa: BLE001 - the worker reports its failure
+            has_work = True
+        if has_work:
+            working.append(project)
+        else:
+            waiting.append(project)
+
+    def run_project(project: dict[str, Any], counted: bool) -> None:
+        processed = False
+        scope = (
+            preemption.worker_scope(controller)
+            if controller is not None
+            else contextlib.nullcontext()
+        )
+        try:
+            with scope:
+                processed = _run_project_once(
+                    settings, ledger, project, client, log
+                )
+        except ReleaseConflict as exc:
+            # An owner message changed the same release while a background
+            # step still held its older copy. The newer state on disk stands.
+            log(
+                f"[daemon] {project['id']}: work state changed while the "
+                f"iteration ran; reloading: {exc}"
+            )
+        except Exception as exc:  # noqa: BLE001 - one project must not stop the daemon
+            log(
+                f"[daemon] {project['id']}: iteration failed: "
+                f"{type(exc).__name__}: {exc}"
+            )
+        except BaseException as exc:  # noqa: BLE001 - engine stops propagate
+            with fatal_lock:
+                fatal.append(exc)
+        finally:
+            with results_lock:
+                results[str(project["id"])] = processed
+            if counted:
+                completed.put(str(project["id"]))
+
+    def start(project: dict[str, Any], counted: bool) -> None:
+        thread = threading.Thread(
+            target=run_project,
+            args=(project, counted),
+            name=f"forgel-project-{project['id']}",
+            daemon=True,
+        )
+        threads.append(thread)
+        thread.start()
+
+    def failed() -> bool:
+        with fatal_lock:
+            return bool(fatal)
+
+    for project in waiting:
+        start(project, False)
+    running = 0
+    while working or running:
+        while working and running < limit and not failed():
+            start(working.popleft(), True)
+            running += 1
+        if running == 0 or failed():
+            break
+        completed.get()
+        running -= 1
+    for thread in threads:
+        thread.join()
+    if failed():
+        raise fatal[0]
+    return [project_id for project_id in ordered_ids if results.get(project_id)]
 
 
 def next_retry_wait(ledger: Ledger) -> float | None:
@@ -2452,7 +2625,7 @@ def run_daemon(
 ) -> int:
     """Run the control-plane loop. Returns the number of cycles executed."""
 
-    from . import sqlite_requirement
+    from . import daemon_config, sqlite_requirement
 
     sqlite_requirement.require_supported()
     if log is print:
@@ -2465,6 +2638,11 @@ def run_daemon(
                 pass
 
         log = stable_log
+    try:
+        daemon_config.max_projects(Path(settings.home))
+    except daemon_config.DaemonConfigError as exc:
+        log(f"[daemon] {exc}")
+        return 0
     lease = acquire_daemon(ledger, log)
     if lease is None:
         return 0
@@ -2475,8 +2653,6 @@ def run_daemon(
     stopped_by_signal = False
     network_access = False
     try:
-        from . import daemon_config
-
         try:
             network_access = bool(
                 daemon_config.get_value(
