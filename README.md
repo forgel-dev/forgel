@@ -119,9 +119,10 @@ After adoption, describe a change or ask what is happening as the free text of
   command line only forwards the invocation and relays the daemon's outcome
   unchanged — its reply, or its failure with the reason. A failed operation is
   reported as a failure with its reason, never as a silent or partial success.
-  A forwarded command that arrives while no daemon is running starts one first
-  and completes through it, so a caller needs no separate start step and sees
-  the same observable outcome whether or not a daemon was already running.
+  A forwarded command on the same machine that arrives while no daemon is
+  running starts one first and completes through it, so a caller needs no
+  separate start step and sees the same observable outcome whether or not a
+  daemon was already running.
 - Some operations stay direct in the invoking process, not forwarded into the
   daemon. The daemon lifecycle operations stay direct because they control the
   daemon rather than being served by it: `forgel daemon` runs the daemon in the
@@ -155,6 +156,75 @@ After adoption, describe a change or ask what is happening as the free text of
 - Every operation has a parameterized `forgel` subcommand for scripts; add
   `--json` for one machine-readable object per call (see
   [Scripted Client](#scripted-client)).
+
+## Daemon API and Remote Access
+
+All client operations — messages, project and session operations, questions and
+answers, interruption, status and the live work and event streams — go through
+the documented HTTP REST daemon API contract in
+[docs/daemon-api.md](docs/daemon-api.md). The daemon's own life cycle stays
+direct: `forgel daemon` runs it in the foreground, `forgel daemon --ensure`
+starts it in the background when none is running, `forgel daemon --status`
+reports its state and `forgel daemon --stop` ends it.
+
+**Same machine.** On the machine that runs the daemon, clients reach the API
+automatically. The daemon listens on the loopback interface and issues a
+per-user local credential readable only by the current operating-system user;
+a local client picks it up on its own, so no token is configured for local use.
+The trust boundary is the same as a local connection on your account: only the
+current user on this machine reaches the daemon. A client operation invoked
+while no daemon is running starts one first and completes through it; this
+automatic start applies only to a client on the same machine.
+
+**Remote access is off by default.** The daemon listens only on the loopback
+interface and never terminates TLS itself. To let another machine in, open
+access explicitly behind a TLS-terminating reverse proxy:
+
+1. Enable network access explicitly: in the local console run
+   `/config set daemon.network_access true` (the setting is
+   `daemon.network_access` in `$FORGEL_HOME/config.toml`, off by default), then
+   restart the daemon with `forgel daemon --stop` and `forgel daemon --ensure`.
+   `forgel daemon --status` reports whether network access is enabled.
+2. Place a TLS-terminating reverse proxy in front of the daemon on the daemon
+   machine. The proxy accepts HTTPS from remote clients and forwards to the
+   daemon's recorded loopback address and port (`daemon.endpoint` in the engine
+   home), reporting the originating client's address and the HTTPS scheme in
+   the standard forwarded headers (`Forwarded`, or `X-Forwarded-For` and
+   `X-Forwarded-Proto: https`). The daemon refuses direct requests from another
+   machine and remote requests without a confirmed protected channel.
+3. Create an access token on the daemon machine:
+
+   ```bash
+   forgel token create laptop
+   ```
+
+   Copy the secret printed at creation: it is shown once and cannot be
+   retrieved again. `forgel token list` shows each token's name, creation time
+   and last use. Tokens are administered only on the machine that runs the
+   daemon.
+4. Configure the remote client with the remote address and the token, and run
+   client operations as usual:
+
+   ```bash
+   export FORGEL_DAEMON_ADDRESS=https://daemon.example.com
+   export FORGEL_DAEMON_TOKEN=<secret-shown-at-creation>
+   forgel projects --json
+   ```
+
+   The address must be the `https://host[:port]` address of the daemon behind
+   its reverse proxy. The client verifies the proxy's certificate and host name
+   before sending the token. When the remote address or the token is missing,
+   the client reports a clear error naming the missing one and starts no local
+   daemon in its place.
+5. Revoke a token that is no longer needed:
+
+   ```bash
+   forgel token revoke laptop
+   ```
+
+   Revocation takes effect at once and the revoked token no longer grants
+   access. A client given a remote address never starts, stops or falls back
+   to a local daemon.
 
 ## Scripted Client
 
@@ -423,8 +493,9 @@ and records the decision in the ledger and `docs/program/approvals.md`.
 ### Configuration
 
 Configuration has two layers. Daemon settings live in
-`$FORGEL_HOME/config.toml` and cover the polling cadence, worker interval and
-the model endpoint. Project settings stay in the project's `forgel.toml`:
+`$FORGEL_HOME/config.toml` and cover the polling cadence, the model endpoint
+and network access (`daemon.network_access`, disabled by default). Project
+settings stay in the project's `forgel.toml`:
 QA runtime, jurisdiction, model names, budget, release, simplicity,
 refactoring and the real end-to-end verification (`[e2e] enabled`, on by
 default). `/config` shows every value with its source. Turn e2e off only by an
@@ -917,6 +988,9 @@ Core, plugin SDK, official plugins and templates: Apache-2.0. Generated project 
 - [docs/scenarios.md](docs/scenarios.md) — the permanent scenario sandbox:
   real workflows, isolated home and repos, no provider, no push, no release on
   a real remote (`forgel scenario`).
+- [docs/daemon-api.md](docs/daemon-api.md) — the standalone HTTP REST daemon
+  API contract: operations, results, structured errors, live streaming, the
+  access model and remote access.
 - [docs/engine-behaviour.md](docs/engine-behaviour.md) — the agreed
   specification of the user-observable behaviour the current release delivers:
   the task run lifecycle, unattended engine behaviour, model communication and

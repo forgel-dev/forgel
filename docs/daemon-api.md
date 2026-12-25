@@ -1,21 +1,35 @@
 # Daemon API contract
 
 This document is the standalone contract of the Forgel daemon API. A client
-author implements a client from this document alone: it names the endpoint, the
-frames, the compatibility version, every base client operation with its
-parameters and result fields, every structured error outcome and the live
-work-event stream. Nothing here depends on reading engine code.
+author implements a client from this document alone: it names the endpoints,
+the frames, the compatibility version, every base client operation with its
+parameters and result fields, every structured error outcome, the live
+work-event stream and the access model for the same machine and for remote
+clients. Nothing here depends on reading engine code.
 
 The daemon's own life cycle — starting it, stopping it and asking its status —
 is not part of this contract. Those three operations stay direct engine
 operations (see [Daemon life cycle](#daemon-life-cycle)).
 
-## Local HTTP interface and access
+## HTTP interface and access
 
-The daemon exposes one HTTP REST interface on the loopback interface of the
-machine it runs on and opens no listener on any other interface. For an engine
-home — the folder holding the engine's state — the daemon records that
-interface and issues a local access credential for the current
+The daemon exposes one HTTP REST interface. By default it listens only on the
+loopback interface of the machine it runs on and opens no listener on any other
+interface. The daemon never terminates encrypted transport itself.
+
+Two kinds of access exist:
+
+- **Automatic same-machine access** needs no configuration by the owner: a
+  client running as the operating-system user of the daemon machine obtains the
+  per-user local credential on the loopback listener automatically.
+- **Remote access** is an explicit owner decision: the owner enables network
+  access, places the daemon behind a TLS-terminating reverse proxy and creates
+  an access token for each remote client (see [Remote access](#remote-access)).
+
+### Automatic same-machine access
+
+For an engine home — the folder holding the engine's state — the daemon records
+its loopback interface and issues a local access credential for the current
 operating-system user.
 
 Two files in the engine home carry the local access:
@@ -32,11 +46,16 @@ writes both files privately for the current user. When it cannot keep them
 private, it opens no interface for the engine home and reports that it could
 not do so.
 
+The trust boundary of same-machine access is the boundary of the local
+connection the same machine had before this interface: only the current
+operating-system user holds the local credential and reaches the daemon
+automatically, and the owner configures no token for local use.
+
 The rule is complete and deterministic:
 
 1. The daemon listens only on the loopback interface, records its address and
    port in `daemon.endpoint` and issues its local credential in `daemon.token`.
-2. A client inspects `daemon.endpoint` and `daemon.token`:
+2. A same-machine client inspects `daemon.endpoint` and `daemon.token`:
    - When either file exists and is not private to the current user, the client
      never connects to the recorded interface: the listener there receives no
      connection, no request and no request context, and the client reports a
@@ -58,42 +77,48 @@ The rule is complete and deterministic:
    loopback interface it has established belongs to the daemon of its engine
    home. An operation invoked while no daemon is running starts a daemon first
    and completes through it. When a daemon is already running, that daemon
-   serves the operation and no second daemon is started. An operation that a
-   daemon serves is not cut short by the bounded wait: it may take as long as
-   its work takes and still delivers its streamed output, questions,
+   serves the operation and no second daemon is started. Automatic starting of
+   a missing daemon applies only to a client on the same machine; a remote
+   client never starts a daemon in place of the one it addresses. An operation
+   that a daemon serves is not cut short by the bounded wait: it may take as
+   long as its work takes and still delivers its streamed output, questions,
    interruption and result unchanged.
-
-The daemon never terminates encrypted transport itself; this interface serves
-the same machine only.
 
 ## HTTP interface
 
-Every request is an HTTP/1.1 request to the recorded loopback address and port.
-Every request except the handshake carries:
+Every request is an HTTP/1.1 request: a same-machine client sends it to the
+recorded loopback address and port, and a remote client sends it to the
+daemon's address behind its TLS-terminating reverse proxy over the protected
+channel (see [Remote access](#remote-access)). Every request carries:
 
-- `Authorization: Bearer <credential>`, where `<credential>` is the content of
-  `daemon.token`.
 - `X-Forgel-Api-Version: <version>`, naming the contract version the client
   speaks.
+- `Authorization: Bearer <credential>`, where `<credential>` is the content of
+  `daemon.token` for a same-machine request, and the secret of an active access
+  token for a request from another machine. A same-machine handshake carries no
+  credential.
 
-A request that carries no valid local credential, or a credential that is not
-the one issued for that engine home and user, is refused with HTTP status `401`
-and one JSON object as its body:
+A same-machine request that carries no valid local credential, or a credential
+that is not the one issued for that engine home and user, is refused with HTTP
+status `401`. A request from another machine whose token is absent, unknown or
+revoked is refused with HTTP status `401` as well. Either refusal carries one
+JSON object as its body; the same shape carries the access refusals listed
+under [Errors](#errors), with the matching HTTP status and error code:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `api_version` | integer | The daemon's contract version. |
 | `type` | string | Always `"error"`. |
 | `ok` | boolean | Always `false`. |
-| `error` | object | `code` `unauthorized` and a human-readable `message`. |
+| `error` | object | `code` and a human-readable `message`. |
 
 No operation is performed, the daemon stays available and the next valid
-request is served normally. The credential is never echoed in a reply or a
-message.
+request is served normally. A credential or token is never echoed in a reply or
+a message.
 
 | Request | Purpose |
 |---|---|
-| `GET /v1/handshake` | Establishes that the interface answers as the daemon of the client's engine home. It carries no credential and no request context. It replies `200` with one JSON object: `api_version` (the daemon's contract version), `type` `"daemon"`, `ok` `true` and `instance`, the engine home's identifier: the first 24 lowercase hexadecimal characters of the SHA-256 digest of the engine home path (absolute, symbolic links resolved, UTF-8). A listener that answers with another identifier is not the daemon of that engine home. |
+| `GET /v1/handshake` | Establishes that the interface answers as the daemon of the client's engine home. A same-machine handshake carries no credential and no request context; a request from another machine carries its token like every request from another machine. It replies `200` with one JSON object: `api_version` (the daemon's contract version), `type` `"daemon"`, `ok` `true` and `instance`, the engine home's identifier: the first 24 lowercase hexadecimal characters of the SHA-256 digest of the engine home path (absolute, symbolic links resolved, UTF-8). A listener that answers with another identifier is not the daemon of that engine home. |
 | `POST /v1/operations/{operation}` | Runs one client operation, where `{operation}` is one of the operations in [Operations](#operations). |
 | `GET /v1/events` | Opens the live work-event stream; the optional query parameter `project` names the one project to stream. |
 | `POST /v1/requests/{request_id}/input` | Delivers answer input to one running request. |
@@ -119,6 +144,85 @@ A body that is not one JSON object, a `params` or `context` of the wrong shape,
 a wrongly typed field, an unknown parameter, an unknown context field or an
 unsupported operation is refused with the corresponding structured failure in
 one terminal result frame.
+
+## Remote access
+
+Remote access is off by default. The daemon listens only on the loopback
+interface also when network access is enabled, refuses every direct request
+that does not come from its own machine, and never terminates encrypted
+transport itself; remote access works only behind a TLS-terminating reverse
+proxy that the owner places in front of the daemon on the daemon machine.
+
+### Network access and the protected channel
+
+- Network access is a daemon setting, `daemon.network_access`, disabled by
+  default. It is changed explicitly; the daemon reports whether network access
+  is enabled in its status, and a change takes effect when the daemon starts
+  again.
+- The TLS-terminating reverse proxy accepts HTTPS from remote clients and
+  forwards each request to the daemon's recorded loopback interface. It reports
+  the originating client's address and the HTTPS scheme in the standard
+  forwarded headers (`Forwarded: for=...;proto=https`, or `X-Forwarded-For` and
+  `X-Forwarded-Proto: https`).
+- A request is treated as coming from another machine when its connection is
+  not made on the daemon's machine, or when a reported originating address is
+  not a loopback address or cannot be read as one. A request that reports no
+  forwarded origin, or no originating non-local address, is treated as a
+  same-machine request and is served only with the local credential.
+- A request from another machine is refused with one JSON object body (the
+  shape above) and no operation runs when:
+  - the connection was not made on the daemon's machine, so a direct request
+    from another machine, plaintext or not, is refused: HTTP `403` with error
+    `untrusted_peer`;
+  - network access is disabled: HTTP `403` with error `remote_access_disabled`;
+  - the protected channel is not confirmed, because the reverse proxy did not
+    report the HTTPS scheme on every hop: HTTP `403` with error
+    `unprotected_channel`;
+  - the request carries no valid active access token: HTTP `401` with error
+    `unauthorized`.
+
+### Access tokens
+
+The owner creates, lists and revokes named access tokens on the machine that
+runs the daemon. Token administration is available only on that machine; a
+request from another machine that tries to administer tokens is refused with
+error `forbidden` and changes nothing.
+
+- Creating a token shows its full secret once, at creation. The secret cannot
+  be retrieved again: a later listing reports only the token's name, creation
+  time and last use, and a token never used reports no last use.
+- Revoking a token stops it granting access at once. A request carrying a
+  revoked token is refused like one carrying an unknown token.
+- An active token stays usable until it is revoked, across daemon restarts.
+- A token secret is never echoed in a reply, a message, a record or a log.
+
+A request from another machine carries `Authorization: Bearer <token>` with the
+secret of an active token. A request whose token is absent, unknown or revoked
+is refused with HTTP `401` and the structured `unauthorized` outcome: no
+operation is performed and never served, and the daemon stays available for the
+next valid request.
+
+### Remote clients
+
+A client addresses a daemon on another machine with an explicit remote address
+and a token supplied for that invocation only. It never starts, stops or
+reconfigures a daemon on its own machine and never falls back to a local
+daemon.
+
+- The remote address names the daemon behind its TLS-terminating reverse proxy
+  as an `https://host[:port]` address. Any other scheme, a path, a query, a
+  fragment and an embedded user name or password are refused with a clear error
+  before any connection.
+- The client verifies the peer's identity through the protected channel's own
+  certificate and host-name verification before sending the token, and sends
+  the token only over that verified channel, in the authorization header.
+- A client given a remote address reports a clear error naming the missing
+  address or token when either is not set: a token without an address names the
+  missing address, an address without a token names the missing token, and
+  neither sends a request nor starts a local daemon.
+- A remote request the daemon refuses is reported with the error code the
+  daemon named, including a disabled network access, an unconfirmed protected
+  channel and a refused token.
 
 ## Compatibility version
 
@@ -237,7 +341,30 @@ carry further fields as listed.
 | `invalid_params` | A parameter or context field is unknown or wrongly typed. |
 | `operation_failed` | The operation ran and did not succeed. The message states the failure; when the operation produced its own failure result, that object is the frame's `result`. |
 | `interrupted` | The request ended because a client interrupted it. Its `result` carries the interrupted outcome and the answer text already delivered. |
+| `forbidden` | The request is valid but not allowed from where it arrived, such as token administration requested from another machine. |
 | `internal_error` | The operation could not complete because of an internal failure. |
+
+### Request refusals
+
+A request refused before an operation runs carries a matching HTTP status and
+one structured outcome:
+
+| HTTP status | `code` | Meaning |
+|---|---|---|
+| `400` | `malformed_request` | The HTTP request could not be read. |
+| `401` | `unauthorized` | A same-machine request carries no valid local credential, or a request from another machine carries no valid access token. |
+| `403` | `untrusted_peer` | The connection was not made on the daemon's machine. |
+| `403` | `remote_access_disabled` | The request comes from another machine and network access is disabled. |
+| `403` | `unprotected_channel` | The request comes from another machine without a confirmed protected channel. |
+| `404` | `malformed_request` | The request target is not part of the daemon API. |
+| `405` | `malformed_request` | The HTTP method is not allowed for this resource. |
+| `411` | `malformed_request` | A request body arrived without a content length. |
+| `413` | `malformed_request` | The request head or body exceeds the size the daemon accepts. |
+
+The `unauthorized`, `untrusted_peer`, `remote_access_disabled` and
+`unprotected_channel` refusals carry the error object shape described under
+[HTTP interface](#http-interface); the malformed request refusals and the
+operation-level `forbidden` outcome carry the terminal result frame.
 
 A rejected request does not disturb the daemon: the daemon stays running and
 answers the next request with its normal result.
@@ -630,8 +757,8 @@ parameter `project`:
 |---|---|---|---|
 | `project` | string | absent | Stream only this project. Absent streams every project's work. A parameter naming an unknown project is rejected with `operation_failed`. |
 
-The request carries the contract version header and the local credential like
-every other request. On acceptance the daemon replies `200` with
+The request carries the contract version header and the local credential or
+the access token for another machine, like every other request. On acceptance the daemon replies `200` with
 `Content-Type: application/x-ndjson`, sends one `subscribed` frame and then
 sends `event` frames in the order the work happens, until the client closes the
 response. A subscription has no terminal result frame.
