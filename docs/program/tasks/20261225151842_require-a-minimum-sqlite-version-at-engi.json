@@ -83,7 +83,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -96,13 +96,25 @@
     {
       "status": "done",
       "at": "2026-12-25T15:29:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T15:29:39+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-25T15:33:28+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:33:32+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
-  "started_at": "2026-12-25T15:24:25+00:00",
-  "finished_at": "2026-12-25T15:29:38+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Implemented the SQLite minimum-version requirement at engine start and in the installation health report.\n\n- Added `src/forgel/sqlite_requirement.py`: minimum version 3.51.3, numeric component comparison (so 3.51.2 is refused while 3.51.3, 3.51.10 and 3.100.0 are accepted), a refusal message naming the version found, the minimum and the next action, and a shared refusal helper.\n- Engine entry points (`entry.main`, `entry.execute`, relaying in `forwarding.forward`, daemon request execution in `DaemonRequestServer._execute_request`, daemon startup in `cli.cmd_daemon`/`daemon.run_daemon`/`ensure_daemon`) refuse work on an older library before any database is created, opened or modified and before the background service starts. The identity report (`version`) and installation health report (`doctor`) remain runnable.\n- Added the SQLite guard to `Ledger` and the conversation database connection so no database can be created or opened on an older library.\n- Extended `forgel doctor` with a storage-library check: passes with the version in use, fails with the same refusal message, counts as an issue, ends unsuccessfully, skips opening the ledger while failing, and still reports the remaining checks.\n- Documented the minimum supported SQLite version 3.51.3, startup and health-report behaviour, and the owner action in the installation requirements (`docs/install.md`).\n- Added machine-independent tests in `tests/test_sqlite_requirement.py` covering comparison boundaries, refusal messages, the no-database guarantee on engine start and relayed paths, the identity report, and the doctor check; updated the recorded doctor baseline fixture for the new check line.\n\nTests run locally: the new test module, doctor tests, CLI entry/version/daemon lifecycle tests, and the full command-forwarding baseline comparison test all pass.",
+    "summary": "Implemented the SQLite minimum-version requirement at engine start and in the installation health report.\n\n- Added `src/forgel/sqlite_requirement.py`: minimum version 3.51.3, numeric component comparison (so 3.51.2 is refused while 3.51.3, 3.51.10 and 3.100.0 are accepted), a refusal message naming the version found, the minimum and the next action, and a shared refusal helper.\n- Engine entry points (`entry.main`, `entry.execute`, relaying in `forwarding.forward`, daemon request execution in `DaemonRequestServer._execute_request`, daemon startup in `cli.cmd_daemon`/`daemon.run_daemon`/`ensure_daemon`) refuse work on an older library before any database is created, opened or modified and before the background service starts. The identity report (`version`) and installation health report (`doctor`) remain runnable.\n- Added the SQLite guard to `Ledger` and the conversation database connection so no database can be created or opened on an older library.\n- Extended `forgel doctor` with a storage-library check: passes with the version in use, fails with the same refusal message, counts as an issue, ends unsuccessfully, skips opening the ledger while failing, and still reports the remaining checks.\n- Documented the minimum supported SQLite version 3.51.3, startup and health-report behaviour, and the owner action in the installation requirements (`docs/install.md`).\n- Added machine-independent tests in `tests/test_sqlite_requirement.py` covering comparison boundaries, refusal messages, the no-database guarantee on engine start and relayed paths, the identity report, and the doctor check; updated the recorded doctor baseline fixture for the new check line.\n\nTests run locally: the new test module, doctor tests, CLI entry/version/daemon lifecycle tests, and the full command-forwarding baseline comparison test all pass.; task review failed",
     "files_changed": [
       "docs/install.md",
       "src/forgel/cli.py",
@@ -242,7 +254,364 @@
         "e7335a86819fb958dcd40f8dbcb0382772747dbe"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261225151842_require-a-minimum-sqlite-version-at-engi.md"
+    "report": "docs/program/agent/20261225151842_require-a-minimum-sqlite-version-at-engi.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225151842_require-a-minimum-sqlite-version-at-engi.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_sqlite_requirement tests.test_doctor tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_sqlite_requirement tests.test_doctor tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change implements the SQLite minimum check, the doctor check and the installation-requirements text well: versions compare numerically, the refusal names the version found, the minimum 3.51.3 and the action, every database-opening path (Ledger, conversation, daemon start/loop, direct execution) is guarded before a database is touched, doctor reports a storage-library check, skips the ledger on an old library, still runs its remaining checks and exits unsuccessfully, and the install.md text is accurate with no automated check reading it. Every acceptance criterion passes as written and the deterministic gates are green. Two defects in the placement of the guard remain, both carried by the client-facing early refusal: entry.main/forwarding.forward refuse on the relaying client process's own SQLite library before they look at whether a remote (or already running compliant) daemon serves the invocation, so an owner whose local engine has an old library is refused every relayed operation even though no local database is opened and the engine performing the work is compliant — regressing the documented remote-client mode; and entry.execute re-checks and refuses any invocation whose first argument starts with '-', defeating the guard in entry.main that lets flag-only invocations through, so `forgel --help` and `forgel --version` fail with the SQLite refusal although they read no database and `--version` reports the engine's identity.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: WP1-AC1: On a runtime reported as older than 3.51.3 the operation ends unsuccessfully, no database is created, opened or modified, and the background service is not started. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "Ledger.__init__, conversation._connect, ensure_daemon, run_daemon, cmd_daemon and entry.execute all refuse before any sqlite3.connect; the tests assert the ledger file does not exist after the refused operation and the background service is not started."
+        },
+        {
+          "requirement": "**AC-2**: WP1-AC2: The refusal names the version found, the minimum 3.51.3 and the next action the owner can take. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "refusal_message() names the found version, 3.51.3 and the install-or-upgrade action; asserted in the tests."
+        },
+        {
+          "requirement": "**AC-3**: WP1-AC3: The comparison boundaries hold: 3.51.2 is refused, 3.51.3 is accepted, and 3.51.10 and 3.100.0 are accepted rather than treated as older than 3.51.3. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "compare_versions pads numeric tuples, so 3.51.10 and 3.100.0 compare above 3.51.3; both boundaries and earlier series are covered by tests."
+        },
+        {
+          "requirement": "**AC-4**: WP1-AC4: An operation a client relays to the engine on an older library surfaces the refusal message to the caller instead of hanging or failing with an unrelated error. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "forward() and the daemon request handler both return the refusal message in the documented failure shape without hanging; covered by tests. The refusal is however also applied to a relaying client whose engine is compliant — reported as a blocking finding."
+        },
+        {
+          "requirement": "**AC-5**: WP2-AC1: On a compliant library the installation health report shows the storage-library check as passed together with the version in use and ends successfully when nothing else is wrong. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "cmd_doctor reports the \"sqlite\" check with the version in use; the test asserts OK and RESULT: OK."
+        },
+        {
+          "requirement": "**AC-6**: WP2-AC2: On a runtime reported as older than 3.51.3 the report shows the storage-library check as failed with the version found, the minimum 3.51.3 and the next action, ends unsuccessfully, and creates, opens or modifies no database. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "doctor skips the ledger check when the library is below the minimum and prints WARN with the refusal message; the test asserts RESULT: ISSUES and that no ledger file exists."
+        },
+        {
+          "requirement": "**AC-7**: WP2-AC3: With the storage-library check failing the report still runs to completion and shows the remaining checks it can perform, instead of aborting. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "Only the ledger check is skipped; home, registry, control, context window, tokenizer, pipeline, sandbox and tool checks still report, as asserted in the tests."
+        },
+        {
+          "requirement": "**AC-8**: WP3-AC1: The installation requirements state the minimum supported version 3.51.3, what happens at start and in the installation health report below it, and what the owner does then; no automated check reads that document. Check: review of the text.",
+          "verdict": "pass",
+          "note": "docs/install.md's Requirements section states the minimum, the start-time refusal, the health-report behaviour and the action to take; no test reads the document."
+        },
+        {
+          "requirement": "**AC-9**: WP3-AC2: Both the refused and the accepted comparison case are exercised in the same run regardless of the library installed on the machine running the checks, and every existing engine guarantee stays green on a compliant environment with no check removed, skipped or weakened. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "ComparisonBoundaryTest patches sqlite3.sqlite_version for both cases in one run; the task test command and the environment e2e pass with no test removed or weakened."
+        },
+        {
+          "requirement": "**AC-10**: WP3-AC3: The real background service still starts and completes its own lifecycle on a compliant library. Check: the declared end-to-end scenario for the service lifecycle.",
+          "verdict": "pass",
+          "note": "The declared environment e2e command passed with exit 0; the start path is intact on a compliant library."
+        },
+        {
+          "requirement": "**AC-11**: WP3-AC4: This task's evidence offers no substituted reported version as end-to-end proof for the refusal; the refused and accepted comparison cases are proven by the machine-independent checks, and the declared end-to-end run of the background service proves the start path is intact on a compliant library. Check: review of the task's evidence.",
+          "verdict": "pass",
+          "note": "No end-to-end evidence for the refusal was produced; the patched versions appear only in unit tests, and the end-to-end run covers only the service lifecycle."
+        }
+      ],
+      "blocking": [
+        "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+        "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available."
+      ],
+      "report": "docs/program/agent/20261225151842_require-a-minimum-sqlite-version-at-engi.review.md",
+      "returned": {
+        "status": "fail",
+        "summary": "The change implements the SQLite minimum check, the doctor check and the installation-requirements text well: versions compare numerically, the refusal names the version found, the minimum 3.51.3 and the action, every database-opening path (Ledger, conversation, daemon start/loop, direct execution) is guarded before a database is touched, doctor reports a storage-library check, skips the ledger on an old library, still runs its remaining checks and exits unsuccessfully, and the install.md text is accurate with no automated check reading it. Every acceptance criterion passes as written and the deterministic gates are green. Two defects in the placement of the guard remain, both carried by the client-facing early refusal: entry.main/forwarding.forward refuse on the relaying client process's own SQLite library before they look at whether a remote (or already running compliant) daemon serves the invocation, so an owner whose local engine has an old library is refused every relayed operation even though no local database is opened and the engine performing the work is compliant — regressing the documented remote-client mode; and entry.execute re-checks and refuses any invocation whose first argument starts with '-', defeating the guard in entry.main that lets flag-only invocations through, so `forgel --help` and `forgel --version` fail with the SQLite refusal although they read no database and `--version` reports the engine's identity.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: WP1-AC1: On a runtime reported as older than 3.51.3 the operation ends unsuccessfully, no database is created, opened or modified, and the background service is not started. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "Ledger.__init__, conversation._connect, ensure_daemon, run_daemon, cmd_daemon and entry.execute all refuse before any sqlite3.connect; the tests assert the ledger file does not exist after the refused operation and the background service is not started."
+          },
+          {
+            "requirement": "**AC-2**: WP1-AC2: The refusal names the version found, the minimum 3.51.3 and the next action the owner can take. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "refusal_message() names the found version, 3.51.3 and the install-or-upgrade action; asserted in the tests."
+          },
+          {
+            "requirement": "**AC-3**: WP1-AC3: The comparison boundaries hold: 3.51.2 is refused, 3.51.3 is accepted, and 3.51.10 and 3.100.0 are accepted rather than treated as older than 3.51.3. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "compare_versions pads numeric tuples, so 3.51.10 and 3.100.0 compare above 3.51.3; both boundaries and earlier series are covered by tests."
+          },
+          {
+            "requirement": "**AC-4**: WP1-AC4: An operation a client relays to the engine on an older library surfaces the refusal message to the caller instead of hanging or failing with an unrelated error. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "forward() and the daemon request handler both return the refusal message in the documented failure shape without hanging; covered by tests. The refusal is however also applied to a relaying client whose engine is compliant — reported as a blocking finding."
+          },
+          {
+            "requirement": "**AC-5**: WP2-AC1: On a compliant library the installation health report shows the storage-library check as passed together with the version in use and ends successfully when nothing else is wrong. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "cmd_doctor reports the \"sqlite\" check with the version in use; the test asserts OK and RESULT: OK."
+          },
+          {
+            "requirement": "**AC-6**: WP2-AC2: On a runtime reported as older than 3.51.3 the report shows the storage-library check as failed with the version found, the minimum 3.51.3 and the next action, ends unsuccessfully, and creates, opens or modifies no database. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "doctor skips the ledger check when the library is below the minimum and prints WARN with the refusal message; the test asserts RESULT: ISSUES and that no ledger file exists."
+          },
+          {
+            "requirement": "**AC-7**: WP2-AC3: With the storage-library check failing the report still runs to completion and shows the remaining checks it can perform, instead of aborting. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "Only the ledger check is skipped; home, registry, control, context window, tokenizer, pipeline, sandbox and tool checks still report, as asserted in the tests."
+          },
+          {
+            "requirement": "**AC-8**: WP3-AC1: The installation requirements state the minimum supported version 3.51.3, what happens at start and in the installation health report below it, and what the owner does then; no automated check reads that document. Check: review of the text.",
+            "verdict": "pass",
+            "note": "docs/install.md's Requirements section states the minimum, the start-time refusal, the health-report behaviour and the action to take; no test reads the document."
+          },
+          {
+            "requirement": "**AC-9**: WP3-AC2: Both the refused and the accepted comparison case are exercised in the same run regardless of the library installed on the machine running the checks, and every existing engine guarantee stays green on a compliant environment with no check removed, skipped or weakened. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "ComparisonBoundaryTest patches sqlite3.sqlite_version for both cases in one run; the task test command and the environment e2e pass with no test removed or weakened."
+          },
+          {
+            "requirement": "**AC-10**: WP3-AC3: The real background service still starts and completes its own lifecycle on a compliant library. Check: the declared end-to-end scenario for the service lifecycle.",
+            "verdict": "pass",
+            "note": "The declared environment e2e command passed with exit 0; the start path is intact on a compliant library."
+          },
+          {
+            "requirement": "**AC-11**: WP3-AC4: This task's evidence offers no substituted reported version as end-to-end proof for the refusal; the refused and accepted comparison cases are proven by the machine-independent checks, and the declared end-to-end run of the background service proves the start path is intact on a compliant library. Check: review of the task's evidence.",
+            "verdict": "pass",
+            "note": "No end-to-end evidence for the refusal was produced; the patched versions appear only in unit tests, and the end-to-end run covers only the service lifecycle."
+          }
+        ],
+        "blocking": [
+          "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+          "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available."
+        ]
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The fail rests on two blocking findings that the attributed diff factually supports, while the recorded acceptance criteria and both checks pass as the verdict states.",
+        "errors": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "The guard is ordered before remote/daemon resolution, so a relaying client with an old local SQLite library is refused without examining the remote or already-running daemon path, even though it opens no local database.",
+            "evidence": "src/forgel/entry.py main(): on `not sqlite_requirement.is_supported()`, a non-exempt, non-flag command immediately returns `sqlite_requirement.refuse(arguments)` before `forwarding.should_forward(arguments)`; src/forgel/forwarding.py forward(): the `is_supported()` refusal runs before `remote_client.settings_from_env()`, so remote configuration is never consulted."
+          },
+          {
+            "index": 2,
+            "supported": true,
+            "reason": "The flag carve-out in main is defeated by execute's re-check, so flag-only invocations that read no database are refused with the SQLite refusal.",
+            "evidence": "src/forgel/entry.py main() lets `command.startswith(\"-\")` fall through to `execute(arguments)` via the `not command.startswith(\"-\")` condition, but execute() refuses whenever `command not in EXEMPT_COMMANDS` (only {\"version\",\"doctor\"}) with no `startswith(\"-\")` exemption, so `forgel --help` and `forgel --version` reach `sqlite_requirement.refuse` on an older library."
+          }
+        ],
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+            "text": "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+            "supported": true,
+            "reason": "The guard is ordered before remote/daemon resolution, so a relaying client with an old local SQLite library is refused without examining the remote or already-running daemon path, even though it opens no local database.",
+            "evidence": "src/forgel/entry.py main(): on `not sqlite_requirement.is_supported()`, a non-exempt, non-flag command immediately returns `sqlite_requirement.refuse(arguments)` before `forwarding.should_forward(arguments)`; src/forgel/forwarding.py forward(): the `is_supported()` refusal runs before `remote_client.settings_from_env()`, so remote configuration is never consulted."
+          },
+          {
+            "index": 2,
+            "finding": "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available.",
+            "text": "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available.",
+            "supported": true,
+            "reason": "The flag carve-out in main is defeated by execute's re-check, so flag-only invocations that read no database are refused with the SQLite refusal.",
+            "evidence": "src/forgel/entry.py main() lets `command.startswith(\"-\")` fall through to `execute(arguments)` via the `not command.startswith(\"-\")` condition, but execute() refuses whenever `command not in EXEMPT_COMMANDS` (only {\"version\",\"doctor\"}) with no `startswith(\"-\")` exemption, so `forgel --help` and `forgel --version` reach `sqlite_requirement.refuse` on an older library."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: WP1-AC1: On a runtime reported as older than 3.51.3 the operation ends unsuccessfully, no database is created, opened or modified, and the background service is not started. Check: repository test gate.",
+            "**AC-2**: WP1-AC2: The refusal names the version found, the minimum 3.51.3 and the next action the owner can take. Check: repository test gate.",
+            "**AC-3**: WP1-AC3: The comparison boundaries hold: 3.51.2 is refused, 3.51.3 is accepted, and 3.51.10 and 3.100.0 are accepted rather than treated as older than 3.51.3. Check: repository test gate.",
+            "**AC-4**: WP1-AC4: An operation a client relays to the engine on an older library surfaces the refusal message to the caller instead of hanging or failing with an unrelated error. Check: repository test gate.",
+            "**AC-5**: WP2-AC1: On a compliant library the installation health report shows the storage-library check as passed together with the version in use and ends successfully when nothing else is wrong. Check: repository test gate.",
+            "**AC-6**: WP2-AC2: On a runtime reported as older than 3.51.3 the report shows the storage-library check as failed with the version found, the minimum 3.51.3 and the next action, ends unsuccessfully, and creates, opens or modifies no database. Check: repository test gate.",
+            "**AC-7**: WP2-AC3: With the storage-library check failing the report still runs to completion and shows the remaining checks it can perform, instead of aborting. Check: repository test gate.",
+            "**AC-8**: WP3-AC1: The installation requirements state the minimum supported version 3.51.3, what happens at start and in the installation health report below it, and what the owner does then; no automated check reads that document. Check: review of the text.",
+            "**AC-9**: WP3-AC2: Both the refused and the accepted comparison case are exercised in the same run regardless of the library installed on the machine running the checks, and every existing engine guarantee stays green on a compliant environment with no check removed, skipped or weakened. Check: repository test gate.",
+            "**AC-10**: WP3-AC3: The real background service still starts and completes its own lifecycle on a compliant library. Check: the declared end-to-end scenario for the service lifecycle.",
+            "**AC-11**: WP3-AC4: This task's evidence offers no substituted reported version as end-to-end proof for the refusal; the refused and accepted comparison cases are proven by the machine-independent checks, and the declared end-to-end run of the background service proves the start path is intact on a compliant library. Check: review of the task's evidence."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_sqlite_requirement tests.test_doctor tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: WP1-AC1: On a runtime reported as older than 3.51.3 the operation ends unsuccessfully, no database is created, opened or modified, and the background service is not started. Check: repository test gate.'; '**AC-2**: WP1-AC2: The refusal names the version found, the minimum 3.51.3 and the next action the owner can take. Check: repository test gate.'; '**AC-3**: WP1-AC3: The comparison boundaries hold: 3.51.2 is refused, 3.51.3 is accepted, and 3.51.10 and 3.100.0 are accepted rather than treated as older than 3.51.3. Check: repository test gate.'; '**AC-4**: WP1-AC4: An operation a client relays to the engine on an older library surfaces the refusal message to the caller instead of hanging or failing with an unrelated error. Check: repository test gate.'; '**AC-5**: WP2-AC1: On a compliant library the installation health report shows the storage-library check as passed together with the version in use and ends successfully when nothing else is wrong. Check: repository test gate.'; '**AC-6**: WP2-AC2: On a runtime reported as older than 3.51.3 the report shows the storage-library check as failed with the version found, the minimum 3.51.3 and the next action, ends unsuccessfully, and creates, opens or modifies no database. Check: repository test gate.'; '**AC-7**: WP2-AC3: With the storage-library check failing the report still runs to completion and shows the remaining checks it can perform, instead of aborting. Check: repository test gate.'; '**AC-8**: WP3-AC1: The installation requirements state the minimum supported version 3.51.3, what happens at start and in the installation health report below it, and what the owner does then; no automated check reads that document. Check: review of the text.'; '**AC-9**: WP3-AC2: Both the refused and the accepted comparison case are exercised in the same run regardless of the library installed on the machine running the checks, and every existing engine guarantee stays green on a compliant environment with no check removed, skipped or weakened. Check: repository test gate.'; '**AC-10**: WP3-AC3: The real background service still starts and completes its own lifecycle on a compliant library. Check: the declared end-to-end scenario for the service lifecycle.'; \"**AC-11**: WP3-AC4: This task's evidence offers no substituted reported version as end-to-end proof for the refusal; the refused and accepted comparison cases are proven by the machine-independent checks, and the declared end-to-end run of the background service proves the start path is intact on a compliant library. Check: review of the task's evidence.\""
+          ],
+          "at": "2026-12-25T15:32:41+00:00",
+          "verdict": "fail",
+          "findings": 2,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: WP1-AC1: On a runtime reported as older than 3.51.3 the operation ends unsuccessfully, no database is created, opened or modified, and the background service is not started. Check: repository test gate.",
+              "**AC-2**: WP1-AC2: The refusal names the version found, the minimum 3.51.3 and the next action the owner can take. Check: repository test gate.",
+              "**AC-3**: WP1-AC3: The comparison boundaries hold: 3.51.2 is refused, 3.51.3 is accepted, and 3.51.10 and 3.100.0 are accepted rather than treated as older than 3.51.3. Check: repository test gate.",
+              "**AC-4**: WP1-AC4: An operation a client relays to the engine on an older library surfaces the refusal message to the caller instead of hanging or failing with an unrelated error. Check: repository test gate.",
+              "**AC-5**: WP2-AC1: On a compliant library the installation health report shows the storage-library check as passed together with the version in use and ends successfully when nothing else is wrong. Check: repository test gate.",
+              "**AC-6**: WP2-AC2: On a runtime reported as older than 3.51.3 the report shows the storage-library check as failed with the version found, the minimum 3.51.3 and the next action, ends unsuccessfully, and creates, opens or modifies no database. Check: repository test gate.",
+              "**AC-7**: WP2-AC3: With the storage-library check failing the report still runs to completion and shows the remaining checks it can perform, instead of aborting. Check: repository test gate.",
+              "**AC-8**: WP3-AC1: The installation requirements state the minimum supported version 3.51.3, what happens at start and in the installation health report below it, and what the owner does then; no automated check reads that document. Check: review of the text.",
+              "**AC-9**: WP3-AC2: Both the refused and the accepted comparison case are exercised in the same run regardless of the library installed on the machine running the checks, and every existing engine guarantee stays green on a compliant environment with no check removed, skipped or weakened. Check: repository test gate.",
+              "**AC-10**: WP3-AC3: The real background service still starts and completes its own lifecycle on a compliant library. Check: the declared end-to-end scenario for the service lifecycle.",
+              "**AC-11**: WP3-AC4: This task's evidence offers no substituted reported version as end-to-end proof for the refusal; the refused and accepted comparison cases are proven by the machine-independent checks, and the declared end-to-end run of the background service proves the start path is intact on a compliant library. Check: review of the task's evidence."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_sqlite_requirement tests.test_doctor tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The fail rests on two blocking findings that the attributed diff factually supports, while the recorded acceptance criteria and both checks pass as the verdict states.",
+          "errors": [],
+          "at": "2026-12-25T15:33:28+00:00",
+          "verdict": "fail",
+          "findings": 2,
+          "retained_findings": [
+            {
+              "index": 1,
+              "finding": "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+              "text": "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+              "supported": true,
+              "reason": "The guard is ordered before remote/daemon resolution, so a relaying client with an old local SQLite library is refused without examining the remote or already-running daemon path, even though it opens no local database.",
+              "evidence": "src/forgel/entry.py main(): on `not sqlite_requirement.is_supported()`, a non-exempt, non-flag command immediately returns `sqlite_requirement.refuse(arguments)` before `forwarding.should_forward(arguments)`; src/forgel/forwarding.py forward(): the `is_supported()` refusal runs before `remote_client.settings_from_env()`, so remote configuration is never consulted."
+            },
+            {
+              "index": 2,
+              "finding": "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available.",
+              "text": "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available.",
+              "supported": true,
+              "reason": "The flag carve-out in main is defeated by execute's re-check, so flag-only invocations that read no database are refused with the SQLite refusal.",
+              "evidence": "src/forgel/entry.py main() lets `command.startswith(\"-\")` fall through to `execute(arguments)` via the `not command.startswith(\"-\")` condition, but execute() refuses whenever `command not in EXEMPT_COMMANDS` (only {\"version\",\"doctor\"}) with no `startswith(\"-\")` exemption, so `forgel --help` and `forgel --version` reach `sqlite_requirement.refuse` on an older library."
+            }
+          ],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: WP1-AC1: On a runtime reported as older than 3.51.3 the operation ends unsuccessfully, no database is created, opened or modified, and the background service is not started. Check: repository test gate.",
+              "**AC-2**: WP1-AC2: The refusal names the version found, the minimum 3.51.3 and the next action the owner can take. Check: repository test gate.",
+              "**AC-3**: WP1-AC3: The comparison boundaries hold: 3.51.2 is refused, 3.51.3 is accepted, and 3.51.10 and 3.100.0 are accepted rather than treated as older than 3.51.3. Check: repository test gate.",
+              "**AC-4**: WP1-AC4: An operation a client relays to the engine on an older library surfaces the refusal message to the caller instead of hanging or failing with an unrelated error. Check: repository test gate.",
+              "**AC-5**: WP2-AC1: On a compliant library the installation health report shows the storage-library check as passed together with the version in use and ends successfully when nothing else is wrong. Check: repository test gate.",
+              "**AC-6**: WP2-AC2: On a runtime reported as older than 3.51.3 the report shows the storage-library check as failed with the version found, the minimum 3.51.3 and the next action, ends unsuccessfully, and creates, opens or modifies no database. Check: repository test gate.",
+              "**AC-7**: WP2-AC3: With the storage-library check failing the report still runs to completion and shows the remaining checks it can perform, instead of aborting. Check: repository test gate.",
+              "**AC-8**: WP3-AC1: The installation requirements state the minimum supported version 3.51.3, what happens at start and in the installation health report below it, and what the owner does then; no automated check reads that document. Check: review of the text.",
+              "**AC-9**: WP3-AC2: Both the refused and the accepted comparison case are exercised in the same run regardless of the library installed on the machine running the checks, and every existing engine guarantee stays green on a compliant environment with no check removed, skipped or weakened. Check: repository test gate.",
+              "**AC-10**: WP3-AC3: The real background service still starts and completes its own lifecycle on a compliant library. Check: the declared end-to-end scenario for the service lifecycle.",
+              "**AC-11**: WP3-AC4: This task's evidence offers no substituted reported version as end-to-end proof for the refusal; the refused and accepted comparison cases are proven by the machine-independent checks, and the declared end-to-end run of the background service proves the start path is intact on a compliant library. Check: review of the task's evidence."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_sqlite_requirement tests.test_doctor tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "feedback": [
+      "src/forgel/entry.py (main) and src/forgel/forwarding.py (forward): the refusal is applied to the relaying client process's own SQLite library before the remote-daemon or already-running-daemon path is examined. A client machine whose local engine has an old library is refused every relayed operation even though it creates, opens and modifies no local database and the engine that would carry out the work is compliant — contradicting FR-1 (the refusal is keyed to the library the engine runs on) and FR-4 (a compliant engine behaves as before), and regressing the documented remote-client mode that never opens a local database or falls back to a local daemon. The check belongs where a database would actually be opened, or must be skipped when a remote or compliant daemon serves the invocation.",
+      "src/forgel/entry.py (execute): the guard re-checks `not is_supported()` and refuses any invocation whose first argument is not in EXEMPT_COMMANDS, defeating the `not command.startswith(\"-\")` condition in main(). On an old library `forgel --help` and `forgel --version` therefore end unsuccessfully with the SQLite refusal although they read no database, write nothing, and `--version` reports the engine's own identity, which FR-6 requires to stay available."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The change implements the SQLite minimum check, the doctor check and the installation-requirements text well: versions compare numerically, the refusal names the version found, the minimum 3.51.3 and the action, every database-opening path (Ledger, conversation, daemon start/loop, direct execution) is guarded before a database is touched, doctor reports a storage-library check, skips the ledger on an old library, still runs its remaining checks and exits unsuccessfully, and the install.md text is accurate with no automated check reading it. Every acceptance criterion passes as written and the deterministic gates are green. Two defects in the placement of the guard remain, both carried by the client-facing early refusal: entry.main/forwarding.forward refuse on the relaying client process's own SQLite library before they look at whether a remote (or already running compliant) daemon serves the invocation, so an owner whose local engine has an old library is refused every relayed operation even though no local database is opened and the engine performing the work is compliant — regressing the documented remote-client mode; and entry.execute re-checks and refuses any invocation whose first argument starts with '-', defeating the guard in entry.main that lets flag-only invocations through, so `forgel --help` and `forgel --version` fail with the SQLite refusal although they read no database and `--version` reports the engine's identity.",
+      "retryable": false
+    }
   }
 }
