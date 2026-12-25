@@ -573,6 +573,48 @@ with the documented clear error naming what is missing and start no daemon, open
 no listener and leave no process behind, while the same invocation with nothing
 configured still reaches the same-machine daemon path.
 
+The `parallel_projects` scenario proves that one daemon works on two
+independent projects at the same time under its shipped defaults. A real
+long-running command in one project is held running until the scenario releases
+it; while it is held, the other project's work is accepted, runs and reports
+its own outcome, and project list, status, project selection and sessions are
+answered without waiting behind the held command. One event stream serves both
+projects and every work event carries the project it belongs to, in order.
+Operations of one project execute one at a time in the order they were
+accepted while operations of the two projects overlap in time, and no order
+between the projects is asserted. An invalid request returns its structured
+error and an unsupported protocol version receives the clear incompatibility
+statement while the daemon keeps serving both projects. The held command ends
+only when the scenario releases it, so the outcome does not depend on machine
+speed or elapsed time.
+
+The `parallel_invariants` scenario proves that the per-project guarantees stay
+in force while two projects are active at once, each case starting from its own
+clean state. Owner questions of every supported form — a single-select
+question, a multi-select question answered with several choices and free text,
+and several questions as one ordered list — reach their project, the recorded
+answer is applied and the work continues with it while the other project keeps
+working. An in-flight request in one project is interrupted with the part
+already delivered recorded in the conversation, and an owner message preempts
+background work in its project after one completed step; the task resumes from
+the step it reached, its completed step stays recorded, and the other project's
+work continues undisturbed to its own outcome.
+
+The `sqlite_version_refusal` scenario proves the database-library gate on the
+real start and diagnostic path. The declared end-to-end stack builds, next to
+the compliant SQLite library, a real SQLite library whose version is below the
+supported minimum from a pinned older source release, and the scenario runs the
+unmodified engine start and the unmodified installation diagnostic in the
+runtime that actually loads that older library. Both refuse cleanly with a
+clear message naming the version that running process read from the library it
+loaded, the required minimum and how to obtain a compliant library; no daemon
+stays running and no project data is created or changed. With the compliant
+library the engine starts, serves projects, the diagnostic reports the loaded
+version as passed, and a subsequent start succeeds. No version value is
+supplied to the check and no library is replaced by a stand-in; when the
+genuinely older library is absent from the stack the scenario is red naming
+the missing capability instead of skipping or passing.
+
 Every scenario is order-independent and starts from fully reset state of its own
 fresh engine home, so no scenario depends on state left by another: each gives
 the same outcome when run alone, inside the whole set, or in another order, and

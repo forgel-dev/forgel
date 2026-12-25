@@ -23,6 +23,8 @@ progress reporting does not hold.
 from __future__ import annotations
 
 import base64
+import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -46,10 +48,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Used for the fixture only: the client under verification imports nothing
 # from the engine and reaches the daemon through the documented contract.
-from forgel import daemon_config, test_wrapper, watchdog  # noqa: E402
+from forgel import (  # noqa: E402
+    daemon_config,
+    specs,
+    tasks,
+    test_wrapper,
+    watchdog,
+)
+from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
+from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
 import scenario_progress  # noqa: E402
 
@@ -71,6 +81,9 @@ SCENARIO_ORDER: tuple[str, ...] = (
     "http_remote_token_access",
     "http_access_refusals",
     "remote_target_validation",
+    "parallel_projects",
+    "parallel_invariants",
+    "sqlite_version_refusal",
 )
 
 # How much of the scenario time the fresh-state setup and teardown may take.
@@ -88,6 +101,15 @@ SIZING_MARKER = "You are the product agent sizing one new product request"
 PLANNER_MARKER = "You are Forgel's planner for exactly one project."
 SPEC_MARKER = "You are Forgel's requirements writer for exactly one"
 GATE_MARKER = "You are Forgel's release requirements gate"
+CODING_MARKER = "You are Forgel's coding agent for exactly one repository."
+REVIEW_MARKER = "You are an independent reviewer."
+VERDICT_GATE_MARKER = "You review one returned task review verdict"
+COMPLETION_MARKER = "You are the completion step, not the coding agent"
+
+# The minimum SQLite library the engine runs on, and where the declared
+# end-to-end stack keeps the genuinely older library beside the compliant one.
+SQLITE_MINIMUM_VERSION = "3.51.3"
+SQLITE_OLD_LIB_DIR = Path("/opt/forgel-e2e/sqlite-old/lib")
 
 
 class ScenarioSelectionError(ValueError):
@@ -859,11 +881,13 @@ class Answer:
         parts: list[str] | None = None,
         hold: threading.Event | None = None,
         released: threading.Event | None = None,
+        hold_seconds: float = 15.0,
     ) -> None:
         self.content = content
         self.parts = parts
         self.hold = hold
         self.released = released
+        self.hold_seconds = hold_seconds
 
 
 def role_of(system: str) -> str:
@@ -874,6 +898,10 @@ def role_of(system: str) -> str:
         (PLANNER_MARKER, "planner"),
         (SPEC_MARKER, "spec"),
         (GATE_MARKER, "gate"),
+        (CODING_MARKER, "coding"),
+        (REVIEW_MARKER, "review"),
+        (VERDICT_GATE_MARKER, "verdict_gate"),
+        (COMPLETION_MARKER, "completion"),
         (AGENT_MARKER, "agent"),
     ):
         if marker in system:
@@ -965,7 +993,7 @@ class ModelBridge(threading.Thread):
                     index == len(answer.parts) - 1
                     and answer.hold is not None
                 ):
-                    self._wait_event(answer.hold, 15.0)
+                    self._wait_event(answer.hold, answer.hold_seconds)
                     if answer.released is not None:
                         answer.released.set()
                 handle.write(part)
@@ -1075,6 +1103,70 @@ class ScenarioState:
         self.projects.append(project)
         return project
 
+    def add_adopted_project(self, name: str, brief: str) -> dict[str, Any]:
+        """A real project adopted from a local fixture repository."""
+
+        fixture = self.home / "fixtures" / name
+        _write_fixture_repository(fixture, name)
+        adopted = adopt_repository(
+            self.settings,
+            self.ledger,
+            str(fixture),
+            brief=brief,
+            name=name,
+        )
+        record = self.ledger.get_project(adopted.project_id)
+        if record is None:
+            raise AssertionError("the adopted project is missing from the ledger")
+        layout = ProjectLayout.detect(record["workspace"])
+        project = {
+            "id": adopted.project_id,
+            "name": name,
+            "brief": brief,
+            "workspace": record["workspace"],
+            "layout": layout,
+            "repo_ids": [adopted.repo_id],
+            "repo": layout.repo_path(adopted.repo_id),
+            "fixture": fixture,
+            "task_id": "",
+        }
+        self.projects.append(project)
+        return project
+
+    def add_pending_task(
+        self,
+        project: Mapping[str, Any],
+        task_id: str,
+        title: str,
+        statement: str,
+    ) -> dict[str, Any]:
+        """A real pending task with its formal specification already written."""
+
+        layout = project["layout"]
+        repo_id = str(project["repo_ids"][0])
+        spec_ref = f"docs/program/specs/{task_id}.md"
+        path = layout.artifact(spec_ref)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            specs.render_spec(_task_spec(title, statement), task_id, "", repo_id),
+            encoding="utf-8",
+        )
+        task = tasks.create_task(
+            layout,
+            title,
+            [statement],
+            [statement],
+            repo_id=repo_id,
+            test_command=list(TASK_TEST_COMMAND),
+            plan_goal=title,
+            order=1,
+            spec=spec_ref,
+            task_id=task_id,
+            summary=statement,
+        )
+        project["task_id"] = task_id
+        return task
+
     def start_bridge(self, answer: Any) -> ModelBridge:
         self.bridge = ModelBridge(self.home / "bridge", answer)
         self.bridge.start()
@@ -1128,6 +1220,345 @@ def _project_matches(value: Any, project: Mapping[str, Any]) -> bool:
         and str(value.get("id") or "") == str(project["id"])
         and str(value.get("name") or "") == str(project["name"])
     )
+
+
+# ------------------------------------------------ parallel project fixture
+
+
+TASK_TEST_COMMAND = ["python", "-c", "print('ok')"]
+
+LONG_COMMAND_SOURCE = (
+    "import os, sys, time\n"
+    "started, gate = sys.argv[1], sys.argv[2]\n"
+    "os.makedirs(started, exist_ok=True)\n"
+    "while not os.path.exists(gate):\n"
+    "    time.sleep(0.05)\n"
+    "print('the held command finished')\n"
+)
+
+
+def _git(repo: Path, *args: str) -> None:
+    completed = subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise AssertionError(
+            "git " + " ".join(args) + " failed: "
+            + (completed.stderr or completed.stdout).strip()
+        )
+
+
+def _write_fixture_repository(root: Path, name: str) -> None:
+    """A small real git repository adopted as one project's repository."""
+
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "README.md").write_text(
+        f"# {name}\n\nA small local tool.\n", encoding="utf-8"
+    )
+    (root / "environment.yaml").write_text(
+        "image: python:3.12-slim\n"
+        "setup:\n"
+        '  - "python -c \\"print(\'setup ok\')\\""\n'
+        "e2e:\n"
+        '  - "python -c \\"print(\'e2e ok\')\\""\n',
+        encoding="utf-8",
+    )
+    (root / "forgel.toml").write_text(
+        render_project_config(name), encoding="utf-8"
+    )
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "add", "-A")
+    _git(
+        root,
+        "-c",
+        "user.name=Fix",
+        "-c",
+        "user.email=f@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "initial",
+    )
+    origin = root.parent / f"{root.name}-origin.git"
+    _git(root.parent, "init", "--bare", "-q", "-b", "main", str(origin))
+    _git(root, "remote", "add", "origin", str(origin))
+    _git(root, "push", "-q", "origin", "main")
+
+
+def _task_spec(title: str, statement: str) -> dict[str, Any]:
+    return {
+        "problem": f"The tool does not offer: {title}.",
+        "outcome": f"The tool offers: {title}.",
+        "scope": [f"Offer: {title}."],
+        "non_goals": [],
+        "requirements": [statement],
+        "acceptance": [statement],
+        "constraints": ["Python standard library only."],
+        "assumptions": [],
+        "risks": [],
+        "open_questions": [],
+        "checks": [
+            {
+                "criterion": "The tool reports its state",
+                "verification": "command",
+                "command": ["python", "-c", "print('ok')"],
+            }
+        ],
+        "test_command": list(TASK_TEST_COMMAND),
+    }
+
+
+def _long_command(started: Path, gate: Path) -> list[str]:
+    """A real command that runs until the scenario releases its gate file."""
+
+    return [
+        "python",
+        "-c",
+        LONG_COMMAND_SOURCE,
+        str(started),
+        str(gate),
+    ]
+
+
+def _write_action(filename: str, tag: str) -> dict[str, Any]:
+    return {
+        "action": "write_file",
+        "path": filename,
+        "content": f"{tag.replace('-', '_')} = True\n",
+        "reason": "write the task's product file",
+    }
+
+
+def _done_action(filename: str, tag: str) -> dict[str, Any]:
+    return {
+        "action": "done",
+        "summary": f"Implemented the feature for {tag}.",
+        "files": [filename],
+        "assumptions": [],
+        "test_command": list(TASK_TEST_COMMAND),
+    }
+
+
+def _messages_text(messages: Sequence[Any]) -> str:
+    parts: list[str] = []
+    for item in messages:
+        if isinstance(item, Mapping):
+            parts.append(str(item.get("content", "")))
+        else:
+            parts.append(str(getattr(item, "content", "")))
+    return "\n".join(parts)
+
+
+def _completion_paths(prompt: str) -> list[str]:
+    block = _section(prompt, "Uncommitted product files:\n", "\n\n")
+    paths: list[str] = []
+    for line in block.splitlines():
+        text = line.strip()
+        if not text.startswith("- "):
+            continue
+        name = text[2:].split(" (", 1)[0].strip()
+        if name and name != "none":
+            paths.append(name)
+    return paths
+
+
+def _completion_decision(prompt: str) -> dict[str, Any]:
+    return {
+        "commit": _completion_paths(prompt),
+        "revert": [],
+        "ignore": [],
+        "escalate": [],
+    }
+
+
+def _review_gate_decision() -> dict[str, Any]:
+    return {
+        "decision": "agree",
+        "reason": "The returned review verdict matches the recorded evidence.",
+        "findings": [],
+        "errors": [],
+    }
+
+
+def _acceptance_items(prompt: str) -> list[str]:
+    body = _section(prompt, "## Acceptance", "\n## ")
+    if not body:
+        body = _section(prompt, "Acceptance criteria:\n", "\n\n")
+    return [
+        line.strip()[2:].strip()
+        for line in body.splitlines()
+        if line.strip().startswith("- ")
+        and "see the task specification" not in line
+    ]
+
+
+def _required_criteria(prompt: str) -> int:
+    body = _section(
+        prompt, "must cover every acceptance criterion: ", " criteria"
+    )
+    try:
+        return int(body.strip())
+    except ValueError:
+        return 0
+
+
+def _review_verdict(prompt: str) -> dict[str, Any]:
+    items = _acceptance_items(prompt)
+    required = _required_criteria(prompt)
+    while len(items) < required:
+        items.append(f"Acceptance criterion {len(items) + 1} of the task")
+    if not items:
+        items = ["the task's acceptance criteria"]
+    return {
+        "verdict": "pass",
+        "summary": (
+            "The task's own change meets its requirements and its checks "
+            "passed."
+        ),
+        "requirements": [
+            {
+                "requirement": item,
+                "verdict": "pass",
+                "note": "met by the task's own change",
+            }
+            for item in items
+        ],
+        "blocking": [],
+    }
+
+
+class TaskWorkBridge:
+    """Deterministic answers for the model roles of real project task work."""
+
+    def __init__(
+        self,
+        projects: Mapping[str, Mapping[str, Any]],
+        extra: Callable[
+            [str, str, str, list[Any]], Answer | None
+        ]
+        | None = None,
+    ) -> None:
+        self.projects = {
+            str(tag): dict(value) for tag, value in projects.items()
+        }
+        self.extra = extra
+        self.calls: dict[str, int] = {tag: 0 for tag in self.projects}
+        self.order: list[tuple[str, str]] = []
+        self.unexpected: list[str] = []
+        self.lock = threading.Lock()
+
+    def _tag_for(self, messages: Sequence[Any]) -> str:
+        text = _messages_text(messages)
+        for tag in self.projects:
+            if tag in text:
+                return tag
+        return ""
+
+    def _record(self, role: str, tag: str) -> None:
+        with self.lock:
+            self.order.append((role, tag))
+
+    def _coding_action(self, tag: str) -> dict[str, Any]:
+        actions = list(self.projects[tag].get("actions") or [])
+        with self.lock:
+            index = self.calls.get(tag, 0)
+            self.calls[tag] = index + 1
+        if index < len(actions):
+            return dict(actions[index])
+        return {
+            "action": "fail",
+            "reason": "the coding agent asked for an unexpected extra step",
+        }
+
+    def answer(
+        self,
+        role: str,
+        system: str,
+        prompt: str,
+        messages: list[Any],
+    ) -> Answer | None:
+        if role == "coding":
+            tag = self._tag_for(messages)
+            self._record("coding", tag)
+            if not tag:
+                with self.lock:
+                    self.unexpected.append(
+                        "coding without a known project task"
+                    )
+                return Answer(
+                    json.dumps(
+                        {
+                            "action": "fail",
+                            "reason": (
+                                "the coding agent task is not recognised"
+                            ),
+                        }
+                    )
+                )
+            return Answer(
+                json.dumps(self._coding_action(tag), ensure_ascii=False)
+            )
+        if role == "review":
+            self._record("review", self._tag_for(messages))
+            return Answer(
+                json.dumps(_review_verdict(prompt), ensure_ascii=False)
+            )
+        if role == "verdict_gate":
+            self._record("verdict_gate", self._tag_for(messages))
+            return Answer(
+                json.dumps(_review_gate_decision(), ensure_ascii=False)
+            )
+        if role == "completion":
+            self._record("completion", self._tag_for(messages))
+            return Answer(
+                json.dumps(_completion_decision(prompt), ensure_ascii=False)
+            )
+        if self.extra is not None:
+            return self.extra(role, system, prompt, messages)
+        return None
+
+
+def _bounded_call(
+    client: ContractClient,
+    operation: str,
+    params: Mapping[str, Any] | None = None,
+    timeout: float = 20.0,
+    **kwargs: Any,
+) -> Exchange | None:
+    try:
+        return client.call(operation, params, timeout=timeout, **kwargs)
+    except (ContractTimeout, ContractUnavailable):
+        return None
+
+
+def _wait_until(
+    predicate: Callable[[], bool],
+    timeout: float = 90.0,
+    interval: float = 0.05,
+) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(interval)
+    return predicate()
+
+
+def _project_tasks(exchange: Exchange | None) -> dict[str, dict[str, Any]]:
+    if exchange is None or not exchange.ok:
+        return {}
+    project = exchange.payload.get("project")
+    view = project if isinstance(project, dict) else {}
+    items = view.get("tasks")
+    return {
+        str(item.get("id") or ""): item
+        for item in (items if isinstance(items, list) else [])
+        if isinstance(item, dict)
+    }
 
 
 # ------------------------------------------------------------------ scenario 1
@@ -2362,11 +2793,24 @@ OPTIONS_B = [
     {"label": "Plain text", "description": "Lines a person reads"},
     {"label": "Structured data", "description": "One object per answer"},
 ]
+QUESTION_C1 = "Which layout should the summary use?"
+OPTIONS_C1 = [
+    {"label": "One line", "description": "The whole summary on one line"},
+    {"label": "Several lines", "description": "One section per line"},
+]
+QUESTION_C2 = "Which sections should the summary include?"
+OPTIONS_C2 = [
+    {"label": "Decisions", "description": "The recorded owner decisions"},
+    {"label": "Roadmap", "description": "The recorded roadmap entries"},
+]
 GOAL_A = "Give the tool an owner-facing greeting with a stored greeting."
 GOAL_B = "Give the tool a summary of its recorded owner decisions."
+GOAL_C = "Give the tool a release summary with a chosen layout."
 CHOSEN_A = ["Local file", "No storage"]
 FREE_TEXT_A = "keep it beside the owner's notes"
 CHOSEN_B = ["Plain text"]
+CHOSEN_C1 = ["Several lines"]
+CHOSEN_C2 = ["Decisions", "Roadmap"]
 
 
 class QuestionsResponder:
@@ -2374,13 +2818,17 @@ class QuestionsResponder:
 
     def __init__(self) -> None:
         self.plan_repos = "api"
+        self.asked: set[str] = set()
 
-    def _question_for(self, prompt: str) -> dict[str, Any] | None:
-        goal = _section(
+    def _goal_for(self, prompt: str) -> str:
+        return _section(
             prompt,
             "Latest owner request:\n",
             "\n\nReal conversation history:",
         )
+
+    def _question_for(self, prompt: str) -> dict[str, Any] | None:
+        goal = self._goal_for(prompt)
         if goal == GOAL_A:
             return {
                 "question": QUESTION_A,
@@ -2392,6 +2840,21 @@ class QuestionsResponder:
                 "question": QUESTION_B,
                 "options": OPTIONS_B,
                 "multi_select": False,
+            }
+        if goal == GOAL_C:
+            return {
+                "questions": [
+                    {
+                        "question": QUESTION_C1,
+                        "options": OPTIONS_C1,
+                        "multi_select": False,
+                    },
+                    {
+                        "question": QUESTION_C2,
+                        "options": OPTIONS_C2,
+                        "multi_select": True,
+                    },
+                ]
             }
         return None
 
@@ -2408,16 +2871,20 @@ class QuestionsResponder:
                 data = {}
             if not isinstance(data, dict):
                 data = {}
+            goal = self._goal_for(prompt)
             question = self._question_for(prompt)
-            if question is not None and (
-                "Owner decisions on your questions (binding"
-                not in prompt
-            ):
+            if question is not None and goal and goal not in self.asked:
+                self.asked.add(goal)
                 asked = dict(data)
-                asked["question"] = question
+                if "questions" in question:
+                    asked.pop("question", None)
+                    asked["questions"] = question["questions"]
+                else:
+                    asked["question"] = question
                 asked["reason"] = "The owner has to settle this decision."
                 return Answer(json.dumps(asked, ensure_ascii=False))
             data["question"] = None
+            data.pop("questions", None)
             data["reason"] = "The recorded description still holds."
             return Answer(json.dumps(data, ensure_ascii=False))
         if role == "sizing":
@@ -5558,6 +6025,2136 @@ def scenario_remote_target_validation() -> dict[str, Any]:
         state.close()
 
 
+# --------------------------------------------------- parallel project gate
+
+ALPHA_HELD_SAY = "ALPHA-PARALLEL-HELD: tell the owner about alpha."
+BETA_HELD_SAY = "BETA-PARALLEL-HELD: tell the owner about beta."
+BETA_SECOND_SAY = "BETA-PARALLEL-SECOND: follow up on beta."
+BETA_ALPHA_HELD_OPERATION = "BETA-ALPHA-HELD-OPERATION: report on beta."
+ALPHA_HELD_ANSWER = "The held alpha answer."
+BETA_HELD_ANSWER = "The held beta answer."
+BETA_SECOND_ANSWER = "The second beta answer."
+BETA_OPERATION_ANSWER = "The beta operation answer."
+PREEMPT_MESSAGE = "ALPHA-PREEMPT: where does the work stand now?"
+PREEMPT_ANSWER = "The background work is still running."
+
+
+def _task_status(
+    client: ContractClient, project_id: str, task_id: str
+) -> str:
+    exchange = _bounded_call(
+        client, "status", {"project": project_id}, timeout=20.0
+    )
+    return str(
+        _project_tasks(exchange).get(task_id, {}).get("status") or ""
+    )
+
+
+def _result_seq(connection: Connection) -> int:
+    result = connection.result_frame
+    for seq, frame in connection.frames:
+        if frame is result:
+            return seq
+    return 0
+
+
+def _activity_index(
+    events: list[dict[str, Any]],
+    project_id: str,
+    target: str,
+    state: str,
+) -> int:
+    for index, frame in enumerate(events):
+        if (
+            frame.get("event") == "activity"
+            and frame.get("project") == project_id
+            and frame.get("action") == "handle the owner message"
+            and frame.get("target") == target
+            and frame.get("state") == state
+        ):
+            return index
+    return -1
+
+
+def parallel_projects_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    events = observed["events"]
+    glob = observed["global"]
+    invalid = observed["invalid_request"]
+    protocol = observed["protocol"]
+    operations = observed["operations"]
+    provider = observed["provider"]
+    return {
+        "two projects run at the same time under the shipped default "
+        "settings": (
+            observed["both_started"]
+            and observed["alpha_command_held"]
+            and observed["beta_command_held"]
+        ),
+        "a long-running command held in one project does not block the other "
+        "project": (
+            observed["beta_done_while_alpha_held"]
+            and observed["alpha_status_running_while_held"]
+            and observed["beta_operation"]["ok"]
+            and observed["beta_operation"]["text_matches"]
+            and observed["beta_operation"]["alpha_still_held"]
+        ),
+        "project list, status, project selection and sessions are answered "
+        "while the held command is still running": (
+            glob["projects_ok"]
+            and glob["status_ok"]
+            and glob["use_ok"]
+            and glob["session_ok"]
+            and glob["while_held"]
+        ),
+        "one event stream attributes every event to its project and delivers "
+        "events in order": (
+            events["ack_subscribed"]
+            and events["single_subscription"]
+            and events["snapshot_first_for_both"]
+            and events["all_attributed"]
+            and events["both_projects_reported"]
+            and events["running_before_completed"]
+        ),
+        "operations of one project execute one at a time in the order they "
+        "were accepted while operations of two projects overlap in time": (
+            operations["alpha_started"]
+            and operations["beta_started"]
+            and operations["alpha_overlaps_beta"]
+            and operations["beta_serial_ordered"]
+            and operations["beta_second_not_started_while_first_held"]
+            and operations["beta_results_ordered"]
+            and operations["alpha_result_ok"]
+            and operations["beta_first_ok"]
+            and operations["beta_second_ok"]
+        ),
+        "an invalid request and an unsupported protocol version receive "
+        "their clear statements while the daemon keeps serving both "
+        "projects": (
+            invalid["ok"] is False
+            and invalid["code"] == "invalid_params"
+            and invalid["message"]
+            and protocol["ok"] is False
+            and protocol["code"] == "version_mismatch"
+            and protocol["client_version"] == 2
+            and protocol["supported_versions"] == [1]
+            and protocol["message_states_mismatch"]
+            and observed["daemon_serves_after_errors"]
+        ),
+        "the held command ends only when the scenario releases it and both "
+        "projects reach their own outcome": (
+            observed["alpha_command_held"]
+            and observed["alpha_done_after_release"]
+            and observed["beta_done"]
+            and observed["alpha_done"]
+        ),
+        "the deterministic provider answered every expected model role": (
+            provider["no_unexpected"]
+            and provider["no_failures"]
+            and provider["expected_coding_calls"]
+        ),
+    }
+
+
+def scenario_parallel_projects() -> dict[str, Any]:
+    state = ScenarioState("parallel_projects")
+    alpha_gate: Path | None = None
+    beta_gate: Path | None = None
+    subscription: Subscription | None = None
+    connections: list[Connection] = []
+    alpha_say_release = threading.Event()
+    beta_say_release = threading.Event()
+    try:
+        state.start_daemon(paused=True)
+        gates = state.home / "gates"
+        gates.mkdir(parents=True, exist_ok=True)
+        alpha = state.add_adopted_project("alpha", "The first local tool.")
+        beta = state.add_adopted_project("beta", "The second local tool.")
+        alpha_tag = "ALPHA-PARALLEL-TASK"
+        beta_tag = "BETA-PARALLEL-TASK"
+        alpha_task = "T-ALPHA-PARALLEL"
+        beta_task = "T-BETA-PARALLEL"
+        state.add_pending_task(
+            alpha,
+            alpha_task,
+            f"{alpha_tag} long running work",
+            "Deliver the alpha feature.",
+        )
+        state.add_pending_task(
+            beta,
+            beta_task,
+            f"{beta_tag} parallel work",
+            "Deliver the beta feature.",
+        )
+        alpha_started = gates / "alpha-started"
+        alpha_gate = gates / "alpha-release"
+        beta_started = gates / "beta-started"
+        beta_gate = gates / "beta-release"
+
+        alpha_say_started = threading.Event()
+        beta_say_started = threading.Event()
+        beta_second_started = threading.Event()
+
+        def extra(
+            role: str,
+            system: str,
+            prompt: str,
+            messages: list[Any],
+        ) -> Answer | None:
+            if role == "classify":
+                return Answer(
+                    json.dumps({"kind": "question", "reason": "a question"})
+                )
+            if role == "agent":
+                message = _current_owner_message(prompt)
+                if ALPHA_HELD_SAY in message:
+                    alpha_say_started.set()
+                    if not alpha_say_release.wait(180.0):
+                        raise RuntimeError(
+                            "the scenario never released the held alpha answer"
+                        )
+                    return Answer(
+                        json.dumps(
+                            {"kind": "answer", "reply": ALPHA_HELD_ANSWER},
+                            ensure_ascii=False,
+                        )
+                    )
+                if BETA_HELD_SAY in message:
+                    beta_say_started.set()
+                    if not beta_say_release.wait(180.0):
+                        raise RuntimeError(
+                            "the scenario never released the held beta answer"
+                        )
+                    return Answer(
+                        json.dumps(
+                            {"kind": "answer", "reply": BETA_HELD_ANSWER},
+                            ensure_ascii=False,
+                        )
+                    )
+                if BETA_SECOND_SAY in message:
+                    beta_second_started.set()
+                    return Answer(
+                        json.dumps(
+                            {"kind": "answer", "reply": BETA_SECOND_ANSWER},
+                            ensure_ascii=False,
+                        )
+                    )
+                if BETA_ALPHA_HELD_OPERATION in message:
+                    return Answer(
+                        json.dumps(
+                            {
+                                "kind": "answer",
+                                "reply": BETA_OPERATION_ANSWER,
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
+                return Answer(
+                    json.dumps({"kind": "answer", "reply": "noted"})
+                )
+            return None
+
+        projects = {
+            alpha_tag: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(alpha_started, alpha_gate),
+                        "reason": "run the held command",
+                    },
+                    _write_action("alpha_parallel_feature.py", alpha_tag),
+                    _done_action("alpha_parallel_feature.py", alpha_tag),
+                ]
+            },
+            beta_tag: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(beta_started, beta_gate),
+                        "reason": "run the held command",
+                    },
+                    _write_action("beta_parallel_feature.py", beta_tag),
+                    _done_action("beta_parallel_feature.py", beta_tag),
+                ]
+            },
+        }
+        task_bridge = TaskWorkBridge(projects, extra=extra)
+        bridge = state.start_bridge(task_bridge.answer)
+        client = state.client
+        subscription = client.subscribe()
+        ack = subscription.wait_ack(timeout=20.0) or {}
+        observed: dict[str, Any] = {}
+        _wait_until(
+            lambda: len(
+                [
+                    frame
+                    for _seq, frame in subscription.events()
+                    if frame.get("event") == "snapshot"
+                ]
+            )
+            >= 2,
+            20.0,
+        )
+        resumed = client.call("resume", {"session": "local"}, timeout=20.0)
+        if not (resumed.ok and resumed.payload.get("paused") is False):
+            raise AssertionError(
+                f"the daemon could not resume: {resumed.result}"
+            )
+
+        both_started = _wait_until(
+            lambda: alpha_started.exists() and beta_started.exists(),
+            90.0,
+        )
+        observed["both_started"] = both_started
+        observed["alpha_command_held"] = (
+            alpha_started.exists() and not alpha_gate.exists()
+        )
+        observed["beta_command_held"] = (
+            beta_started.exists() and not beta_gate.exists()
+        )
+        _wait_until(
+            lambda: any(
+                frame.get("event") != "snapshot"
+                and frame.get("project") == alpha["id"]
+                for _seq, frame in subscription.events()
+            )
+            and any(
+                frame.get("event") != "snapshot"
+                and frame.get("project") == beta["id"]
+                for _seq, frame in subscription.events()
+            ),
+            30.0,
+        )
+        beta_gate.write_text("release\n", encoding="utf-8")
+        beta_done = _wait_until(
+            lambda: _task_status(client, beta["id"], beta_task) == "done",
+            120.0,
+        )
+        observed["beta_done_while_alpha_held"] = (
+            beta_done and not alpha_gate.exists()
+        )
+        observed["beta_done"] = beta_done
+        alpha_status = _bounded_call(
+            client, "status", {"project": alpha["id"]}, timeout=20.0
+        )
+        alpha_tasks = _project_tasks(alpha_status)
+        observed["alpha_status_running_while_held"] = (
+            alpha_tasks.get(alpha_task, {}).get("status") == "running"
+        )
+
+        projects_call = _bounded_call(client, "projects", timeout=20.0)
+        list_items = (
+            projects_call.payload.get("projects")
+            if projects_call is not None
+            else None
+        )
+        listed_ids = {
+            str(item.get("id") or "")
+            for item in (list_items if isinstance(list_items, list) else [])
+            if isinstance(item, dict)
+        }
+        use_call = _bounded_call(
+            client,
+            "use",
+            {"project": beta["id"], "session": "local"},
+            timeout=20.0,
+        )
+        session_call = _bounded_call(
+            client, "session", {"session": "local"}, timeout=20.0
+        )
+        observed["global"] = {
+            "projects_ok": (
+                projects_call is not None
+                and projects_call.ok
+                and str(projects_call.payload.get("kind") or "")
+                == "projects"
+                and {alpha["id"], beta["id"]}.issubset(listed_ids)
+            ),
+            "status_ok": (
+                alpha_status is not None
+                and alpha_status.ok
+                and str(alpha_status.payload.get("kind") or "") == "status"
+            ),
+            "use_ok": (
+                use_call is not None
+                and use_call.ok
+                and _project_matches(use_call.payload.get("project"), beta)
+            ),
+            "session_ok": (
+                session_call is not None
+                and session_call.ok
+                and _project_matches(
+                    session_call.payload.get("project"), beta
+                )
+            ),
+            "while_held": not alpha_gate.exists(),
+        }
+
+        beta_operation = _bounded_call(
+            client,
+            "say",
+            {
+                "text": BETA_ALPHA_HELD_OPERATION,
+                "project": beta["id"],
+                "actor": "owner",
+            },
+            timeout=60.0,
+        )
+        observed["beta_operation"] = {
+            "ok": bool(beta_operation and beta_operation.ok),
+            "text_matches": bool(
+                beta_operation
+                and beta_operation.payload.get("kind") == "answer"
+                and beta_operation.payload.get("text")
+                == BETA_OPERATION_ANSWER
+            ),
+            "alpha_still_held": not alpha_gate.exists(),
+        }
+
+        invalid = _bounded_call(
+            client,
+            "say",
+            {"text": "invalid", "bogus": 1},
+            timeout=20.0,
+        )
+        invalid_exchange = invalid
+        observed["invalid_request"] = {
+            "ok": bool(invalid_exchange and invalid_exchange.ok),
+            "code": invalid_exchange.code if invalid_exchange else "",
+            "message": bool(
+                invalid_exchange
+                and str(invalid_exchange.error.get("message") or "")
+            ),
+        }
+        unsupported = _bounded_call(
+            client, "projects", api_version=2, timeout=20.0
+        )
+        unsupported_error = unsupported.error if unsupported else {}
+        unsupported_message = str(unsupported_error.get("message") or "")
+        observed["protocol"] = {
+            "ok": bool(unsupported and unsupported.ok),
+            "code": unsupported.code if unsupported else "",
+            "client_version": unsupported_error.get("client_version"),
+            "supported_versions": unsupported_error.get(
+                "supported_versions"
+            ),
+            "message_states_mismatch": (
+                "version" in unsupported_message.lower()
+                and "mismatch" in unsupported_message.lower()
+                and "2" in unsupported_message
+                and "1" in unsupported_message
+            ),
+        }
+        after_errors = _bounded_call(client, "projects", timeout=20.0)
+        status_after = state.lifecycle.status()
+        observed["daemon_serves_after_errors"] = (
+            after_errors is not None
+            and after_errors.ok
+            and str(after_errors.payload.get("kind") or "") == "projects"
+            and bool(status_after["running"])
+            and status_after["pid"] == state.pid
+        )
+        observed["alpha_command_held"] = (
+            observed["alpha_command_held"] and not alpha_gate.exists()
+        )
+        alpha_gate.write_text("release\n", encoding="utf-8")
+        alpha_done = _wait_until(
+            lambda: _task_status(client, alpha["id"], alpha_task) == "done",
+            120.0,
+        )
+        observed["alpha_done_after_release"] = alpha_done
+        observed["alpha_done"] = alpha_done
+
+        alpha_connection = Connection(client, "say-alpha")
+        beta_connection = Connection(client, "say-beta")
+        beta_second_connection = Connection(client, "say-beta-second")
+        connections.extend(
+            [alpha_connection, beta_connection, beta_second_connection]
+        )
+        alpha_connection.send(
+            client._frame(
+                "say",
+                {
+                    "text": ALPHA_HELD_SAY,
+                    "project": alpha["id"],
+                    "actor": "owner",
+                },
+                "say-alpha-held",
+                API_VERSION,
+                None,
+            )
+        )
+        alpha_connection.start()
+        alpha_started_ok = alpha_say_started.wait(30.0)
+        beta_connection.send(
+            client._frame(
+                "say",
+                {
+                    "text": BETA_HELD_SAY,
+                    "project": beta["id"],
+                    "actor": "owner",
+                },
+                "say-beta-held",
+                API_VERSION,
+                None,
+            )
+        )
+        beta_connection.start()
+        beta_started_ok = beta_say_started.wait(30.0)
+        beta_second_connection.send(
+            client._frame(
+                "say",
+                {
+                    "text": BETA_SECOND_SAY,
+                    "project": beta["id"],
+                    "actor": "owner",
+                },
+                "say-beta-second",
+                API_VERSION,
+                None,
+            )
+        )
+        beta_second_connection.start()
+        beta_second_not_started = not beta_second_started.is_set()
+        beta_say_release.set()
+        beta_first_result = beta_connection.wait_result(timeout=60.0)
+        beta_second_result = beta_second_connection.wait_result(timeout=60.0)
+        alpha_overlaps_beta = (
+            alpha_connection.result_frame is None
+            and not alpha_say_release.is_set()
+        )
+        beta_first_seq = _result_seq(beta_connection)
+        beta_second_seq = _result_seq(beta_second_connection)
+        alpha_say_release.set()
+        alpha_result = alpha_connection.wait_result(timeout=60.0)
+
+        def payload_of(result: Mapping[str, Any]) -> dict[str, Any]:
+            value = result.get("result")
+            return value if isinstance(value, dict) else {}
+
+        def answered(
+            result: Mapping[str, Any], expected: str
+        ) -> tuple[bool, bool]:
+            payload = payload_of(result)
+            return (
+                bool(result.get("ok")),
+                str(payload.get("kind") or "") == "answer"
+                and payload.get("text") == expected,
+            )
+
+        alpha_ok, alpha_text = answered(alpha_result, ALPHA_HELD_ANSWER)
+        beta_first_ok, beta_first_text = answered(
+            beta_first_result, BETA_HELD_ANSWER
+        )
+        beta_second_ok, beta_second_text = answered(
+            beta_second_result, BETA_SECOND_ANSWER
+        )
+        observed["operations"] = {
+            "alpha_started": alpha_started_ok,
+            "beta_started": beta_started_ok,
+            "alpha_overlaps_beta": alpha_overlaps_beta,
+            "beta_second_not_started_while_first_held": (
+                beta_second_not_started
+            ),
+            "beta_results_ordered": (
+                0 < beta_first_seq < beta_second_seq
+            ),
+            "alpha_result_ok": alpha_ok and alpha_text,
+            "beta_first_ok": beta_first_ok and beta_first_text,
+            "beta_second_ok": beta_second_ok and beta_second_text,
+        }
+        _wait_until(
+            lambda: any(
+                frame.get("event") == "activity"
+                and frame.get("project") == alpha["id"]
+                and frame.get("action") == "handle the owner message"
+                and frame.get("target") == ALPHA_HELD_SAY
+                and frame.get("state") == "completed"
+                for _seq, frame in subscription.events()
+            )
+            and any(
+                frame.get("event") == "activity"
+                and frame.get("project") == beta["id"]
+                and frame.get("action") == "handle the owner message"
+                and frame.get("target") == BETA_SECOND_SAY
+                and frame.get("state") == "completed"
+                for _seq, frame in subscription.events()
+            ),
+            30.0,
+        )
+        events = [frame for _seq, frame in subscription.events()]
+        snapshots = [
+            (index, frame)
+            for index, frame in enumerate(events)
+            if frame.get("event") == "snapshot"
+        ]
+        snapshot_projects = {
+            str(frame.get("project") or "")
+            for _index, frame in snapshots[:2]
+        }
+        snapshot_first = (
+            len(snapshots) >= 2
+            and snapshots[0][0] == 0
+            and snapshots[1][0] == 1
+            and snapshot_projects == {alpha["id"], beta["id"]}
+        )
+        attributed = all(
+            frame.get("api_version") == API_VERSION
+            and frame.get("type") == "event"
+            and (
+                str(frame.get("project") or "")
+                in {alpha["id"], beta["id"]}
+                or (
+                    frame.get("event") == "idle"
+                    and str(frame.get("project") or "") == ""
+                )
+            )
+            and isinstance(frame.get("release"), str)
+            and isinstance(frame.get("task"), str)
+            and isinstance(frame.get("stage"), str)
+            and bool(frame.get("event"))
+            for frame in events
+        )
+        both_projects_reported = all(
+            any(
+                frame.get("event") != "snapshot"
+                and frame.get("project") == project_id
+                for frame in events
+            )
+            for project_id in (alpha["id"], beta["id"])
+        )
+        running_before_completed = False
+        for index, frame in enumerate(events):
+            if frame.get("event") != "activity":
+                continue
+            activity_id = str(frame.get("id") or "")
+            if frame.get("state") != "running" or not activity_id:
+                continue
+            for later_index in range(index + 1, len(events)):
+                later = events[later_index]
+                if (
+                    later.get("event") == "activity"
+                    and str(later.get("id") or "") == activity_id
+                    and later.get("state") == "completed"
+                ):
+                    running_before_completed = True
+                    break
+            if running_before_completed:
+                break
+        beta_first_run = _activity_index(
+            events, beta["id"], BETA_HELD_SAY, "running"
+        )
+        beta_first_done = _activity_index(
+            events, beta["id"], BETA_HELD_SAY, "completed"
+        )
+        beta_second_run = _activity_index(
+            events, beta["id"], BETA_SECOND_SAY, "running"
+        )
+        beta_second_done = _activity_index(
+            events, beta["id"], BETA_SECOND_SAY, "completed"
+        )
+        observed["operations"]["beta_serial_ordered"] = (
+            -1
+            not in (
+                beta_first_run,
+                beta_first_done,
+                beta_second_run,
+                beta_second_done,
+            )
+            and beta_first_run
+            < beta_first_done
+            < beta_second_run
+            < beta_second_done
+        )
+        alpha_run = _activity_index(
+            events, alpha["id"], ALPHA_HELD_SAY, "running"
+        )
+        alpha_done_event = _activity_index(
+            events, alpha["id"], ALPHA_HELD_SAY, "completed"
+        )
+        observed["events"] = {
+            "ack_subscribed": str(ack.get("type") or "") == "subscribed"
+            and str(ack.get("operation") or "") == "subscribe",
+            "client_frames": subscription.connection.sent,
+            "single_subscription": subscription.connection.sent == 1,
+            "snapshot_first_for_both": snapshot_first,
+            "all_attributed": attributed,
+            "both_projects_reported": both_projects_reported,
+            "running_before_completed": running_before_completed
+            and 0 <= alpha_run < alpha_done_event,
+        }
+        observed["provider"] = {
+            "no_unexpected": not bridge.unhandled
+            and not task_bridge.unexpected,
+            "no_failures": not bridge.failures,
+            "expected_coding_calls": (
+                task_bridge.calls.get(alpha_tag) == 3
+                and task_bridge.calls.get(beta_tag) == 3
+            ),
+        }
+
+        facts = parallel_projects_facts(observed)
+        missing = [name for name, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += (
+                f"; held project alpha was running its command: "
+                f"{observed['alpha_command_held']}; other project beta "
+                f"completed while alpha was held: "
+                f"{observed['beta_done_while_alpha_held']}"
+            )
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "two projects work at the same time in one daemon while the "
+                "held command and the preserved guarantees hold",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+        return _result(checks, signature, state.reset_seconds)
+    finally:
+        for gate in (alpha_gate, beta_gate):
+            if gate is not None:
+                try:
+                    gate.parent.mkdir(parents=True, exist_ok=True)
+                    gate.write_text("release\n", encoding="utf-8")
+                except OSError:
+                    pass
+        alpha_say_release.set()
+        beta_say_release.set()
+        if subscription is not None:
+            subscription.close()
+        for connection in connections:
+            connection.close()
+        state.close()
+
+
+def _current_owner_message(prompt: str) -> str:
+    marker = "New message:\n"
+    index = prompt.rfind(marker)
+    if index < 0:
+        return prompt
+    return prompt[index + len(marker):]
+
+
+def _listing_holds(
+    listing: Mapping[str, Any],
+    expected_count: int,
+    *,
+    forms: bool,
+) -> bool:
+    return (
+        listing["ok"]
+        and listing["count"] == expected_count
+        and listing["order"]
+        and listing["documented"]
+        and listing["project"]
+        and (listing["forms"] if forms else True)
+    )
+
+
+def parallel_questions_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    answers = observed["answers"]
+    continuation = observed["continuation"]
+    return {
+        "owner questions of every supported form reach the addressed "
+        "project while the other project's work runs": (
+            observed["plan_a_names_question"]
+            and observed["plan_b_names_question"]
+            and observed["plan_c_names_first_question"]
+            and _listing_holds(observed["listing_a"], 1, forms=True)
+            and _listing_holds(observed["listing_b"], 1, forms=True)
+            and _listing_holds(observed["listing_c"], 2, forms=True)
+            and observed["beta_running_through_questions"]
+        ),
+        "the recorded answers are applied and the agent continues with them "
+        "while the other project's work continues undisturbed": (
+            answers["multi_select_choices"]
+            and answers["multi_select_text"]
+            and answers["single_select"]
+            and answers["ordered_list_answers"]
+            and continuation["a_ok"]
+            and continuation["b_ok"]
+            and continuation["c_ok"]
+            and continuation["prompt_a"]
+            and continuation["prompt_b"]
+            and continuation["prompt_c"]
+            and observed["beta_done_after_release"]
+        ),
+    }
+
+
+def _parallel_questions_case() -> tuple[dict[str, Any], float]:
+    state = ScenarioState("parallel_invariants_questions")
+    beta_gate: Path | None = None
+    observed: dict[str, Any] = {}
+    try:
+        state.start_daemon(paused=True)
+        alpha = state.add_adopted_project("alpha", "The first local tool.")
+        beta = state.add_adopted_project("beta", "The second local tool.")
+        beta_tag = "BETA-INVARIANTS-QUESTIONS"
+        beta_task = "T-BETA-INVARIANTS-QUESTIONS"
+        state.add_pending_task(
+            beta,
+            beta_task,
+            f"{beta_tag} held work",
+            "Deliver the beta feature.",
+        )
+        gates = state.home / "gates"
+        gates.mkdir(parents=True, exist_ok=True)
+        beta_started = gates / "questions-beta-started"
+        beta_gate = gates / "questions-beta-release"
+        projects = {
+            beta_tag: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(beta_started, beta_gate),
+                        "reason": "run the held command",
+                    },
+                    _write_action("beta_questions_feature.py", beta_tag),
+                    _done_action("beta_questions_feature.py", beta_tag),
+                ]
+            }
+        }
+        responder = QuestionsResponder()
+        responder.plan_repos = alpha["repo_ids"][0]
+
+        def extra(
+            role: str,
+            system: str,
+            prompt: str,
+            messages: list[Any],
+        ) -> Answer | None:
+            if role in {"product", "planner", "spec", "sizing", "gate"}:
+                return responder(role, system, prompt, messages)
+            return None
+
+        task_bridge = TaskWorkBridge(projects, extra=extra)
+        bridge = state.start_bridge(task_bridge.answer)
+        resumed = state.client.call(
+            "resume", {"session": "local"}, timeout=20.0
+        )
+        if not (resumed.ok and resumed.payload.get("paused") is False):
+            raise AssertionError(
+                f"the daemon could not resume: {resumed.result}"
+            )
+        client = state.client
+        if not _wait_until(lambda: beta_started.exists(), 60.0):
+            raise AssertionError(
+                "the other project's held work never started"
+            )
+
+        def plan(goal: str) -> Exchange | None:
+            return _bounded_call(
+                client,
+                "plan",
+                {"project": alpha["id"], "goal": goal, "dry_run": True},
+                timeout=90.0,
+            )
+
+        def listing() -> tuple[Exchange | None, list[dict[str, Any]]]:
+            call = _bounded_call(client, "questions", timeout=20.0)
+            items = (
+                call.payload.get("questions") if call is not None else None
+            )
+            return call, [
+                item
+                for item in (items if isinstance(items, list) else [])
+                if isinstance(item, dict)
+            ]
+
+        def listing_facts(
+            call: Exchange | None,
+            questions: list[dict[str, Any]],
+            expected_order: list[str],
+            expected_multi: list[bool],
+        ) -> dict[str, Any]:
+            order = [str(item.get("prompt") or "") for item in questions]
+            return {
+                "ok": bool(call and call.ok),
+                "count": len(questions),
+                "order": order == expected_order,
+                "forms": [
+                    bool(item.get("multi_select")) for item in questions
+                ]
+                == expected_multi,
+                "documented": len(questions) == len(expected_order)
+                and all(_question_documented(item) for item in questions),
+                "project": bool(questions)
+                and all(
+                    isinstance(item.get("project"), dict)
+                    and str(item["project"].get("id") or "")
+                    == alpha["id"]
+                    for item in questions
+                ),
+            }
+
+        def answer(
+            question_id: str, *, options=None, text=None
+        ) -> Exchange | None:
+            params: dict[str, Any] = {
+                "project": alpha["id"],
+                "question_id": question_id,
+            }
+            if options is not None:
+                params["options"] = list(options)
+            if text is not None:
+                params["text"] = text
+            return _bounded_call(client, "answer", params, timeout=30.0)
+
+        def choices(decision: Mapping[str, Any]) -> list[str]:
+            return [
+                str(item.get("label") or "")
+                for item in (decision.get("choices") or [])
+                if isinstance(item, dict)
+            ]
+
+        first = plan(GOAL_A)
+        observed["plan_a_names_question"] = bool(
+            first
+            and not first.ok
+            and first.code == "operation_failed"
+            and QUESTION_A in str(first.error.get("message") or "")
+        )
+        call_a, listing_a = listing()
+        observed["listing_a"] = listing_facts(
+            call_a, listing_a, [QUESTION_A], [True]
+        )
+        question_a = str(listing_a[0].get("id") or "") if listing_a else ""
+        answer_a = answer(
+            question_a, options=CHOSEN_A, text=FREE_TEXT_A
+        )
+        decision_a = (
+            answer_a.payload.get("decision") if answer_a else {}
+        ) or {}
+        recorded_a = (
+            answer_a.payload.get("question") if answer_a else {}
+        ) or {}
+
+        second = plan(GOAL_B)
+        observed["plan_b_names_question"] = bool(
+            second
+            and not second.ok
+            and second.code == "operation_failed"
+            and QUESTION_B in str(second.error.get("message") or "")
+        )
+        call_b, listing_b = listing()
+        observed["listing_b"] = listing_facts(
+            call_b, listing_b, [QUESTION_B], [False]
+        )
+        question_b = str(listing_b[0].get("id") or "") if listing_b else ""
+        answer_b = answer(question_b, options=CHOSEN_B)
+        decision_b = (
+            answer_b.payload.get("decision") if answer_b else {}
+        ) or {}
+        recorded_b = (
+            answer_b.payload.get("question") if answer_b else {}
+        ) or {}
+
+        third = plan(GOAL_C)
+        observed["plan_c_names_first_question"] = bool(
+            third
+            and not third.ok
+            and third.code == "operation_failed"
+            and QUESTION_C1 in str(third.error.get("message") or "")
+        )
+        call_c, listing_c = listing()
+        observed["listing_c"] = listing_facts(
+            call_c,
+            listing_c,
+            [QUESTION_C1, QUESTION_C2],
+            [False, True],
+        )
+        by_prompt = {
+            str(item.get("prompt") or ""): item for item in listing_c
+        }
+        answer_c1 = answer(
+            str(by_prompt.get(QUESTION_C1, {}).get("id") or ""),
+            options=CHOSEN_C1,
+        )
+        decision_c1 = (
+            answer_c1.payload.get("decision") if answer_c1 else {}
+        ) or {}
+        recorded_c1 = (
+            answer_c1.payload.get("question") if answer_c1 else {}
+        ) or {}
+        answer_c2 = answer(
+            str(by_prompt.get(QUESTION_C2, {}).get("id") or ""),
+            options=CHOSEN_C2,
+        )
+        decision_c2 = (
+            answer_c2.payload.get("decision") if answer_c2 else {}
+        ) or {}
+        recorded_c2 = (
+            answer_c2.payload.get("question") if answer_c2 else {}
+        ) or {}
+
+        observed["answers"] = {
+            "multi_select_choices": bool(
+                answer_a
+                and answer_a.ok
+                and str(recorded_a.get("status") or "") == "answered"
+                and choices(decision_a) == CHOSEN_A
+            ),
+            "multi_select_text": (
+                decision_a.get("text") == FREE_TEXT_A
+                and bool(decision_a.get("own_text"))
+            ),
+            "single_select": bool(
+                answer_b
+                and answer_b.ok
+                and str(recorded_b.get("status") or "") == "answered"
+                and choices(decision_b) == CHOSEN_B
+            ),
+            "ordered_list_answers": bool(
+                answer_c1
+                and answer_c1.ok
+                and answer_c2
+                and answer_c2.ok
+                and str(recorded_c1.get("status") or "") == "answered"
+                and str(recorded_c2.get("status") or "") == "answered"
+                and choices(decision_c1) == CHOSEN_C1
+                and choices(decision_c2) == CHOSEN_C2
+            ),
+        }
+
+        def continuation(goal: str) -> tuple[Exchange | None, str]:
+            before = len(bridge.prompts_for("planner"))
+            result = plan(goal)
+            prompts = bridge.prompts_for("planner")
+            prompt = prompts[-1] if len(prompts) > before else ""
+            return result, prompt
+
+        continuation_a, prompt_a = continuation(GOAL_A)
+        continuation_b, prompt_b = continuation(GOAL_B)
+        continuation_c, prompt_c = continuation(GOAL_C)
+
+        def continued(result: Exchange | None) -> bool:
+            if result is None or not result.ok:
+                return False
+            plan_payload = result.payload.get("plan") or {}
+            tasks_value = plan_payload.get("tasks")
+            return (
+                str(result.payload.get("kind") or "") == "plan"
+                and bool(str(plan_payload.get("id") or ""))
+                and plan_payload.get("paused") is not True
+                and isinstance(tasks_value, list)
+                and bool(tasks_value)
+            )
+
+        observed["continuation"] = {
+            "a_ok": continued(continuation_a),
+            "b_ok": continued(continuation_b),
+            "c_ok": continued(continuation_c),
+            "prompt_a": all(label in prompt_a for label in CHOSEN_A)
+            and FREE_TEXT_A in prompt_a,
+            "prompt_b": CHOSEN_B[0] in prompt_b,
+            "prompt_c": all(
+                label in prompt_c for label in CHOSEN_C1 + CHOSEN_C2
+            ),
+        }
+        observed["beta_running_through_questions"] = (
+            beta_started.exists()
+            and not beta_gate.exists()
+            and _task_status(client, beta["id"], beta_task) == "running"
+        )
+        beta_gate.write_text("release\n", encoding="utf-8")
+        observed["beta_done_after_release"] = _wait_until(
+            lambda: _task_status(client, beta["id"], beta_task) == "done",
+            120.0,
+        )
+        observed["provider_clean"] = (
+            not bridge.unhandled
+            and not bridge.failures
+            and not task_bridge.unexpected
+            and task_bridge.calls.get(beta_tag) == 3
+        )
+    finally:
+        if beta_gate is not None:
+            try:
+                beta_gate.parent.mkdir(parents=True, exist_ok=True)
+                beta_gate.write_text("release\n", encoding="utf-8")
+            except OSError:
+                pass
+        state.close()
+    return observed, state.reset_seconds
+
+
+def parallel_interruption_facts(
+    observed: Mapping[str, Any],
+) -> dict[str, bool]:
+    return {
+        "an in-flight request in one project is interrupted and the part "
+        "already delivered is recorded": (
+            observed["partial_arrived"]
+            and observed["in_flight"]
+            and observed["interrupt_ok"]
+            and observed["interrupt_project_matches"]
+            and observed["say_interrupted"]
+            and observed["partial_text_matches"]
+            and observed["no_further_text"]
+            and observed["history_recorded"]
+            and observed["next_say_ok"]
+            and observed["partial_in_next_prompt"]
+        ),
+        "the interruption leaves the other project's work undisturbed to its "
+        "own outcome": (
+            observed["beta_running_untouched"]
+            and observed["beta_done_after"]
+            and observed["daemon_alive"]
+        ),
+    }
+
+
+def _parallel_interruption_case() -> tuple[dict[str, Any], float]:
+    state = ScenarioState("parallel_invariants_interruption")
+    beta_gate: Path | None = None
+    hold = threading.Event()
+    connection: Connection | None = None
+    observed: dict[str, Any] = {}
+    try:
+        state.start_daemon(paused=True)
+        alpha = state.add_adopted_project("alpha", "The first local tool.")
+        beta = state.add_adopted_project("beta", "The second local tool.")
+        beta_tag = "BETA-INVARIANTS-INTERRUPT"
+        beta_task = "T-BETA-INVARIANTS-INTERRUPT"
+        state.add_pending_task(
+            beta,
+            beta_task,
+            f"{beta_tag} held work",
+            "Deliver the beta feature.",
+        )
+        gates = state.home / "gates"
+        gates.mkdir(parents=True, exist_ok=True)
+        beta_started = gates / "interrupt-beta-started"
+        beta_gate = gates / "interrupt-beta-release"
+        projects = {
+            beta_tag: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(beta_started, beta_gate),
+                        "reason": "run the held command",
+                    },
+                    _write_action("beta_interrupt_feature.py", beta_tag),
+                    _done_action("beta_interrupt_feature.py", beta_tag),
+                ]
+            }
+        }
+
+        def extra(
+            role: str,
+            system: str,
+            prompt: str,
+            messages: list[Any],
+        ) -> Answer | None:
+            if role == "classify":
+                return Answer(
+                    json.dumps({"kind": "question", "reason": "a question"})
+                )
+            if role == "agent":
+                message = _current_owner_message(prompt)
+                if INTERRUPT_MESSAGE in message:
+                    return Answer(
+                        json.dumps(
+                            {"kind": "answer", "reply": INTERRUPT_TEXT},
+                            ensure_ascii=False,
+                        ),
+                        parts=list(INTERRUPT_PARTS),
+                        hold=hold,
+                        hold_seconds=120.0,
+                    )
+                if AFTER_MESSAGE in message:
+                    return Answer(
+                        json.dumps(
+                            {"kind": "answer", "reply": AFTER_ANSWER},
+                            ensure_ascii=False,
+                        )
+                    )
+                return Answer(
+                    json.dumps({"kind": "answer", "reply": "noted"})
+                )
+            return None
+
+        task_bridge = TaskWorkBridge(projects, extra=extra)
+        bridge = state.start_bridge(task_bridge.answer)
+        resumed = state.client.call(
+            "resume", {"session": "local"}, timeout=20.0
+        )
+        if not (resumed.ok and resumed.payload.get("paused") is False):
+            raise AssertionError(
+                f"the daemon could not resume: {resumed.result}"
+            )
+        client = state.client
+        if not _wait_until(lambda: beta_started.exists(), 60.0):
+            raise AssertionError(
+                "the other project's held work never started"
+            )
+        connection = Connection(client, "say-interrupt")
+        connection.send(
+            client._frame(
+                "say",
+                {
+                    "text": INTERRUPT_MESSAGE,
+                    "project": alpha["id"],
+                    "actor": "owner",
+                },
+                "say-parallel-interrupt-1",
+                API_VERSION,
+                None,
+            )
+        )
+        connection.start()
+        found = connection.wait(
+            lambda frame: _text_progress(frame) is not None,
+            timeout=30.0,
+        )
+        first = _text_progress(found[2]) if found is not None else None
+        partial_arrived = first is not None
+        in_flight = connection.result_frame is None
+        interrupt = _bounded_call(
+            client,
+            "interrupt",
+            {
+                "request_id": "say-parallel-interrupt-1",
+                "project": alpha["id"],
+            },
+            timeout=60.0,
+        )
+        interrupt_payload = (
+            interrupt.payload if interrupt is not None else {}
+        )
+        say_result = connection.wait_result(timeout=60.0)
+        output = connection.output_text()
+        hold.set()
+        say_payload = (
+            say_result.get("result")
+            if isinstance(say_result.get("result"), dict)
+            else {}
+        )
+        say_error = (
+            say_result.get("error")
+            if isinstance(say_result.get("error"), dict)
+            else {}
+        )
+        text_events = [
+            item for item in _text_events(output) if item.get("kind") == "text"
+        ]
+        delivered = "".join(
+            str(item.get("text") or "") for item in text_events
+        )
+        result_frames = [
+            seq
+            for seq, frame in connection.frames
+            if frame.get("type") == "result"
+        ]
+        output_seqs = [
+            seq
+            for seq, frame in connection.frames
+            if frame.get("type") == "output"
+        ]
+        result_seq = result_frames[0] if result_frames else 0
+        observed["partial_arrived"] = partial_arrived
+        observed["in_flight"] = in_flight
+        observed["interrupt_ok"] = bool(
+            interrupt
+            and interrupt.ok
+            and str(interrupt_payload.get("kind") or "") == "interrupt"
+            and interrupt_payload.get("request_id")
+            == "say-parallel-interrupt-1"
+            and interrupt_payload.get("interrupted") is True
+        )
+        observed["interrupt_project_matches"] = _project_matches(
+            interrupt_payload.get("project"), alpha
+        )
+        observed["say_interrupted"] = bool(
+            not say_result.get("ok")
+            and str(say_error.get("code") or "") == "interrupted"
+            and say_payload.get("kind") == "interrupted"
+            and say_payload.get("interrupted") is True
+        )
+        observed["partial_text_matches"] = (
+            INTERRUPT_PARTIAL in delivered
+            and say_payload.get("text") == INTERRUPT_PARTIAL
+        )
+        observed["no_further_text"] = (
+            "never delivered" not in output
+            and (not output_seqs or max(output_seqs) < result_seq)
+        )
+        used = _bounded_call(
+            client,
+            "use",
+            {"project": alpha["id"], "session": "local"},
+            timeout=20.0,
+        )
+        history = _bounded_call(
+            client, "history", {"session": "local"}, timeout=20.0
+        )
+        turns = (
+            history.payload.get("history") if history is not None else None
+        )
+        history_items = turns if isinstance(turns, list) else []
+        interrupted_turn = next(
+            (
+                turn
+                for turn in history_items
+                if turn.get("role") == "assistant"
+                and turn.get("interrupted")
+            ),
+            {},
+        )
+        observed["history_recorded"] = bool(
+            used and used.ok and bool(interrupted_turn)
+        ) and str(interrupted_turn.get("text") or "") == INTERRUPT_PARTIAL
+        next_say = _bounded_call(
+            client,
+            "say",
+            {
+                "text": AFTER_MESSAGE,
+                "project": alpha["id"],
+                "actor": "owner",
+            },
+            timeout=60.0,
+        )
+        observed["next_say_ok"] = bool(
+            next_say
+            and next_say.ok
+            and str(next_say.payload.get("kind") or "") == "answer"
+            and next_say.payload.get("text") == AFTER_ANSWER
+        )
+        agent_prompts = bridge.prompts_for("agent")
+        observed["partial_in_next_prompt"] = any(
+            INTERRUPT_PARTIAL in prompt for prompt in agent_prompts
+        )
+        observed["beta_running_untouched"] = (
+            beta_started.exists()
+            and not beta_gate.exists()
+            and _task_status(client, beta["id"], beta_task) == "running"
+        )
+        beta_gate.write_text("release\n", encoding="utf-8")
+        observed["beta_done_after"] = _wait_until(
+            lambda: _task_status(client, beta["id"], beta_task) == "done",
+            120.0,
+        )
+        status = state.lifecycle.status()
+        observed["daemon_alive"] = (
+            bool(status["running"])
+            and status["pid"] == state.pid
+            and not bridge.unhandled
+            and not bridge.failures
+            and not task_bridge.unexpected
+            and task_bridge.calls.get(beta_tag) == 3
+        )
+    finally:
+        hold.set()
+        if beta_gate is not None:
+            try:
+                beta_gate.parent.mkdir(parents=True, exist_ok=True)
+                beta_gate.write_text("release\n", encoding="utf-8")
+            except OSError:
+                pass
+        if connection is not None:
+            connection.close()
+        state.close()
+    return observed, state.reset_seconds
+
+
+def parallel_preemption_facts(
+    observed: Mapping[str, Any],
+) -> dict[str, bool]:
+    return {
+        "an owner message preempts background work in its own project after "
+        "one completed step and the task resumes from the step it reached": (
+            observed["alpha_command_started"]
+            and observed["alpha_message_held_while_step_ran"]
+            and observed["message_handled_between_steps"]
+            and observed["message_result_ok"]
+            and observed["completed_step_recorded"]
+            and observed["alpha_resumed_to_done"]
+            and observed["alpha_expected_steps"]
+        ),
+        "the owner message leaves the other project's work undisturbed to its "
+        "own outcome": (
+            observed["beta_held_through_alpha_preemption"]
+            and observed["beta_done_after"]
+            and observed["daemon_alive"]
+        ),
+    }
+
+
+def _parallel_preemption_case() -> tuple[dict[str, Any], float]:
+    state = ScenarioState("parallel_invariants_preemption")
+    alpha_gate: Path | None = None
+    beta_gate: Path | None = None
+    observed: dict[str, Any] = {}
+    connection: Connection | None = None
+    try:
+        state.start_daemon(paused=True)
+        alpha = state.add_adopted_project("alpha", "The first local tool.")
+        beta = state.add_adopted_project("beta", "The second local tool.")
+        alpha_tag = "ALPHA-INVARIANTS-PREEMPT"
+        beta_tag = "BETA-INVARIANTS-PREEMPT"
+        alpha_task = "T-ALPHA-INVARIANTS-PREEMPT"
+        beta_task = "T-BETA-INVARIANTS-PREEMPT"
+        state.add_pending_task(
+            alpha,
+            alpha_task,
+            f"{alpha_tag} held work",
+            "Deliver the alpha feature.",
+        )
+        state.add_pending_task(
+            beta,
+            beta_task,
+            f"{beta_tag} held work",
+            "Deliver the beta feature.",
+        )
+        gates = state.home / "gates"
+        gates.mkdir(parents=True, exist_ok=True)
+        alpha_started = gates / "preempt-alpha-started"
+        alpha_gate = gates / "preempt-alpha-release"
+        beta_started = gates / "preempt-beta-started"
+        beta_gate = gates / "preempt-beta-release"
+        projects = {
+            alpha_tag: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(alpha_started, alpha_gate),
+                        "reason": "run the held command",
+                    },
+                    _write_action("alpha_preempt_feature.py", alpha_tag),
+                    _done_action("alpha_preempt_feature.py", alpha_tag),
+                ]
+            },
+            beta_tag: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(beta_started, beta_gate),
+                        "reason": "run the held command",
+                    },
+                    _write_action("beta_preempt_feature.py", beta_tag),
+                    _done_action("beta_preempt_feature.py", beta_tag),
+                ]
+            },
+        }
+        task_bridge = TaskWorkBridge(projects)
+
+        def record(role: str, tag: str) -> None:
+            with task_bridge.lock:
+                task_bridge.order.append((role, tag))
+
+        def extra(
+            role: str,
+            system: str,
+            prompt: str,
+            messages: list[Any],
+        ) -> Answer | None:
+            if role == "classify":
+                return Answer(
+                    json.dumps({"kind": "question", "reason": "a question"})
+                )
+            if role == "agent":
+                message = _current_owner_message(prompt)
+                if PREEMPT_MESSAGE in message:
+                    record("agent", "preempt")
+                    return Answer(
+                        json.dumps(
+                            {"kind": "answer", "reply": PREEMPT_ANSWER},
+                            ensure_ascii=False,
+                        )
+                    )
+                record("agent", "other")
+                return Answer(
+                    json.dumps({"kind": "answer", "reply": "noted"})
+                )
+            return None
+
+        task_bridge.extra = extra
+        bridge = state.start_bridge(task_bridge.answer)
+        resumed = state.client.call(
+            "resume", {"session": "local"}, timeout=20.0
+        )
+        if not (resumed.ok and resumed.payload.get("paused") is False):
+            raise AssertionError(
+                f"the daemon could not resume: {resumed.result}"
+            )
+        client = state.client
+        both_started = _wait_until(
+            lambda: alpha_started.exists() and beta_started.exists(),
+            90.0,
+        )
+        observed["alpha_command_started"] = (
+            both_started and alpha_started.exists()
+        )
+        connection = Connection(client, "say-preempt")
+        connection.send(
+            client._frame(
+                "say",
+                {
+                    "text": PREEMPT_MESSAGE,
+                    "project": alpha["id"],
+                    "actor": "owner",
+                },
+                "say-preempt-alpha-1",
+                API_VERSION,
+                None,
+            )
+        )
+        connection.start()
+        _bounded_call(client, "projects", timeout=20.0)
+        _bounded_call(
+            client,
+            "status",
+            {"project": alpha["id"]},
+            timeout=20.0,
+        )
+        _bounded_call(client, "projects", timeout=20.0)
+        observed["alpha_message_held_while_step_ran"] = (
+            connection.result_frame is None
+            and alpha_started.exists()
+            and not alpha_gate.exists()
+        )
+        alpha_gate.write_text("release\n", encoding="utf-8")
+        say_result = connection.wait_result(timeout=120.0)
+        say_payload = (
+            say_result.get("result")
+            if isinstance(say_result.get("result"), dict)
+            else {}
+        )
+        observed["message_result_ok"] = bool(
+            say_result.get("ok")
+            and str(say_payload.get("kind") or "") == "answer"
+            and say_payload.get("text") == PREEMPT_ANSWER
+        )
+        alpha_done = _wait_until(
+            lambda: _task_status(client, alpha["id"], alpha_task) == "done",
+            120.0,
+        )
+        observed["alpha_resumed_to_done"] = alpha_done
+        with task_bridge.lock:
+            order = list(task_bridge.order)
+        alpha_sequence = [
+            (role, tag)
+            for role, tag in order
+            if (role == "coding" and tag == alpha_tag)
+            or (role == "agent" and tag == "preempt")
+        ]
+        observed["message_handled_between_steps"] = alpha_sequence == [
+            ("coding", alpha_tag),
+            ("agent", "preempt"),
+            ("coding", alpha_tag),
+            ("coding", alpha_tag),
+        ]
+        observed["alpha_expected_steps"] = (
+            task_bridge.calls.get(alpha_tag) == 3
+        )
+        transcript_path = alpha["layout"].artifact(
+            f"docs/program/agent/{alpha_task}.transcript.jsonl"
+        )
+        entries: list[dict[str, Any]] = []
+        if transcript_path.is_file():
+            for line in transcript_path.read_text(
+                encoding="utf-8"
+            ).splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(item, dict):
+                    entries.append(item)
+        run_entry = entries[0] if entries else {}
+        write_entry = next(
+            (
+                item
+                for item in entries
+                if str(item.get("action") or "") == "write_file"
+            ),
+            {},
+        )
+        observed["completed_step_recorded"] = (
+            str(run_entry.get("action") or "") == "run"
+            and "the held command finished"
+            in str(run_entry.get("observation") or "")
+            and bool(run_entry.get("command"))
+            and bool(write_entry)
+        )
+        observed["beta_held_through_alpha_preemption"] = (
+            beta_started.exists()
+            and not beta_gate.exists()
+            and _task_status(client, beta["id"], beta_task) == "running"
+        )
+        beta_gate.write_text("release\n", encoding="utf-8")
+        beta_done = _wait_until(
+            lambda: _task_status(client, beta["id"], beta_task) == "done",
+            120.0,
+        )
+        observed["beta_done_after"] = beta_done
+        status = state.lifecycle.status()
+        observed["daemon_alive"] = (
+            bool(status["running"])
+            and status["pid"] == state.pid
+            and not bridge.unhandled
+            and not bridge.failures
+            and not task_bridge.unexpected
+            and task_bridge.calls.get(beta_tag) == 3
+        )
+    finally:
+        for gate in (alpha_gate, beta_gate):
+            if gate is not None:
+                try:
+                    gate.parent.mkdir(parents=True, exist_ok=True)
+                    gate.write_text("release\n", encoding="utf-8")
+                except OSError:
+                    pass
+        if connection is not None:
+            connection.close()
+        state.close()
+    return observed, state.reset_seconds
+
+
+def parallel_invariants_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    merged: dict[str, bool] = {}
+    merged.update(parallel_questions_facts(observed["questions"]))
+    merged.update(parallel_interruption_facts(observed["interruption"]))
+    merged.update(parallel_preemption_facts(observed["preemption"]))
+    return merged
+
+
+def scenario_parallel_invariants() -> dict[str, Any]:
+    questions, questions_reset = _parallel_questions_case()
+    interruption, interruption_reset = _parallel_interruption_case()
+    preemption, preemption_reset = _parallel_preemption_case()
+    observed = {
+        "questions": questions,
+        "interruption": interruption,
+        "preemption": preemption,
+    }
+    groups = (
+        (
+            "owner questions of every supported form, their recorded answers "
+            "and the continuation hold under concurrent project work",
+            parallel_questions_facts(questions),
+        ),
+        (
+            "an in-flight request is interrupted with the part already "
+            "delivered recorded while the other project continues",
+            parallel_interruption_facts(interruption),
+        ),
+        (
+            "an owner message preempts background work after one completed "
+            "step in its own project while the other project continues",
+            parallel_preemption_facts(preemption),
+        ),
+    )
+    checks: list[tuple[str, bool, str]] = []
+    for name, facts in groups:
+        missing = [key for key, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += "; observed: " + json.dumps(
+                facts, ensure_ascii=False, default=str
+            )
+        checks.append((name, all(facts.values()), detail))
+    provider_clean = bool(
+        questions.get("provider_clean")
+        and interruption.get("daemon_alive")
+        and preemption.get("daemon_alive")
+    )
+    checks.append(
+        (
+            "the deterministic provider answered every expected model role",
+            provider_clean,
+            "" if provider_clean else "not holding: the provider answered an unexpected role or step",
+        )
+    )
+    facts = parallel_invariants_facts(observed)
+    signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+    return _result(
+        checks,
+        signature,
+        questions_reset + interruption_reset + preemption_reset,
+    )
+
+
+# ------------------------------------------------- SQLite version refusal gate
+
+def _sqlite_checker() -> Any:
+    path = ROOT / "environment" / "sqlite_version.py"
+    name = "forgel_e2e_sqlite_version"
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _library_environment(
+    base: Mapping[str, str], directory: Path
+) -> dict[str, str]:
+    environment = dict(base)
+    prefix = str(directory)
+    for name in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+        current = environment.get(name, "")
+        environment[name] = prefix + (
+            os.pathsep + current if current else ""
+        )
+    return environment
+
+
+def _sqlite_probe(environment: Mapping[str, str], cwd: Path) -> str:
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sqlite3; print(sqlite3.sqlite_version)",
+        ],
+        cwd=str(cwd),
+        env=dict(environment),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if completed.returncode != 0:
+        return ""
+    return (completed.stdout or "").strip()
+
+
+def _version_supplied(
+    environment: Mapping[str, str], old_version: str, minimum: str
+) -> bool:
+    for key, value in environment.items():
+        upper = key.upper()
+        if "SQLITE" in upper or (
+            upper.startswith("FORGEL_")
+            and ("VERSION" in upper or "FOUND" in upper or "REPORTED" in upper)
+        ):
+            return True
+        text = str(value)
+        if old_version and old_version in text:
+            return True
+        if minimum and minimum in text:
+            return True
+    return False
+
+
+def _engine_from_repository(environment: Mapping[str, str]) -> bool:
+    entries = str(environment.get("PYTHONPATH", "")).split(os.pathsep)
+    return bool(
+        entries
+        and entries[0] == str(ROOT / "src")
+        and (ROOT / "src" / "forgel" / "__init__.py").is_file()
+    )
+
+
+def _tree_state(root: Path) -> dict[str, str]:
+    state: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        try:
+            relative = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                state[relative] = "symlink:" + os.readlink(path)
+            elif path.is_file():
+                state[relative] = hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+        except OSError:
+            state[relative] = "unreadable"
+    return state
+
+
+def _doctor_sqlite_line(output: str) -> str:
+    for line in output.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("OK", "WARN")) and "sqlite" in stripped.lower():
+            return stripped
+    return ""
+
+
+def _instruction_present(output: str) -> bool:
+    lowered = output.lower()
+    return "install" in lowered and "upgrade" in lowered
+
+
+def _below_minimum(checker: Any, version: str) -> bool:
+    try:
+        found = checker.parse_version(version)
+        minimum = checker.parse_version(checker.MINIMUM_VERSION)
+    except ValueError:
+        return False
+    return found < minimum
+
+
+def _supported(checker: Any, version: str) -> bool:
+    try:
+        found = checker.parse_version(version)
+        minimum = checker.parse_version(checker.MINIMUM_VERSION)
+    except ValueError:
+        return False
+    return found >= minimum
+
+
+def sqlite_refusal_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    stack = observed["stack"]
+    start = observed["old_start"]
+    diagnostic = observed["old_doctor"]
+    compliant = observed["compliant"]
+    return {
+        "the declared end-to-end stack carries a real SQLite library below "
+        "the required minimum at the pinned older version": (
+            stack["old_library_present"]
+            and stack["libsqlite3_present"]
+            and stack["library_real"]
+            and bool(stack["probe_loaded"])
+            and stack["probe_below_minimum"]
+            and stack["probe_matches_pinned_old"]
+        ),
+        "the unmodified engine start refuses the genuinely older library "
+        "with the version it loaded, the required minimum and how to obtain "
+        "a compliant library": (
+            start["code"] != 0
+            and start["names_found_version"]
+            and start["names_loaded_version"]
+            and start["names_minimum"]
+            and start["names_instruction"]
+        ),
+        "the unmodified installation diagnostic refuses the same library "
+        "with the same version, minimum and instruction": (
+            diagnostic["code"] != 0
+            and diagnostic["sqlite_warn"]
+            and diagnostic["names_found_version"]
+            and diagnostic["names_loaded_version"]
+            and diagnostic["names_minimum"]
+            and diagnostic["names_instruction"]
+        ),
+        "the version check reads the version its running process actually "
+        "loaded and takes no supplied version value": (
+            not start["supplied_version"]
+            and not diagnostic["supplied_version"]
+            and start["engine_from_repository"]
+            and diagnostic["engine_from_repository"]
+            and start["names_loaded_version"]
+            and diagnostic["names_loaded_version"]
+        ),
+        "the refusal is clean: no daemon is left running and no project "
+        "data is created or changed": (
+            start["no_endpoint"]
+            and start["no_daemon"]
+            and start["project_data_unchanged"]
+            and diagnostic["project_data_unchanged"]
+        ),
+        "with the compliant database library the engine starts, serves "
+        "projects and the installation diagnostic reports the loaded "
+        "version as passed": (
+            compliant["loaded_supported"]
+            and compliant["doctor_sqlite_ok"]
+            and compliant["doctor_names_loaded"]
+            and compliant["start_running"]
+            and compliant["projects_ok"]
+            and compliant["project_listed"]
+            and compliant["stopped"]
+            and compliant["no_daemon_after"]
+            and compliant["no_endpoint_after"]
+        ),
+        "a subsequent start with the compliant library succeeds after the "
+        "refusal": bool(compliant["after_refusal_start_succeeds"]),
+    }
+
+
+def scenario_sqlite_version_refusal() -> dict[str, Any]:
+    state = ScenarioState("sqlite_version_refusal")
+    try:
+        checker = _sqlite_checker()
+        observed: dict[str, Any] = {}
+        old_library = SQLITE_OLD_LIB_DIR / "libsqlite3.so.0"
+        old_present = SQLITE_OLD_LIB_DIR.is_dir()
+        library_files = (
+            sorted(SQLITE_OLD_LIB_DIR.glob("libsqlite3.so*"))
+            if old_present
+            else []
+        )
+        libsqlite3_present = old_library.exists() or bool(library_files)
+        library_real = False
+        if libsqlite3_present:
+            candidate = (
+                old_library if old_library.exists() else library_files[-1]
+            )
+            try:
+                resolved = candidate.resolve()
+                head = resolved.read_bytes()[:4]
+                library_real = resolved.is_file() and resolved.stat().st_size > 100_000 and (
+                    head.startswith(b"\x7fELF")
+                    or head[:2] in {b"\xcf\xfa", b"\xfe\xed", b"\xce\xfa"}
+                )
+            except OSError:
+                library_real = False
+        if not old_present or not libsqlite3_present:
+            observed["stack"] = {
+                "old_library_present": False,
+                "libsqlite3_present": False,
+                "library_real": False,
+                "probe_loaded": "",
+                "probe_below_minimum": False,
+                "probe_matches_pinned_old": False,
+                "pinned_old": str(checker.OLD_VERSION),
+                "minimum": str(checker.MINIMUM_VERSION),
+            }
+            detail = (
+                "missing capability: no genuinely older SQLite library is "
+                f"present in the declared end-to-end stack at "
+                f"{SQLITE_OLD_LIB_DIR}; the stack image must build and carry "
+                f"the pinned older release below {checker.MINIMUM_VERSION}"
+            )
+            checks = [
+                (
+                    "the declared end-to-end stack carries a real SQLite "
+                    "library below the required minimum at the pinned older "
+                    "version",
+                    False,
+                    detail,
+                )
+            ]
+            signature = {
+                "facts": {
+                    "the declared end-to-end stack carries a real SQLite "
+                    "library below the required minimum at the pinned older "
+                    "version": False
+                }
+            }
+            return _result(checks, signature, state.reset_seconds)
+
+        project = state.add_adopted_project(
+            "alpha", "A small local tool for the version refusal."
+        )
+        project_task = state.add_pending_task(
+            project,
+            "T-ALPHA-SQLITE",
+            "ALPHA-SQLITE-TASK delivery",
+            "Deliver the alpha feature.",
+        )
+        state.ledger.close()
+        base_environment = _engine_environment(state.home)
+        old_environment = _library_environment(
+            base_environment, SQLITE_OLD_LIB_DIR
+        )
+        old_loaded = _sqlite_probe(old_environment, state.home)
+        old_probe_below = _below_minimum(checker, old_loaded)
+        old_pinned = str(checker.OLD_VERSION)
+        old_probe_matches = old_loaded == old_pinned
+        observed["stack"] = {
+            "old_library_present": True,
+            "libsqlite3_present": libsqlite3_present,
+            "library_real": library_real,
+            "probe_loaded": old_loaded,
+            "probe_below_minimum": old_probe_below,
+            "probe_matches_pinned_old": old_probe_matches,
+            "pinned_old": old_pinned,
+            "minimum": str(checker.MINIMUM_VERSION),
+        }
+        before = _tree_state(state.home)
+        start_command = [
+            sys.executable,
+            "-m",
+            "forgel",
+            "daemon",
+            "--ensure",
+            "--home",
+            str(state.home),
+        ]
+        start = subprocess.run(
+            start_command,
+            cwd=str(state.home),
+            env=old_environment,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        start_output = (start.stdout or "") + (start.stderr or "")
+        record_path, token_path = _local_access_paths(state.home)
+        after_start = _tree_state(state.home)
+        start_no_endpoint = not record_path.exists() and not token_path.exists()
+        status = state.lifecycle.status()
+        if status["running"]:
+            state.lifecycle.stop()
+        observed["old_start"] = {
+            "code": int(start.returncode),
+            "output": start_output,
+            "names_found_version": bool(old_loaded)
+            and old_loaded in start_output,
+            "names_loaded_version": bool(old_loaded)
+            and old_loaded in start_output,
+            "names_minimum": str(checker.MINIMUM_VERSION) in start_output,
+            "names_instruction": _instruction_present(start_output),
+            "no_endpoint": start_no_endpoint,
+            "no_daemon": not bool(status["running"]),
+            "project_data_unchanged": before == after_start,
+            "supplied_version": _version_supplied(
+                old_environment,
+                old_pinned,
+                str(checker.MINIMUM_VERSION),
+            )
+            or any(
+                old_pinned in item
+                or str(checker.MINIMUM_VERSION) in item
+                for item in start_command
+            ),
+            "engine_from_repository": _engine_from_repository(
+                old_environment
+            ),
+        }
+        before_doctor = _tree_state(state.home)
+        doctor_command = [
+            sys.executable,
+            "-m",
+            "forgel",
+            "doctor",
+            "--home",
+            str(state.home),
+        ]
+        doctor = subprocess.run(
+            doctor_command,
+            cwd=str(state.home),
+            env=old_environment,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        doctor_output = (doctor.stdout or "") + (doctor.stderr or "")
+        after_doctor = _tree_state(state.home)
+        doctor_line = _doctor_sqlite_line(doctor_output)
+        observed["old_doctor"] = {
+            "code": int(doctor.returncode),
+            "output": doctor_output,
+            "sqlite_warn": doctor_line.startswith("WARN")
+            and "sqlite" in doctor_line.lower(),
+            "names_found_version": bool(old_loaded)
+            and old_loaded in doctor_output,
+            "names_loaded_version": bool(old_loaded)
+            and old_loaded in doctor_line,
+            "names_minimum": str(checker.MINIMUM_VERSION) in doctor_line,
+            "names_instruction": _instruction_present(doctor_line),
+            "project_data_unchanged": before_doctor == after_doctor,
+            "supplied_version": _version_supplied(
+                old_environment,
+                old_pinned,
+                str(checker.MINIMUM_VERSION),
+            )
+            or any(
+                old_pinned in item
+                or str(checker.MINIMUM_VERSION) in item
+                for item in doctor_command
+            ),
+            "engine_from_repository": _engine_from_repository(
+                old_environment
+            ),
+        }
+
+        compliant_environment = dict(base_environment)
+        compliant_loaded = _sqlite_probe(
+            compliant_environment, state.home
+        )
+        compliant_doctor_home = state.home / "compliant-doctor-home"
+        compliant_doctor_home.mkdir(parents=True, exist_ok=True)
+        compliant_doctor_environment = dict(compliant_environment)
+        compliant_doctor_environment["FORGEL_HOME"] = str(
+            compliant_doctor_home
+        )
+        compliant_doctor = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "forgel",
+                "doctor",
+                "--home",
+                str(compliant_doctor_home),
+            ],
+            cwd=str(compliant_doctor_home),
+            env=compliant_doctor_environment,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        compliant_doctor_output = (compliant_doctor.stdout or "") + (
+            compliant_doctor.stderr or ""
+        )
+        compliant_doctor_line = _doctor_sqlite_line(compliant_doctor_output)
+        start_info = state.lifecycle.ensure()
+        start_running = bool(start_info.get("running"))
+        state.pid = int(start_info.get("pid") or 0)
+        projects_call = _bounded_call(
+            state.client, "projects", timeout=30.0
+        )
+        list_items = (
+            projects_call.payload.get("projects")
+            if projects_call is not None
+            else None
+        )
+        listed_ids = {
+            str(item.get("id") or "")
+            for item in (list_items if isinstance(list_items, list) else [])
+            if isinstance(item, dict)
+        }
+        stop_info = state.lifecycle.stop()
+        after_stop = state.lifecycle.status()
+        observed["compliant"] = {
+            "loaded": compliant_loaded,
+            "loaded_supported": _supported(checker, compliant_loaded),
+            "doctor_sqlite_ok": compliant_doctor_line.startswith("OK")
+            and "sqlite" in compliant_doctor_line.lower(),
+            "doctor_names_loaded": bool(compliant_loaded)
+            and compliant_loaded in compliant_doctor_line,
+            "start_running": start_running,
+            "projects_ok": bool(
+                projects_call
+                and projects_call.ok
+                and str(projects_call.payload.get("kind") or "")
+                == "projects"
+            ),
+            "project_listed": project["id"] in listed_ids,
+            "stopped": bool(stop_info.get("stopped")),
+            "no_daemon_after": not bool(after_stop["running"]),
+            "no_endpoint_after": not record_path.exists()
+            and not token_path.exists(),
+            "after_refusal_start_succeeds": (
+                start_running
+                and bool(projects_call and projects_call.ok)
+                and project["id"] in listed_ids
+            ),
+        }
+        observed["project_task"] = project_task.get("id")
+        facts = sqlite_refusal_facts(observed)
+        missing = [name for name, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "the unmodified engine start and installation diagnostic "
+                "refuse a genuinely older loaded SQLite library with a clear "
+                "message, refuse cleanly, and accept the compliant library",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+        return _result(checks, signature, state.reset_seconds)
+    finally:
+        state.close()
+
+
 # ----------------------------------------------------------- progress guard
 
 
@@ -5625,6 +8222,9 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "http_remote_token_access": scenario_http_remote_token_access,
     "http_access_refusals": scenario_http_access_refusals,
     "remote_target_validation": scenario_remote_target_validation,
+    "parallel_projects": scenario_parallel_projects,
+    "parallel_invariants": scenario_parallel_invariants,
+    "sqlite_version_refusal": scenario_sqlite_version_refusal,
 }
 
 

@@ -8,7 +8,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY sqlite_version.py build_sqlite.sh /opt/sqlite-build/
-RUN sh /opt/sqlite-build/build_sqlite.sh
+RUN sh /opt/sqlite-build/build_sqlite.sh \
+    && sh /opt/sqlite-build/build_sqlite.sh old /opt/sqlite-old
 
 FROM python:3.12-slim
 
@@ -23,8 +24,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Replaces the base image's SQLite library with the compiled pinned release and
-# verifies, with the runtime of this produced image, the version it loads.
+# verifies, with the runtime of this produced image, the version it loads. The
+# older library stays alongside it for the end-to-end refusal scenario and is
+# never installed as the runtime's library: only a process that explicitly
+# loads it uses it.
+RUN mkdir -p /opt/forgel-e2e/sqlite-old/lib
 COPY --from=sqlite-builder /opt/sqlite/lib/libsqlite3.so* /opt/sqlite/lib/
+COPY --from=sqlite-builder /opt/sqlite-old/lib/libsqlite3.so* /opt/forgel-e2e/sqlite-old/lib/
 COPY sqlite_version.py /opt/sqlite-check/sqlite_version.py
 RUN set -eu; \
     target="$(python3 -c 'import os, sysconfig; m = sysconfig.get_config_var("MULTIARCH") or ""; d = os.path.join("/usr/lib", m) if m else ""; print(d if d and os.path.isdir(d) else "/usr/local/lib")')"; \
@@ -34,6 +40,8 @@ RUN set -eu; \
     rm -rf /opt/sqlite; \
     found="$(python3 -c 'import sqlite3; print(sqlite3.sqlite_version)')"; \
     python3 /opt/sqlite-check/sqlite_version.py check "$found"; \
+    old="$(LD_LIBRARY_PATH=/opt/forgel-e2e/sqlite-old/lib python3 -c 'import sqlite3; print(sqlite3.sqlite_version)')"; \
+    python3 /opt/sqlite-check/sqlite_version.py old-check "$old"; \
     rm -rf /opt/sqlite-check
 
 WORKDIR /workspace

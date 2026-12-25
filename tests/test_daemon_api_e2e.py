@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import shlex
 import sys
 import tempfile
@@ -1433,6 +1434,550 @@ class HttpAccessFactTest(unittest.TestCase):
             self.assertIn(name, scenarios)
             self.assertIn(name, driver.SCENARIO_RUNNERS)
         self.assertEqual(scenarios, list(driver.SCENARIO_ORDER))
+
+
+def _parallel_projects_observed() -> dict[str, Any]:
+    return {
+        "both_started": True,
+        "alpha_command_held": True,
+        "beta_command_held": True,
+        "beta_done_while_alpha_held": True,
+        "beta_done": True,
+        "alpha_status_running_while_held": True,
+        "global": {
+            "projects_ok": True,
+            "status_ok": True,
+            "use_ok": True,
+            "session_ok": True,
+            "while_held": True,
+        },
+        "beta_operation": {
+            "ok": True,
+            "text_matches": True,
+            "alpha_still_held": True,
+        },
+        "invalid_request": {
+            "ok": False,
+            "code": "invalid_params",
+            "message": True,
+        },
+        "protocol": {
+            "ok": False,
+            "code": "version_mismatch",
+            "client_version": 2,
+            "supported_versions": [1],
+            "message_states_mismatch": True,
+        },
+        "daemon_serves_after_errors": True,
+        "alpha_done_after_release": True,
+        "alpha_done": True,
+        "operations": {
+            "alpha_started": True,
+            "beta_started": True,
+            "alpha_overlaps_beta": True,
+            "beta_second_not_started_while_first_held": True,
+            "beta_results_ordered": True,
+            "alpha_result_ok": True,
+            "beta_first_ok": True,
+            "beta_second_ok": True,
+            "beta_serial_ordered": True,
+        },
+        "events": {
+            "ack_subscribed": True,
+            "client_frames": 1,
+            "single_subscription": True,
+            "snapshot_first_for_both": True,
+            "all_attributed": True,
+            "both_projects_reported": True,
+            "running_before_completed": True,
+        },
+        "provider": {
+            "no_unexpected": True,
+            "no_failures": True,
+            "expected_coding_calls": True,
+        },
+    }
+
+
+def _listing(ok: bool = True, count: int = 1) -> dict[str, Any]:
+    return {
+        "ok": ok,
+        "count": count,
+        "order": True,
+        "forms": True,
+        "documented": True,
+        "project": True,
+    }
+
+
+def _parallel_questions_observed() -> dict[str, Any]:
+    return {
+        "plan_a_names_question": True,
+        "plan_b_names_question": True,
+        "plan_c_names_first_question": True,
+        "listing_a": _listing(count=1),
+        "listing_b": _listing(count=1),
+        "listing_c": _listing(count=2),
+        "answers": {
+            "multi_select_choices": True,
+            "multi_select_text": True,
+            "single_select": True,
+            "ordered_list_answers": True,
+        },
+        "continuation": {
+            "a_ok": True,
+            "b_ok": True,
+            "c_ok": True,
+            "prompt_a": True,
+            "prompt_b": True,
+            "prompt_c": True,
+        },
+        "beta_running_through_questions": True,
+        "beta_done_after_release": True,
+        "provider_clean": True,
+    }
+
+
+def _parallel_interruption_observed() -> dict[str, Any]:
+    return {
+        "partial_arrived": True,
+        "in_flight": True,
+        "interrupt_ok": True,
+        "interrupt_project_matches": True,
+        "say_interrupted": True,
+        "partial_text_matches": True,
+        "no_further_text": True,
+        "history_recorded": True,
+        "next_say_ok": True,
+        "partial_in_next_prompt": True,
+        "beta_running_untouched": True,
+        "beta_done_after": True,
+        "daemon_alive": True,
+    }
+
+
+def _parallel_preemption_observed() -> dict[str, Any]:
+    return {
+        "alpha_command_started": True,
+        "alpha_message_held_while_step_ran": True,
+        "message_handled_between_steps": True,
+        "message_result_ok": True,
+        "completed_step_recorded": True,
+        "alpha_resumed_to_done": True,
+        "alpha_expected_steps": True,
+        "beta_held_through_alpha_preemption": True,
+        "beta_done_after": True,
+        "daemon_alive": True,
+    }
+
+
+def _sqlite_refusal_observed() -> dict[str, Any]:
+    return {
+        "stack": {
+            "old_library_present": True,
+            "libsqlite3_present": True,
+            "library_real": True,
+            "probe_loaded": "3.46.1",
+            "probe_below_minimum": True,
+            "probe_matches_pinned_old": True,
+            "pinned_old": "3.46.1",
+            "minimum": "3.51.3",
+        },
+        "old_start": {
+            "code": 1,
+            "output": "SQLite 3.46.1 is below 3.51.3; install or upgrade",
+            "names_found_version": True,
+            "names_loaded_version": True,
+            "names_minimum": True,
+            "names_instruction": True,
+            "no_endpoint": True,
+            "no_daemon": True,
+            "project_data_unchanged": True,
+            "supplied_version": False,
+            "engine_from_repository": True,
+        },
+        "old_doctor": {
+            "code": 1,
+            "output": "WARN sqlite SQLite 3.46.1 is below 3.51.3; install or upgrade",
+            "sqlite_warn": True,
+            "names_found_version": True,
+            "names_loaded_version": True,
+            "names_minimum": True,
+            "names_instruction": True,
+            "project_data_unchanged": True,
+            "supplied_version": False,
+            "engine_from_repository": True,
+        },
+        "compliant": {
+            "loaded": "3.55.0",
+            "loaded_supported": True,
+            "doctor_sqlite_ok": True,
+            "doctor_names_loaded": True,
+            "start_running": True,
+            "projects_ok": True,
+            "project_listed": True,
+            "stopped": True,
+            "no_daemon_after": True,
+            "no_endpoint_after": True,
+            "after_refusal_start_succeeds": True,
+        },
+    }
+
+
+class ParallelScenarioDeclarationTest(unittest.TestCase):
+    def test_the_parallel_and_sqlite_scenarios_are_declared_and_offered(
+        self,
+    ) -> None:
+        driver = _load_driver()
+        environment = load_environment(ProjectLayout.detect(REPO_ROOT))
+        self.assertIsNotNone(environment)
+        assert environment is not None
+        command = next(item for item in environment.e2e if SCRIPT in item)
+        scenarios = list(dict(environment.e2e_scenarios).get(command, ()))
+        for name in (
+            "parallel_projects",
+            "parallel_invariants",
+            "sqlite_version_refusal",
+        ):
+            self.assertIn(name, driver.SCENARIO_ORDER)
+            self.assertIn(name, driver.SCENARIO_RUNNERS)
+            self.assertIn(name, scenarios)
+        self.assertEqual(scenarios, list(driver.SCENARIO_ORDER))
+
+    def test_the_sqlite_scenario_declares_the_older_library_stack_contract(
+        self,
+    ) -> None:
+        driver = _load_driver()
+        self.assertEqual(
+            str(driver.SQLITE_OLD_LIB_DIR),
+            "/opt/forgel-e2e/sqlite-old/lib",
+        )
+        self.assertEqual(driver.SQLITE_MINIMUM_VERSION, "3.51.3")
+        checker = driver._sqlite_checker()
+        self.assertFalse(driver._supported(checker, "3.51.2"))
+        self.assertTrue(driver._supported(checker, "3.51.3"))
+        self.assertTrue(driver._below_minimum(checker, "3.46.1"))
+        self.assertFalse(driver._below_minimum(checker, "3.55.0"))
+        self.assertTrue(
+            driver._version_supplied(
+                {"FORGEL_SQLITE_VERSION": "3.46.1"}, "3.46.1", "3.51.3"
+            )
+        )
+        self.assertFalse(
+            driver._version_supplied(
+                {"LD_LIBRARY_PATH": "/opt/forgel-e2e/sqlite-old/lib"},
+                "3.46.1",
+                "3.51.3",
+            )
+        )
+        self.assertFalse(
+            driver._version_supplied(
+                {"PYTHON_VERSION": "3.12.12"}, "3.46.1", "3.51.3"
+            )
+        )
+        self.assertTrue(
+            driver._instruction_present(
+                "Install or upgrade the SQLite library to 3.51.3 or newer"
+            )
+        )
+        self.assertFalse(
+            driver._instruction_present("SQLite 3.46.1 is below 3.51.3")
+        )
+        self.assertEqual(
+            driver._doctor_sqlite_line("OK   sqlite 3.55.0"),
+            "OK   sqlite 3.55.0",
+        )
+        self.assertEqual(
+            driver._doctor_sqlite_line("WARN sqlite SQLite 3.46.1 is below"),
+            "WARN sqlite SQLite 3.46.1 is below",
+        )
+        library_env = driver._library_environment(
+            {"LD_LIBRARY_PATH": "/usr/lib"},
+            Path("/opt/forgel-e2e/sqlite-old/lib"),
+        )
+        self.assertEqual(
+            library_env["LD_LIBRARY_PATH"],
+            "/opt/forgel-e2e/sqlite-old/lib"
+            + os.pathsep
+            + "/usr/lib",
+        )
+        self.assertTrue(
+            driver._engine_from_repository(
+                {"PYTHONPATH": str(driver.ROOT / "src")}
+            )
+        )
+        self.assertFalse(
+            driver._engine_from_repository(
+                {"PYTHONPATH": "/elsewhere:" + str(driver.ROOT / "src")}
+            )
+        )
+        self.assertTrue(
+            driver._sqlite_probe(dict(os.environ), driver.ROOT)
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "file.txt").write_text("one", encoding="utf-8")
+            before = driver._tree_state(root)
+            (root / "file.txt").write_text("two", encoding="utf-8")
+            self.assertNotEqual(before, driver._tree_state(root))
+
+
+class ParallelAndSqliteFactTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.driver = _load_driver()
+
+    def _assert_fact_turns_red(
+        self,
+        facts: Any,
+        observed: dict[str, Any],
+        mutate: Any,
+        fact: str,
+    ) -> None:
+        self.assertEqual(
+            [name for name, held in facts(observed).items() if not held],
+            [],
+        )
+        mutate(observed)
+        after = facts(observed)
+        self.assertFalse(after[fact], f"{fact} stayed green")
+
+    def test_the_parallel_projects_facts_fail_on_regressions(self) -> None:
+        facts = self.driver.parallel_projects_facts
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o.update({"both_started": False}),
+            "two projects run at the same time under the shipped default "
+            "settings",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o.update({"beta_done_while_alpha_held": False}),
+            "a long-running command held in one project does not block the "
+            "other project",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o["global"].update({"use_ok": False}),
+            "project list, status, project selection and sessions are answered "
+            "while the held command is still running",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o["events"].update({"all_attributed": False}),
+            "one event stream attributes every event to its project and "
+            "delivers events in order",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o["events"].update(
+                {"running_before_completed": False}
+            ),
+            "one event stream attributes every event to its project and "
+            "delivers events in order",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o["operations"].update({"beta_serial_ordered": False}),
+            "operations of one project execute one at a time in the order they "
+            "were accepted while operations of two projects overlap in time",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o["protocol"].update({"code": "operation_failed"}),
+            "an invalid request and an unsupported protocol version receive "
+            "their clear statements while the daemon keeps serving both "
+            "projects",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o.update({"alpha_done_after_release": False}),
+            "the held command ends only when the scenario releases it and both "
+            "projects reach their own outcome",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _parallel_projects_observed(),
+            lambda o: o["provider"].update({"expected_coding_calls": False}),
+            "the deterministic provider answered every expected model role",
+        )
+
+    def test_the_parallel_invariant_facts_fail_on_regressions(self) -> None:
+        questions = self.driver.parallel_questions_facts
+        self._assert_fact_turns_red(
+            questions,
+            _parallel_questions_observed(),
+            lambda o: o.update({"plan_b_names_question": False}),
+            "owner questions of every supported form reach the addressed "
+            "project while the other project's work runs",
+        )
+        self._assert_fact_turns_red(
+            questions,
+            _parallel_questions_observed(),
+            lambda o: o["listing_c"].update({"forms": False}),
+            "owner questions of every supported form reach the addressed "
+            "project while the other project's work runs",
+        )
+        self._assert_fact_turns_red(
+            questions,
+            _parallel_questions_observed(),
+            lambda o: o["answers"].update({"single_select": False}),
+            "the recorded answers are applied and the agent continues with them "
+            "while the other project's work continues undisturbed",
+        )
+        self._assert_fact_turns_red(
+            questions,
+            _parallel_questions_observed(),
+            lambda o: o["continuation"].update({"prompt_c": False}),
+            "the recorded answers are applied and the agent continues with them "
+            "while the other project's work continues undisturbed",
+        )
+        interruption = self.driver.parallel_interruption_facts
+        self._assert_fact_turns_red(
+            interruption,
+            _parallel_interruption_observed(),
+            lambda o: o.update({"history_recorded": False}),
+            "an in-flight request in one project is interrupted and the part "
+            "already delivered is recorded",
+        )
+        self._assert_fact_turns_red(
+            interruption,
+            _parallel_interruption_observed(),
+            lambda o: o.update({"beta_done_after": False}),
+            "the interruption leaves the other project's work undisturbed to "
+            "its own outcome",
+        )
+        preemption = self.driver.parallel_preemption_facts
+        self._assert_fact_turns_red(
+            preemption,
+            _parallel_preemption_observed(),
+            lambda o: o.update({"message_handled_between_steps": False}),
+            "an owner message preempts background work in its own project after "
+            "one completed step and the task resumes from the step it reached",
+        )
+        self._assert_fact_turns_red(
+            preemption,
+            _parallel_preemption_observed(),
+            lambda o: o.update({"completed_step_recorded": False}),
+            "an owner message preempts background work in its own project after "
+            "one completed step and the task resumes from the step it reached",
+        )
+        self._assert_fact_turns_red(
+            preemption,
+            _parallel_preemption_observed(),
+            lambda o: o.update({"beta_held_through_alpha_preemption": False}),
+            "the owner message leaves the other project's work undisturbed to "
+            "its own outcome",
+        )
+        merged = self.driver.parallel_invariants_facts
+        observed = {
+            "questions": _parallel_questions_observed(),
+            "interruption": _parallel_interruption_observed(),
+            "preemption": _parallel_preemption_observed(),
+        }
+        self._assert_fact_turns_red(
+            merged,
+            observed,
+            lambda o: o["questions"]["answers"].update(
+                {"ordered_list_answers": False}
+            ),
+            "the recorded answers are applied and the agent continues with them "
+            "while the other project's work continues undisturbed",
+        )
+        self._assert_fact_turns_red(
+            merged,
+            {
+                "questions": _parallel_questions_observed(),
+                "interruption": _parallel_interruption_observed(),
+                "preemption": _parallel_preemption_observed(),
+            },
+            lambda o: o["interruption"].update({"daemon_alive": False}),
+            "the interruption leaves the other project's work undisturbed to "
+            "its own outcome",
+        )
+        self._assert_fact_turns_red(
+            merged,
+            {
+                "questions": _parallel_questions_observed(),
+                "interruption": _parallel_interruption_observed(),
+                "preemption": _parallel_preemption_observed(),
+            },
+            lambda o: o["preemption"].update({"beta_done_after": False}),
+            "the owner message leaves the other project's work undisturbed to "
+            "its own outcome",
+        )
+
+    def test_the_sqlite_refusal_facts_fail_on_regressions(self) -> None:
+        facts = self.driver.sqlite_refusal_facts
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["stack"].update({"probe_below_minimum": False}),
+            "the declared end-to-end stack carries a real SQLite library below "
+            "the required minimum at the pinned older version",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["stack"].update({"library_real": False}),
+            "the declared end-to-end stack carries a real SQLite library below "
+            "the required minimum at the pinned older version",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["old_start"].update({"names_minimum": False}),
+            "the unmodified engine start refuses the genuinely older library "
+            "with the version it loaded, the required minimum and how to "
+            "obtain a compliant library",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["old_doctor"].update({"sqlite_warn": False}),
+            "the unmodified installation diagnostic refuses the same library "
+            "with the same version, minimum and instruction",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["old_start"].update({"supplied_version": True}),
+            "the version check reads the version its running process actually "
+            "loaded and takes no supplied version value",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["old_start"].update(
+                {"project_data_unchanged": False}
+            ),
+            "the refusal is clean: no daemon is left running and no project "
+            "data is created or changed",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["compliant"].update({"doctor_sqlite_ok": False}),
+            "with the compliant database library the engine starts, serves "
+            "projects and the installation diagnostic reports the loaded "
+            "version as passed",
+        )
+        self._assert_fact_turns_red(
+            facts,
+            _sqlite_refusal_observed(),
+            lambda o: o["compliant"].update(
+                {"after_refusal_start_succeeds": False}
+            ),
+            "a subsequent start with the compliant library succeeds after the "
+            "refusal",
+        )
 
 
 if __name__ == "__main__":

@@ -71,7 +71,26 @@
 # multi-select questions with free text, interrupts an in-flight request and
 # meets the clear protocol incompatibility statement; the same run proves that
 # structured test progress reaches the watchdog while the run is still going and
-# that a run without it, or one that loses it, is red. The same gate declares the
+# that a run without it, or one that loses it, is red. The same gate declares
+# `parallel_projects`: with its shipped defaults one daemon works two projects
+# at once, a real command held in one until the scenario releases it leaves the
+# other accepting, completing and reporting work, one event stream attributes
+# every event to its project, global operations answer while the command is
+# held, operations of one project stay serial and ordered while projects
+# overlap, and an invalid request and an unsupported protocol version receive
+# their clear statements while both projects keep being served. It declares
+# `parallel_invariants`: while two projects are active at once, owner questions
+# of every supported form reach their project and the recorded answer continues
+# the work, an in-flight request is interrupted with the part already delivered
+# recorded, and an owner message preempts background work after one completed
+# step, each leaving the other project's work undisturbed to its own outcome.
+# It declares `sqlite_version_refusal`: the end-to-end stack carries a real
+# SQLite library below 3.51.3 built beside the compliant one, and the unmodified
+# engine start and installation diagnostic, run in the runtime that really
+# loads that older library, refuse cleanly with the version actually loaded,
+# the minimum and how to obtain a compliant library, while the compliant
+# library starts the engine, serves projects and passes the diagnostic. The
+# same gate declares the
 # HTTP access scenarios: a same-machine client with nothing configured reaches
 # the daemon over HTTP and receives the streamed output, the live work events,
 # an owner question and its answer, an interruption and the result in real time
@@ -126,7 +145,7 @@ e2e_scenarios:
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py :: control_extraction,acceptance_e2e,long_output_reaches_reading_roles"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions"
-  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation"
+  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation,parallel_projects,parallel_invariants,sqlite_version_refusal"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py :: release_requirements_gate,planner_correction_decision,audit_verdict_gate,quality_check_verdict,completeness_decision,selection_declared_action,converted_roles_native_tools"
 env:
   PYTHONPATH: src

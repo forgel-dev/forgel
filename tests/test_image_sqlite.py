@@ -89,6 +89,54 @@ class SqliteVersionDecisionTest(unittest.TestCase):
         self.assertTrue(accepted, message)
         self.assertIn(f"found {self.checker.PINNED_VERSION}", message)
 
+    def test_the_old_pin_is_below_the_minimum_and_distinct(self) -> None:
+        old = self.checker.parse_version(self.checker.OLD_VERSION)
+        minimum = self.checker.parse_version(self.checker.MINIMUM_VERSION)
+        pinned = self.checker.parse_version(self.checker.PINNED_VERSION)
+        self.assertLess(old, minimum)
+        self.assertNotEqual(old, pinned)
+
+    def test_the_old_archive_follows_sqlite_numbering(self) -> None:
+        self.assertEqual(
+            self.checker.old_archive_name("3.46.1"),
+            "sqlite-autoconf-3460100.tar.gz",
+        )
+        self.assertEqual(
+            self.checker.old_archive_name(),
+            "sqlite-autoconf-3460100.tar.gz",
+        )
+        self.assertEqual(
+            self.checker.old_archive_url(),
+            "https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz",
+        )
+
+    def test_the_old_decision_accepts_only_the_pinned_older_version(self) -> None:
+        accepted, message = self.checker.old_decision(self.checker.OLD_VERSION)
+        self.assertTrue(accepted, message)
+        self.assertIn(f"found {self.checker.OLD_VERSION}", message)
+        for found in (
+            self.checker.PINNED_VERSION,
+            self.checker.MINIMUM_VERSION,
+            "3.46.2",
+            "3.51.2",
+        ):
+            with self.subTest(found=found):
+                accepted, message = self.checker.old_decision(found)
+                self.assertFalse(accepted)
+                self.assertIn(f"found {found}", message)
+                self.assertIn(
+                    f"pinned old {self.checker.OLD_VERSION}", message
+                )
+                self.assertIn(
+                    f"required minimum {self.checker.MINIMUM_VERSION}", message
+                )
+        accepted, message = self.checker.old_decision(
+            self.checker.OLD_VERSION,
+            old=self.checker.PINNED_VERSION,
+        )
+        self.assertFalse(accepted)
+        self.assertIn("not below the required minimum", message)
+
     def test_a_version_below_the_minimum_is_rejected(self) -> None:
         for found in ("3.51.2", "3.46.1", "3.40.1"):
             with self.subTest(found=found):
@@ -194,6 +242,28 @@ class SqliteVersionCheckCommandTest(unittest.TestCase):
                     result.stderr,
                 )
 
+    def test_the_command_reports_the_old_pin_and_checks_the_old_version(
+        self,
+    ) -> None:
+        checker = load_checker()
+        pin = self.run_checker("old-pin")
+        self.assertEqual(pin.returncode, 0, pin.stderr)
+        self.assertEqual(pin.stdout.strip(), checker.OLD_VERSION)
+        name = self.run_checker("old-archive-name")
+        self.assertEqual(name.returncode, 0, name.stderr)
+        self.assertEqual(name.stdout.strip(), checker.old_archive_name())
+        url = self.run_checker("old-archive-url")
+        self.assertEqual(url.returncode, 0, url.stderr)
+        self.assertEqual(url.stdout.strip(), checker.old_archive_url())
+        accepted = self.run_checker("old-check", checker.OLD_VERSION)
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        rejected = self.run_checker("old-check", checker.PINNED_VERSION)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn(f"found {checker.PINNED_VERSION}", rejected.stderr)
+        self.assertIn(
+            f"required minimum {checker.MINIMUM_VERSION}", rejected.stderr
+        )
+
 
 class ImageDefinitionTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -225,6 +295,41 @@ class ImageDefinitionTest(unittest.TestCase):
             re.search(r"sqlite-autoconf-\d", script),
             "the build script must not hardcode a SQLite release",
         )
+
+    def test_the_build_script_can_build_the_older_release(self) -> None:
+        script = BUILD_SCRIPT_PATH.read_text(encoding="utf-8")
+        self.assertIn("old-archive-name", script)
+        self.assertIn("old-archive-url", script)
+        self.assertIn('prefix="${2:-/opt/sqlite}"', script)
+        self.assertIsNone(
+            re.search(r"sqlite-autoconf-\d", script),
+            "the older build must not hardcode a SQLite release",
+        )
+
+    def test_the_end_to_end_stack_carries_the_older_library(self) -> None:
+        text = (REPO_ROOT / "environment" / "Dockerfile").read_text(
+            encoding="utf-8"
+        )
+        builder = [
+            stage for stage in stages(text) if "AS sqlite-builder" in stage
+        ]
+        self.assertEqual(len(builder), 1)
+        self.assertIn("old /opt/sqlite-old", builder[0])
+        produced = final_stage(text)
+        self.assertRegex(
+            produced,
+            r"COPY --from=sqlite-builder /opt/sqlite-old/lib/"
+            r"libsqlite3\.so\* /opt/forgel-e2e/sqlite-old/lib/",
+        )
+        self.assertIn(
+            "LD_LIBRARY_PATH=/opt/forgel-e2e/sqlite-old/lib", produced
+        )
+        self.assertIn("sqlite_version.py old-check", produced)
+
+    def test_the_engine_image_does_not_carry_the_older_library(self) -> None:
+        text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertNotIn("sqlite-old", text)
+        self.assertNotIn("forgel-e2e", text)
 
     def test_each_image_installs_the_compiled_library_in_the_produced_image(
         self,

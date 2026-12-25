@@ -1,14 +1,17 @@
-"""The SQLite source release pinned for both Forgel container images.
+"""The SQLite source releases pinned for Forgel's container images.
 
-Both images compile this one release from its official source archive during
-the image build and then ask the produced image's own runtime which SQLite
-version it loaded. This file is the single source of the pin and of the
-accept-or-reject decision: the image builds read the pin and run the decision
-from here, and the repository tests exercise the same decision.
+Both product and end-to-end images compile the compliant release from its
+official source archive during the image build and then ask the produced
+image's own runtime which SQLite version it loaded. The end-to-end image also
+builds the pinned older release beside it, without installing that library as
+the runtime's library, so the refusal path is exercised with a genuinely older
+library. This file is the single source of the pins and of both decisions: the
+image builds read the pins and run the decisions from here, and the repository
+tests exercise the same decisions.
 
-The pinned release is at or above the minimum: SQLite releases below 3.51.3
-can corrupt a write-ahead-log database written and checkpointed concurrently
-from different connections.
+The compliant release is at or above the minimum while the older release is
+below it: SQLite releases below 3.51.3 can corrupt a write-ahead-log database
+written and checkpointed concurrently from different connections.
 """
 
 from __future__ import annotations
@@ -22,6 +25,14 @@ PINNED_VERSION = "3.55.0"
 
 # The year directory on sqlite.org that carries the pinned source archive.
 ARCHIVE_YEAR = "2026"
+
+# A published SQLite release below the minimum, built into the end-to-end stack
+# next to the compliant library so the refusal path runs against a genuine
+# older library instead of a substituted or reported version.
+OLD_VERSION = "3.46.1"
+
+# The year directory on sqlite.org that carries the older source archive.
+OLD_ARCHIVE_YEAR = "2024"
 
 
 def parse_version(text: str) -> tuple[int, int, int]:
@@ -46,6 +57,16 @@ def archive_url(
     version: str = PINNED_VERSION, year: str = ARCHIVE_YEAR
 ) -> str:
     return f"https://www.sqlite.org/{year}/{archive_name(version)}"
+
+
+def old_archive_name(version: str = OLD_VERSION) -> str:
+    return archive_name(version)
+
+
+def old_archive_url(
+    version: str = OLD_VERSION, year: str = OLD_ARCHIVE_YEAR
+) -> str:
+    return archive_url(version, year)
 
 
 def decision(
@@ -92,11 +113,51 @@ def decision(
     return True, f"sqlite version check ok: {details}"
 
 
+def old_decision(
+    found: str,
+    old: str = OLD_VERSION,
+    minimum: str = MINIMUM_VERSION,
+) -> tuple[bool, str]:
+    """Accept the version loaded from the older library only when it is pinned.
+
+    The check rejects a pin that is not below the required minimum, a found
+    version different from the pinned older one and therefore a version that is
+    not genuinely below the minimum. Every rejection names the version found,
+    the pinned older version and the required minimum.
+    """
+
+    details = f"found {found}, pinned old {old}, required minimum {minimum}"
+    try:
+        found_version = parse_version(found)
+        old_version = parse_version(old)
+        minimum_version = parse_version(minimum)
+    except ValueError as error:
+        return (
+            False,
+            f"old sqlite version check failed: cannot compare versions "
+            f"({error}); {details}",
+        )
+    if old_version >= minimum_version:
+        return (
+            False,
+            "old sqlite version check failed: the pinned old version is not "
+            f"below the required minimum; {details}",
+        )
+    if found_version != old_version:
+        return (
+            False,
+            "old sqlite version check failed: the library in force differs "
+            f"from the pinned old version; {details}",
+        )
+    return True, f"old sqlite version check ok: {details}"
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(
             "usage: sqlite_version.py pin|source-id|archive-name|archive-url|"
-            "check FOUND",
+            "check FOUND|old-pin|old-archive-name|old-archive-url|"
+            "old-check FOUND",
             file=sys.stderr,
         )
         return 2
@@ -113,8 +174,21 @@ def main(argv: list[str]) -> int:
     if command == "archive-url" and not rest:
         print(archive_url())
         return 0
+    if command == "old-pin" and not rest:
+        print(OLD_VERSION)
+        return 0
+    if command == "old-archive-name" and not rest:
+        print(old_archive_name())
+        return 0
+    if command == "old-archive-url" and not rest:
+        print(old_archive_url())
+        return 0
     if command == "check" and len(rest) == 1:
         accepted, message = decision(rest[0])
+        print(message, file=sys.stdout if accepted else sys.stderr)
+        return 0 if accepted else 1
+    if command == "old-check" and len(rest) == 1:
+        accepted, message = old_decision(rest[0])
         print(message, file=sys.stdout if accepted else sys.stderr)
         return 0 if accepted else 1
     print(f"invalid arguments: {argv}", file=sys.stderr)
