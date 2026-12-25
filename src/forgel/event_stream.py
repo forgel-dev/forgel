@@ -14,9 +14,8 @@ client. A subscriber that falls too far behind loses its oldest pending events
 rather than holding the stream back.
 
 The daemon's own handling of client requests and commands is recorded in the
-project's activity journal as a runtime action, so work carried out inside the
-daemon's single main loop reaches the stream in the same order as the rest of
-the work.
+project's activity journal as a runtime action, so that work reaches the
+stream in the same order as the rest of the project's work.
 """
 
 from __future__ import annotations
@@ -35,6 +34,7 @@ from .project_resolution import (
     ACTIVE_RELEASE_STATES,
     ACTIVE_TASK_STATES,
     project_for_folder,
+    request_project_target,
 )
 from .projects import ProjectError, resolve_project
 from .session import get_session_project
@@ -260,23 +260,13 @@ def _operation_project(
         return None
     ledger = Ledger(db_path)
     try:
-        token = str(params.get("project") or "").strip()
-        if not token and operation == daemon_api.COMMAND_OPERATION:
-            argv = [str(item) for item in (params.get("argv") or [])]
-            for index, item in enumerate(argv):
-                if item == "--project" and index + 1 < len(argv):
-                    token = argv[index + 1]
-                    break
-                if item.startswith("--project="):
-                    token = item.split("=", 1)[1]
-                    break
+        token, session = request_project_target(operation, params)
         if token:
             try:
                 return resolve_project(ledger, token)
             except ProjectError:
                 return None
-        session = str(params.get("session") or "local")
-        project_id = get_session_project(ledger, session)
+        project_id = get_session_project(ledger, session or "local")
         if project_id:
             project = ledger.get_project(project_id)
             if project is not None:

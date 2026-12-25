@@ -129,6 +129,13 @@ class Registry:
                 "operation": handle.operation,
             }
 
+    def project_of(self, request_id: str) -> str:
+        """The project of the named running request, or '' when none runs."""
+
+        with self._lock:
+            handle = self._running.get(str(request_id))
+            return handle.project_id if handle is not None else ""
+
     def running(self) -> list[str]:
         with self._lock:
             return list(self._running)

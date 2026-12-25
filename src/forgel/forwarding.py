@@ -2,10 +2,11 @@
 
 The invoking process only hands a structured request to the running daemon over
 its loopback HTTP interface and relays the outcome or the failure unchanged.
-The daemon takes the request up between loop iterations on its main thread,
-executes the operation there and answers with the contract's structured result.
-Daemon lifecycle operations (start, state and stop) never pass through this
-module; they control the loop rather than being served by it.
+The daemon's supervising part answers global operations itself and hands an
+operation addressed to a project to that project's own work, which answers
+with the contract's structured result. Daemon lifecycle operations (start,
+state and stop) never pass through this module; they control the loop rather
+than being served by it.
 
 Trusted access from the same machine needs no owner configuration: the daemon
 for an engine home records its loopback interface and issues a local access
@@ -40,6 +41,7 @@ from . import (
     daemon_api,
     daemon_http,
     event_stream,
+    project_resolution,
     remote_client,
 )
 from .i18n import t as _t
@@ -52,6 +54,12 @@ from .language import detect as detect_language
 # operations the loop can serve between iterations.
 DIRECT_COMMANDS = frozenset(
     {"daemon", "version", "cost", "chat", "serve", "live"}
+)
+
+# Operations the daemon's supervising part answers itself. They are never
+# placed on a project's order of work and never wait behind project work.
+SUPERVISOR_OPERATIONS = frozenset(
+    {"projects", "session", "use", "status", daemon_api.STREAM_OPERATION}
 )
 
 # The JSON envelope kind each forwarded client command reports on failure.
@@ -318,14 +326,32 @@ class DaemonRequestServer:
         self._listener = listener
         self.stream = event_stream.DaemonEventStream(home, log)
         self._requests = api_requests.Registry()
+        # The daemon controller the supervising part belongs to, registered by
+        # the daemon scope that owns this server.
+        self._controller: Any = None
+        self._controller_lock = threading.Lock()
         # Requests accepted while a message is handled wait here, so a message
         # already accepted after the running one starts in its order.
         self._deferred: deque[
             tuple[Any, Any, dict[str, Any]]
         ] = deque()
         self._deferred_lock = threading.Lock()
+        # Requests the supervising part answers itself, and requests that name
+        # no resolvable project.
         self._incoming: deque[tuple[Any, Any, dict[str, Any]]] = deque()
         self._incoming_condition = threading.Condition()
+        # Requests addressed to one project, served only by that project's
+        # own work, in the order they arrived.
+        self._project_incoming: dict[
+            str, deque[tuple[Any, Any, dict[str, Any]]]
+        ] = {}
+        self._project_lanes: dict[str, threading.Thread] = {}
+        self._project_condition = threading.Condition()
+        # The project of every accepted request that names an id, so an
+        # interruption reaches the project owning the request from the moment
+        # it is accepted, before its own work starts it.
+        self._request_projects: dict[str, str] = {}
+        self._request_project_lock = threading.Lock()
         self._input_lock = threading.Lock()
         self._inputs: dict[str, daemon_http.RequestInput] = {}
         self._inflight_lock = threading.Lock()
@@ -383,6 +409,226 @@ class DaemonRequestServer:
                     path.unlink()
                 except OSError:
                     pass
+
+    # ------------------------------------------------------- supervision
+
+    def attach_controller(self, controller: Any) -> None:
+        """Register the daemon controller this server's supervisor belongs to."""
+
+        with self._controller_lock:
+            self._controller = controller
+
+    def detach_controller(self, controller: Any) -> None:
+        with self._controller_lock:
+            if self._controller is controller:
+                self._controller = None
+
+    def _supervisor_controller(self) -> Any:
+        with self._controller_lock:
+            return self._controller
+
+    def _route_project(self, request: Mapping[str, Any]) -> str:
+        """The project a request is addressed to, or '' for the supervisor.
+
+        A global operation belongs to the supervisor. A request that names a
+        project or whose session selects one belongs to that project; a request
+        that names none, or names a project that cannot be resolved, stays with
+        the supervisor so it is refused before any project work runs.
+        """
+
+        operation = str(request.get("operation") or "")
+        if operation in SUPERVISOR_OPERATIONS:
+            return ""
+        params = request.get("params") or {}
+        db_path = self.home / "ledger.sqlite3"
+        if not db_path.exists():
+            return ""
+        from .ledger import Ledger
+
+        project_id, targeted = "", False
+        ledger = None
+        try:
+            ledger = Ledger(db_path)
+            project_id, targeted = project_resolution.resolve_request_project(
+                ledger, operation, params
+            )
+        except Exception:  # noqa: BLE001 - an unresolved request stays supervised
+            project_id, targeted = "", False
+        finally:
+            if ledger is not None:
+                ledger.close()
+        if targeted:
+            return project_id
+        if operation == "interrupt":
+            # An interruption naming a running request reaches the project
+            # that owns that request.
+            target = str(params.get("request_id") or "").strip()
+            if target:
+                try:
+                    owner = self._requests.project_of(target)
+                except Exception:  # noqa: BLE001 - an unknown id stays supervised
+                    owner = ""
+                if owner:
+                    return owner
+                with self._request_project_lock:
+                    return self._request_projects.get(target, "")
+        return ""
+
+    def _remember_request_project(
+        self, request_id: str, project_id: str
+    ) -> None:
+        if not request_id or not project_id:
+            return
+        with self._request_project_lock:
+            self._request_projects.setdefault(request_id, project_id)
+
+    def _forget_request_project(self, request_id: str) -> None:
+        if not request_id:
+            return
+        with self._request_project_lock:
+            self._request_projects.pop(request_id, None)
+
+    def _enqueue_project(
+        self, project_id: str, item: tuple[Any, Any, dict[str, Any]]
+    ) -> None:
+        """Queue one request for the project's own work and wake its lane."""
+
+        key = str(project_id)
+        with self._project_condition:
+            self._project_incoming.setdefault(key, deque()).append(item)
+            self._project_condition.notify_all()
+        self._wake_project_lane(key)
+
+    def _wake_project_lane(self, project_id: str) -> None:
+        with self._project_condition:
+            if self._project_lanes.get(project_id) is not None:
+                return
+            thread = threading.Thread(
+                target=self._project_lane,
+                args=(project_id,),
+                name=f"forgel-project-queue-{project_id}",
+                daemon=True,
+            )
+            self._project_lanes[project_id] = thread
+        try:
+            thread.start()
+        except BaseException:
+            with self._project_condition:
+                if self._project_lanes.get(project_id) is thread:
+                    self._project_lanes.pop(project_id, None)
+            raise
+
+    def take_project_request(
+        self, project_id: str, allow_say: bool = True
+    ) -> tuple[Any, Any, dict[str, Any]] | None:
+        """Take the next operation of one project in its arrival order.
+
+        With ``allow_say`` false, a new owner message stays in its place while
+        the next operation that can reach a running one is taken.
+        """
+
+        key = str(project_id)
+        with self._project_condition:
+            queue = self._project_incoming.get(key)
+            if not queue:
+                return None
+            if allow_say:
+                item = queue.popleft()
+            else:
+                item = None
+                for index, candidate in enumerate(queue):
+                    request = candidate[2]
+                    if str(request.get("operation") or "") != "say":
+                        del queue[index]
+                        item = candidate
+                        break
+                if item is None:
+                    return None
+            if not queue:
+                self._project_incoming.pop(key, None)
+            return item
+
+    def _project_lane(self, project_id: str) -> None:
+        """Serve queued operations of one project on its own work lane.
+
+        The lane holds the project's gate, so its operations never overlap the
+        project's worker; while a worker is active the worker takes them up at
+        its own step boundaries and the lane waits.
+        """
+
+        from . import preemption
+
+        controller = self._supervisor_controller()
+        scope = (
+            preemption.worker_scope(controller, project_id=project_id)
+            if controller is not None
+            else contextlib.nullcontext()
+        )
+        try:
+            with scope:
+                while not self._closed.is_set():
+                    with self._project_condition:
+                        queue = self._project_incoming.get(project_id)
+                        has_items = bool(queue)
+                    if not has_items:
+                        with self._project_condition:
+                            if not self._project_incoming.get(project_id):
+                                if (
+                                    self._project_lanes.get(project_id)
+                                    is threading.current_thread()
+                                ):
+                                    self._project_lanes.pop(project_id, None)
+                                return
+                        continue
+                    if not preemption.acquire_project(project_id, timeout=0.05):
+                        continue
+                    try:
+                        item = self.take_project_request(project_id)
+                        if item is None:
+                            continue
+                        connection, reader, request = item
+                        keep_open = False
+                        try:
+                            keep_open = self.execute_request(
+                                connection, reader, request
+                            )
+                        except OSError as exc:
+                            self.answer_failure(connection, request, exc)
+                        except Exception as exc:  # noqa: BLE001
+                            try:
+                                self.log(
+                                    "[daemon] request failed: "
+                                    f"{type(exc).__name__}: {exc}"
+                                )
+                            except Exception:  # noqa: BLE001
+                                pass
+                            self.answer_failure(connection, request, exc)
+                        finally:
+                            if not keep_open:
+                                try:
+                                    connection.close()
+                                except OSError:
+                                    pass
+                    finally:
+                        preemption.release_project(project_id)
+        except BaseException as exc:  # noqa: BLE001 - the lane never takes the daemon down
+            try:
+                self.log(
+                    f"[daemon] {project_id}: operation lane stopped: {exc}"
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        finally:
+            remaining = False
+            with self._project_condition:
+                if (
+                    self._project_lanes.get(project_id)
+                    is threading.current_thread()
+                ):
+                    self._project_lanes.pop(project_id, None)
+                remaining = bool(self._project_incoming.get(project_id))
+            if remaining and not self._closed.is_set():
+                self._wake_project_lane(project_id)
 
     # ------------------------------------------------------------- listener
 
@@ -656,7 +902,7 @@ class DaemonRequestServer:
         reply = daemon_http.HttpReply(
             connection, on_finish=input_channel.close
         )
-        self._enqueue((reply, input_channel, validated))
+        self._dispatch_operation((reply, input_channel, validated))
         return True
 
     def _accept_stream(
@@ -799,6 +1045,11 @@ class DaemonRequestServer:
             self._deferred.append((connection, reader, request))
         with self._incoming_condition:
             self._incoming_condition.notify_all()
+
+    def recent_connection(self) -> bool:
+        """Whether a client connection arrived or waits just now."""
+
+        return self._recent_connection()
 
     def _recent_connection(self) -> bool:
         now = time.monotonic()
@@ -943,39 +1194,33 @@ class DaemonRequestServer:
         """The project the named request belongs to, or '' when it has none."""
 
         from .ledger import Ledger
-        from .projects import ProjectError, resolve_project
-        from .session import get_session_project
 
-        token = str(params.get("project") or "").strip()
-        session = str(params.get("session") or "").strip()
-        if operation == daemon_api.COMMAND_OPERATION:
-            argv = [str(item) for item in (params.get("argv") or [])]
-            for index, item in enumerate(argv):
-                if item == "--project" and index + 1 < len(argv):
-                    token = token or argv[index + 1]
-                elif item.startswith("--project="):
-                    token = token or item.split("=", 1)[1]
-                elif item == "--session" and index + 1 < len(argv):
-                    session = session or argv[index + 1]
-                elif item.startswith("--session="):
-                    session = session or item.split("=", 1)[1]
         db_path = self.home / "ledger.sqlite3"
         if not db_path.exists():
             return ""
         ledger = Ledger(db_path)
         try:
-            if not token:
-                token = (
-                    get_session_project(ledger, session or None) or ""
-                ).strip()
-            if not token:
-                return ""
-            try:
-                return str(resolve_project(ledger, token)["id"])
-            except ProjectError:
-                return ""
+            project_id, _targeted = project_resolution.resolve_request_project(
+                ledger, operation, params
+            )
+            return project_id
         finally:
             ledger.close()
+
+    def _dispatch_operation(
+        self, item: tuple[Any, Any, dict[str, Any]]
+    ) -> None:
+        """Hand one accepted operation to the work that carries it out."""
+
+        request = item[2]
+        project_id = self._route_project(request)
+        if project_id:
+            self._remember_request_project(
+                str(request.get("request_id") or ""), project_id
+            )
+            self._enqueue_project(project_id, item)
+        else:
+            self._enqueue(item)
 
     def _begin_tracking(
         self,
@@ -1215,6 +1460,7 @@ class DaemonRequestServer:
             sys.stdin = old_stdin
             if handle is not None:
                 self._requests.finish(handle)
+                self._forget_request_project(request_id)
             if request_id:
                 with self._input_lock:
                     if self._inputs.get(request_id) is reader:
@@ -1253,6 +1499,11 @@ class DaemonRequestServer:
             queued.extend(self._incoming)
             self._incoming.clear()
             self._incoming_condition.notify_all()
+        with self._project_condition:
+            for waiting in self._project_incoming.values():
+                queued.extend(waiting)
+            self._project_incoming.clear()
+            self._project_condition.notify_all()
         for connection, _reader, _request in queued:
             abort = getattr(connection, "abort", None)
             try:

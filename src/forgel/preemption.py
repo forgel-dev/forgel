@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
 from typing import Any, Callable, Iterator
 
 from . import api_requests
@@ -62,17 +63,29 @@ class Controller:
         self.server = server
         self.client = wrap_model_client(client)
         self.slots: list[ProjectSlot] = []
+        # The project whose own work this controller drives. Empty for the
+        # daemon's supervisor, which answers global operations itself.
+        self.project_id = ""
         # How many owner messages are being handled right now. Another
         # message waits for the one in progress; background work and the work
         # of a submitted command do not hold a message back.
         self.handling = 0
-        # Requests from the shared server are served by one thread at a time,
-        # so a slow request in one project never blocks another project's own
-        # step or mixes two requests together.
+        # One request at a time on this thread and its own project; requests
+        # of another project run under that project's own controller.
         self.dispatch_lock = threading.RLock()
 
     def current_slot(self) -> ProjectSlot | None:
         return self.slots[-1] if self.slots else None
+
+    def current_project(self) -> str:
+        """The project whose request queue this controller serves."""
+
+        if self.project_id:
+            return self.project_id
+        slot = self.current_slot()
+        if slot is not None:
+            return str(slot.project.get("id") or "")
+        return ""
 
     def current_client(self) -> Any:
         slot = self.current_slot()
@@ -197,13 +210,45 @@ class Controller:
             return "deferred"
         return self._serve_request(slot, item)
 
+    def _take_project_request(self, slot: ProjectSlot | None) -> str | None:
+        """Take up the next operation addressed to this project itself.
+
+        Only this project's own queue is served; another project's operation
+        and the global operations the supervisor answers are never taken here.
+        A new owner message waits while another message is being handled, and
+        an interruption or answer still reaches the running message at its
+        step boundary.
+        """
+
+        if self.server is None:
+            return None
+        project_id = self.current_project()
+        item = self.server.take_project_request(
+            project_id, allow_say=self.handling == 0
+        )
+        if item is None and self.server.recent_connection():
+            # A request already on the wire when the step boundary is reached
+            # is taken up here instead of after the next step.
+            deadline = time.monotonic() + 0.05
+            while item is None and time.monotonic() < deadline:
+                time.sleep(0.002)
+                item = self.server.take_project_request(
+                    project_id, allow_say=self.handling == 0
+                )
+        if item is None:
+            return None
+        return self._serve_request(slot, item)
+
     def _take_one(self) -> str:
         slot = self.current_slot()
         if self.server is not None and self.dispatch_lock.acquire(
             blocking=False
         ):
             try:
-                started = self._take_server_request(slot)
+                if self.current_project():
+                    started = self._take_project_request(slot)
+                else:
+                    started = self._take_server_request(slot)
             finally:
                 self.dispatch_lock.release()
             if started is not None:
@@ -291,27 +336,51 @@ def daemon_scope(
     if existing is not None:
         if existing.server is None and server is not None:
             existing.server = server
+            _attach_controller(server, existing)
         if existing.client is None and client is not None:
             existing.client = wrap_model_client(client)
         yield existing
         return
     controller = Controller(settings, ledger, log, server, client)
+    if server is not None and getattr(server, "_controller", None) is None:
+        _attach_controller(server, controller)
     _state.controller = controller
     try:
         yield controller
     finally:
         if getattr(_state, "controller", None) is controller:
             _state.controller = None
+        if server is not None:
+            _detach_controller(server, controller)
+
+
+def _attach_controller(server: Any, controller: Controller) -> None:
+    attach = getattr(server, "attach_controller", None)
+    if callable(attach):
+        try:
+            attach(controller)
+        except Exception:  # noqa: BLE001 - a scope never stops on a report
+            pass
+
+
+def _detach_controller(server: Any, controller: Controller) -> None:
+    detach = getattr(server, "detach_controller", None)
+    if callable(detach):
+        try:
+            detach(controller)
+        except Exception:  # noqa: BLE001 - a scope never stops on a report
+            pass
 
 
 @contextlib.contextmanager
-def worker_scope(controller: Controller) -> Iterator[Controller]:
+def worker_scope(
+    controller: Controller, project_id: str = ""
+) -> Iterator[Controller]:
     """Give one project worker thread its own checkpoint onto the daemon.
 
-    The worker has its own current project and owner-message handling state,
-    so a step in one project is suspended only by its own messages and never
-    by another project's work. Requests from the shared server are served
-    under the daemon's dispatch lock.
+    The worker has its own current project, owner-message handling state and
+    request queue, so a step in one project is suspended only by its own
+    messages and its own operations, and never by another project's work.
     """
 
     worker = Controller(
@@ -321,7 +390,7 @@ def worker_scope(controller: Controller) -> Iterator[Controller]:
         controller.server,
         controller.client,
     )
-    worker.dispatch_lock = controller.dispatch_lock
+    worker.project_id = str(project_id or "")
     previous = getattr(_state, "controller", None)
     _state.controller = worker
     try:
@@ -522,3 +591,81 @@ def wrap_model_client(client: Any) -> Any:
     if bool(getattr(client, "preemption_aware", False)):
         return client
     return PreemptibleModelClient(client)
+
+
+# One gate per project, so that project's background work and an operation
+# addressed to that project never overlap, while another project proceeds.
+_project_gates: dict[str, threading.RLock] = {}
+_project_gates_guard = threading.Lock()
+_held_projects = threading.local()
+
+
+def _project_gate(project_id: str) -> threading.RLock:
+    key = str(project_id)
+    with _project_gates_guard:
+        gate = _project_gates.get(key)
+        if gate is None:
+            gate = threading.RLock()
+            _project_gates[key] = gate
+        return gate
+
+
+def acquire_project(project_id: str, timeout: float | None = None) -> bool:
+    """Take the project's gate, waiting at most ``timeout`` seconds."""
+
+    gate = _project_gate(str(project_id))
+    if timeout is None:
+        acquired = gate.acquire()
+    else:
+        acquired = gate.acquire(timeout=max(0.0, float(timeout)))
+    if not acquired:
+        return False
+    key = str(project_id)
+    counts = getattr(_held_projects, "counts", None)
+    if counts is None:
+        counts = {}
+        _held_projects.counts = counts
+    counts[key] = int(counts.get(key, 0)) + 1
+    return True
+
+
+def release_project(project_id: str) -> None:
+    """Release one hold of the project's gate."""
+
+    key = str(project_id)
+    counts = getattr(_held_projects, "counts", None)
+    if isinstance(counts, dict) and counts.get(key, 0) > 0:
+        counts[key] -= 1
+        if counts[key] <= 0:
+            counts.pop(key, None)
+    try:
+        _project_gate(key).release()
+    except RuntimeError:  # pragma: no cover - never release another thread
+        pass
+
+
+@contextlib.contextmanager
+def project_work(project_id: str) -> Iterator[None]:
+    """Hold one project's gate around its work or one of its operations."""
+
+    acquire_project(project_id)
+    try:
+        yield
+    finally:
+        release_project(project_id)
+
+
+def holds_project(project_id: str) -> bool:
+    """Whether this thread holds the project's gate now."""
+
+    counts = getattr(_held_projects, "counts", None)
+    return isinstance(counts, dict) and counts.get(str(project_id), 0) > 0
+
+
+def held_projects() -> set[str]:
+    """The projects whose gates this thread holds now."""
+
+    counts = getattr(_held_projects, "counts", None)
+    if not isinstance(counts, dict):
+        return set()
+    return {key for key, count in counts.items() if count > 0}

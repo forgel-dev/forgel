@@ -18,14 +18,18 @@ folder, the innermost one decides.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from . import release_train, tasks
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .program_manifest import entries as manifest_entries
+from .projects import ProjectError, resolve_project
+from .session import get_session_project
 
 # A task in one of these states is the project's work in progress: it is being
 # worked on, or the review that decides it is running.
@@ -139,3 +143,74 @@ def _readable_folder(folder: str | Path) -> Path:
             f"the folder {text or '.'} cannot be read: {exc}"
         ) from exc
     return resolved
+
+
+def _command_project_id(argv: list[str]) -> str:
+    """The project an engine command line names as its positional argument."""
+
+    if not argv:
+        return ""
+    from . import cli
+
+    try:
+        with contextlib.redirect_stdout(
+            io.StringIO()
+        ), contextlib.redirect_stderr(io.StringIO()):
+            parsed = cli.build_parser().parse_args(list(argv))
+    except BaseException:  # noqa: BLE001 - an unparsed line names none here
+        return ""
+    value = getattr(parsed, "project_id", "")
+    return str(value).strip() if isinstance(value, str) else ""
+
+
+def request_project_target(
+    operation: str, params: Mapping[str, Any]
+) -> tuple[str, str]:
+    """The project token and session one client request names, if any.
+
+    A base client operation names its project in its own parameter; an engine
+    command line names it with a project flag or its positional project
+    argument. The session is the one the request addresses.
+    """
+
+    if not isinstance(params, Mapping):
+        return "", ""
+    token = str(params.get("project") or "").strip()
+    session = str(params.get("session") or "").strip()
+    if str(operation) != "command":
+        return token, session
+    argv = [str(item) for item in (params.get("argv") or [])]
+    for index, item in enumerate(argv):
+        if item == "--project" and index + 1 < len(argv):
+            token = token or argv[index + 1]
+        elif item.startswith("--project="):
+            token = token or item.split("=", 1)[1]
+        elif item == "--session" and index + 1 < len(argv):
+            session = session or argv[index + 1]
+        elif item.startswith("--session="):
+            session = session or item.split("=", 1)[1]
+    if not token:
+        token = _command_project_id(argv)
+    return token.strip(), session.strip()
+
+
+def resolve_request_project(
+    ledger: Ledger, operation: str, params: Mapping[str, Any]
+) -> tuple[str, bool]:
+    """The project a client request addresses, and whether it targeted one.
+
+    Returns ``(project_id, targeted)``. ``targeted`` is true when the request
+    names a project or its session selects one, even when that project cannot
+    be resolved; a request that names no project at all is not targeted and is
+    never applied to an arbitrary project.
+    """
+
+    token, session = request_project_target(operation, params)
+    if not token:
+        token = str(get_session_project(ledger, session or None) or "").strip()
+        if not token:
+            return "", False
+    try:
+        return str(resolve_project(ledger, token)["id"]), True
+    except ProjectError:
+        return "", True

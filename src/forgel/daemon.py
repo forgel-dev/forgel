@@ -1974,6 +1974,9 @@ def project_work_running(project_id: str | None = None) -> bool:
 def project_worker_elsewhere(project_id: str) -> bool:
     """Whether a worker thread other than this one is working on the project."""
 
+    if preemption.holds_project(str(project_id)):
+        # The caller holds the project for its own operation.
+        return False
     with _worker_lock:
         thread = _active_workers.get(str(project_id))
     return thread is not None and thread is not threading.current_thread()
@@ -2013,7 +2016,12 @@ def _run_once_in_scope(
     threads: list[threading.Thread] = []
     working: deque[dict[str, Any]] = deque()
     waiting: list[dict[str, Any]] = []
+    held = preemption.held_projects()
     for project in projects:
+        if str(project["id"]) in held:
+            # This thread is serving an operation of the project now; its
+            # own work waits until that operation ends.
+            continue
         try:
             layout = ProjectLayout.detect(project["workspace"])
             has_work = _project_has_work(ledger, project, layout)
@@ -2024,16 +2032,34 @@ def _run_once_in_scope(
         else:
             waiting.append(project)
 
+    server = getattr(controller, "server", None)
+    supervise = bool(
+        server is not None and not getattr(controller, "project_id", "")
+    )
+
+    def serve_supervisor() -> None:
+        """Answer the supervisor's own operations while the workers run."""
+
+        if not supervise:
+            return
+        try:
+            server.serve_pending()
+        except Exception as exc:  # noqa: BLE001 - a report never stops the cycle
+            log(
+                "[daemon] request failed: "
+                f"{type(exc).__name__}: {exc}"
+            )
+
     def run_project(project: dict[str, Any], counted: bool) -> None:
         project_id = str(project["id"])
         processed = False
         scope = (
-            preemption.worker_scope(controller)
+            preemption.worker_scope(controller, project_id=project_id)
             if controller is not None
             else contextlib.nullcontext()
         )
         try:
-            with scope:
+            with scope, preemption.project_work(project_id):
                 processed = _run_project_once(
                     settings, ledger, project, client, log
                 )
@@ -2091,16 +2117,30 @@ def _run_once_in_scope(
     for project in waiting:
         start(project, False)
     running = 0
+
+    def finished_project() -> bool:
+        while True:
+            try:
+                completed.get(timeout=0.02)
+                return True
+            except queue.Empty:
+                serve_supervisor()
+                if failed():
+                    return False
+
     while working or running:
         while working and running < limit and not failed():
             start(working.popleft(), True)
             running += 1
         if running == 0 or failed():
             break
-        completed.get()
+        if not finished_project():
+            break
         running -= 1
     for thread in threads:
-        thread.join()
+        while thread.is_alive():
+            thread.join(timeout=0.02)
+            serve_supervisor()
     if failed():
         raise fatal[0]
     if conflicts:
