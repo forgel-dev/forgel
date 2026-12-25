@@ -8,14 +8,15 @@ new generation without deleting the old history.
 from __future__ import annotations
 
 import json
-import os
-import socket
 import sqlite3
 import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from . import storage
+from .daemon_claim import DaemonClaim
 
 
 # Task decisions are recorded twice: as an event (the timeline) and as an
@@ -26,6 +27,7 @@ TASK_DECISIONS: dict[str, str] = {
     "task_reject": "rejected",
 }
 TASK_SCOPE_PREFIX = "task:"
+SCHEMA_VERSION = 1
 
 
 def utcnow() -> str:
@@ -47,32 +49,101 @@ def new_project_id(name: str) -> str:
 class Ledger:
     """SQLite-backed project, event and checkpoint storage."""
 
-    def __init__(self, path: Path, read_only: bool = False) -> None:
+    def __init__(
+        self,
+        path: Path,
+        read_only: bool = False,
+        timeout: float | None = None,
+    ) -> None:
         from . import sqlite_requirement
 
         sqlite_requirement.require_supported()
         self.path = Path(path)
         self.read_only = read_only
+        self.timeout = (
+            storage.WRITE_TIMEOUT_SECONDS if timeout is None else float(timeout)
+        )
+        self._claim_store: DaemonClaim | None = None
+        self._claim_lock = threading.Lock()
+        self._write_log: storage._WriteLogState | None = None
+        self._sessions = storage.StoreSessions(
+            self.path,
+            read_only=read_only,
+            timeout=self.timeout,
+            opener=self._open_connection,
+            on_write=self._notify_write_log,
+        )
         if read_only:
             # A clean ledger has no pending write-ahead log, so opening it
             # immutably keeps a report from creating SQLite's shared-memory
             # and log files beside it. A ledger with a log still reads it.
-            uri = f"file:{self.path}?mode=ro"
-            if not Path(str(self.path) + "-wal").exists():
-                uri += "&immutable=1"
-            self._conn = sqlite3.connect(uri, uri=True, timeout=30)
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA query_only=ON")
+            self._sessions.connection()
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.path), timeout=30)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.execute("PRAGMA foreign_keys=ON")
-        self._migrate()
+        self._prepare()
 
-    def _migrate(self) -> None:
-        self._conn.executescript(
+    def _open_connection(self) -> sqlite3.Connection:
+        if self.read_only:
+            return storage.open_read_only(self.path, self.timeout)
+        return storage.open_writable(self.path, self.timeout)
+
+    def _notify_write_log(self) -> None:
+        state = self._write_log
+        if state is not None:
+            storage.request_write_log(state)
+
+    def _prepare(self) -> None:
+        """Upgrade the ledger once, before any worker thread uses it."""
+
+        conn = self._sessions.connection()
+        version = int(
+            conn.execute("PRAGMA user_version").fetchone()[0]
+        )
+        if version < SCHEMA_VERSION:
+            try:
+                conn.execute("PRAGMA journal_mode=WAL")
+            except sqlite3.DatabaseError:
+                pass
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as exc:
+                if storage.is_busy(exc):
+                    raise storage.storage_busy(
+                        self.path, self.timeout, exc
+                    ) from exc
+                raise
+            try:
+                version = int(
+                    conn.execute("PRAGMA user_version").fetchone()[0]
+                )
+                if version < SCHEMA_VERSION:
+                    self._migrate(conn)
+                    conn.execute(
+                        f"PRAGMA user_version = {SCHEMA_VERSION}"
+                    )
+                conn.execute("COMMIT")
+            except BaseException as exc:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                if isinstance(
+                    exc, sqlite3.OperationalError
+                ) and storage.is_busy(exc):
+                    raise storage.storage_busy(
+                        self.path, self.timeout, exc
+                    ) from exc
+                raise
+        self._write_log = storage.acquire_write_log(
+            self.path, timeout=self.timeout
+        )
+
+    @property
+    def _conn(self) -> sqlite3.Connection:
+        return self._sessions.connection()
+
+    def _migrate(self, conn: sqlite3.Connection) -> None:
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS projects (
                 id          TEXT PRIMARY KEY,
@@ -82,8 +153,11 @@ class Ledger:
                 workspace   TEXT NOT NULL,
                 generation  INTEGER NOT NULL DEFAULT 1,
                 created_at  TEXT NOT NULL
-            );
-
+            )
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS events (
                 seq               INTEGER PRIMARY KEY AUTOINCREMENT,
                 project_id        TEXT NOT NULL REFERENCES projects(id),
@@ -96,15 +170,21 @@ class Ledger:
                 cost              REAL NOT NULL DEFAULT 0,
                 payload           TEXT NOT NULL DEFAULT '{}',
                 created_at        TEXT NOT NULL
-            );
-
+            )
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS checkpoints (
                 project_id  TEXT PRIMARY KEY REFERENCES projects(id),
                 stage       TEXT NOT NULL,
                 generation  INTEGER NOT NULL DEFAULT 1,
                 updated_at  TEXT NOT NULL
-            );
-
+            )
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS approvals (
                 seq            INTEGER PRIMARY KEY AUTOINCREMENT,
                 project_id     TEXT NOT NULL REFERENCES projects(id),
@@ -116,14 +196,20 @@ class Ledger:
                 notes          TEXT NOT NULL DEFAULT '',
                 release_sha    TEXT NOT NULL DEFAULT '',
                 created_at     TEXT NOT NULL
-            );
-
+            )
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS sessions (
                 chat_id     INTEGER PRIMARY KEY,
                 project_id  TEXT NOT NULL REFERENCES projects(id),
                 updated_at  TEXT NOT NULL
-            );
-
+            )
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS daemon_lock (
                 id            INTEGER PRIMARY KEY CHECK (id = 1),
                 pid           INTEGER NOT NULL,
@@ -132,54 +218,56 @@ class Ledger:
                 heartbeat_at  TEXT NOT NULL,
                 version       TEXT NOT NULL DEFAULT '',
                 network_access INTEGER NOT NULL DEFAULT 0
-            );
+            )
             """
         )
-        self._ensure_column("projects", "generation", "INTEGER NOT NULL DEFAULT 1")
-        self._ensure_column("events", "generation", "INTEGER NOT NULL DEFAULT 1")
-        self._ensure_column("checkpoints", "generation", "INTEGER NOT NULL DEFAULT 1")
-        self._ensure_column("approvals", "generation", "INTEGER NOT NULL DEFAULT 1")
+        self._ensure_column(conn, "projects", "generation", "INTEGER NOT NULL DEFAULT 1")
+        self._ensure_column(conn, "events", "generation", "INTEGER NOT NULL DEFAULT 1")
+        self._ensure_column(conn, "checkpoints", "generation", "INTEGER NOT NULL DEFAULT 1")
+        self._ensure_column(conn, "approvals", "generation", "INTEGER NOT NULL DEFAULT 1")
         self._ensure_column(
-            "daemon_lock", "version", "TEXT NOT NULL DEFAULT ''"
+            conn, "daemon_lock", "version", "TEXT NOT NULL DEFAULT ''"
         )
         self._ensure_column(
-            "daemon_lock", "network_access", "INTEGER NOT NULL DEFAULT 0"
+            conn, "daemon_lock", "network_access", "INTEGER NOT NULL DEFAULT 0"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS events_project_generation "
             "ON events (project_id, generation, stage)"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS approvals_project_scope "
             "ON approvals (project_id, scope, generation)"
         )
-        self._conn.commit()
 
-    def _ensure_column(self, table: str, column: str, ddl: str) -> None:
+    def _ensure_column(
+        self, conn: sqlite3.Connection, table: str, column: str, ddl: str
+    ) -> None:
         columns = {
             row["name"]
-            for row in self._conn.execute(f"PRAGMA table_info({table})").fetchall()
+            for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
         }
         if column not in columns:
-            self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
     def create_project(
         self, project_id: str, name: str, brief: str, workspace: str
     ) -> None:
-        self._conn.execute(
-            """
-            INSERT INTO projects (id, name, brief, workspace, generation, created_at)
-            VALUES (?, ?, ?, ?, 1, ?)
-            """,
-            (project_id, name, brief, workspace, utcnow()),
-        )
-        self._conn.commit()
+        with self._sessions.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO projects (id, name, brief, workspace, generation, created_at)
+                VALUES (?, ?, ?, ?, 1, ?)
+                """,
+                (project_id, name, brief, workspace, utcnow()),
+            )
 
     def set_recipe(self, project_id: str, recipe_id: str) -> None:
-        self._conn.execute(
-            "UPDATE projects SET recipe_id = ? WHERE id = ?", (recipe_id, project_id)
-        )
-        self._conn.commit()
+        with self._sessions.write() as conn:
+            conn.execute(
+                "UPDATE projects SET recipe_id = ? WHERE id = ?",
+                (recipe_id, project_id),
+            )
 
     def get_project(self, project_id: str) -> dict[str, Any] | None:
         row = self._conn.execute(
@@ -199,17 +287,40 @@ class Ledger:
         ).fetchone()
         return int(row["generation"]) if row is not None else 1
 
+    @staticmethod
+    def _write_checkpoint(
+        conn: sqlite3.Connection,
+        project_id: str,
+        stage: str,
+        generation: int,
+    ) -> None:
+        conn.execute(
+            """
+            INSERT INTO checkpoints (project_id, stage, generation, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(project_id)
+            DO UPDATE SET
+                stage = excluded.stage,
+                generation = excluded.generation,
+                updated_at = excluded.updated_at
+            """,
+            (project_id, stage, generation, utcnow()),
+        )
+
     def start_generation(self, project_id: str, stage: str) -> int:
         """Increment the project generation and set its checkpoint to ``stage``."""
 
-        generation = self.current_generation(project_id) + 1
-        self._conn.execute(
-            "UPDATE projects SET generation = ? WHERE id = ?",
-            (generation, project_id),
-        )
-        self._conn.commit()
-        self.set_checkpoint(project_id, stage, generation)
-        return generation
+        with self._sessions.write() as conn:
+            row = conn.execute(
+                "SELECT generation FROM projects WHERE id = ?", (project_id,)
+            ).fetchone()
+            generation = (int(row["generation"]) if row is not None else 1) + 1
+            conn.execute(
+                "UPDATE projects SET generation = ? WHERE id = ?",
+                (generation, project_id),
+            )
+            self._write_checkpoint(conn, project_id, stage, generation)
+            return generation
 
     def append_event(
         self,
@@ -224,55 +335,61 @@ class Ledger:
     ) -> dict[str, Any]:
         """Append an event. Re-appending the same key returns the original row."""
 
-        if generation is None:
-            generation = self.current_generation(project_id)
-        key = idempotency_key or f"{project_id}:g{generation}:{stage}:{status}"
-        existing = self._conn.execute(
-            "SELECT * FROM events WHERE idempotency_key = ?", (key,)
-        ).fetchone()
-        if existing is not None:
-            return dict(existing)
+        with self._sessions.write() as conn:
+            if generation is None:
+                row = conn.execute(
+                    "SELECT generation FROM projects WHERE id = ?", (project_id,)
+                ).fetchone()
+                generation = int(row["generation"]) if row is not None else 1
+            key = idempotency_key or f"{project_id}:g{generation}:{stage}:{status}"
+            existing = conn.execute(
+                "SELECT * FROM events WHERE idempotency_key = ?", (key,)
+            ).fetchone()
+            if existing is not None:
+                return dict(existing)
 
-        attempt = (
-            self._conn.execute(
+            attempt = (
+                conn.execute(
+                    """
+                    SELECT COUNT(*) FROM events
+                    WHERE project_id = ? AND generation = ? AND stage = ?
+                    """,
+                    (project_id, generation, stage),
+                ).fetchone()[0]
+                + 1
+            )
+            conn.execute(
                 """
-                SELECT COUNT(*) FROM events
-                WHERE project_id = ? AND generation = ? AND stage = ?
+                INSERT INTO events (
+                    project_id, generation, stage, status, attempt, idempotency_key,
+                    artifact_refs, cost, payload, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (project_id, generation, stage),
-            ).fetchone()[0]
-            + 1
-        )
-        self._conn.execute(
-            """
-            INSERT INTO events (
-                project_id, generation, stage, status, attempt, idempotency_key,
-                artifact_refs, cost, payload, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                project_id,
-                generation,
-                stage,
-                status,
-                attempt,
-                key,
-                json.dumps(artifact_refs or []),
-                cost,
-                json.dumps(payload or {}),
-                utcnow(),
-            ),
-        )
-        self._mirror_task_decision(project_id, generation, stage, payload or {})
-        self._conn.commit()
-        row = self._conn.execute(
-            "SELECT * FROM events WHERE idempotency_key = ?", (key,)
-        ).fetchone()
-        assert row is not None
-        return dict(row)
+                (
+                    project_id,
+                    generation,
+                    stage,
+                    status,
+                    attempt,
+                    key,
+                    json.dumps(artifact_refs or []),
+                    cost,
+                    json.dumps(payload or {}),
+                    utcnow(),
+                ),
+            )
+            self._mirror_task_decision(
+                conn, project_id, generation, stage, payload or {}
+            )
+            row = conn.execute(
+                "SELECT * FROM events WHERE idempotency_key = ?", (key,)
+            ).fetchone()
+            assert row is not None
+            return dict(row)
 
     def _mirror_task_decision(
         self,
+        conn: sqlite3.Connection,
         project_id: str,
         generation: int,
         stage: str,
@@ -290,7 +407,7 @@ class Ledger:
         if decision is None or not task_id:
             return
         reason = str(payload.get("reason") or payload.get("notes") or "")
-        self._conn.execute(
+        conn.execute(
             """
             INSERT INTO approvals (
                 project_id, generation, scope, decision, actor,
@@ -311,9 +428,13 @@ class Ledger:
     def has_completed(
         self, project_id: str, stage: str, generation: int | None = None
     ) -> bool:
+        conn = self._conn
         if generation is None:
-            generation = self.current_generation(project_id)
-        row = self._conn.execute(
+            row = conn.execute(
+                "SELECT generation FROM projects WHERE id = ?", (project_id,)
+            ).fetchone()
+            generation = int(row["generation"]) if row is not None else 1
+        row = conn.execute(
             """
             SELECT 1 FROM events
             WHERE project_id = ? AND generation = ? AND stage = ? AND status = 'completed'
@@ -326,12 +447,13 @@ class Ledger:
     def events(
         self, project_id: str, generation: int | None = None
     ) -> list[dict[str, Any]]:
+        conn = self._conn
         if generation is None:
-            rows = self._conn.execute(
+            rows = conn.execute(
                 "SELECT * FROM events WHERE project_id = ? ORDER BY seq", (project_id,)
             ).fetchall()
         else:
-            rows = self._conn.execute(
+            rows = conn.execute(
                 """
                 SELECT * FROM events
                 WHERE project_id = ? AND generation = ?
@@ -447,21 +569,13 @@ class Ledger:
     def set_checkpoint(
         self, project_id: str, stage: str, generation: int | None = None
     ) -> None:
-        if generation is None:
-            generation = self.current_generation(project_id)
-        self._conn.execute(
-            """
-            INSERT INTO checkpoints (project_id, stage, generation, updated_at)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(project_id)
-            DO UPDATE SET
-                stage = excluded.stage,
-                generation = excluded.generation,
-                updated_at = excluded.updated_at
-            """,
-            (project_id, stage, generation, utcnow()),
-        )
-        self._conn.commit()
+        with self._sessions.write() as conn:
+            if generation is None:
+                row = conn.execute(
+                    "SELECT generation FROM projects WHERE id = ?", (project_id,)
+                ).fetchone()
+                generation = int(row["generation"]) if row is not None else 1
+            self._write_checkpoint(conn, project_id, stage, generation)
 
     def checkpoint_state(self, project_id: str) -> tuple[str, int] | None:
         row = self._conn.execute(
@@ -487,31 +601,31 @@ class Ledger:
         notes: str = "",
         release_sha: str = "",
     ) -> dict[str, Any]:
-        self._conn.execute(
-            """
-            INSERT INTO approvals (
-                project_id, generation, scope, decision, actor,
-                compliance_ack, notes, release_sha, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                project_id,
-                generation,
-                scope,
-                decision,
-                actor,
-                int(compliance_ack),
-                notes,
-                release_sha,
-                utcnow(),
-            ),
-        )
-        self._conn.commit()
-        row = self._conn.execute(
-            "SELECT * FROM approvals WHERE seq = last_insert_rowid()"
-        ).fetchone()
-        assert row is not None
-        return dict(row)
+        with self._sessions.write() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO approvals (
+                    project_id, generation, scope, decision, actor,
+                    compliance_ack, notes, release_sha, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    project_id,
+                    generation,
+                    scope,
+                    decision,
+                    actor,
+                    int(compliance_ack),
+                    notes,
+                    release_sha,
+                    utcnow(),
+                ),
+            )
+            row = conn.execute(
+                "SELECT * FROM approvals WHERE seq = ?", (cursor.lastrowid,)
+            ).fetchone()
+            assert row is not None
+            return dict(row)
 
     def approvals(
         self,
@@ -541,18 +655,18 @@ class Ledger:
         return rows[-1] if rows else None
 
     def set_session(self, chat_id: int, project_id: str) -> None:
-        self._conn.execute(
-            """
-            INSERT INTO sessions (chat_id, project_id, updated_at)
-            VALUES (?, ?, ?)
-            ON CONFLICT(chat_id)
-            DO UPDATE SET
-                project_id = excluded.project_id,
-                updated_at = excluded.updated_at
-            """,
-            (chat_id, project_id, utcnow()),
-        )
-        self._conn.commit()
+        with self._sessions.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO sessions (chat_id, project_id, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(chat_id)
+                DO UPDATE SET
+                    project_id = excluded.project_id,
+                    updated_at = excluded.updated_at
+                """,
+                (chat_id, project_id, utcnow()),
+            )
 
     def get_session(self, chat_id: int) -> str | None:
         row = self._conn.execute(
@@ -561,48 +675,27 @@ class Ledger:
         return str(row["project_id"]) if row is not None else None
 
     def clear_session(self, chat_id: int) -> None:
-        self._conn.execute("DELETE FROM sessions WHERE chat_id = ?", (chat_id,))
-        self._conn.commit()
+        with self._sessions.write() as conn:
+            conn.execute("DELETE FROM sessions WHERE chat_id = ?", (chat_id,))
 
     # ---------------------------------------------------------- daemon lock
 
-    def _lock(self) -> sqlite3.Connection:
-        """A connection for the daemon lock, kept outside the ledger's txn."""
+    @property
+    def claim(self) -> DaemonClaim:
+        """The single-daemon claim, owned by the supervising layer."""
 
         if self.read_only:
             raise RuntimeError(
                 "a read-only ledger cannot hold the daemon lock"
             )
-        if getattr(self, "_lock_conn", None) is None:
-            self._lock_conn = sqlite3.connect(
-                str(self.path),
-                timeout=30,
-                isolation_level=None,
-                check_same_thread=False,
-            )
-            self._lock_conn.row_factory = sqlite3.Row
-            self._lock_mutex = threading.Lock()
-        return self._lock_conn
+        with self._claim_lock:
+            if self._claim_store is None:
+                self._claim_store = DaemonClaim(self.path, timeout=self.timeout)
+            return self._claim_store
 
     @staticmethod
     def _lock_stale(row: sqlite3.Row, stale_seconds: float) -> bool:
-        try:
-            beat = datetime.fromisoformat(str(row["heartbeat_at"]))
-        except (TypeError, ValueError):
-            return True
-        if beat.tzinfo is None:
-            beat = beat.replace(tzinfo=timezone.utc)
-        age = (datetime.now(timezone.utc) - beat).total_seconds()
-        if age > stale_seconds:
-            return True
-        if str(row["host"]) == socket.gethostname():
-            try:
-                os.kill(int(row["pid"]), 0)
-            except ProcessLookupError:
-                return True
-            except (PermissionError, OSError, ValueError):
-                pass
-        return False
+        return DaemonClaim.lock_stale(row, stale_seconds)
 
     def acquire_daemon_lock(
         self,
@@ -613,92 +706,45 @@ class Ledger:
     ) -> bool:
         """Take the single daemon slot, or report that a live one holds it."""
 
-        conn = self._lock()
-        with self._lock_mutex:
-            conn.execute("BEGIN IMMEDIATE")
-            try:
-                row = conn.execute(
-                    "SELECT pid, host, heartbeat_at FROM daemon_lock WHERE id = 1"
-                ).fetchone()
-                if row is not None and not self._lock_stale(
-                    row, stale_seconds
-                ):
-                    conn.execute("ROLLBACK")
-                    return False
-                now = utcnow()
-                conn.execute(
-                    "INSERT OR REPLACE INTO daemon_lock "
-                    "(id, pid, host, started_at, heartbeat_at, version) "
-                    "VALUES (1, ?, ?, ?, ?, ?)",
-                    (int(pid), str(host), now, now, str(version or "")),
-                )
-                conn.execute("COMMIT")
-                return True
-            except BaseException:
-                try:
-                    conn.execute("ROLLBACK")
-                except sqlite3.Error:
-                    pass
-                raise
+        return self.claim.acquire(pid, host, stale_seconds, version)
 
     def heartbeat_daemon_lock(self, pid: int, host: str) -> bool:
         """Renew the lock; False means another runtime took it over."""
 
-        conn = self._lock()
-        with self._lock_mutex:
-            cursor = conn.execute(
-                "UPDATE daemon_lock SET heartbeat_at = ? "
-                "WHERE id = 1 AND pid = ? AND host = ?",
-                (utcnow(), int(pid), str(host)),
-            )
-            return cursor.rowcount > 0
+        return self.claim.heartbeat(pid, host)
 
     def set_daemon_network_access(
         self, pid: int, host: str, enabled: bool
     ) -> bool:
         """Record whether the running daemon serves remote network access."""
 
-        conn = self._lock()
-        with self._lock_mutex:
-            cursor = conn.execute(
-                "UPDATE daemon_lock SET network_access = ? "
-                "WHERE id = 1 AND pid = ? AND host = ?",
-                (1 if enabled else 0, int(pid), str(host)),
-            )
-            return cursor.rowcount > 0
+        return self.claim.set_network_access(pid, host, enabled)
 
     def release_daemon_lock(self, pid: int, host: str) -> None:
-        conn = self._lock()
-        with self._lock_mutex:
-            conn.execute(
-                "DELETE FROM daemon_lock "
-                "WHERE id = 1 AND pid = ? AND host = ?",
-                (int(pid), str(host)),
-            )
+        self.claim.release(pid, host)
 
     def daemon_lock_owner(
         self, stale_seconds: float = 600.0
     ) -> dict[str, Any] | None:
         """The live daemon lock, or None when it is absent or stale."""
 
-        query = (
-            "SELECT pid, host, started_at, heartbeat_at, version, "
-            "network_access FROM daemon_lock WHERE id = 1"
-        )
         if self.read_only:
-            row = self._conn.execute(query).fetchone()
-        else:
-            conn = self._lock()
-            with self._lock_mutex:
-                row = conn.execute(query).fetchone()
-        if row is None or self._lock_stale(row, stale_seconds):
-            return None
-        return dict(row)
+            row = self._conn.execute(
+                "SELECT pid, host, started_at, heartbeat_at, version, "
+                "network_access FROM daemon_lock WHERE id = 1"
+            ).fetchone()
+            if row is None or self._lock_stale(row, stale_seconds):
+                return None
+            return dict(row)
+        return self.claim.owner(stale_seconds)
 
     def close(self) -> None:
-        lock_conn = getattr(self, "_lock_conn", None)
-        if lock_conn is not None:
-            with self._lock_mutex:
-                lock_conn.close()
-            self._lock_conn = None
-        self._conn.close()
+        claim = self._claim_store
+        self._claim_store = None
+        if claim is not None:
+            claim.close()
+        self._sessions.close_current()
+        state = self._write_log
+        self._write_log = None
+        if state is not None:
+            storage.release_write_log(state)

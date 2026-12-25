@@ -15,16 +15,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from . import storage
 from .layout import ProjectLayout
 from .model_output import json_objects
 
 DB_NAME = "conversation.sqlite3"
 DIR_NAME = ".forgel"
 LEGACY_DIR = "conversations"
+SCHEMA_VERSION = 1
 
 DIALOGUE_ROLES = ("user", "assistant")
 ALL_ROLES = ("user", "assistant", "tool", "report")
@@ -55,53 +58,6 @@ def db_path(layout: ProjectLayout) -> Path:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _connect(layout: ProjectLayout) -> sqlite3.Connection:
-    from . import sqlite_requirement
-
-    sqlite_requirement.require_supported()
-    path = db_path(layout)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=15)
-    conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA journal_mode=WAL")
-    except sqlite3.DatabaseError:
-        pass
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS messages (
-            seq INTEGER PRIMARY KEY AUTOINCREMENT,
-            at TEXT NOT NULL DEFAULT '',
-            role TEXT NOT NULL,
-            text TEXT NOT NULL DEFAULT '',
-            actor TEXT NOT NULL DEFAULT '',
-            tool TEXT NOT NULL DEFAULT '',
-            path TEXT NOT NULL DEFAULT '',
-            repo TEXT NOT NULL DEFAULT '',
-            agent TEXT NOT NULL DEFAULT '',
-            interrupted INTEGER NOT NULL DEFAULT 0,
-            state TEXT NOT NULL DEFAULT ''
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS state (
-            id INTEGER PRIMARY KEY CHECK (id = 1),
-            summary TEXT NOT NULL DEFAULT '',
-            compacted INTEGER NOT NULL DEFAULT 0
-        )
-        """
-    )
-    conn.execute(
-        "INSERT OR IGNORE INTO state (id, summary, compacted) "
-        "VALUES (1, '', 0)"
-    )
-    conn.commit()
-    _migrate(layout, conn)
-    return conn
 
 
 def _legacy_files(layout: ProjectLayout) -> list[Path]:
@@ -199,7 +155,329 @@ def _migrate(layout: ProjectLayout, conn: sqlite3.Connection) -> None:
             "UPDATE state SET summary = ?, compacted = ? WHERE id = 1",
             (summary, compacted),
         )
-    conn.commit()
+
+
+def _message(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    item["interrupted"] = bool(item.get("interrupted"))
+    return item
+
+
+class ConversationStore:
+    """One project's conversation store with thread-private sessions."""
+
+    def __init__(
+        self,
+        layout: ProjectLayout,
+        timeout: float | None = None,
+        checkpoint_interval: float | None = None,
+        checkpoint_threshold: int | None = None,
+    ) -> None:
+        from . import sqlite_requirement
+
+        sqlite_requirement.require_supported()
+        self.layout = layout
+        self.path = db_path(layout)
+        self.timeout = (
+            storage.WRITE_TIMEOUT_SECONDS if timeout is None else float(timeout)
+        )
+        self._checkpoint_interval = (
+            storage.CHECKPOINT_INTERVAL_SECONDS
+            if checkpoint_interval is None
+            else float(checkpoint_interval)
+        )
+        self._checkpoint_threshold = (
+            storage.CHECKPOINT_THRESHOLD_BYTES
+            if checkpoint_threshold is None
+            else int(checkpoint_threshold)
+        )
+        self._prepared = False
+        self._prepare_lock = threading.RLock()
+        self._write_log: storage._WriteLogState | None = None
+        self._sessions = storage.StoreSessions(
+            self.path,
+            read_only=False,
+            timeout=self.timeout,
+            opener=self._open_connection,
+            on_write=self._notify_write_log,
+        )
+
+    def _open_connection(self) -> sqlite3.Connection:
+        return storage.open_writable(self.path, self.timeout)
+
+    def _notify_write_log(self) -> None:
+        state = self._write_log
+        if state is not None:
+            storage.request_write_log(state)
+
+    def prepare(self) -> "ConversationStore":
+        """Upgrade and prepare the store before any worker thread starts."""
+
+        if self._prepared:
+            return self
+        with self._prepare_lock:
+            if self._prepared:
+                return self
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            conn = self._sessions.connection()
+            version = int(
+                conn.execute("PRAGMA user_version").fetchone()[0]
+            )
+            if version < SCHEMA_VERSION:
+                try:
+                    conn.execute("PRAGMA journal_mode=WAL")
+                except sqlite3.DatabaseError:
+                    pass
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                except sqlite3.OperationalError as exc:
+                    if storage.is_busy(exc):
+                        raise storage.storage_busy(
+                            self.path, self.timeout, exc
+                        ) from exc
+                    raise
+                try:
+                    version = int(
+                        conn.execute("PRAGMA user_version").fetchone()[0]
+                    )
+                    if version < SCHEMA_VERSION:
+                        conn.execute(
+                            """
+                            CREATE TABLE IF NOT EXISTS messages (
+                                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                                at TEXT NOT NULL DEFAULT '',
+                                role TEXT NOT NULL,
+                                text TEXT NOT NULL DEFAULT '',
+                                actor TEXT NOT NULL DEFAULT '',
+                                tool TEXT NOT NULL DEFAULT '',
+                                path TEXT NOT NULL DEFAULT '',
+                                repo TEXT NOT NULL DEFAULT '',
+                                agent TEXT NOT NULL DEFAULT '',
+                                interrupted INTEGER NOT NULL DEFAULT 0,
+                                state TEXT NOT NULL DEFAULT ''
+                            )
+                            """
+                        )
+                        conn.execute(
+                            """
+                            CREATE TABLE IF NOT EXISTS state (
+                                id INTEGER PRIMARY KEY CHECK (id = 1),
+                                summary TEXT NOT NULL DEFAULT '',
+                                compacted INTEGER NOT NULL DEFAULT 0
+                            )
+                            """
+                        )
+                        conn.execute(
+                            "INSERT OR IGNORE INTO state "
+                            "(id, summary, compacted) VALUES (1, '', 0)"
+                        )
+                        _migrate(self.layout, conn)
+                        conn.execute(
+                            f"PRAGMA user_version = {SCHEMA_VERSION}"
+                        )
+                    conn.execute("COMMIT")
+                except BaseException as exc:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    if isinstance(
+                        exc, sqlite3.OperationalError
+                    ) and storage.is_busy(exc):
+                        raise storage.storage_busy(
+                            self.path, self.timeout, exc
+                        ) from exc
+                    raise
+            self._prepared = True
+            self._write_log = storage.acquire_write_log(
+                self.path,
+                timeout=self.timeout,
+                interval=self._checkpoint_interval,
+                threshold=self._checkpoint_threshold,
+            )
+        return self
+
+    def _ensure_prepared(self) -> None:
+        if not self._prepared:
+            self.prepare()
+
+    def append(
+        self,
+        role: str,
+        text: str,
+        actor: str = "",
+        session: str = "",
+        tool: str = "",
+        path: str = "",
+        repo: str = "",
+        agent: str = "",
+        interrupted: bool = False,
+        state: str = "",
+    ) -> int:
+        self._ensure_prepared()
+        with self._sessions.write() as conn:
+            cursor = conn.execute(
+                "INSERT INTO messages "
+                "(at, role, text, actor, tool, path, repo, agent, interrupted, state) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    _now(),
+                    role,
+                    text,
+                    actor,
+                    tool,
+                    path,
+                    repo,
+                    agent,
+                    1 if interrupted else 0,
+                    state,
+                ),
+            )
+            return int(cursor.lastrowid or 0)
+
+    def history(
+        self, limit: int | None = None, session: str = ""
+    ) -> list[dict[str, Any]]:
+        self._ensure_prepared()
+        conn = self._sessions.connection()
+        if limit:
+            rows = conn.execute(
+                "SELECT * FROM messages ORDER BY seq DESC LIMIT ?",
+                (int(limit),),
+            ).fetchall()
+            rows = list(reversed(rows))
+        else:
+            rows = conn.execute("SELECT * FROM messages ORDER BY seq").fetchall()
+        return [_message(row) for row in rows]
+
+    def dialogue(
+        self, chars: int = WINDOW_CHARS, session: str = ""
+    ) -> list[dict[str, Any]]:
+        """The most recent dialogue turns that fit the window, oldest first."""
+
+        self._ensure_prepared()
+        conn = self._sessions.connection()
+        rows = conn.execute(
+            "SELECT * FROM messages WHERE role IN ('user', 'assistant') "
+            "ORDER BY seq DESC"
+        ).fetchall()
+        kept: list[dict[str, Any]] = []
+        used = 0
+        for row in rows:
+            item = _message(row)
+            size = len(str(item.get("text") or ""))
+            if kept and used + size > chars:
+                break
+            kept.append(item)
+            used += size
+        kept.reverse()
+        return kept
+
+    def page(
+        self, before_seq: int, chars: int = PAGE_CHARS
+    ) -> tuple[list[dict[str, Any]], int]:
+        """One earlier page of the dialogue, oldest first, with its first seq."""
+
+        self._ensure_prepared()
+        conn = self._sessions.connection()
+        rows = conn.execute(
+            "SELECT * FROM messages WHERE role IN ('user', 'assistant') "
+            "AND seq < ? ORDER BY seq DESC",
+            (int(before_seq),),
+        ).fetchall()
+        kept: list[dict[str, Any]] = []
+        used = 0
+        for row in rows:
+            item = _message(row)
+            size = len(str(item.get("text") or ""))
+            if kept and used + size > chars:
+                break
+            kept.append(item)
+            used += size
+        kept.reverse()
+        first = int(kept[0]["seq"]) if kept else 0
+        return kept, first
+
+    def load_state(self, session: str = "") -> dict[str, Any]:
+        self._ensure_prepared()
+        row = self._sessions.connection().execute(
+            "SELECT summary, compacted FROM state WHERE id = 1"
+        ).fetchone()
+        if row is None:
+            return {"summary": "", "compacted": 0}
+        try:
+            compacted = max(0, int(row["compacted"] or 0))
+        except (TypeError, ValueError):
+            compacted = 0
+        return {"summary": str(row["summary"] or ""), "compacted": compacted}
+
+    def save_state(
+        self, state: Mapping[str, Any], session: str = ""
+    ) -> None:
+        self._ensure_prepared()
+        with self._sessions.write() as conn:
+            conn.execute(
+                "UPDATE state SET summary = ?, compacted = ? WHERE id = 1",
+                (
+                    str(state.get("summary") or ""),
+                    max(0, int(state.get("compacted") or 0)),
+                ),
+            )
+
+    def context(self, chars: int = WINDOW_CHARS) -> str:
+        """The compacted summary plus the recent dialogue window."""
+
+        state = self.load_state()
+        parts: list[str] = []
+        summary = str(state.get("summary") or "").strip()
+        if summary:
+            parts.append("Session summary:\n" + summary)
+        recent = self.dialogue(chars=chars)
+        if recent:
+            first_seq = int(recent[0].get("seq") or 0)
+            parts.append(
+                "Recent conversation:\n"
+                + "\n".join(
+                    f"{str(turn.get('role') or '')}: "
+                    f"{str(turn.get('text') or '')}"
+                    for turn in recent
+                )
+            )
+            if first_seq:
+                parts.append(
+                    "Earlier messages are available page by page. To read the "
+                    "page before this window, return "
+                    '{"action": "conversation_page", '
+                    f'"before_seq": {first_seq}}}.'
+                )
+        return "\n\n".join(parts)
+
+    def close(self) -> None:
+        self._sessions.close_current()
+        state = self._write_log
+        self._write_log = None
+        if state is not None:
+            storage.release_write_log(state)
+
+
+_stores: dict[Path, ConversationStore] = {}
+_stores_lock = threading.Lock()
+
+
+def _store(layout: ProjectLayout) -> ConversationStore:
+    key = db_path(layout).expanduser().resolve()
+    with _stores_lock:
+        store = _stores.get(key)
+        if store is None:
+            store = ConversationStore(layout)
+            _stores[key] = store
+        return store
+
+
+def prepare(layout: ProjectLayout) -> ConversationStore:
+    """Upgrade and prepare the project store before worker threads start."""
+
+    return _store(layout).prepare()
 
 
 def append(
@@ -221,55 +499,24 @@ def append(
     session; the stream itself is continuous across sessions.
     """
 
-    conn = _connect(layout)
-    try:
-        cursor = conn.execute(
-            "INSERT INTO messages "
-            "(at, role, text, actor, tool, path, repo, agent, interrupted, state) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                _now(),
-                role,
-                text,
-                actor,
-                tool,
-                path,
-                repo,
-                agent,
-                1 if interrupted else 0,
-                state,
-            ),
-        )
-        conn.commit()
-        return int(cursor.lastrowid or 0)
-    finally:
-        conn.close()
-
-
-def _message(row: sqlite3.Row) -> dict[str, Any]:
-    item = dict(row)
-    item["interrupted"] = bool(item.get("interrupted"))
-    return item
+    return _store(layout).append(
+        role,
+        text,
+        actor=actor,
+        session=session,
+        tool=tool,
+        path=path,
+        repo=repo,
+        agent=agent,
+        interrupted=interrupted,
+        state=state,
+    )
 
 
 def history(
     layout: ProjectLayout, limit: int | None = None, session: str = ""
 ) -> list[dict[str, Any]]:
-    conn = _connect(layout)
-    try:
-        if limit:
-            rows = conn.execute(
-                "SELECT * FROM messages ORDER BY seq DESC LIMIT ?",
-                (int(limit),),
-            ).fetchall()
-            rows = list(reversed(rows))
-        else:
-            rows = conn.execute(
-                "SELECT * FROM messages ORDER BY seq"
-            ).fetchall()
-        return [_message(row) for row in rows]
-    finally:
-        conn.close()
+    return _store(layout).history(limit, session)
 
 
 def dialogue(
@@ -277,25 +524,7 @@ def dialogue(
 ) -> list[dict[str, Any]]:
     """The most recent dialogue turns that fit the window, oldest first."""
 
-    conn = _connect(layout)
-    try:
-        rows = conn.execute(
-            "SELECT * FROM messages WHERE role IN ('user', 'assistant') "
-            "ORDER BY seq DESC"
-        ).fetchall()
-    finally:
-        conn.close()
-    kept: list[dict[str, Any]] = []
-    used = 0
-    for row in rows:
-        item = _message(row)
-        size = len(str(item.get("text") or ""))
-        if kept and used + size > chars:
-            break
-        kept.append(item)
-        used += size
-    kept.reverse()
-    return kept
+    return _store(layout).dialogue(chars, session)
 
 
 def page(
@@ -303,61 +532,17 @@ def page(
 ) -> tuple[list[dict[str, Any]], int]:
     """One earlier page of the dialogue, oldest first, with its first seq."""
 
-    conn = _connect(layout)
-    try:
-        rows = conn.execute(
-            "SELECT * FROM messages WHERE role IN ('user', 'assistant') "
-            "AND seq < ? ORDER BY seq DESC",
-            (int(before_seq),),
-        ).fetchall()
-    finally:
-        conn.close()
-    kept: list[dict[str, Any]] = []
-    used = 0
-    for row in rows:
-        item = _message(row)
-        size = len(str(item.get("text") or ""))
-        if kept and used + size > chars:
-            break
-        kept.append(item)
-        used += size
-    kept.reverse()
-    first = int(kept[0]["seq"]) if kept else 0
-    return kept, first
+    return _store(layout).page(before_seq, chars)
 
 
 def load_state(layout: ProjectLayout, session: str = "") -> dict[str, Any]:
-    conn = _connect(layout)
-    try:
-        row = conn.execute(
-            "SELECT summary, compacted FROM state WHERE id = 1"
-        ).fetchone()
-    finally:
-        conn.close()
-    if row is None:
-        return {"summary": "", "compacted": 0}
-    try:
-        compacted = max(0, int(row["compacted"] or 0))
-    except (TypeError, ValueError):
-        compacted = 0
-    return {"summary": str(row["summary"] or ""), "compacted": compacted}
+    return _store(layout).load_state(session)
 
 
 def save_state(
     layout: ProjectLayout, state: Mapping[str, Any], session: str = ""
 ) -> None:
-    conn = _connect(layout)
-    try:
-        conn.execute(
-            "UPDATE state SET summary = ?, compacted = ? WHERE id = 1",
-            (
-                str(state.get("summary") or ""),
-                max(0, int(state.get("compacted") or 0)),
-            ),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    _store(layout).save_state(state, session)
 
 
 def page_request(raw: str) -> int | None:
@@ -443,27 +628,4 @@ def context(
 ) -> str:
     """The compacted summary plus the recent dialogue window."""
 
-    state = load_state(layout)
-    parts: list[str] = []
-    summary = str(state.get("summary") or "").strip()
-    if summary:
-        parts.append("Session summary:\n" + summary)
-    recent = dialogue(layout, chars=chars)
-    if recent:
-        first_seq = int(recent[0].get("seq") or 0)
-        parts.append(
-            "Recent conversation:\n"
-            + "\n".join(
-                f"{str(turn.get('role') or '')}: "
-                f"{str(turn.get('text') or '')}"
-                for turn in recent
-            )
-        )
-        if first_seq:
-            parts.append(
-                "Earlier messages are available page by page. To read the "
-                "page before this window, return "
-                '{"action": "conversation_page", '
-                f'"before_seq": {first_seq}}}.'
-            )
-    return "\n\n".join(parts)
+    return _store(layout).context(chars)
