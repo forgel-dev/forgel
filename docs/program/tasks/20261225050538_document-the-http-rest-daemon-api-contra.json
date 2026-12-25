@@ -87,7 +87,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -104,11 +104,15 @@
     {
       "status": "running",
       "at": "2026-12-25T11:36:06+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T11:38:56+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
   "started_at": "2026-12-25T11:31:47+00:00",
-  "finished_at": "2026-12-25T11:36:06+00:00",
+  "finished_at": "2026-12-25T11:38:56+00:00",
   "result": {
     "summary": "Documented the HTTP REST daemon API contract, its access model and remote setup in the public documentation. docs/daemon-api.md now has a unified HTTP interface and access section with automatic same-machine access (loopback listener, per-user local credential, no owner-configured token, same trust boundary), a new Remote access section covering the disabled-by-default daemon.network_access setting, loopback-only binding, the daemon never terminating TLS, remote access only behind a TLS-terminating reverse proxy with forwarded-address/HTTPS confirmation, structured refusals (untrusted_peer, remote_access_disabled, unprotected_channel, unauthorized, forbidden), owner-created revocable access tokens whose secret is shown only once and whose listings carry name, creation time and last use, and remote-client behaviour (HTTPS-only address, certificate/host-name verification before sending the token, clear error naming a missing address or token, never starting or falling back to a local daemon). The Error section gained the `forbidden` outcome and an HTTP request-refusal table, and the compatibility/versioning, operation catalogue, streaming, questions, interruption and ordering sections stay intact one-to-one with the delivered daemon. README.md gained a \"Daemon API and Remote Access\" section with a complete remote setup and token revocation procedure (enable network access with `/config set daemon.network_access true` and restart the daemon, place it behind a TLS-terminating reverse proxy, `forgel token create`, configure FORGEL_DAEMON_ADDRESS and FORGEL_DAEMON_TOKEN, `forgel token revoke`), states that automatic daemon start applies only same-machine and that a remote client missing its address or token reports a clear error and starts no local daemon, notes network access in the daemon configuration description, and links the contract. No engine code, tests or automated checks were changed; documentation correctness is for review.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
@@ -446,6 +450,15 @@
         "tag": "v0.19.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
