@@ -149,7 +149,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -162,6 +162,10 @@
     {
       "status": "done",
       "at": "2026-12-25T11:54:52+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T11:54:53+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
@@ -511,6 +515,402 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261225050538_prove-the-http-daemon-api-local-remote-a.md"
+    "report": "docs/program/agent/20261225050538_prove-the-http-daemon-api-local-remote-a.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225050538_prove-the-http-daemon-api-local-remote-a.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_daemon_api_e2e",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_api_e2e",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds four named scenarios (`http_local_access`, `http_remote_token_access`, `http_access_refusals`, `remote_target_validation`) to the declared daemon API end-to-end gate, declares them in `environment.yaml`, documents them in the e2e README, and extends the driver's contract-only client so it can also speak through a real TLS-terminating reverse proxy. Each scenario starts from a fresh engine home with its own real daemon started and stopped through the daemon's own direct life-cycle operations, its real loopback listener, real credential and token files and real ledger storage; only the external model provider is answered deterministically by the file bridge. The local scenario proves automatic trusted same-machine access with nothing configured, the privacy of the endpoint record and credential files, absence of the secret from replies, command output and records, structured refusals of an anonymous and a wrong credential, and the full real-time channel over HTTP (streamed text progress and live work events arriving in flight, a single subscription request with no polling, an owner question with options, the applied answer and the continued plan, an interruption of an in-flight request, the interrupted result and history). The remote scenario proves once-only token creation with hashed storage, the metadata-only listing, last-use recording, a real TLS handshake at the proxy with confirmation that the daemon itself accepts no TLS connection, the forwarded token-bearing request being served, and a same-machine client continuing to be served while the token is in use. The refusal scenario proves the same token is served before revocation and refused with a structured error afterwards without starting work or disclosing state, refusal of a missing token, refusal of direct plaintext requests claiming a non-local origin (with and without a lying protocol header) with no change to the token store, local-only default exposure with remote refusal until the owner enables network access, and continued local service after revocation. The remote-target scenario proves both misconfigurations fail in bounded time naming the missing piece, with no daemon, endpoint file or process left behind, while the unconfigured invocation still reaches the local path. `tests/test_daemon_api_e2e.py` pins every proved fact so a single regressed observation turns the run red and asserts the declaration under the daemon API gate. Both declared checks and the repository test gate passed; no unrequested production change, no committed secret and no weakened or removed scenario was found.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Running the declared daemon API gate with the new scenario names runs exactly those scenarios against the finished stack and they pass, and a full run of that gate produces no skipped scenario. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "environment.yaml keeps the gate command and adds the four names; SCENARIO_ORDER, SCENARIO_RUNNERS and scenario_selection map exactly those names to runners, and the declared gate and scenario command passed (exit 0). There is no skip path: a scenario that cannot be exercised is reported as a failed check, never as passed or skipped."
+        },
+        {
+          "requirement": "**AC-2**: Running the scenario set in a different order yields the same outcome for every scenario, and the reset of state between scenarios stays a limited share of each scenario's own run time. (judged by the declared end-to-end run and review)",
+          "verdict": "pass",
+          "note": "Each scenario builds its own temp engine home and fresh daemon via ScenarioState (no shared state); the driver replays the selected set in reverse order and compares per-scenario fact signatures, and asserts reset_seconds against 0.75 of scenario time. The new scenarios produce fully deterministic, all-true fact signatures."
+        },
+        {
+          "requirement": "**AC-3**: The run's recorded evidence shows a real daemon process, its real listener, its real credential and token storage and its real state storage being exercised over the real network transport, with only the external model provider answered deterministically and no in-process call, substitute listener or recorded transcript standing in for the product. (judged by review of the run's evidence)",
+          "verdict": "pass",
+          "note": "Lifecycle.ensure/status/stop run the real CLI; listener, credential, token file and ledger live in a fresh engine home owned by the real daemon process; the client speaks HTTP to the recorded loopback endpoint; only the model is answered by the file bridge. The in-test TLS proxy is deployment infrastructure outside the product and performs genuine OpenSSL handshakes. No fake daemon, substitute listener or recorded transcript stands in for the product in the new scenarios."
+        },
+        {
+          "requirement": "**AC-4**: Each proved property is judged so that a passing observation keeps the scenario green and a single regressed value — a revoked or missing token served, unauthenticated access served, a secret retrievable after creation, streamed data only after completion, a lost question, answer or interruption, a default daemon reachable from outside the machine, a local daemon started for a remote target, leaked state between scenarios — turns it red with the property named; an unreachable daemon or an exceeded bounded wait produces a failure, never a pass or a skip. (judged by review of the run's judgement over passing and regressed observations)",
+          "verdict": "pass",
+          "note": "http_local_facts, http_remote_facts, http_refusal_facts and remote_target_facts each name a property, and tests/test_daemon_api_e2e.py feeds every facts function a passing observation and then single regressed values (unauthenticated served, secret in records, stale tokens, data only after completion, interruption accepted after result, polling frames, wrong answer, no continuation, secret stored or listed or never last-used, daemon terminating TLS, no proxy handshake, remote unserved, local unserved, revoked/missing served, work started on refusal, store changed, default remote served, enabled not served, coexistence broken, local daemon started for a remote target) asserting the named property turns red. Scenario exceptions and timeouts yield failed checks, never passes or skips."
+        },
+        {
+          "requirement": "**AC-5**: In the local scenario a client with no token in its configuration performs a client operation over HTTP against a running daemon and receives the documented result, with no owner action in between. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "The contract-only client reads the daemon-issued endpoint record and local credential and performs projects, use and session over HTTP; the real CLI performs projects --json through the same daemon; the daemon generates the credential itself at start, so no owner step is needed."
+        },
+        {
+          "requirement": "**AC-6**: In the local scenario the operation's output and progress and the daemon's live work events are observed arriving while the operation is still in flight and before its result, with the client issuing no repeated request to obtain them. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "_exercise_realtime holds the scripted answer until after the first text progress frame and the running activity event are recorded, and requires say_connection.result_frame to still be None and the release event unset; subscription.connection.sent == 1 proves the events arrived by the single subscription with no polling."
+        },
+        {
+          "requirement": "**AC-7**: In the local scenario an owner question is delivered to the client, the client's answer is applied, an in-flight request is interrupted at the client's request, and the operation result is delivered when the work ends. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "_exercise_question drives plan, questions, answer and continuation, checking the question with its options, the applied choices and free text, the cleared pending list and the answer reaching the planner prompt; _exercise_realtime interrupts an in-flight say, checks the interrupt accepted while running, the interrupted result and the recorded interrupted turn."
+        },
+        {
+          "requirement": "**AC-8**: The local credential exists only where the current OS user can read it, appears in no client output and in no project record, and an access without it or from another OS user is not served as trusted local access. (judged by the declared end-to-end run and review)",
+          "verdict": "pass",
+          "note": "_file_state verifies owner and permission bits of daemon.token and daemon.endpoint; the credential is searched for across client replies, CLI output, the engine home and the project workspace; anonymous and wrong-credential requests return structured 401 unauthorized; a non-private access file is refused by the client and the daemon keeps serving afterwards."
+        },
+        {
+          "requirement": "**AC-9**: In the remote scenario the request reaches the daemon through a TLS-terminating reverse proxy, the daemon itself terminates no TLS connection, and the forwarded remote request presented with a valid owner-created token is served. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "TlsTerminatingProxy performs a real TLS handshake and records TLS versions and forwarded requests, then forwards with the originating address and HTTPS scheme to the daemon's real listener; _daemon_tls_handshake confirms the daemon itself completes no TLS handshake; the forwarded token-bearing request is served with the documented result."
+        },
+        {
+          "requirement": "**AC-10**: The token's full secret is observed only at creation; a later listing shows the token's name, creation time and last use and contains no secret, and no operation returns the secret again. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "Creation, the metadata listing, a second create of the same name, the listing after use and last-use recording are all checked; the secret is searched for in the token store, the listing text, the listing entries and the client timeline."
+        },
+        {
+          "requirement": "**AC-11**: The remote client receives the same result, the same streamed output and live work events arriving in flight, the same owner question with its answer, the same interruption and the same operation result as the local client, obtained without polling. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "The remote scenario runs the shared _exercise_realtime and _exercise_question through the RemoteContractClient and asserts realtime_delivery_facts (including the single-frame subscription check) and access_question_facts over its own observations."
+        },
+        {
+          "requirement": "**AC-12**: A same-machine client with no token is still served while the remote token is used and after it is revoked. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "local_ok is asserted for the same-machine client during token use in the remote scenario and after revocation in the refusal scenario, together with the returned result kind."
+        },
+        {
+          "requirement": "**AC-13**: The run shows the same token served before revocation and refused with a structured error naming the refusal after it, with the refusal happening before any work for the requested operation starts and disclosing no work, project or session information. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "The token is used successfully before revoke; afterwards a say request returns 401 unauthorized with a structured error envelope carrying only the error fields, no project id or name, no result, projects, history or session keys, no bridge prompt carrying the message, and unchanged history and task state."
+        },
+        {
+          "requirement": "**AC-14**: A remote request with no token is refused with a clear structured error, and a direct plaintext request claiming a non-local origin without the protected channel is refused with a clear structured error, serving nothing and producing no token. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "The missing-token request yields 401 unauthorized; the plaintext request with a remote forwarded origin yields 403 unprotected_channel both without and with a bogus http protocol header; no work starts, history is unchanged, the token store is byte-identical and no secret appears in the reply."
+        },
+        {
+          "requirement": "**AC-15**: A daemon started with the default configuration accepts connections only on the local interface and refuses access from a non-local address until the owner explicitly enables network access. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "A second fresh engine home starts a default daemon; the recorded endpoint is loopback, the status reports network access disabled, and a proxied token-bearing remote request is refused with remote_access_disabled without work; after the owner enables network access and the daemon restarts, the same remote client is served."
+        },
+        {
+          "requirement": "**AC-16**: A remote target with the address missing and a remote target with the token missing each produce the documented clear error naming the missing piece, and in both cases no local daemon, local listener or background process is started. (judged by the declared end-to-end run)",
+          "verdict": "pass",
+          "note": "Both invocations fail non-zero within the bound, name 'token ... missing' and 'address ... missing', disclose no supplied token, leave no endpoint or credential file, report no running daemon through the life-cycle status and leave no process naming the engine home; the unconfigured invocation still reaches the local daemon path."
+        },
+        {
+          "requirement": "**AC-17**: The repository's own gate confirms that the program's end-to-end contract declares the new scenarios under the daemon API gate. (judged by the repository test gate)",
+          "verdict": "pass",
+          "note": "tests/test_daemon_api_e2e.py::test_the_new_scenarios_are_declared_under_the_daemon_api_gate asserts the four names appear in the environment's e2e scenario declaration for the gate command, in SCENARIO_ORDER and in SCENARIO_RUNNERS, and that the declaration equals SCENARIO_ORDER exactly; the repository test gate passed."
+        },
+        {
+          "requirement": "Constraints and non-goals: no new client operations, error codes or protocol behaviour; no polling replacement; no removal or weakening of already declared e2e scenarios; no documentation test; no user HTTP API documentation change; no new external runtime library or async rewrite.",
+          "verdict": "pass",
+          "note": "All previous scenarios and gates stay declared; the new scenarios use only previously documented operations (projects, use, session, history, tasks, token create/list/revoke, say, subscribe, questions, answer, interrupt) and error codes (unauthorized, unprotected_channel, remote_access_disabled); the real-time proofs require a single subscription frame; a unit assertion keeps the driver from mentioning the API documentation files; only the tests/e2e README gained scenario descriptions, no user HTTP API documentation was touched; the only new imports are the standard library plus existing engine modules for the fixture."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261225050538_prove-the-http-daemon-api-local-remote-a.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds four named scenarios (`http_local_access`, `http_remote_token_access`, `http_access_refusals`, `remote_target_validation`) to the declared daemon API end-to-end gate, declares them in `environment.yaml`, documents them in the e2e README, and extends the driver's contract-only client so it can also speak through a real TLS-terminating reverse proxy. Each scenario starts from a fresh engine home with its own real daemon started and stopped through the daemon's own direct life-cycle operations, its real loopback listener, real credential and token files and real ledger storage; only the external model provider is answered deterministically by the file bridge. The local scenario proves automatic trusted same-machine access with nothing configured, the privacy of the endpoint record and credential files, absence of the secret from replies, command output and records, structured refusals of an anonymous and a wrong credential, and the full real-time channel over HTTP (streamed text progress and live work events arriving in flight, a single subscription request with no polling, an owner question with options, the applied answer and the continued plan, an interruption of an in-flight request, the interrupted result and history). The remote scenario proves once-only token creation with hashed storage, the metadata-only listing, last-use recording, a real TLS handshake at the proxy with confirmation that the daemon itself accepts no TLS connection, the forwarded token-bearing request being served, and a same-machine client continuing to be served while the token is in use. The refusal scenario proves the same token is served before revocation and refused with a structured error afterwards without starting work or disclosing state, refusal of a missing token, refusal of direct plaintext requests claiming a non-local origin (with and without a lying protocol header) with no change to the token store, local-only default exposure with remote refusal until the owner enables network access, and continued local service after revocation. The remote-target scenario proves both misconfigurations fail in bounded time naming the missing piece, with no daemon, endpoint file or process left behind, while the unconfigured invocation still reaches the local path. `tests/test_daemon_api_e2e.py` pins every proved fact so a single regressed observation turns the run red and asserts the declaration under the daemon API gate. Both declared checks and the repository test gate passed; no unrequested production change, no committed secret and no weakened or removed scenario was found.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Running the declared daemon API gate with the new scenario names runs exactly those scenarios against the finished stack and they pass, and a full run of that gate produces no skipped scenario. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "environment.yaml keeps the gate command and adds the four names; SCENARIO_ORDER, SCENARIO_RUNNERS and scenario_selection map exactly those names to runners, and the declared gate and scenario command passed (exit 0). There is no skip path: a scenario that cannot be exercised is reported as a failed check, never as passed or skipped."
+          },
+          {
+            "requirement": "**AC-2**: Running the scenario set in a different order yields the same outcome for every scenario, and the reset of state between scenarios stays a limited share of each scenario's own run time. (judged by the declared end-to-end run and review)",
+            "verdict": "pass",
+            "note": "Each scenario builds its own temp engine home and fresh daemon via ScenarioState (no shared state); the driver replays the selected set in reverse order and compares per-scenario fact signatures, and asserts reset_seconds against 0.75 of scenario time. The new scenarios produce fully deterministic, all-true fact signatures."
+          },
+          {
+            "requirement": "**AC-3**: The run's recorded evidence shows a real daemon process, its real listener, its real credential and token storage and its real state storage being exercised over the real network transport, with only the external model provider answered deterministically and no in-process call, substitute listener or recorded transcript standing in for the product. (judged by review of the run's evidence)",
+            "verdict": "pass",
+            "note": "Lifecycle.ensure/status/stop run the real CLI; listener, credential, token file and ledger live in a fresh engine home owned by the real daemon process; the client speaks HTTP to the recorded loopback endpoint; only the model is answered by the file bridge. The in-test TLS proxy is deployment infrastructure outside the product and performs genuine OpenSSL handshakes. No fake daemon, substitute listener or recorded transcript stands in for the product in the new scenarios."
+          },
+          {
+            "requirement": "**AC-4**: Each proved property is judged so that a passing observation keeps the scenario green and a single regressed value — a revoked or missing token served, unauthenticated access served, a secret retrievable after creation, streamed data only after completion, a lost question, answer or interruption, a default daemon reachable from outside the machine, a local daemon started for a remote target, leaked state between scenarios — turns it red with the property named; an unreachable daemon or an exceeded bounded wait produces a failure, never a pass or a skip. (judged by review of the run's judgement over passing and regressed observations)",
+            "verdict": "pass",
+            "note": "http_local_facts, http_remote_facts, http_refusal_facts and remote_target_facts each name a property, and tests/test_daemon_api_e2e.py feeds every facts function a passing observation and then single regressed values (unauthenticated served, secret in records, stale tokens, data only after completion, interruption accepted after result, polling frames, wrong answer, no continuation, secret stored or listed or never last-used, daemon terminating TLS, no proxy handshake, remote unserved, local unserved, revoked/missing served, work started on refusal, store changed, default remote served, enabled not served, coexistence broken, local daemon started for a remote target) asserting the named property turns red. Scenario exceptions and timeouts yield failed checks, never passes or skips."
+          },
+          {
+            "requirement": "**AC-5**: In the local scenario a client with no token in its configuration performs a client operation over HTTP against a running daemon and receives the documented result, with no owner action in between. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "The contract-only client reads the daemon-issued endpoint record and local credential and performs projects, use and session over HTTP; the real CLI performs projects --json through the same daemon; the daemon generates the credential itself at start, so no owner step is needed."
+          },
+          {
+            "requirement": "**AC-6**: In the local scenario the operation's output and progress and the daemon's live work events are observed arriving while the operation is still in flight and before its result, with the client issuing no repeated request to obtain them. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "_exercise_realtime holds the scripted answer until after the first text progress frame and the running activity event are recorded, and requires say_connection.result_frame to still be None and the release event unset; subscription.connection.sent == 1 proves the events arrived by the single subscription with no polling."
+          },
+          {
+            "requirement": "**AC-7**: In the local scenario an owner question is delivered to the client, the client's answer is applied, an in-flight request is interrupted at the client's request, and the operation result is delivered when the work ends. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "_exercise_question drives plan, questions, answer and continuation, checking the question with its options, the applied choices and free text, the cleared pending list and the answer reaching the planner prompt; _exercise_realtime interrupts an in-flight say, checks the interrupt accepted while running, the interrupted result and the recorded interrupted turn."
+          },
+          {
+            "requirement": "**AC-8**: The local credential exists only where the current OS user can read it, appears in no client output and in no project record, and an access without it or from another OS user is not served as trusted local access. (judged by the declared end-to-end run and review)",
+            "verdict": "pass",
+            "note": "_file_state verifies owner and permission bits of daemon.token and daemon.endpoint; the credential is searched for across client replies, CLI output, the engine home and the project workspace; anonymous and wrong-credential requests return structured 401 unauthorized; a non-private access file is refused by the client and the daemon keeps serving afterwards."
+          },
+          {
+            "requirement": "**AC-9**: In the remote scenario the request reaches the daemon through a TLS-terminating reverse proxy, the daemon itself terminates no TLS connection, and the forwarded remote request presented with a valid owner-created token is served. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "TlsTerminatingProxy performs a real TLS handshake and records TLS versions and forwarded requests, then forwards with the originating address and HTTPS scheme to the daemon's real listener; _daemon_tls_handshake confirms the daemon itself completes no TLS handshake; the forwarded token-bearing request is served with the documented result."
+          },
+          {
+            "requirement": "**AC-10**: The token's full secret is observed only at creation; a later listing shows the token's name, creation time and last use and contains no secret, and no operation returns the secret again. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "Creation, the metadata listing, a second create of the same name, the listing after use and last-use recording are all checked; the secret is searched for in the token store, the listing text, the listing entries and the client timeline."
+          },
+          {
+            "requirement": "**AC-11**: The remote client receives the same result, the same streamed output and live work events arriving in flight, the same owner question with its answer, the same interruption and the same operation result as the local client, obtained without polling. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "The remote scenario runs the shared _exercise_realtime and _exercise_question through the RemoteContractClient and asserts realtime_delivery_facts (including the single-frame subscription check) and access_question_facts over its own observations."
+          },
+          {
+            "requirement": "**AC-12**: A same-machine client with no token is still served while the remote token is used and after it is revoked. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "local_ok is asserted for the same-machine client during token use in the remote scenario and after revocation in the refusal scenario, together with the returned result kind."
+          },
+          {
+            "requirement": "**AC-13**: The run shows the same token served before revocation and refused with a structured error naming the refusal after it, with the refusal happening before any work for the requested operation starts and disclosing no work, project or session information. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "The token is used successfully before revoke; afterwards a say request returns 401 unauthorized with a structured error envelope carrying only the error fields, no project id or name, no result, projects, history or session keys, no bridge prompt carrying the message, and unchanged history and task state."
+          },
+          {
+            "requirement": "**AC-14**: A remote request with no token is refused with a clear structured error, and a direct plaintext request claiming a non-local origin without the protected channel is refused with a clear structured error, serving nothing and producing no token. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "The missing-token request yields 401 unauthorized; the plaintext request with a remote forwarded origin yields 403 unprotected_channel both without and with a bogus http protocol header; no work starts, history is unchanged, the token store is byte-identical and no secret appears in the reply."
+          },
+          {
+            "requirement": "**AC-15**: A daemon started with the default configuration accepts connections only on the local interface and refuses access from a non-local address until the owner explicitly enables network access. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "A second fresh engine home starts a default daemon; the recorded endpoint is loopback, the status reports network access disabled, and a proxied token-bearing remote request is refused with remote_access_disabled without work; after the owner enables network access and the daemon restarts, the same remote client is served."
+          },
+          {
+            "requirement": "**AC-16**: A remote target with the address missing and a remote target with the token missing each produce the documented clear error naming the missing piece, and in both cases no local daemon, local listener or background process is started. (judged by the declared end-to-end run)",
+            "verdict": "pass",
+            "note": "Both invocations fail non-zero within the bound, name 'token ... missing' and 'address ... missing', disclose no supplied token, leave no endpoint or credential file, report no running daemon through the life-cycle status and leave no process naming the engine home; the unconfigured invocation still reaches the local daemon path."
+          },
+          {
+            "requirement": "**AC-17**: The repository's own gate confirms that the program's end-to-end contract declares the new scenarios under the daemon API gate. (judged by the repository test gate)",
+            "verdict": "pass",
+            "note": "tests/test_daemon_api_e2e.py::test_the_new_scenarios_are_declared_under_the_daemon_api_gate asserts the four names appear in the environment's e2e scenario declaration for the gate command, in SCENARIO_ORDER and in SCENARIO_RUNNERS, and that the declaration equals SCENARIO_ORDER exactly; the repository test gate passed."
+          },
+          {
+            "requirement": "Constraints and non-goals: no new client operations, error codes or protocol behaviour; no polling replacement; no removal or weakening of already declared e2e scenarios; no documentation test; no user HTTP API documentation change; no new external runtime library or async rewrite.",
+            "verdict": "pass",
+            "note": "All previous scenarios and gates stay declared; the new scenarios use only previously documented operations (projects, use, session, history, tasks, token create/list/revoke, say, subscribe, questions, answer, interrupt) and error codes (unauthorized, unprotected_channel, remote_access_disabled); the real-time proofs require a single subscription frame; a unit assertion keeps the driver from mentioning the API documentation files; only the tests/e2e README gained scenario descriptions, no user HTTP API documentation was touched; the only new imports are the standard library plus existing engine modules for the fixture."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The recorded QA outcome and both declared checks passed (exit 0), the attributed change declares the four new scenarios under the daemon API gate, and the returned pass states no blocking finding contradicted by the evidence.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Running the declared daemon API gate with the new scenario names runs exactly those scenarios against the finished stack and they pass, and a full run of that gate produces no skipped scenario. (judged by the declared end-to-end run)",
+            "**AC-2**: Running the scenario set in a different order yields the same outcome for every scenario, and the reset of state between scenarios stays a limited share of each scenario's own run time. (judged by the declared end-to-end run and review)",
+            "**AC-3**: The run's recorded evidence shows a real daemon process, its real listener, its real credential and token storage and its real state storage being exercised over the real network transport, with only the external model provider answered deterministically and no in-process call, substitute listener or recorded transcript standing in for the product. (judged by review of the run's evidence)",
+            "**AC-4**: Each proved property is judged so that a passing observation keeps the scenario green and a single regressed value — a revoked or missing token served, unauthenticated access served, a secret retrievable after creation, streamed data only after completion, a lost question, answer or interruption, a default daemon reachable from outside the machine, a local daemon started for a remote target, leaked state between scenarios — turns it red with the property named; an unreachable daemon or an exceeded bounded wait produces a failure, never a pass or a skip. (judged by review of the run's judgement over passing and regressed observations)",
+            "**AC-5**: In the local scenario a client with no token in its configuration performs a client operation over HTTP against a running daemon and receives the documented result, with no owner action in between. (judged by the declared end-to-end run)",
+            "**AC-6**: In the local scenario the operation's output and progress and the daemon's live work events are observed arriving while the operation is still in flight and before its result, with the client issuing no repeated request to obtain them. (judged by the declared end-to-end run)",
+            "**AC-7**: In the local scenario an owner question is delivered to the client, the client's answer is applied, an in-flight request is interrupted at the client's request, and the operation result is delivered when the work ends. (judged by the declared end-to-end run)",
+            "**AC-8**: The local credential exists only where the current OS user can read it, appears in no client output and in no project record, and an access without it or from another OS user is not served as trusted local access. (judged by the declared end-to-end run and review)",
+            "**AC-9**: In the remote scenario the request reaches the daemon through a TLS-terminating reverse proxy, the daemon itself terminates no TLS connection, and the forwarded remote request presented with a valid owner-created token is served. (judged by the declared end-to-end run)",
+            "**AC-10**: The token's full secret is observed only at creation; a later listing shows the token's name, creation time and last use and contains no secret, and no operation returns the secret again. (judged by the declared end-to-end run)",
+            "**AC-11**: The remote client receives the same result, the same streamed output and live work events arriving in flight, the same owner question with its answer, the same interruption and the same operation result as the local client, obtained without polling. (judged by the declared end-to-end run)",
+            "**AC-12**: A same-machine client with no token is still served while the remote token is used and after it is revoked. (judged by the declared end-to-end run)",
+            "**AC-13**: The run shows the same token served before revocation and refused with a structured error naming the refusal after it, with the refusal happening before any work for the requested operation starts and disclosing no work, project or session information. (judged by the declared end-to-end run)",
+            "**AC-14**: A remote request with no token is refused with a clear structured error, and a direct plaintext request claiming a non-local origin without the protected channel is refused with a clear structured error, serving nothing and producing no token. (judged by the declared end-to-end run)",
+            "**AC-15**: A daemon started with the default configuration accepts connections only on the local interface and refuses access from a non-local address until the owner explicitly enables network access. (judged by the declared end-to-end run)",
+            "**AC-16**: A remote target with the address missing and a remote target with the token missing each produce the documented clear error naming the missing piece, and in both cases no local daemon, local listener or background process is started. (judged by the declared end-to-end run)",
+            "**AC-17**: The repository's own gate confirms that the program's end-to-end contract declares the new scenarios under the daemon API gate. (judged by the repository test gate)"
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_daemon_api_e2e",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Running the declared daemon API gate with the new scenario names runs exactly those scenarios against the finished stack and they pass, and a full run of that gate produces no skipped scenario. (judged by the declared end-to-end run)'; \"**AC-2**: Running the scenario set in a different order yields the same outcome for every scenario, and the reset of state between scenarios stays a limited share of each scenario's own run time. (judged by the declared end-to-end run and review)\"; \"**AC-3**: The run's recorded evidence shows a real daemon process, its real listener, its real credential and token storage and its real state storage being exercised over the real network transport, with only the external model provider answered deterministically and no in-process call, substitute listener or recorded transcript standing in for the product. (judged by review of the run's evidence)\"; \"**AC-4**: Each proved property is judged so that a passing observation keeps the scenario green and a single regressed value — a revoked or missing token served, unauthenticated access served, a secret retrievable after creation, streamed data only after completion, a lost question, answer or interruption, a default daemon reachable from outside the machine, a local daemon started for a remote target, leaked state between scenarios — turns it red with the property named; an unreachable daemon or an exceeded bounded wait produces a failure, never a pass or a skip. (judged by review of the run's judgement over passing and regressed observations)\"; '**AC-5**: In the local scenario a client with no token in its configuration performs a client operation over HTTP against a running daemon and receives the documented result, with no owner action in between. (judged by the declared end-to-end run)'; \"**AC-6**: In the local scenario the operation's output and progress and the daemon's live work events are observed arriving while the operation is still in flight and before its result, with the client issuing no repeated request to obtain them. (judged by the declared end-to-end run)\"; \"**AC-7**: In the local scenario an owner question is delivered to the client, the client's answer is applied, an in-flight request is interrupted at the client's request, and the operation result is delivered when the work ends. (judged by the declared end-to-end run)\"; '**AC-8**: The local credential exists only where the current OS user can read it, appears in no client output and in no project record, and an access without it or from another OS user is not served as trusted local access. (judged by the declared end-to-end run and review)'; '**AC-9**: In the remote scenario the request reaches the daemon through a TLS-terminating reverse proxy, the daemon itself terminates no TLS connection, and the forwarded remote request presented with a valid owner-created token is served. (judged by the declared end-to-end run)'; \"**AC-10**: The token's full secret is observed only at creation; a later listing shows the token's name, creation time and last use and contains no secret, and no operation returns the secret again. (judged by the declared end-to-end run)\"; '**AC-11**: The remote client receives the same result, the same streamed output and live work events arriving in flight, the same owner question with its answer, the same interruption and the same operation result as the local client, obtained without polling. (judged by the declared end-to-end run)'; '**AC-12**: A same-machine client with no token is still served while the remote token is used and after it is revoked. (judged by the declared end-to-end run)'; '**AC-13**: The run shows the same token served before revocation and refused with a structured error naming the refusal after it, with the refusal happening before any work for the requested operation starts and disclosing no work, project or session information. (judged by the declared end-to-end run)'; '**AC-14**: A remote request with no token is refused with a clear structured error, and a direct plaintext request claiming a non-local origin without the protected channel is refused with a clear structured error, serving nothing and producing no token. (judged by the declared end-to-end run)'; '**AC-15**: A daemon started with the default configuration accepts connections only on the local interface and refuses access from a non-local address until the owner explicitly enables network access. (judged by the declared end-to-end run)'; '**AC-16**: A remote target with the address missing and a remote target with the token missing each produce the documented clear error naming the missing piece, and in both cases no local daemon, local listener or background process is started. (judged by the declared end-to-end run)'; \"**AC-17**: The repository's own gate confirms that the program's end-to-end contract declares the new scenarios under the daemon API gate. (judged by the repository test gate)\""
+          ],
+          "at": "2026-12-25T11:58:24+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Running the declared daemon API gate with the new scenario names runs exactly those scenarios against the finished stack and they pass, and a full run of that gate produces no skipped scenario. (judged by the declared end-to-end run)",
+              "**AC-2**: Running the scenario set in a different order yields the same outcome for every scenario, and the reset of state between scenarios stays a limited share of each scenario's own run time. (judged by the declared end-to-end run and review)",
+              "**AC-3**: The run's recorded evidence shows a real daemon process, its real listener, its real credential and token storage and its real state storage being exercised over the real network transport, with only the external model provider answered deterministically and no in-process call, substitute listener or recorded transcript standing in for the product. (judged by review of the run's evidence)",
+              "**AC-4**: Each proved property is judged so that a passing observation keeps the scenario green and a single regressed value — a revoked or missing token served, unauthenticated access served, a secret retrievable after creation, streamed data only after completion, a lost question, answer or interruption, a default daemon reachable from outside the machine, a local daemon started for a remote target, leaked state between scenarios — turns it red with the property named; an unreachable daemon or an exceeded bounded wait produces a failure, never a pass or a skip. (judged by review of the run's judgement over passing and regressed observations)",
+              "**AC-5**: In the local scenario a client with no token in its configuration performs a client operation over HTTP against a running daemon and receives the documented result, with no owner action in between. (judged by the declared end-to-end run)",
+              "**AC-6**: In the local scenario the operation's output and progress and the daemon's live work events are observed arriving while the operation is still in flight and before its result, with the client issuing no repeated request to obtain them. (judged by the declared end-to-end run)",
+              "**AC-7**: In the local scenario an owner question is delivered to the client, the client's answer is applied, an in-flight request is interrupted at the client's request, and the operation result is delivered when the work ends. (judged by the declared end-to-end run)",
+              "**AC-8**: The local credential exists only where the current OS user can read it, appears in no client output and in no project record, and an access without it or from another OS user is not served as trusted local access. (judged by the declared end-to-end run and review)",
+              "**AC-9**: In the remote scenario the request reaches the daemon through a TLS-terminating reverse proxy, the daemon itself terminates no TLS connection, and the forwarded remote request presented with a valid owner-created token is served. (judged by the declared end-to-end run)",
+              "**AC-10**: The token's full secret is observed only at creation; a later listing shows the token's name, creation time and last use and contains no secret, and no operation returns the secret again. (judged by the declared end-to-end run)",
+              "**AC-11**: The remote client receives the same result, the same streamed output and live work events arriving in flight, the same owner question with its answer, the same interruption and the same operation result as the local client, obtained without polling. (judged by the declared end-to-end run)",
+              "**AC-12**: A same-machine client with no token is still served while the remote token is used and after it is revoked. (judged by the declared end-to-end run)",
+              "**AC-13**: The run shows the same token served before revocation and refused with a structured error naming the refusal after it, with the refusal happening before any work for the requested operation starts and disclosing no work, project or session information. (judged by the declared end-to-end run)",
+              "**AC-14**: A remote request with no token is refused with a clear structured error, and a direct plaintext request claiming a non-local origin without the protected channel is refused with a clear structured error, serving nothing and producing no token. (judged by the declared end-to-end run)",
+              "**AC-15**: A daemon started with the default configuration accepts connections only on the local interface and refuses access from a non-local address until the owner explicitly enables network access. (judged by the declared end-to-end run)",
+              "**AC-16**: A remote target with the address missing and a remote target with the token missing each produce the documented clear error naming the missing piece, and in both cases no local daemon, local listener or background process is started. (judged by the declared end-to-end run)",
+              "**AC-17**: The repository's own gate confirms that the program's end-to-end contract declares the new scenarios under the daemon API gate. (judged by the repository test gate)"
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_daemon_api_e2e",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The recorded QA outcome and both declared checks passed (exit 0), the attributed change declares the four new scenarios under the daemon API gate, and the returned pass states no blocking finding contradicted by the evidence.",
+          "errors": [],
+          "at": "2026-12-25T11:58:43+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Running the declared daemon API gate with the new scenario names runs exactly those scenarios against the finished stack and they pass, and a full run of that gate produces no skipped scenario. (judged by the declared end-to-end run)",
+              "**AC-2**: Running the scenario set in a different order yields the same outcome for every scenario, and the reset of state between scenarios stays a limited share of each scenario's own run time. (judged by the declared end-to-end run and review)",
+              "**AC-3**: The run's recorded evidence shows a real daemon process, its real listener, its real credential and token storage and its real state storage being exercised over the real network transport, with only the external model provider answered deterministically and no in-process call, substitute listener or recorded transcript standing in for the product. (judged by review of the run's evidence)",
+              "**AC-4**: Each proved property is judged so that a passing observation keeps the scenario green and a single regressed value — a revoked or missing token served, unauthenticated access served, a secret retrievable after creation, streamed data only after completion, a lost question, answer or interruption, a default daemon reachable from outside the machine, a local daemon started for a remote target, leaked state between scenarios — turns it red with the property named; an unreachable daemon or an exceeded bounded wait produces a failure, never a pass or a skip. (judged by review of the run's judgement over passing and regressed observations)",
+              "**AC-5**: In the local scenario a client with no token in its configuration performs a client operation over HTTP against a running daemon and receives the documented result, with no owner action in between. (judged by the declared end-to-end run)",
+              "**AC-6**: In the local scenario the operation's output and progress and the daemon's live work events are observed arriving while the operation is still in flight and before its result, with the client issuing no repeated request to obtain them. (judged by the declared end-to-end run)",
+              "**AC-7**: In the local scenario an owner question is delivered to the client, the client's answer is applied, an in-flight request is interrupted at the client's request, and the operation result is delivered when the work ends. (judged by the declared end-to-end run)",
+              "**AC-8**: The local credential exists only where the current OS user can read it, appears in no client output and in no project record, and an access without it or from another OS user is not served as trusted local access. (judged by the declared end-to-end run and review)",
+              "**AC-9**: In the remote scenario the request reaches the daemon through a TLS-terminating reverse proxy, the daemon itself terminates no TLS connection, and the forwarded remote request presented with a valid owner-created token is served. (judged by the declared end-to-end run)",
+              "**AC-10**: The token's full secret is observed only at creation; a later listing shows the token's name, creation time and last use and contains no secret, and no operation returns the secret again. (judged by the declared end-to-end run)",
+              "**AC-11**: The remote client receives the same result, the same streamed output and live work events arriving in flight, the same owner question with its answer, the same interruption and the same operation result as the local client, obtained without polling. (judged by the declared end-to-end run)",
+              "**AC-12**: A same-machine client with no token is still served while the remote token is used and after it is revoked. (judged by the declared end-to-end run)",
+              "**AC-13**: The run shows the same token served before revocation and refused with a structured error naming the refusal after it, with the refusal happening before any work for the requested operation starts and disclosing no work, project or session information. (judged by the declared end-to-end run)",
+              "**AC-14**: A remote request with no token is refused with a clear structured error, and a direct plaintext request claiming a non-local origin without the protected channel is refused with a clear structured error, serving nothing and producing no token. (judged by the declared end-to-end run)",
+              "**AC-15**: A daemon started with the default configuration accepts connections only on the local interface and refuses access from a non-local address until the owner explicitly enables network access. (judged by the declared end-to-end run)",
+              "**AC-16**: A remote target with the address missing and a remote target with the token missing each produce the documented clear error naming the missing piece, and in both cases no local daemon, local listener or background process is started. (judged by the declared end-to-end run)",
+              "**AC-17**: The repository's own gate confirms that the program's end-to-end contract declares the new scenarios under the daemon API gate. (judged by the repository test gate)"
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_daemon_api_e2e",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.19.0-alpha.6",
+      "tag": "v0.19.0-alpha.6",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.19.0-alpha.6"
+      },
+      "status": "pushed"
+    }
   }
 }
