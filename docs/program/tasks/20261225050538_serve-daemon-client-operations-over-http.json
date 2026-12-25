@@ -132,7 +132,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -145,13 +145,25 @@
     {
       "status": "done",
       "at": "2026-12-25T10:03:59+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T10:03:59+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-25T10:12:57+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-25T10:13:03+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
-  "started_at": "2026-12-25T05:05:39+00:00",
-  "finished_at": "2026-12-25T10:03:59+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Moved the daemon's client API transport from the machine-local Unix socket to one HTTP REST interface bound only to the loopback interface, with automatic per-user local access:\n\n- Added `src/forgel/daemon_http.py`: loopback HTTP listeners/replies (NDJSON streaming responses), HTTP request/response parsing, engine-home endpoint/credential files (`daemon.endpoint`, `daemon.token`) kept private to the current OS user, per-user access refusal, and the engine-home handshake identity.\n- Rewrote `src/forgel/forwarding.py` around HTTP: `POST /v1/operations/{operation}`, `GET /v1/events`, `POST /v1/requests/{request_id}/input`, `GET /v1/handshake`; automatic credential discovery with private-file verification; refusal of untrusted/non-loopback/foreign interfaces without sending requests or context and without auto-starting a daemon in their place; bounded wait for unexpected listeners; unchanged operation execution, ordering, interruption, questions/answers, streamed output and result/failure envelopes.\n- Adapted `src/forgel/event_stream.py` to the transport connection interface and `src/forgel/daemon.py` to remove the HTTP access files on stop.\n- Updated `docs/daemon-api.md` and `tests/e2e/README.md` to document the loopback HTTP REST interface, automatic per-user local access, handshake identity, HTTP request/reply framing and unchanged contract behaviour.\n- Rewrote existing socket-access expectations and the declared daemon API e2e contract client/scenario (`tests/e2e/run_daemon_api_e2e.py`) for the HTTP access rule, and added unit tests for credential refusal, foreign-home daemon refusal, loopback-only binding, private credential files, and dependency-free startup under `python -S`.\n- Smoke-checked the rewritten daemon API e2e scenarios `endpoint_rule`, `daemon_lifecycle`, `contract_errors`, `protocol_version`, `live_delivery`, `interrupt_in_flight` and `questions_and_answers` against a real daemon; all passed.\n\nTests: `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e` (163 tests passed).",
+    "summary": "Moved the daemon's client API transport from the machine-local Unix socket to one HTTP REST interface bound only to the loopback interface, with automatic per-user local access:\n\n- Added `src/forgel/daemon_http.py`: loopback HTTP listeners/replies (NDJSON streaming responses), HTTP request/response parsing, engine-home endpoint/credential files (`daemon.endpoint`, `daemon.token`) kept private to the current OS user, per-user access refusal, and the engine-home handshake identity.\n- Rewrote `src/forgel/forwarding.py` around HTTP: `POST /v1/operations/{operation}`, `GET /v1/events`, `POST /v1/requests/{request_id}/input`, `GET /v1/handshake`; automatic credential discovery with private-file verification; refusal of untrusted/non-loopback/foreign interfaces without sending requests or context and without auto-starting a daemon in their place; bounded wait for unexpected listeners; unchanged operation execution, ordering, interruption, questions/answers, streamed output and result/failure envelopes.\n- Adapted `src/forgel/event_stream.py` to the transport connection interface and `src/forgel/daemon.py` to remove the HTTP access files on stop.\n- Updated `docs/daemon-api.md` and `tests/e2e/README.md` to document the loopback HTTP REST interface, automatic per-user local access, handshake identity, HTTP request/reply framing and unchanged contract behaviour.\n- Rewrote existing socket-access expectations and the declared daemon API e2e contract client/scenario (`tests/e2e/run_daemon_api_e2e.py`) for the HTTP access rule, and added unit tests for credential refusal, foreign-home daemon refusal, loopback-only binding, private credential files, and dependency-free startup under `python -S`.\n- Smoke-checked the rewritten daemon API e2e scenarios `endpoint_rule`, `daemon_lifecycle`, `contract_errors`, `protocol_version`, `live_delivery`, `interrupt_in_flight` and `questions_and_answers` against a real daemon; all passed.\n\nTests: `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e` (163 tests passed).; task review failed",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
     "files_changed": [
       "docs/daemon-api.md",
@@ -700,7 +712,414 @@
         "6103db81a09d3c622a4f295608ce06b3a2696f1c"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261225050538_serve-daemon-client-operations-over-http.md"
+    "report": "docs/program/agent/20261225050538_serve-daemon-client-operations-over-http.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225050538_serve-daemon-client-operations-over-http.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change moves the daemon client API from the machine-local socket to a loopback HTTP REST interface with an automatically issued per-user credential and handshake-bound endpoint discovery while keeping the documented contract intact. It is complete and internally consistent: the listener binds only 127.0.0.1 with the standard library, both access files are written and re-checked as private to the current user (no interface when that fails), unauthorized requests get the documented 401 without side effects, the client refuses untrusted or non-loopback records and non-daemon listeners within a bounded time without starting a daemon, requests are served one at a time on the existing synchronous main loop, and the contract document, unit tests and declared daemon API end-to-end scenarios (including the rewritten endpoint_rule scenario against a real daemon and real loopback connections with fresh state) were brought over. No documentation-reading tests were added and no test coverage was lost. One blocking liveness defect remains in the new HTTP transport: the daemon never notices a client that disconnects while an accepted operation waits for answer input, so the daemon's single main loop blocks forever.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Judged by the repository test gate: against a running daemon every documented client operation succeeds through the local HTTP REST interface and returns the documented outcome, and no client operation depends on the former machine-local socket.",
+          "verdict": "pass",
+          "note": "daemon_http.py/forwarding.py serve POST /v1/operations/{op}, GET /v1/events and POST /v1/requests/{id}/input over loopback; the Unix-socket code is gone (only assertions that daemon.sock does not exist remain) and the tests drive real HTTP."
+        },
+        {
+          "requirement": "**AC-2**: Judged by the repository test gate: nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available.",
+          "verdict": "pass",
+          "note": "DaemonRequestServer binds 127.0.0.1:0 only; test_the_daemon_serves_with_no_third_party_runtime_library runs the server under python -S; daemon_http uses only the standard library."
+        },
+        {
+          "requirement": "**AC-3**: Judged by the repository test gate: the daemon executes its operations one at a time in their order, and a repeated start request leaves exactly one daemon serving the project home.",
+          "verdict": "pass",
+          "note": "Accepted requests are queued and drained sequentially by serve_pending on the main loop; the daemon lock acquired before the listener is created keeps one daemon per home (ordering/concurrency unit tests and the endpoint_rule single_daemon fact)."
+        },
+        {
+          "requirement": "**AC-4**: Judged by the repository test gate: from a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner and nothing supplied by the caller.",
+          "verdict": "pass",
+          "note": "The first forwarded operation starts the daemon, reads daemon.endpoint and daemon.token automatically and completes; covered by unit tests and by the endpoint_rule e2e scenario against the real CLI."
+        },
+        {
+          "requirement": "**AC-5**: Judged by the repository test gate: the issued local credential cannot be read by another operating-system user, and an interface whose credential cannot be kept private is not exposed and is reported as such.",
+          "verdict": "pass",
+          "note": "write_private_file creates mode 0600 and verifies owner and mode; _write_access_files runs before listen() and removes the files and raises on failure; tests assert st_mode & 0o077 == 0 and that a server whose chmod fails exposes no interface."
+        },
+        {
+          "requirement": "**AC-6**: Judged by the repository test gate: a request with no credential and a request with a wrong or foreign credential each fail with the documented structured failure without performing the operation, and the next valid request succeeds.",
+          "verdict": "pass",
+          "note": "401 with {api_version, type error, ok false, error{code unauthorized, message}}, compared with hmac.compare_digest and never echoed; HttpLocalAccessTest asserts no side effect and a following successful request."
+        },
+        {
+          "requirement": "**AC-7**: Judged by the repository test gate: a client that finds a credential it may not use, or a listener that answers but does not behave as the daemon, reports a clear failure within a bounded time and starts no daemon in that listener's place.",
+          "verdict": "pass",
+          "note": "read_local_access raises AccessRefused for non-private or foreign files and non-loopback records; _verify_daemon requires the handshake instance to match the engine home under a deadline; tests cover untrusted record, foreign owner, non-private credential, non-daemon listener, silent listener and trickled bytes."
+        },
+        {
+          "requirement": "**AC-8**: Judged by the repository test gate: every documented structured failure is produced unchanged through the local HTTP REST interface, and a refused request leaves the following request successful.",
+          "verdict": "pass",
+          "note": "validate_request and error_frame are reused unchanged; malformed body, unknown operation, invalid params, operation failure, interrupted and internal errors produce the same codes; ContractRejectionTest and the contract_errors e2e scenario."
+        },
+        {
+          "requirement": "**AC-9**: Judged by the repository test gate: protocol versioning, the ordering of accepted requests, interruption of a request in flight, owner questions and answers and step-level interruption behave as documented through the local HTTP REST interface.",
+          "verdict": "pass",
+          "note": "The version comes from the X-Forgel-Api-Version header and yields client_version/supported_versions; ordering, interrupt at step boundaries, questions/answer and preemption run unchanged over the new transport (unit tests and protocol_version, questions_and_answers and interrupt_in_flight scenarios)."
+        },
+        {
+          "requirement": "**AC-10**: Judged by the declared daemon API end-to-end scenarios: a client built from the documented contract alone receives streamed output and live work events while the work is in flight, answers single-choice and multi-choice questions with free text, interrupts a request in flight and meets the clear protocol-incompatibility statement, against a real daemon, each scenario starting from fully reset state.",
+          "verdict": "pass",
+          "note": "tests/e2e/run_daemon_api_e2e.py spawns the real daemon through the real CLI, a contract-only client speaks HTTP on loopback, ScenarioState uses a fresh temp engine home per scenario, and the endpoint_rule scenario was rewritten for the new access rule; the declared command passed."
+        },
+        {
+          "requirement": "**AC-11**: Judged by review of the change and by the repository test gate: the set of operations, their parameters, their results and their stable failure reasons are unchanged — nothing added, removed or redefined.",
+          "verdict": "pass",
+          "note": "daemon_api.py keeps the same CLIENT_OPERATIONS, _PARAMS and error codes; only transport resources (handshake, events, input) were added."
+        },
+        {
+          "requirement": "**AC-12**: Judged by the repository test gate: the existing expectations over the local command path — outcomes, machine-readable envelopes, failures and exit statuses — still hold with the local HTTP REST interface in place.",
+          "verdict": "pass",
+          "note": "forward() relays output and results unchanged and the recorded direct-baseline probes in test_command_forwarding still hold."
+        },
+        {
+          "requirement": "**AC-13**: Judged by the repository test gate and the declared daemon API end-to-end scenarios: an operation issued with no daemon running starts one on the same machine and completes through it, an operation issued while a daemon runs is served by that same daemon, and starting, checking and stopping the daemon remain direct operations of the engine with no client request involved.",
+          "verdict": "pass",
+          "note": "DIRECT_COMMANDS keeps daemon/version/cost/chat/serve/live direct; forwarding._connect_or_start starts one daemon or reuses the running one; the daemon_lifecycle and endpoint_rule scenarios cover it."
+        },
+        {
+          "requirement": "**AC-14**: Judged by review: nothing outside the engine is changed and no capability of the current client is lost.",
+          "verdict": "pass",
+          "note": "The attributed change touches only engine files, contract documentation and tests; client.py and client_cli.py are untouched and keep using the same operations."
+        },
+        {
+          "requirement": "**AC-15**: Judged by review of the contract text: a client author finds the local HTTP REST interface, the automatic local access and the rule for refusing an untrusted one without reading engine sources; no part of the text still presents the machine-local socket as the interface; the text carries no volatile implementation detail.",
+          "verdict": "pass",
+          "note": "docs/daemon-api.md was rewritten for the new access model and HTTP interface; no socket reference remains in the documentation and no timings, bounds or internal structure are described."
+        },
+        {
+          "requirement": "**AC-16**: Judged by the repository test gate and by review of the test change: every expectation that asserted the former socket access rule now exercises the new rule and no behaviour it covered lost coverage, while documentation correctness is established only by review of the text.",
+          "verdict": "pass",
+          "note": "EndpointRuleTest was rewritten around daemon.endpoint/daemon.token, the handshake, untrusted and silent listeners and credential privacy; the e2e endpoint_rule scenario was rewritten; no test reads a documentation file."
+        },
+        {
+          "requirement": "Risks: the daemon serves requests on its own work loop; a long-lived streamed response, a slow or disconnecting client, or many simultaneous connections must not stall the loop or leave an accepted request running forever.",
+          "verdict": "fail",
+          "note": "The event stream drops a gone peer and the reply queue plus send timeout bound slow readers, but an operation waiting for answer input never notices a disconnected client and blocks the daemon's single main loop forever."
+        }
+      ],
+      "blocking": [
+        "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires."
+      ],
+      "report": "docs/program/agent/20261225050538_serve-daemon-client-operations-over-http.review.md",
+      "returned": {
+        "status": "fail",
+        "summary": "The change moves the daemon client API from the machine-local socket to a loopback HTTP REST interface with an automatically issued per-user credential and handshake-bound endpoint discovery while keeping the documented contract intact. It is complete and internally consistent: the listener binds only 127.0.0.1 with the standard library, both access files are written and re-checked as private to the current user (no interface when that fails), unauthorized requests get the documented 401 without side effects, the client refuses untrusted or non-loopback records and non-daemon listeners within a bounded time without starting a daemon, requests are served one at a time on the existing synchronous main loop, and the contract document, unit tests and declared daemon API end-to-end scenarios (including the rewritten endpoint_rule scenario against a real daemon and real loopback connections with fresh state) were brought over. No documentation-reading tests were added and no test coverage was lost. One blocking liveness defect remains in the new HTTP transport: the daemon never notices a client that disconnects while an accepted operation waits for answer input, so the daemon's single main loop blocks forever.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Judged by the repository test gate: against a running daemon every documented client operation succeeds through the local HTTP REST interface and returns the documented outcome, and no client operation depends on the former machine-local socket.",
+            "verdict": "pass",
+            "note": "daemon_http.py/forwarding.py serve POST /v1/operations/{op}, GET /v1/events and POST /v1/requests/{id}/input over loopback; the Unix-socket code is gone (only assertions that daemon.sock does not exist remain) and the tests drive real HTTP."
+          },
+          {
+            "requirement": "**AC-2**: Judged by the repository test gate: nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available.",
+            "verdict": "pass",
+            "note": "DaemonRequestServer binds 127.0.0.1:0 only; test_the_daemon_serves_with_no_third_party_runtime_library runs the server under python -S; daemon_http uses only the standard library."
+          },
+          {
+            "requirement": "**AC-3**: Judged by the repository test gate: the daemon executes its operations one at a time in their order, and a repeated start request leaves exactly one daemon serving the project home.",
+            "verdict": "pass",
+            "note": "Accepted requests are queued and drained sequentially by serve_pending on the main loop; the daemon lock acquired before the listener is created keeps one daemon per home (ordering/concurrency unit tests and the endpoint_rule single_daemon fact)."
+          },
+          {
+            "requirement": "**AC-4**: Judged by the repository test gate: from a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner and nothing supplied by the caller.",
+            "verdict": "pass",
+            "note": "The first forwarded operation starts the daemon, reads daemon.endpoint and daemon.token automatically and completes; covered by unit tests and by the endpoint_rule e2e scenario against the real CLI."
+          },
+          {
+            "requirement": "**AC-5**: Judged by the repository test gate: the issued local credential cannot be read by another operating-system user, and an interface whose credential cannot be kept private is not exposed and is reported as such.",
+            "verdict": "pass",
+            "note": "write_private_file creates mode 0600 and verifies owner and mode; _write_access_files runs before listen() and removes the files and raises on failure; tests assert st_mode & 0o077 == 0 and that a server whose chmod fails exposes no interface."
+          },
+          {
+            "requirement": "**AC-6**: Judged by the repository test gate: a request with no credential and a request with a wrong or foreign credential each fail with the documented structured failure without performing the operation, and the next valid request succeeds.",
+            "verdict": "pass",
+            "note": "401 with {api_version, type error, ok false, error{code unauthorized, message}}, compared with hmac.compare_digest and never echoed; HttpLocalAccessTest asserts no side effect and a following successful request."
+          },
+          {
+            "requirement": "**AC-7**: Judged by the repository test gate: a client that finds a credential it may not use, or a listener that answers but does not behave as the daemon, reports a clear failure within a bounded time and starts no daemon in that listener's place.",
+            "verdict": "pass",
+            "note": "read_local_access raises AccessRefused for non-private or foreign files and non-loopback records; _verify_daemon requires the handshake instance to match the engine home under a deadline; tests cover untrusted record, foreign owner, non-private credential, non-daemon listener, silent listener and trickled bytes."
+          },
+          {
+            "requirement": "**AC-8**: Judged by the repository test gate: every documented structured failure is produced unchanged through the local HTTP REST interface, and a refused request leaves the following request successful.",
+            "verdict": "pass",
+            "note": "validate_request and error_frame are reused unchanged; malformed body, unknown operation, invalid params, operation failure, interrupted and internal errors produce the same codes; ContractRejectionTest and the contract_errors e2e scenario."
+          },
+          {
+            "requirement": "**AC-9**: Judged by the repository test gate: protocol versioning, the ordering of accepted requests, interruption of a request in flight, owner questions and answers and step-level interruption behave as documented through the local HTTP REST interface.",
+            "verdict": "pass",
+            "note": "The version comes from the X-Forgel-Api-Version header and yields client_version/supported_versions; ordering, interrupt at step boundaries, questions/answer and preemption run unchanged over the new transport (unit tests and protocol_version, questions_and_answers and interrupt_in_flight scenarios)."
+          },
+          {
+            "requirement": "**AC-10**: Judged by the declared daemon API end-to-end scenarios: a client built from the documented contract alone receives streamed output and live work events while the work is in flight, answers single-choice and multi-choice questions with free text, interrupts a request in flight and meets the clear protocol-incompatibility statement, against a real daemon, each scenario starting from fully reset state.",
+            "verdict": "pass",
+            "note": "tests/e2e/run_daemon_api_e2e.py spawns the real daemon through the real CLI, a contract-only client speaks HTTP on loopback, ScenarioState uses a fresh temp engine home per scenario, and the endpoint_rule scenario was rewritten for the new access rule; the declared command passed."
+          },
+          {
+            "requirement": "**AC-11**: Judged by review of the change and by the repository test gate: the set of operations, their parameters, their results and their stable failure reasons are unchanged — nothing added, removed or redefined.",
+            "verdict": "pass",
+            "note": "daemon_api.py keeps the same CLIENT_OPERATIONS, _PARAMS and error codes; only transport resources (handshake, events, input) were added."
+          },
+          {
+            "requirement": "**AC-12**: Judged by the repository test gate: the existing expectations over the local command path — outcomes, machine-readable envelopes, failures and exit statuses — still hold with the local HTTP REST interface in place.",
+            "verdict": "pass",
+            "note": "forward() relays output and results unchanged and the recorded direct-baseline probes in test_command_forwarding still hold."
+          },
+          {
+            "requirement": "**AC-13**: Judged by the repository test gate and the declared daemon API end-to-end scenarios: an operation issued with no daemon running starts one on the same machine and completes through it, an operation issued while a daemon runs is served by that same daemon, and starting, checking and stopping the daemon remain direct operations of the engine with no client request involved.",
+            "verdict": "pass",
+            "note": "DIRECT_COMMANDS keeps daemon/version/cost/chat/serve/live direct; forwarding._connect_or_start starts one daemon or reuses the running one; the daemon_lifecycle and endpoint_rule scenarios cover it."
+          },
+          {
+            "requirement": "**AC-14**: Judged by review: nothing outside the engine is changed and no capability of the current client is lost.",
+            "verdict": "pass",
+            "note": "The attributed change touches only engine files, contract documentation and tests; client.py and client_cli.py are untouched and keep using the same operations."
+          },
+          {
+            "requirement": "**AC-15**: Judged by review of the contract text: a client author finds the local HTTP REST interface, the automatic local access and the rule for refusing an untrusted one without reading engine sources; no part of the text still presents the machine-local socket as the interface; the text carries no volatile implementation detail.",
+            "verdict": "pass",
+            "note": "docs/daemon-api.md was rewritten for the new access model and HTTP interface; no socket reference remains in the documentation and no timings, bounds or internal structure are described."
+          },
+          {
+            "requirement": "**AC-16**: Judged by the repository test gate and by review of the test change: every expectation that asserted the former socket access rule now exercises the new rule and no behaviour it covered lost coverage, while documentation correctness is established only by review of the text.",
+            "verdict": "pass",
+            "note": "EndpointRuleTest was rewritten around daemon.endpoint/daemon.token, the handshake, untrusted and silent listeners and credential privacy; the e2e endpoint_rule scenario was rewritten; no test reads a documentation file."
+          },
+          {
+            "requirement": "Risks: the daemon serves requests on its own work loop; a long-lived streamed response, a slow or disconnecting client, or many simultaneous connections must not stall the loop or leave an accepted request running forever.",
+            "verdict": "fail",
+            "note": "The event stream drops a gone peer and the reply queue plus send timeout bound slow readers, but an operation waiting for answer input never notices a disconnected client and blocks the daemon's single main loop forever."
+          }
+        ],
+        "blocking": [
+          "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires."
+        ]
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The fail verdict is consistent with the recorded evidence because it rests on a concrete liveness defect in the new HTTP transport that the passing tests do not cover.",
+        "errors": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "The attributed change leaves the accepted operation waiting unboundedly for input while nothing detects that the client's reply connection has closed, so the daemon's single work loop can be wedged permanently; this is a blocking defect under the recorded risk requirement, and no recorded check exercises a disconnect during `need_stdin`.",
+            "evidence": "The changed `src/forgel/daemon_http.py` and `src/forgel/forwarding.py` paths cited by the review: `_ReplyInput._pull` calls `RequestInput.read()` with `deadline=None`, `HttpReply._write_loop` does not act on `peer_gone()`, and `reply.on_finish -> input_channel.close()` therefore never fires when the peer disappears. The recorded unit and e2e checks cover normal question/answer and interrupt flows, not a client disconnecting while an operation waits for answer input."
+          }
+        ],
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires.",
+            "text": "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires.",
+            "supported": true,
+            "reason": "The attributed change leaves the accepted operation waiting unboundedly for input while nothing detects that the client's reply connection has closed, so the daemon's single work loop can be wedged permanently; this is a blocking defect under the recorded risk requirement, and no recorded check exercises a disconnect during `need_stdin`.",
+            "evidence": "The changed `src/forgel/daemon_http.py` and `src/forgel/forwarding.py` paths cited by the review: `_ReplyInput._pull` calls `RequestInput.read()` with `deadline=None`, `HttpReply._write_loop` does not act on `peer_gone()`, and `reply.on_finish -> input_channel.close()` therefore never fires when the peer disappears. The recorded unit and e2e checks cover normal question/answer and interrupt flows, not a client disconnecting while an operation waits for answer input."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Judged by the repository test gate: against a running daemon every documented client operation succeeds through the local HTTP REST interface and returns the documented outcome, and no client operation depends on the former machine-local socket.",
+            "**AC-2**: Judged by the repository test gate: nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available.",
+            "**AC-3**: Judged by the repository test gate: the daemon executes its operations one at a time in their order, and a repeated start request leaves exactly one daemon serving the project home.",
+            "**AC-4**: Judged by the repository test gate: from a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner and nothing supplied by the caller.",
+            "**AC-5**: Judged by the repository test gate: the issued local credential cannot be read by another operating-system user, and an interface whose credential cannot be kept private is not exposed and is reported as such.",
+            "**AC-6**: Judged by the repository test gate: a request with no credential and a request with a wrong or foreign credential each fail with the documented structured failure without performing the operation, and the next valid request succeeds.",
+            "**AC-7**: Judged by the repository test gate: a client that finds a credential it may not use, or a listener that answers but does not behave as the daemon, reports a clear failure within a bounded time and starts no daemon in that listener's place.",
+            "**AC-8**: Judged by the repository test gate: every documented structured failure is produced unchanged through the local HTTP REST interface, and a refused request leaves the following request successful.",
+            "**AC-9**: Judged by the repository test gate: protocol versioning, the ordering of accepted requests, interruption of a request in flight, owner questions and answers and step-level interruption behave as documented through the local HTTP REST interface.",
+            "**AC-10**: Judged by the declared daemon API end-to-end scenarios: a client built from the documented contract alone receives streamed output and live work events while the work is in flight, answers single-choice and multi-choice questions with free text, interrupts a request in flight and meets the clear protocol-incompatibility statement, against a real daemon, each scenario starting from fully reset state.",
+            "**AC-11**: Judged by review of the change and by the repository test gate: the set of operations, their parameters, their results and their stable failure reasons are unchanged — nothing added, removed or redefined.",
+            "**AC-12**: Judged by the repository test gate: the existing expectations over the local command path — outcomes, machine-readable envelopes, failures and exit statuses — still hold with the local HTTP REST interface in place.",
+            "**AC-13**: Judged by the repository test gate and the declared daemon API end-to-end scenarios: an operation issued with no daemon running starts one on the same machine and completes through it, an operation issued while a daemon runs is served by that same daemon, and starting, checking and stopping the daemon remain direct operations of the engine with no client request involved.",
+            "**AC-14**: Judged by review: nothing outside the engine is changed and no capability of the current client is lost.",
+            "**AC-15**: Judged by review of the contract text: a client author finds the local HTTP REST interface, the automatic local access and the rule for refusing an untrusted one without reading engine sources; no part of the text still presents the machine-local socket as the interface; the text carries no volatile implementation detail.",
+            "**AC-16**: Judged by the repository test gate and by review of the test change: every expectation that asserted the former socket access rule now exercises the new rule and no behaviour it covered lost coverage, while documentation correctness is established only by review of the text."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Judged by the repository test gate: against a running daemon every documented client operation succeeds through the local HTTP REST interface and returns the documented outcome, and no client operation depends on the former machine-local socket.'; '**AC-2**: Judged by the repository test gate: nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available.'; '**AC-3**: Judged by the repository test gate: the daemon executes its operations one at a time in their order, and a repeated start request leaves exactly one daemon serving the project home.'; '**AC-4**: Judged by the repository test gate: from a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner and nothing supplied by the caller.'; '**AC-5**: Judged by the repository test gate: the issued local credential cannot be read by another operating-system user, and an interface whose credential cannot be kept private is not exposed and is reported as such.'; '**AC-6**: Judged by the repository test gate: a request with no credential and a request with a wrong or foreign credential each fail with the documented structured failure without performing the operation, and the next valid request succeeds.'; \"**AC-7**: Judged by the repository test gate: a client that finds a credential it may not use, or a listener that answers but does not behave as the daemon, reports a clear failure within a bounded time and starts no daemon in that listener's place.\"; '**AC-8**: Judged by the repository test gate: every documented structured failure is produced unchanged through the local HTTP REST interface, and a refused request leaves the following request successful.'; '**AC-9**: Judged by the repository test gate: protocol versioning, the ordering of accepted requests, interruption of a request in flight, owner questions and answers and step-level interruption behave as documented through the local HTTP REST interface.'; '**AC-10**: Judged by the declared daemon API end-to-end scenarios: a client built from the documented contract alone receives streamed output and live work events while the work is in flight, answers single-choice and multi-choice questions with free text, interrupts a request in flight and meets the clear protocol-incompatibility statement, against a real daemon, each scenario starting from fully reset state.'; '**AC-11**: Judged by review of the change and by the repository test gate: the set of operations, their parameters, their results and their stable failure reasons are unchanged — nothing added, removed or redefined.'; '**AC-12**: Judged by the repository test gate: the existing expectations over the local command path — outcomes, machine-readable envelopes, failures and exit statuses — still hold with the local HTTP REST interface in place.'; '**AC-13**: Judged by the repository test gate and the declared daemon API end-to-end scenarios: an operation issued with no daemon running starts one on the same machine and completes through it, an operation issued while a daemon runs is served by that same daemon, and starting, checking and stopping the daemon remain direct operations of the engine with no client request involved.'; '**AC-14**: Judged by review: nothing outside the engine is changed and no capability of the current client is lost.'; '**AC-15**: Judged by review of the contract text: a client author finds the local HTTP REST interface, the automatic local access and the rule for refusing an untrusted one without reading engine sources; no part of the text still presents the machine-local socket as the interface; the text carries no volatile implementation detail.'; '**AC-16**: Judged by the repository test gate and by review of the test change: every expectation that asserted the former socket access rule now exercises the new rule and no behaviour it covered lost coverage, while documentation correctness is established only by review of the text.'"
+          ],
+          "at": "2026-12-25T10:12:24+00:00",
+          "verdict": "fail",
+          "findings": 1,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Judged by the repository test gate: against a running daemon every documented client operation succeeds through the local HTTP REST interface and returns the documented outcome, and no client operation depends on the former machine-local socket.",
+              "**AC-2**: Judged by the repository test gate: nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available.",
+              "**AC-3**: Judged by the repository test gate: the daemon executes its operations one at a time in their order, and a repeated start request leaves exactly one daemon serving the project home.",
+              "**AC-4**: Judged by the repository test gate: from a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner and nothing supplied by the caller.",
+              "**AC-5**: Judged by the repository test gate: the issued local credential cannot be read by another operating-system user, and an interface whose credential cannot be kept private is not exposed and is reported as such.",
+              "**AC-6**: Judged by the repository test gate: a request with no credential and a request with a wrong or foreign credential each fail with the documented structured failure without performing the operation, and the next valid request succeeds.",
+              "**AC-7**: Judged by the repository test gate: a client that finds a credential it may not use, or a listener that answers but does not behave as the daemon, reports a clear failure within a bounded time and starts no daemon in that listener's place.",
+              "**AC-8**: Judged by the repository test gate: every documented structured failure is produced unchanged through the local HTTP REST interface, and a refused request leaves the following request successful.",
+              "**AC-9**: Judged by the repository test gate: protocol versioning, the ordering of accepted requests, interruption of a request in flight, owner questions and answers and step-level interruption behave as documented through the local HTTP REST interface.",
+              "**AC-10**: Judged by the declared daemon API end-to-end scenarios: a client built from the documented contract alone receives streamed output and live work events while the work is in flight, answers single-choice and multi-choice questions with free text, interrupts a request in flight and meets the clear protocol-incompatibility statement, against a real daemon, each scenario starting from fully reset state.",
+              "**AC-11**: Judged by review of the change and by the repository test gate: the set of operations, their parameters, their results and their stable failure reasons are unchanged — nothing added, removed or redefined.",
+              "**AC-12**: Judged by the repository test gate: the existing expectations over the local command path — outcomes, machine-readable envelopes, failures and exit statuses — still hold with the local HTTP REST interface in place.",
+              "**AC-13**: Judged by the repository test gate and the declared daemon API end-to-end scenarios: an operation issued with no daemon running starts one on the same machine and completes through it, an operation issued while a daemon runs is served by that same daemon, and starting, checking and stopping the daemon remain direct operations of the engine with no client request involved.",
+              "**AC-14**: Judged by review: nothing outside the engine is changed and no capability of the current client is lost.",
+              "**AC-15**: Judged by review of the contract text: a client author finds the local HTTP REST interface, the automatic local access and the rule for refusing an untrusted one without reading engine sources; no part of the text still presents the machine-local socket as the interface; the text carries no volatile implementation detail.",
+              "**AC-16**: Judged by the repository test gate and by review of the test change: every expectation that asserted the former socket access rule now exercises the new rule and no behaviour it covered lost coverage, while documentation correctness is established only by review of the text."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The fail verdict is consistent with the recorded evidence because it rests on a concrete liveness defect in the new HTTP transport that the passing tests do not cover.",
+          "errors": [],
+          "at": "2026-12-25T10:12:56+00:00",
+          "verdict": "fail",
+          "findings": 1,
+          "retained_findings": [
+            {
+              "index": 1,
+              "finding": "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires.",
+              "text": "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires.",
+              "supported": true,
+              "reason": "The attributed change leaves the accepted operation waiting unboundedly for input while nothing detects that the client's reply connection has closed, so the daemon's single work loop can be wedged permanently; this is a blocking defect under the recorded risk requirement, and no recorded check exercises a disconnect during `need_stdin`.",
+              "evidence": "The changed `src/forgel/daemon_http.py` and `src/forgel/forwarding.py` paths cited by the review: `_ReplyInput._pull` calls `RequestInput.read()` with `deadline=None`, `HttpReply._write_loop` does not act on `peer_gone()`, and `reply.on_finish -> input_channel.close()` therefore never fires when the peer disappears. The recorded unit and e2e checks cover normal question/answer and interrupt flows, not a client disconnecting while an operation waits for answer input."
+            }
+          ],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Judged by the repository test gate: against a running daemon every documented client operation succeeds through the local HTTP REST interface and returns the documented outcome, and no client operation depends on the former machine-local socket.",
+              "**AC-2**: Judged by the repository test gate: nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available.",
+              "**AC-3**: Judged by the repository test gate: the daemon executes its operations one at a time in their order, and a repeated start request leaves exactly one daemon serving the project home.",
+              "**AC-4**: Judged by the repository test gate: from a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner and nothing supplied by the caller.",
+              "**AC-5**: Judged by the repository test gate: the issued local credential cannot be read by another operating-system user, and an interface whose credential cannot be kept private is not exposed and is reported as such.",
+              "**AC-6**: Judged by the repository test gate: a request with no credential and a request with a wrong or foreign credential each fail with the documented structured failure without performing the operation, and the next valid request succeeds.",
+              "**AC-7**: Judged by the repository test gate: a client that finds a credential it may not use, or a listener that answers but does not behave as the daemon, reports a clear failure within a bounded time and starts no daemon in that listener's place.",
+              "**AC-8**: Judged by the repository test gate: every documented structured failure is produced unchanged through the local HTTP REST interface, and a refused request leaves the following request successful.",
+              "**AC-9**: Judged by the repository test gate: protocol versioning, the ordering of accepted requests, interruption of a request in flight, owner questions and answers and step-level interruption behave as documented through the local HTTP REST interface.",
+              "**AC-10**: Judged by the declared daemon API end-to-end scenarios: a client built from the documented contract alone receives streamed output and live work events while the work is in flight, answers single-choice and multi-choice questions with free text, interrupts a request in flight and meets the clear protocol-incompatibility statement, against a real daemon, each scenario starting from fully reset state.",
+              "**AC-11**: Judged by review of the change and by the repository test gate: the set of operations, their parameters, their results and their stable failure reasons are unchanged — nothing added, removed or redefined.",
+              "**AC-12**: Judged by the repository test gate: the existing expectations over the local command path — outcomes, machine-readable envelopes, failures and exit statuses — still hold with the local HTTP REST interface in place.",
+              "**AC-13**: Judged by the repository test gate and the declared daemon API end-to-end scenarios: an operation issued with no daemon running starts one on the same machine and completes through it, an operation issued while a daemon runs is served by that same daemon, and starting, checking and stopping the daemon remain direct operations of the engine with no client request involved.",
+              "**AC-14**: Judged by review: nothing outside the engine is changed and no capability of the current client is lost.",
+              "**AC-15**: Judged by review of the contract text: a client author finds the local HTTP REST interface, the automatic local access and the rule for refusing an untrusted one without reading engine sources; no part of the text still presents the machine-local socket as the interface; the text carries no volatile implementation detail.",
+              "**AC-16**: Judged by the repository test gate and by review of the test change: every expectation that asserted the former socket access rule now exercises the new rule and no behaviour it covered lost coverage, while documentation correctness is established only by review of the text."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "feedback": [
+      "src/forgel/daemon_http.py (HttpReply, RequestInput) and src/forgel/forwarding.py (_ReplyInput._pull, DaemonRequestServer._execute_request): a client that disconnects while an accepted operation waits for answer input wedges the daemon permanently. _ReplyInput._pull calls RequestInput.read() with deadline=None (an unbounded queue.get) and nothing observes the peer closing: HttpReply._write_loop only polls its frame queue and never uses the peer_gone() it exposes, so reply.on_finish -> input_channel.close() never runs and the operation never sees EOF. Real user paths trigger it: an interactive forwarded prompt (e.g. `deploy`), or `say` settling a proposal with non-tty stdin whose CLI process is interrupted, closed or killed. The socket closes, the daemon stays blocked in readline() forever, and because the work loop is single-threaded no other client operation and no background iteration is served until the daemon is manually stopped. The previous socket transport surfaced the client close as an EOF on the frame reader; the new queue-based input channel and reply writer lose it. The reply writer (or the input wait) must detect a gone peer and close the input channel so the waiting operation ends, as the specification's own risk requires."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The change moves the daemon client API from the machine-local socket to a loopback HTTP REST interface with an automatically issued per-user credential and handshake-bound endpoint discovery while keeping the documented contract intact. It is complete and internally consistent: the listener binds only 127.0.0.1 with the standard library, both access files are written and re-checked as private to the current user (no interface when that fails), unauthorized requests get the documented 401 without side effects, the client refuses untrusted or non-loopback records and non-daemon listeners within a bounded time without starting a daemon, requests are served one at a time on the existing synchronous main loop, and the contract document, unit tests and declared daemon API end-to-end scenarios (including the rewritten endpoint_rule scenario against a real daemon and real loopback connections with fresh state) were brought over. No documentation-reading tests were added and no test coverage was lost. One blocking liveness defect remains in the new HTTP transport: the daemon never notices a client that disconnects while an accepted operation waits for answer input, so the daemon's single main loop blocks forever.",
+      "retryable": false
+    }
   }
 }
