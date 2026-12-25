@@ -1,0 +1,72 @@
+{
+  "id": "20261225151843527646_parallel-work-on-several-projects-inside-one-dae",
+  "at": "2026-12-25T15:18:43+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "queue order",
+  "reason": "Candidates 1 and 2 both depend on no other offered candidate, no preceding work is recorded to make direct continuation decide, and the records do not settle relative importance, so the existing queue order decides in favour of the first entry.",
+  "chosen": {
+    "title": "Parallel work on several projects inside one daemon",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+    "request_digest": "",
+    "id": "roadmap:1:parallel-work-on-several-projects-inside-one-dae",
+    "kind": "roadmap_entry",
+    "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Parallel work on several projects inside one daemon",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+      "request_digest": "",
+      "id": "roadmap:1:parallel-work-on-several-projects-inside-one-dae",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "Python SDK for the HTTP REST daemon API in its own new public repository",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+      "request_digest": "",
+      "id": "roadmap:2:python-sdk-for-the-http-rest-daemon-api-in-its-o",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    },
+    {
+      "title": "Forgel Code rewritten on the Python SDK for the HTTP REST daemon API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+      "request_digest": "",
+      "id": "roadmap:3:forgel-code-rewritten-on-the-python-sdk-for-the-",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 3
+    },
+    {
+      "title": "New Telegram bot in its own new public repository over the Python SDK for the HTTP REST daemon API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new Telegram bot lives in its own separate new public project repository and lets the owner work with the daemon remotely through Telegram. Owner text messages and commands are forwarded to the daemon; replies and the progress of running work arrive in the chat in real time. The bot supports owner questions and answers, request interruption, and project and session selection. Only users the owner has authorised may work with the bot. The bot connects to a local or a remote daemon by address and access token, contains no engine logic, and uses the Python SDK rather than the engine command line. It also delivers packaging and installation, documentation and tests. The web interface and the SDK itself are not part of this release.",
+      "request_digest": "",
+      "id": "roadmap:4:new-telegram-bot-in-its-own-new-public-repositor",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 4,
+      "queue_position": 4
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-"
+}
