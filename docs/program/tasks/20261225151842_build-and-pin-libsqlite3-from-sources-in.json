@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -110,11 +110,15 @@
     {
       "status": "running",
       "at": "2026-12-25T15:22:04+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T15:24:19+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T15:18:43+00:00",
-  "finished_at": "2026-12-25T15:22:04+00:00",
+  "finished_at": "2026-12-25T15:24:19+00:00",
   "result": {
     "summary": "Both Forgel container images now compile a single pinned SQLite source release during their build and verify, inside the produced image, the SQLite version the image's own runtime loads.\n\nWhat changed:\n- Added `environment/sqlite_version.py`: the single shared pin (`PINNED_VERSION = \"3.55.0\"`, `MINIMUM_VERSION = \"3.51.3\"`), the official source archive name/URL derived from the pin (SQLite numbering, sqlite.org year directory), and the accept-or-reject decision exposed both as a function (`decision(found, pinned, minimum)`) and as a command (`pin`, `source-id`, `archive-name`, `archive-url`, `check FOUND`). The decision accepts only the exact pinned version, rejects a version below 3.51.3, rejects a version above 3.51.3 that differs from the pin, rejects a pin below the minimum, and every rejection names the version found, the pinned version and the required minimum.\n- Added `environment/build_sqlite.sh`: downloads the pinned `sqlite-autoconf` source archive using the checker, configures and compiles it with a shared library and installs it under `/opt/sqlite`. It runs only in a build-only stage.\n- `Dockerfile` (engine image) and `environment/Dockerfile` (check-environment image): each gained a `python:3.12-slim AS sqlite-builder` stage that installs the toolchain and runs `build_sqlite.sh`, and the produced image copies only `libsqlite3.so*` from that stage, replaces the base image's library in its multiarch library directory (falling back to `/usr/local/lib`), runs `ldconfig`, and then asks the produced image's own runtime (`python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'`) for the loaded version and runs `sqlite_version.py check` on it. Both images load the pin and the decision from the same shared file; neither produced image keeps a compiler, headers, sources or the checker. Everything the images already provided (pip install with optional sets, Docker CLI, unprivileged user, entrypoint, git, Xvfb/xterm/fonts/libx11/libxtst) is unchanged.\n- `src/forgel/deploy.py`: the deploy build context now uploads the two new `environment/` files the engine Dockerfile copies, so remote and local deploy builds of the engine image keep working.\n- Added `tests/test_image_sqlite.py`: proves the decision (below minimum rejected, above minimum but not the pin rejected, exact pin accepted, pin below minimum rejected, malformed rejected), proves the CLI behaviour used by the builds (accept with exit 0, reject with non-zero and a message naming found/pinned/minimum), proves the pin is at or above 3.51.3 and the archive numbering, and checks both image definitions: a single builder stage compiles from source, the produced stage installs the compiled shared library and then verifies the version its runtime loaded, no toolchain or source tree survives in the produced stage, both images take the pin from the shared file with no hardcoded release, and the deploy build context carries every non-`FROM` copy source of the engine Dockerfile.\n\nTests: `python3 -m unittest tests.test_image_sqlite tests.test_environment tests.test_deploy` — 79 tests, all pass (existing environment and deploy assertions unchanged). `compileall` on `src` and `tests` passes and `sh -n environment/build_sqlite.sh` is clean. No container build was run in this task (the sandbox allows only `docker compose`), matching the specification's assumption that the build definitions and the placement of the verification are judged by review while the decision itself is proven by the test gate.",
     "files_changed": [
@@ -478,6 +482,15 @@
         "tag": "v0.20.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
