@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -23,8 +24,9 @@ from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.program_manifest import entries
 from forgel.projects import create_project
-from forgel.providers.github_auth import GithubAuthError
+from forgel.providers.github_api import GithubAPIError
 from forgel.sync import reconcile_project, sync_project
+from tests import github_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,16 +68,9 @@ class AdoptTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
-        # A test fixture without an origin must never create a real GitHub
-        # repository, even when the host has GitHub App credentials.
-        self._auth_patch = patch(
-            "forgel.adopt.GithubAuth",
-            side_effect=GithubAuthError(
-                "remote creation disabled in tests"
-            ),
-        )
-        self._auth_patch.start()
-        self.addCleanup(self._auth_patch.stop)
+        # A fixture without an origin behaves as on a machine without
+        # credentials and never reaches a host outside this machine.
+        github_support.isolate_github(self)
 
     def _source(self, name: str, filename: str = "README.md") -> Path:
         return _make_repo(self.home / "sources" / name, filename)
@@ -603,6 +598,182 @@ class AdoptTest(unittest.TestCase):
             check=False,
         ).stdout.strip()
         self.assertEqual(status, "")
+
+    def _adopt_with_service(
+        self,
+        source: Path,
+        name: str,
+        service: github_support.FakeGithubService,
+    ):
+        with patch(
+            "forgel.adopt.GithubAuth",
+            github_support.ConfiguredAuth,
+        ), patch(
+            "forgel.adopt.GithubAPI",
+            return_value=service,
+        ), patch.dict(
+            os.environ, {"FORGEL_GITHUB_ORG": ""}, clear=False
+        ):
+            return adopt_repository(
+                self.settings, self.ledger, str(source), name=name
+            )
+
+    def test_adoption_completes_local_when_github_is_unreachable(
+        self,
+    ) -> None:
+        source = self._source("unreachable")
+        service = github_support.FakeGithubService(
+            user_error=GithubAPIError(
+                0, "GitHub request failed: connection refused"
+            ),
+        )
+        result = self._adopt_with_service(source, "unreachable", service)
+        project = self.ledger.get_project(result.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        entry = next(
+            item for item in entries(layout) if item["id"] == "main"
+        )
+        self.assertEqual(result.provider, "local")
+        self.assertEqual(result.url, "")
+        self.assertEqual(entry["provider"], "local")
+        self.assertEqual(entry["url"], "")
+        self.assertIn("no remote repository was created", result.auth.detail)
+        self.assertIn("connection refused", result.auth.detail)
+        self.assertEqual(service.created, [])
+
+    def test_adoption_completes_local_when_github_refuses_the_request(
+        self,
+    ) -> None:
+        source = self._source("refused")
+        service = github_support.FakeGithubService(
+            create_error=GithubAPIError(
+                401, "GitHub API 401: Bad credentials"
+            ),
+        )
+        result = self._adopt_with_service(source, "refused", service)
+        project = self.ledger.get_project(result.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        entry = next(
+            item for item in entries(layout) if item["id"] == "main"
+        )
+        self.assertEqual(result.provider, "local")
+        self.assertEqual(result.url, "")
+        self.assertEqual(entry["provider"], "local")
+        self.assertEqual(entry["url"], "")
+        self.assertIn("no remote repository was created", result.auth.detail)
+        self.assertIn("Bad credentials", result.auth.detail)
+        self.assertEqual(service.created, [])
+
+    def test_adoption_records_the_created_remote(self) -> None:
+        source = self._source("cloud")
+        branch = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=source,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        origin = self.home / "cloud-origin.git"
+        subprocess.run(
+            ["git", "init", "--bare", "-q", "-b", branch, str(origin)],
+            check=True,
+        )
+        service = github_support.FakeGithubService(
+            clone_url=str(origin)
+        )
+        result = self._adopt_with_service(source, "cloud", service)
+        project = self.ledger.get_project(result.project_id)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        entry = next(
+            item for item in entries(layout) if item["id"] == "main"
+        )
+        self.assertEqual(result.provider, "github")
+        self.assertEqual(result.url, str(origin))
+        self.assertTrue(result.auth.configured)
+        self.assertIn(
+            "origin created at octocat/cloud", result.auth.detail
+        )
+        self.assertEqual(entry["provider"], "github")
+        self.assertEqual(entry["url"], str(origin))
+        self.assertEqual(
+            service.created,
+            [
+                {
+                    "owner": "octocat",
+                    "name": "cloud",
+                    "private": True,
+                    "description": "Adopted in place: cloud.",
+                }
+            ],
+        )
+        configured = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=source,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(configured, str(origin))
+        branches = subprocess.run(
+            ["git", "--git-dir", str(origin), "branch", "--list"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        self.assertIn(branch, branches)
+
+    def test_control_extraction_completes_locally_when_github_is_unusable(
+        self,
+    ) -> None:
+        source = self._source("backend")
+        adopted = adopt_repository(
+            self.settings, self.ledger, str(source), name="backend"
+        )
+        project = self.ledger.get_project(adopted.project_id)
+        assert project is not None
+        target = self.home / "program-state"
+        service = github_support.FakeGithubService(
+            create_error=GithubAPIError(
+                0, "GitHub request failed: connection refused"
+            ),
+        )
+        with patch(
+            "forgel.adopt.GithubAuth",
+            github_support.ConfiguredAuth,
+        ), patch(
+            "forgel.adopt.GithubAPI",
+            return_value=service,
+        ), patch.dict(
+            os.environ, {"FORGEL_GITHUB_ORG": ""}, clear=False
+        ):
+            result = extract_control(
+                self.settings, self.ledger, project, str(target)
+            )
+        self.assertEqual(result.control, str(target.resolve()))
+        self.assertIn("forgel.toml", result.moved)
+        self.assertTrue((target / ".git").is_dir())
+        self.assertTrue((target / "forgel.toml").is_file())
+        self.assertFalse((source / "forgel.toml").exists())
+        updated = ProjectLayout.detect(project["workspace"])
+        self.assertEqual(updated.control.resolve(), target.resolve())
+        metadata = json.loads(
+            (source / ".forgel" / "project.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(metadata["control"], str(target.resolve()))
+        origin = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=target,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        self.assertEqual(origin, "")
+        self.assertEqual(service.created, [])
 
     def test_brownfield_sync_accept_and_rollback(self) -> None:
         source = self._source("backend")

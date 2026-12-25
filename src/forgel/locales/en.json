@@ -85,7 +85,7 @@
   "chat_brownfield_no_regen": "Mode: brownfield — Forgel will not regenerate this repository.",
   "chat_control_artifacts": "Control artifacts live in {path}/.",
   "chat_config_initialized": "Config initialized in program/forgel.toml and program.yaml.",
-  "chat_no_origin": "No origin remote was found. The folder stays local; configure GitHub and ask me to publish it, or add a remote yourself.",
+  "chat_no_origin": "No origin remote was found; {detail}. The folder stays local; configure GitHub and ask me to publish it, or add a remote yourself.",
   "chat_github_detail": "GitHub: {detail}.",
   "chat_github_private": "GitHub: {detail}. For private repositories and later push/PR set FORGEL_GITHUB_TOKEN on the host or /secret set github.token <token>; a fine-grained token needs Contents read/write.",
   "chat_link_hint": "If a related repository belongs here, tell me to add it and which repository it depends on.",

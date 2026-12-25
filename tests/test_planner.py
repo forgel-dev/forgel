@@ -30,7 +30,7 @@ from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.release_train import list_releases, load_release
 from forgel.tasks import create_task, list_tasks, update_task
-from tests import pin_peak_always
+from tests import github_support, pin_peak_always
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -95,6 +95,7 @@ class PlannerTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
+        github_support.isolate_github(self)
         self.project_id = create_project(
             self.settings,
             self.ledger,

@@ -41,7 +41,7 @@ from forgel.tasks import (
     recover_running,
     update_task,
 )
-from tests import pin_peak_always
+from tests import github_support, pin_peak_always
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -98,6 +98,7 @@ class CodingAgentTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
+        github_support.isolate_github(self)
         source = self.home / "source"
         source.mkdir()
         (source / "README.md").write_text("source\n", encoding="utf-8")

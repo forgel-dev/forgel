@@ -14,6 +14,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ModelUnavailable, ScriptedModelClient
 from forgel.tasks import create_task, get_task
+from tests import github_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,6 +65,7 @@ class FreeTextSpecTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
+        github_support.isolate_github(self)
         source = self.home / "source"
         source.mkdir()
         (source / "README.md").write_text("source\n", encoding="utf-8")

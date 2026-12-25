@@ -440,8 +440,14 @@ class CommandRouter:
                 self._text(chat_id, "chat_brownfield_no_regen"),
                 self._text(chat_id, "chat_config_initialized"),
             ]
-        if result.provider == "local":
-            lines.append(self._text(chat_id, "chat_no_origin"))
+        if result.provider == "local" and not result.url:
+            lines.append(
+                self._text(
+                    chat_id,
+                    "chat_no_origin",
+                    detail=result.auth.detail,
+                )
+            )
         if result.provider == "github":
             if result.auth.configured:
                 lines.append(

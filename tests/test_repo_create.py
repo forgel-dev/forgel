@@ -24,6 +24,7 @@ from forgel.program_manifest import entries, set_entries
 from forgel.projects import create_project
 from forgel.providers.github_api import GithubAPIError
 from forgel.providers.github_auth import AuthToken
+from tests import github_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -347,6 +348,7 @@ class LinkedRepoCreateTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
+        github_support.isolate_github(self)
         source = self.home / "main-repo"
         source.mkdir()
         (source / "README.md").write_text("main\n", encoding="utf-8")

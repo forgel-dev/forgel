@@ -79,6 +79,7 @@ from .providers.github_auth import (
     AuthToken,
     GithubAuth,
     GithubAuthError,
+    GithubCredentialMissingError,
 )
 from .repo_init import RepoInitAgent
 
@@ -691,13 +692,24 @@ def _maybe_create_remote(
     try:
         auth_client = GithubAuth(settings.home)
         token = auth_client.resolve("auto")
-    except GithubAuthError as exc:
+    except GithubCredentialMissingError as exc:
         return (
             "",
             "local",
             AuthReport(
                 configured=False,
-                detail=f"no origin remote and GitHub is not configured: {exc}",
+                detail=f"no remote repository was created: GitHub is not "
+                f"configured; {exc}",
+            ),
+        )
+    except GithubAuthError as exc:
+        return (
+            "",
+            "local",
+            AuthReport(
+                configured=True,
+                detail="no remote repository was created: GitHub "
+                f"credentials could not be used; {exc}",
             ),
         )
     client = GithubAPI(token.token, api_base=auth_client.api_base)
@@ -705,7 +717,23 @@ def _maybe_create_remote(
     if org:
         owner = org
     elif token.kind == "pat":
-        owner = str(client.user().get("login", "")).strip()
+        try:
+            user = client.user()
+        except GithubAPIError as exc:
+            return (
+                "",
+                "local",
+                AuthReport(
+                    configured=True,
+                    detail="no remote repository was created: the GitHub "
+                    f"owner could not be resolved; {exc}",
+                ),
+            )
+        owner = (
+            str(user.get("login", "")).strip()
+            if isinstance(user, dict)
+            else ""
+        )
     else:
         return (
             "",
@@ -713,8 +741,8 @@ def _maybe_create_remote(
             AuthReport(
                 configured=False,
                 detail=(
-                    "no origin remote and FORGEL_GITHUB_ORG is not set; "
-                    "a GitHub App needs the organization"
+                    "no remote repository was created: FORGEL_GITHUB_ORG is "
+                    "not set; a GitHub App needs the organization"
                 ),
             ),
         )
@@ -724,7 +752,10 @@ def _maybe_create_remote(
             "local",
             AuthReport(
                 configured=False,
-                detail="no origin remote and the GitHub owner is unknown",
+                detail=(
+                    "no remote repository was created: the GitHub owner is "
+                    "unknown"
+                ),
             ),
         )
     name = slugify_repo_id(project_name)
@@ -733,7 +764,14 @@ def _maybe_create_remote(
             client, name, owner, True, brief
         )
     except AdoptError as exc:
-        return "", "local", AuthReport(configured=False, detail=str(exc))
+        return (
+            "",
+            "local",
+            AuthReport(
+                configured=True,
+                detail=f"no remote repository was created: {exc}",
+            ),
+        )
     try:
         git_ops.ensure_remote(root, url)
         branch = git_ops.current_branch(root) or "main"

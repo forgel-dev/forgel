@@ -28,6 +28,7 @@ from forgel.projects import create_project
 from forgel.release_train import _run_program_e2e
 from forgel.task_qa import run_task_qa
 from forgel.tasks import create_task, update_task
+from tests import github_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,6 +47,7 @@ class E2ELayoutTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
+        github_support.isolate_github(self)
 
     def _linked(self, repos: list[dict]) -> tuple[dict, ProjectLayout]:
         root = self.home / "main"

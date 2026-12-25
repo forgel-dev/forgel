@@ -24,8 +24,10 @@ from forgel.project_config import (
 )
 from forgel.chat import HELP, CommandRouter
 from forgel.projects import create_project
+from forgel.providers.github_api import GithubAPIError
 from forgel.secrets import get_secret
 from forgel.tasks import create_task, get_task, update_task
+from tests import github_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -1156,6 +1158,7 @@ class AdoptCommandsTest(unittest.TestCase):
         )
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
+        github_support.isolate_github(self)
         self.router = CommandRouter(self.settings, self.ledger)
 
     def _repo(self, name: str) -> Path:
@@ -1295,6 +1298,29 @@ class AdoptCommandsTest(unittest.TestCase):
             7, f"/task cancel {task['id']}", "@tester"
         )
         self.assertIn("Cancelled", cancelled.text)
+
+    def test_adoption_states_why_no_remote_was_created(self) -> None:
+        backend = self._repo("offline")
+        service = github_support.FakeGithubService(
+            user_error=GithubAPIError(
+                401, "GitHub API 401: Bad credentials"
+            ),
+        )
+        with patch(
+            "forgel.adopt.GithubAuth",
+            github_support.ConfiguredAuth,
+        ), patch(
+            "forgel.adopt.GithubAPI",
+            return_value=service,
+        ), patch.dict(
+            os.environ, {"FORGEL_GITHUB_ORG": ""}, clear=False
+        ):
+            reply = self.router.handle(
+                7, f"/adopt {backend}", "@tester"
+            )
+        self.assertIn("Adopted", reply.text)
+        self.assertIn("no remote repository was created", reply.text)
+        self.assertIn("Bad credentials", reply.text)
 
     def test_github_status_reports_the_project_repositories(self) -> None:
         backend = self._repo("backend")

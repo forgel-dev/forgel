@@ -85,7 +85,7 @@
   "chat_brownfield_no_regen": "Режим: brownfield — Forgel не будет перегенерировать этот репозиторий.",
   "chat_control_artifacts": "Управляющие артефакты находятся в {path}/.",
   "chat_config_initialized": "Конфигурация создана в program/forgel.toml и program.yaml.",
-  "chat_no_origin": "Удалённый origin не найден. Папка остаётся локальной; настройте GitHub и попросите опубликовать её или добавьте remote сами.",
+  "chat_no_origin": "Удалённый origin не найден; {detail}. Папка остаётся локальной; настройте GitHub и попросите опубликовать её или добавьте remote сами.",
   "chat_github_detail": "GitHub: {detail}.",
   "chat_github_private": "GitHub: {detail}. Для приватных репозиториев и последующего push/PR задайте FORGEL_GITHUB_TOKEN на хосте или /secret set github.token <token>; fine-grained токену нужны права Contents read/write.",
   "chat_link_hint": "Если сюда относится связанный репозиторий, скажите, что его нужно добавить и от какого репозитория он зависит.",

@@ -22,6 +22,7 @@ from forgel.model_adapters import project_policy
 from forgel.orchestrator import Orchestrator, StageError
 from forgel.project_config import load_project_config
 from forgel.sync import reconcile_project, sync_project
+from tests import github_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -1087,6 +1088,7 @@ class ReleaseSessionFixtureTest(unittest.TestCase):
     """
 
     def setUp(self) -> None:
+        github_support.isolate_github(self)
         self.driver = _driver("run_release_session_e2e")
 
     def test_the_fixture_project_keeps_the_provider_policy(self) -> None:
