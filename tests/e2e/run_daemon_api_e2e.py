@@ -22,11 +22,13 @@ progress reporting does not hold.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import shutil
 import socket
+import ssl
 import stat
 import subprocess
 import sys
@@ -44,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Used for the fixture only: the client under verification imports nothing
 # from the engine and reaches the daemon through the documented contract.
-from forgel import test_wrapper, watchdog  # noqa: E402
+from forgel import daemon_config, test_wrapper, watchdog  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
@@ -65,6 +67,10 @@ SCENARIO_ORDER: tuple[str, ...] = (
     "interrupt_in_flight",
     "protocol_version",
     "progress_reaches_watchdog",
+    "http_local_access",
+    "http_remote_token_access",
+    "http_access_refusals",
+    "remote_target_validation",
 )
 
 # How much of the scenario time the fresh-state setup and teardown may take.
@@ -203,11 +209,16 @@ def _loopback(address: str) -> bool:
 class _HttpStream:
     """One HTTP response: its status, headers and newline-delimited frames."""
 
-    def __init__(self, connection: socket.socket) -> None:
+    def __init__(
+        self,
+        connection: socket.socket,
+        stop: threading.Event | None = None,
+    ) -> None:
         self.connection = connection
+        self._stop = stop
         self.buffer = bytearray()
         while b"\r\n\r\n" not in self.buffer:
-            chunk = connection.recv(65536)
+            chunk = self._recv()
             if not chunk:
                 raise ContractUnavailable(
                     "the daemon closed the connection before answering"
@@ -233,6 +244,16 @@ class _HttpStream:
             else None
         )
 
+    def _recv(self) -> bytes:
+        while True:
+            try:
+                return self.connection.recv(65536)
+            except socket.timeout:
+                if self._stop is None:
+                    raise
+                if self._stop.is_set():
+                    return b""
+
     def read_line(self) -> bytes | None:
         while True:
             index = self.buffer.find(b"\n")
@@ -240,7 +261,7 @@ class _HttpStream:
                 line = bytes(self.buffer[:index])
                 del self.buffer[: index + 1]
                 return line.rstrip(b"\r")
-            chunk = self.connection.recv(65536)
+            chunk = self._recv()
             if not chunk:
                 return None
             self.buffer.extend(chunk)
@@ -248,7 +269,7 @@ class _HttpStream:
     def read_body(self) -> bytes:
         if self._length is not None:
             while len(self.buffer) < self._length:
-                chunk = self.connection.recv(65536)
+                chunk = self._recv()
                 if not chunk:
                     break
                 self.buffer.extend(chunk)
@@ -258,7 +279,7 @@ class _HttpStream:
         chunks = [bytes(self.buffer)]
         self.buffer.clear()
         while True:
-            chunk = self.connection.recv(65536)
+            chunk = self._recv()
             if not chunk:
                 break
             chunks.append(chunk)
@@ -277,8 +298,7 @@ class _HttpStream:
 
 def _send_http(
     connection: socket.socket,
-    address: str,
-    port: int,
+    host: str,
     method: str,
     target: str,
     headers: Mapping[str, str],
@@ -286,7 +306,7 @@ def _send_http(
 ) -> None:
     lines = [
         f"{method} {target} HTTP/1.1",
-        f"Host: {address}:{port}",
+        f"Host: {host}",
         "Connection: close",
     ]
     for name, value in headers.items():
@@ -310,6 +330,7 @@ class Connection:
         self.result_frame: dict[str, Any] | None = None
         self.closed = threading.Event()
         self.sent = 0
+        self._stop = threading.Event()
         self._reader: threading.Thread | None = None
 
     def send(self, frame: Mapping[str, Any]) -> None:
@@ -339,20 +360,15 @@ class Connection:
             headers["Content-Type"] = "application/json"
             target = "/v1/operations/" + operation
         address, port, token = self.client.establish()
-        connection = socket.create_connection(
-            (address, port), timeout=10.0
-        )
+        connection = self.client.open_socket(address, port)
         headers[AUTH_HEADER] = "Bearer " + token
+        host = self.client.host_header(address, port)
         if operation == "subscribe":
-            _send_http(
-                connection, address, port, "GET", target, headers, None
-            )
+            _send_http(connection, host, "GET", target, headers, None)
         else:
-            _send_http(
-                connection, address, port, "POST", target, headers, body
-            )
+            _send_http(connection, host, "POST", target, headers, body)
         self.connection = connection
-        self.stream = _HttpStream(connection)
+        self.stream = _HttpStream(connection, self._stop)
 
     def send_body(
         self,
@@ -365,24 +381,26 @@ class Connection:
         if api_version is not None:
             headers[VERSION_HEADER] = str(api_version)
         address, port, token = self.client.establish()
-        connection = socket.create_connection(
-            (address, port), timeout=10.0
-        )
+        connection = self.client.open_socket(address, port)
         headers[AUTH_HEADER] = "Bearer " + token
         _send_http(
             connection,
-            address,
-            port,
+            self.client.host_header(address, port),
             "POST",
             "/v1/operations/" + operation,
             headers,
             text.encode("utf-8"),
         )
         self.connection = connection
-        self.stream = _HttpStream(connection)
+        self.stream = _HttpStream(connection, self._stop)
 
     def start(self) -> None:
         if self._reader is None:
+            if self.connection is not None:
+                try:
+                    self.connection.settimeout(0.2)
+                except OSError:
+                    pass
             self._reader = threading.Thread(target=self._read, daemon=True)
             self._reader.start()
 
@@ -462,6 +480,9 @@ class Connection:
         )
 
     def close(self) -> None:
+        self._stop.set()
+        if self._reader is not None:
+            self._reader.join(timeout=5.0)
         if self.stream is not None:
             self.stream.close()
         elif self.connection is not None:
@@ -517,6 +538,25 @@ class ContractClient:
             raise ContractUnavailable("the local access credential is empty")
         return address, port, token
 
+    def open_socket(
+        self, address: str, port: int, timeout: float = 10.0
+    ) -> socket.socket:
+        """Open the transport a client of this kind uses to the daemon."""
+
+        return socket.create_connection((address, port), timeout=timeout)
+
+    def host_header(self, address: str, port: int) -> str:
+        """The Host header a client of this kind names."""
+
+        return f"{address}:{port}"
+
+    def handshake_headers(
+        self, address: str, port: int, token: str
+    ) -> dict[str, str]:
+        """The headers of the handshake that establishes the daemon."""
+
+        return {VERSION_HEADER: str(API_VERSION)}
+
     def establish(self) -> tuple[str, int, str]:
         """Verify the loopback interface answers as the daemon."""
 
@@ -525,10 +565,8 @@ class ContractClient:
         if key in self._verified:
             return address, port, token
         try:
-            connection = socket.create_connection(
-                (address, port), timeout=10.0
-            )
-        except OSError as exc:
+            connection = self.open_socket(address, port)
+        except (OSError, ssl.SSLError) as exc:
             raise ContractUnavailable(
                 f"the daemon endpoint at {address}:{port} did not accept a "
                 f"connection: {exc}"
@@ -536,11 +574,10 @@ class ContractClient:
         try:
             _send_http(
                 connection,
-                address,
-                port,
+                self.host_header(address, port),
                 "GET",
                 "/v1/handshake",
-                {VERSION_HEADER: str(API_VERSION)},
+                self.handshake_headers(address, port, token),
                 None,
             )
             stream = _HttpStream(connection)
@@ -3483,6 +3520,2044 @@ def scenario_progress_reaches_watchdog() -> dict[str, Any]:
     return _result(checks, signature, created + cleanup)
 
 
+# ---------------------------------------------------- HTTP access proof tools
+
+# A non-loopback address a reverse proxy reports as the client's origin.
+REMOTE_ORIGIN = "198.51.100.7"
+TLS_FIXTURE = ROOT / "tests" / "fixtures" / "remote_tls.json"
+TOKEN_NAME = "laptop"
+SECOND_TOKEN_NAME = "tablet"
+REFUSED_MESSAGE = "Report the work of the project to the owner."
+REFUSAL_ANSWER = "The request was served although it had to be refused."
+
+
+def _tls_material(directory: Path) -> tuple[Path, Path]:
+    """Write the repository's end-to-end certificate material for one proxy."""
+
+    data = json.loads(TLS_FIXTURE.read_text(encoding="utf-8"))
+    certificate = directory / "proxy-certificate.pem"
+    key = directory / "proxy-key.pem"
+    certificate.write_bytes(base64.b64decode(str(data["certificate"])))
+    key.write_bytes(base64.b64decode(str(data["key"])))
+    os.chmod(key, 0o600)
+    return certificate, key
+
+
+def _json_body(raw: bytes) -> dict[str, Any]:
+    try:
+        payload = json.loads(raw.decode("utf-8")) if raw.strip() else {}
+    except (UnicodeDecodeError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _error_code(payload: Mapping[str, Any]) -> str:
+    error = payload.get("error")
+    if isinstance(error, dict):
+        return str(error.get("code") or "")
+    return ""
+
+
+def _error_message(payload: Mapping[str, Any]) -> str:
+    error = payload.get("error")
+    if isinstance(error, dict):
+        return str(error.get("message") or "")
+    return ""
+
+
+def _read_http_request(
+    connection: socket.socket,
+) -> tuple[str, str, dict[str, str], bytes] | None:
+    """Read one HTTP request from a proxy connection."""
+
+    buffer = bytearray()
+    while b"\r\n\r\n" not in buffer:
+        chunk = connection.recv(65536)
+        if not chunk:
+            return None
+        buffer.extend(chunk)
+    index = buffer.find(b"\r\n\r\n")
+    head = bytes(buffer[:index]).decode("iso-8859-1")
+    del buffer[: index + 4]
+    lines = head.split("\r\n")
+    parts = lines[0].split(" ")
+    if len(parts) != 3:
+        return None
+    headers: dict[str, str] = {}
+    for line in lines[1:]:
+        if ":" not in line:
+            continue
+        name, value = line.split(":", 1)
+        headers[name.strip().lower()] = value.strip()
+    try:
+        length = int(headers.get("content-length") or 0)
+    except ValueError:
+        length = 0
+    while len(buffer) < length:
+        chunk = connection.recv(65536)
+        if not chunk:
+            break
+        buffer.extend(chunk)
+    return parts[0], parts[1], headers, bytes(buffer[:length])
+
+
+class TlsTerminatingProxy(threading.Thread):
+    """A real TLS-terminating reverse proxy placed in front of the daemon."""
+
+    def __init__(
+        self,
+        backend: tuple[str, int],
+        certificate: Path,
+        key: Path,
+        origin: str = REMOTE_ORIGIN,
+    ) -> None:
+        super().__init__(daemon=True)
+        self.backend = (str(backend[0]), int(backend[1]))
+        self.origin = origin
+        self.address = "127.0.0.1"
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind((self.address, 0))
+        listener.listen(64)
+        listener.settimeout(0.2)
+        self.port = int(listener.getsockname()[1])
+        self._listener = listener
+        self._ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self._ssl_context.load_cert_chain(str(certificate), str(key))
+        self._stop_event = threading.Event()
+        self._lock = threading.Lock()
+        self.records: dict[str, Any] = {
+            "connections": 0,
+            "handshakes": 0,
+            "tls_versions": [],
+            "handshake_errors": [],
+            "requests": [],
+            "forwarded": 0,
+        }
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        try:
+            self._listener.close()
+        except OSError:
+            pass
+        self.join(timeout=2.0)
+
+    def run(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                raw, _peer = self._listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            with self._lock:
+                self.records["connections"] += 1
+            threading.Thread(
+                target=self._serve, args=(raw,), daemon=True
+            ).start()
+
+    def _serve(self, raw: socket.socket) -> None:
+        raw.settimeout(10.0)
+        try:
+            connection = self._ssl_context.wrap_socket(raw, server_side=True)
+        except (OSError, ssl.SSLError) as exc:
+            with self._lock:
+                self.records["handshake_errors"].append(str(exc))
+            try:
+                raw.close()
+            except OSError:
+                pass
+            return
+        with self._lock:
+            self.records["handshakes"] += 1
+            self.records["tls_versions"].append(str(connection.version() or ""))
+        try:
+            parsed = _read_http_request(connection)
+            if parsed is None:
+                return
+            method, target, headers, body = parsed
+            with self._lock:
+                self.records["requests"].append(
+                    {"method": method, "target": target}
+                )
+            lines = [f"{method} {target} HTTP/1.1"]
+            for name, value in headers.items():
+                if name in {
+                    "host",
+                    "connection",
+                    "forwarded",
+                    "x-forwarded-for",
+                    "x-forwarded-proto",
+                    "content-length",
+                }:
+                    continue
+                lines.append(f"{name}: {value}")
+            lines.append(f"Host: {self.backend[0]}:{self.backend[1]}")
+            lines.append(f"X-Forwarded-For: {self.origin}")
+            lines.append("X-Forwarded-Proto: https")
+            lines.append("Connection: close")
+            if body or "content-length" in headers:
+                lines.append(f"Content-Length: {len(body)}")
+            head = ("\r\n".join(lines) + "\r\n\r\n").encode("iso-8859-1")
+            upstream = socket.create_connection(self.backend, timeout=10.0)
+            try:
+                upstream.sendall(head + body)
+                with self._lock:
+                    self.records["forwarded"] += 1
+                while True:
+                    chunk = upstream.recv(65536)
+                    if not chunk:
+                        break
+                    connection.sendall(chunk)
+            finally:
+                upstream.close()
+        except OSError:
+            pass
+        finally:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
+                connection.close()
+            except OSError:
+                pass
+
+
+class RemoteContractClient(ContractClient):
+    """A client on another machine reaching the daemon through its proxy."""
+
+    def __init__(
+        self,
+        address: str,
+        port: int,
+        token: str,
+        home: Path,
+        ca_file: Path,
+        *,
+        host: str = "localhost",
+        verify: bool = True,
+    ) -> None:
+        super().__init__(home)
+        self.address = str(address)
+        self.port = int(port)
+        self.token = str(token)
+        self.ca_file = Path(ca_file)
+        self.host = host
+        self.verify = verify
+
+    def _local_access(self) -> tuple[str, int, str]:
+        return self.address, self.port, self.token
+
+    def host_header(self, address: str, port: int) -> str:
+        return self.host
+
+    def handshake_headers(
+        self, address: str, port: int, token: str
+    ) -> dict[str, str]:
+        return {
+            VERSION_HEADER: str(API_VERSION),
+            AUTH_HEADER: "Bearer " + token,
+        }
+
+    def open_socket(
+        self, address: str, port: int, timeout: float = 10.0
+    ) -> socket.socket:
+        raw = socket.create_connection((address, port), timeout=timeout)
+        context = ssl.create_default_context(cafile=str(self.ca_file))
+        context.check_hostname = True
+        context.verify_mode = ssl.CERT_REQUIRED
+        try:
+            return context.wrap_socket(raw, server_hostname=self.host)
+        except BaseException:
+            try:
+                raw.close()
+            except OSError:
+                pass
+            raise
+
+    def establish(self) -> tuple[str, int, str]:
+        if not self.verify:
+            return self.address, self.port, self.token
+        return super().establish()
+
+
+def _plain_http(
+    address: str,
+    port: int,
+    method: str,
+    target: str,
+    headers: Mapping[str, str],
+    body: bytes | None = None,
+    timeout: float = 20.0,
+) -> tuple[int, dict[str, Any]]:
+    """One request over a plain connection to the daemon's own listener."""
+
+    connection = socket.create_connection((address, port), timeout=timeout)
+    try:
+        _send_http(connection, f"{address}:{port}", method, target, headers, body)
+        stream = _HttpStream(connection)
+        return stream.status, _json_body(stream.read_body())
+    finally:
+        connection.close()
+
+
+def _protected_http(
+    address: str,
+    port: int,
+    ca_file: Path,
+    method: str,
+    target: str,
+    headers: Mapping[str, str],
+    body: bytes | None = None,
+    timeout: float = 20.0,
+) -> tuple[int, dict[str, Any]]:
+    """One request over the verified protected channel of the proxy."""
+
+    raw = socket.create_connection((address, port), timeout=timeout)
+    context = ssl.create_default_context(cafile=str(ca_file))
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    connection = context.wrap_socket(raw, server_hostname="localhost")
+    try:
+        _send_http(connection, "localhost", method, target, headers, body)
+        stream = _HttpStream(connection)
+        return stream.status, _json_body(stream.read_body())
+    finally:
+        try:
+            connection.close()
+        except OSError:
+            pass
+
+
+def _daemon_tls_handshake(address: str, port: int) -> dict[str, Any]:
+    """Try one TLS handshake directly against the daemon's own listener."""
+
+    try:
+        raw = socket.create_connection((address, port), timeout=5.0)
+    except OSError as exc:
+        return {"connected": False, "handshake": False, "error": str(exc)}
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        wrapped = context.wrap_socket(raw, server_hostname="daemon")
+    except (OSError, ssl.SSLError) as exc:
+        try:
+            raw.close()
+        except OSError:
+            pass
+        return {"connected": True, "handshake": False, "error": str(exc)}
+    try:
+        wrapped.close()
+    except OSError:
+        pass
+    return {"connected": True, "handshake": True, "error": ""}
+
+
+def _refusal_summary(
+    status: int, payload: Mapping[str, Any], project: Mapping[str, Any]
+) -> dict[str, Any]:
+    message = _error_message(payload)
+    text = json.dumps(payload, ensure_ascii=False, default=str)
+    return {
+        "status": int(status),
+        "code": _error_code(payload),
+        "message": message,
+        "structured": (
+            payload.get("type") == "error"
+            and payload.get("ok") is False
+            and payload.get("api_version") == API_VERSION
+            and bool(message)
+            and set(payload.keys()) <= {"api_version", "type", "ok", "error"}
+        ),
+        "reveals_nothing": (
+            str(project["id"]) not in text
+            and str(project["name"]) not in text
+            and "result" not in payload
+            and "projects" not in payload
+            and "history" not in payload
+            and "session" not in payload
+        ),
+    }
+
+
+def _secret_in_tree(
+    root: Path, secret: str, excluded: Sequence[Path]
+) -> bool:
+    """Whether ``secret`` appears in any file below ``root``."""
+
+    if not secret:
+        return True
+    needle = secret.encode("utf-8")
+    skip = {path.resolve() for path in excluded}
+    for path in root.rglob("*"):
+        try:
+            if not path.is_file() or path.resolve() in skip:
+                continue
+            if needle in path.read_bytes():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _file_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return ""
+
+
+def _processes_for(marker: str) -> list[str]:
+    """The command lines of local processes naming ``marker``."""
+
+    try:
+        completed = subprocess.run(
+            ["ps", "-eo", "pid=,command="],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ["<process listing unavailable>"]
+    return [
+        line.strip()
+        for line in (completed.stdout or "").splitlines()
+        if marker in line
+    ]
+
+
+class RealtimeResponder(QuestionsResponder):
+    """Deterministic answers for streamed replies, interruption and questions."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.live_hold = threading.Event()
+        self.live_released = threading.Event()
+        self.interrupt_hold = threading.Event()
+
+    def __call__(
+        self, role: str, system: str, prompt: str, messages: list[Any]
+    ):
+        if role == "classify":
+            return Answer(
+                json.dumps({"kind": "question", "reason": "a question"})
+            )
+        if role == "agent":
+            if INTERRUPT_MESSAGE in prompt:
+                return Answer(
+                    json.dumps(
+                        {"kind": "answer", "reply": INTERRUPT_TEXT},
+                        ensure_ascii=False,
+                    ),
+                    parts=INTERRUPT_PARTS,
+                    hold=self.interrupt_hold,
+                )
+            return Answer(
+                json.dumps(
+                    {"kind": "answer", "reply": LIVE_ANSWER},
+                    ensure_ascii=False,
+                ),
+                parts=LIVE_PARTS,
+                hold=self.live_hold,
+                released=self.live_released,
+            )
+        return super().__call__(role, system, prompt, messages)
+
+
+def _exercise_realtime(
+    client: ContractClient,
+    project: Mapping[str, Any],
+    responder: RealtimeResponder,
+) -> dict[str, Any]:
+    """Read the stream, the live events, an interruption and a result over HTTP."""
+
+    observed: dict[str, Any] = {}
+    subscription = client.subscribe(project["id"])
+    try:
+        ack = subscription.wait_ack(timeout=20.0) or {}
+        first_event = subscription.wait_event(
+            lambda event: True, timeout=20.0
+        )
+        first_frame = first_event[2] if first_event is not None else {}
+        events = subscription.events()
+        observed["stream"] = {
+            "ack_type": str(ack.get("type") or ""),
+            "ack_operation": str(ack.get("operation") or ""),
+            "ack_project_matches": str(ack.get("project") or "")
+            == project["id"],
+            "first_event": str(first_frame.get("event") or ""),
+            "snapshot_project_matches": str(first_frame.get("project") or "")
+            == project["id"],
+            "snapshot_has_fields": isinstance(first_frame.get("tasks"), list)
+            and isinstance(first_frame.get("releases"), list)
+            and "work" in first_frame,
+            "snapshot_first": bool(events)
+            and events[0][1].get("event") == "snapshot",
+            "all_attributed": False,
+            "client_frames": 0,
+        }
+
+        say_connection = Connection(client, "say")
+        say_first: dict[str, Any] | None = None
+        stream_running: dict[str, Any] | None = None
+        try:
+            say_connection.send(
+                client._frame(
+                    "say",
+                    {
+                        "text": LIVE_MESSAGE,
+                        "project": project["id"],
+                        "actor": "owner",
+                    },
+                    "say-live-1",
+                    API_VERSION,
+                    None,
+                )
+            )
+            say_connection.start()
+            found_text = say_connection.wait(
+                lambda frame: _text_progress(frame) is not None,
+                timeout=25.0,
+            )
+            if found_text is not None:
+                say_first = _text_progress(found_text[2])
+            found_event = subscription.wait_event(
+                lambda event: (
+                    event.get("event") == "activity"
+                    and event.get("action") == "handle the owner message"
+                    and event.get("state") == "running"
+                    and event.get("target") == LIVE_MESSAGE
+                    and event.get("project") == project["id"]
+                ),
+                timeout=25.0,
+            )
+            if found_event is not None:
+                stream_running = found_event[2]
+            first_before_completion = (
+                say_first is not None
+                and say_connection.result_frame is None
+                and not responder.live_released.is_set()
+            )
+            stream_before_completion = (
+                stream_running is not None
+                and say_connection.result_frame is None
+                and not responder.live_released.is_set()
+            )
+            responder.live_hold.set()
+            result = say_connection.wait_result(timeout=60.0)
+            output = say_connection.output_text()
+        finally:
+            say_connection.close()
+
+        text_events = [
+            item for item in _text_events(output) if item.get("kind") == "text"
+        ]
+        observed["output"] = {
+            "count": len(text_events),
+            "all_documented": all(
+                isinstance(item.get("text"), str)
+                and isinstance(item.get("live"), bool)
+                for item in text_events
+            ),
+            "live_present": any(bool(item.get("live")) for item in text_events),
+            "concatenated_matches": "".join(
+                str(item.get("text") or "") for item in text_events
+            )
+            == LIVE_ANSWER,
+            "first_before_completion": first_before_completion,
+        }
+        payload = (
+            result.get("result") if isinstance(result.get("result"), dict) else {}
+        )
+        observed["say"] = {
+            "ok": bool(result.get("ok")),
+            "kind": str(payload.get("kind") or ""),
+            "request_id_matches": result.get("request_id") == "say-live-1",
+            "text_matches": payload.get("text") == LIVE_ANSWER,
+        }
+        observed["stream_activity"] = {
+            "arrived": stream_running is not None,
+            "action_matches": bool(stream_running)
+            and stream_running.get("action") == "handle the owner message",
+            "project_matches": bool(stream_running)
+            and stream_running.get("project") == project["id"],
+            "before_completion": stream_before_completion,
+        }
+
+        activity_id = (
+            str(stream_running.get("id") or "") if stream_running else ""
+        )
+        subscription.wait_event(
+            lambda event: (
+                event.get("event") == "activity"
+                and str(event.get("id") or "") == activity_id
+                and event.get("state") == "completed"
+            ),
+            timeout=20.0,
+        )
+        client.call("projects")
+        subscription.wait_event(
+            lambda event: (
+                event.get("event") == "activity"
+                and event.get("action") == "serve the client operation"
+                and event.get("target") == "projects"
+                and event.get("state") == "running"
+            ),
+            timeout=20.0,
+        )
+        events = subscription.events()
+        positions: dict[str, int] = {}
+        for index, (_seq, event) in enumerate(events):
+            if event.get("event") == "snapshot" and "snapshot" not in positions:
+                positions["snapshot"] = index
+            if (
+                event.get("event") == "activity"
+                and str(event.get("id") or "") == activity_id
+                and event.get("state") == "running"
+                and "running" not in positions
+            ):
+                positions["running"] = index
+            if (
+                event.get("event") == "activity"
+                and str(event.get("id") or "") == activity_id
+                and event.get("state") == "completed"
+                and "completed" not in positions
+            ):
+                positions["completed"] = index
+            if (
+                event.get("event") == "activity"
+                and event.get("action") == "serve the client operation"
+                and event.get("target") == "projects"
+                and event.get("state") == "running"
+                and "next" not in positions
+            ):
+                positions["next"] = index
+        observed["ordering"] = {
+            "running_before_completed": (
+                "running" in positions
+                and "completed" in positions
+                and positions["running"] < positions["completed"]
+            ),
+            "completed_before_next_operation": (
+                "completed" in positions
+                and "next" in positions
+                and positions["completed"] < positions["next"]
+            ),
+        }
+        observed["stream"]["snapshot_first"] = (
+            "snapshot" in positions and positions.get("snapshot", 1) == 0
+        )
+        observed["stream"]["all_attributed"] = all(
+            frame.get("api_version") == API_VERSION
+            and frame.get("type") == "event"
+            and isinstance(frame.get("project"), str)
+            and isinstance(frame.get("release"), str)
+            and isinstance(frame.get("task"), str)
+            and isinstance(frame.get("stage"), str)
+            and bool(frame.get("event"))
+            for _seq, frame in events
+        )
+        observed["stream"]["client_frames"] = subscription.connection.sent
+    finally:
+        subscription.close()
+
+    history = client.call("history", {"session": "local"})
+    items = history.payload.get("history")
+    turns = items if isinstance(items, list) else []
+    observed["history"] = {
+        "ok": history.ok,
+        "has_user_message": any(
+            turn.get("role") == "user" and turn.get("text") == LIVE_MESSAGE
+            for turn in turns
+        ),
+        "has_answer": any(
+            turn.get("role") == "assistant"
+            and turn.get("text") == LIVE_ANSWER
+            for turn in turns
+        ),
+    }
+
+    interrupted_say = Connection(client, "say")
+    try:
+        interrupted_say.send(
+            client._frame(
+                "say",
+                {
+                    "text": INTERRUPT_MESSAGE,
+                    "project": project["id"],
+                    "actor": "owner",
+                },
+                "say-interrupt-1",
+                API_VERSION,
+                None,
+            )
+        )
+        interrupted_say.start()
+        found = interrupted_say.wait(
+            lambda frame: _text_progress(frame) is not None,
+            timeout=25.0,
+        )
+        first = _text_progress(found[2]) if found is not None else None
+        observed["partial"] = {
+            "arrived": first is not None,
+            "live": bool(first and first.get("live")),
+            "text": str(first.get("text") or "") if first else "",
+        }
+        observed["in_flight"] = interrupted_say.result_frame is None
+
+        interrupt_connection = Connection(client, "interrupt")
+        try:
+            interrupt_connection.send(
+                client._frame(
+                    "interrupt",
+                    {
+                        "request_id": "say-interrupt-1",
+                        "project": project["id"],
+                    },
+                    "interrupt-1",
+                    API_VERSION,
+                    None,
+                )
+            )
+            interrupt_connection.start()
+            interrupt_result = interrupt_connection.wait_result(timeout=60.0)
+            interrupt_frames = list(interrupt_connection.frames)
+        finally:
+            interrupt_connection.close()
+        say_result = interrupted_say.wait_result(timeout=60.0)
+        interrupt_output = interrupted_say.output_text()
+        say_frames = list(interrupted_say.frames)
+    finally:
+        interrupted_say.close()
+
+    def result_seq(
+        frames: list[tuple[int, dict[str, Any]]], frame: dict[str, Any]
+    ) -> int:
+        for seq, item in frames:
+            if item is frame:
+                return seq
+        return 0
+
+    say_result_seq = result_seq(say_frames, say_result)
+    interrupt_seq = result_seq(interrupt_frames, interrupt_result)
+    output_seqs = [
+        seq for seq, frame in say_frames if frame.get("type") == "output"
+    ]
+    interrupt_payload = (
+        interrupt_result.get("result")
+        if isinstance(interrupt_result.get("result"), dict)
+        else {}
+    )
+    observed["interrupt"] = {
+        "ok": bool(interrupt_result.get("ok")),
+        "kind": str(interrupt_payload.get("kind") or ""),
+        "request_id_matches": (
+            interrupt_payload.get("request_id") == "say-interrupt-1"
+        ),
+        "interrupted": interrupt_payload.get("interrupted"),
+        "reason": str(interrupt_payload.get("reason") or ""),
+        "operation": str(interrupt_payload.get("operation") or ""),
+        "project_matches": _project_matches(
+            interrupt_payload.get("project"), project
+        ),
+        "accepted_while_running": bool(interrupt_seq)
+        and interrupt_seq < say_result_seq,
+    }
+    error = (
+        say_result.get("error")
+        if isinstance(say_result.get("error"), dict)
+        else {}
+    )
+    say_payload = (
+        say_result.get("result")
+        if isinstance(say_result.get("result"), dict)
+        else {}
+    )
+    text_events = [
+        item
+        for item in _text_events(interrupt_output)
+        if item.get("kind") == "text"
+    ]
+    delivered = "".join(str(item.get("text") or "") for item in text_events)
+    observed["say_result"] = {
+        "ok": bool(say_result.get("ok")),
+        "code": str(error.get("code") or ""),
+        "kind": str(say_payload.get("kind") or ""),
+        "interrupted": say_payload.get("interrupted"),
+        "text_matches": say_payload.get("text") == INTERRUPT_PARTIAL
+        and delivered.strip() == INTERRUPT_PARTIAL,
+        "error_states_it": bool(str(error.get("message") or "")),
+        "no_further_text": "never delivered" not in interrupt_output
+        and (not output_seqs or max(output_seqs) < say_result_seq),
+    }
+
+    history = client.call("history", {"session": "local"})
+    items = history.payload.get("history")
+    turns = items if isinstance(items, list) else []
+    interrupted_turn = next(
+        (
+            turn
+            for turn in turns
+            if turn.get("role") == "assistant" and turn.get("interrupted")
+        ),
+        {},
+    )
+    observed["interrupted_history"] = {
+        "has_interrupted": bool(interrupted_turn),
+        "text_matches": str(interrupted_turn.get("text") or "")
+        == INTERRUPT_PARTIAL,
+    }
+    return observed
+
+
+def _exercise_question(
+    client: ContractClient,
+    project: Mapping[str, Any],
+    bridge: ModelBridge,
+    responder: QuestionsResponder,
+) -> dict[str, Any]:
+    """Receive an owner question, answer it and read the continued work."""
+
+    responder.plan_repos = project["repo_ids"][0]
+    observed: dict[str, Any] = {}
+    first = client.call("plan", {"project": project["id"], "goal": GOAL_A})
+    observed["plan"] = {
+        "failed_with": "" if first.ok else first.code,
+        "names_question": QUESTION_A in str(first.error.get("message") or ""),
+    }
+    listing = client.call("questions", {"project": project["id"]})
+    items = listing.payload.get("questions")
+    questions = items if isinstance(items, list) else []
+    observed["questions"] = {
+        "ok": listing.ok,
+        "kind": str(listing.payload.get("kind") or ""),
+        "count": len(questions),
+        "documented": len(questions) == 1
+        and all(_question_documented(item) for item in questions),
+        "options_documented": len(questions) == 1
+        and [
+            option.get("label")
+            for option in questions[0].get("options") or []
+        ]
+        == [option["label"] for option in OPTIONS_A],
+    }
+    question_id = str(questions[0].get("id") or "") if questions else ""
+    answer = client.call(
+        "answer",
+        {
+            "project": project["id"],
+            "question_id": question_id,
+            "options": CHOSEN_A,
+            "text": FREE_TEXT_A,
+        },
+    )
+    decision = answer.payload.get("decision") or {}
+    recorded = answer.payload.get("question") or {}
+    observed["answer"] = {
+        "ok": answer.ok,
+        "kind": str(answer.payload.get("kind") or ""),
+        "status": str(recorded.get("status") or ""),
+        "choices_match": [
+            item.get("label") for item in (decision.get("choices") or [])
+        ]
+        == CHOSEN_A,
+        "text_matches": decision.get("text") == FREE_TEXT_A,
+        "own_text": bool(decision.get("own_text")),
+        "declined": bool(decision.get("declined")),
+    }
+    after = client.call("questions", {"project": project["id"]})
+    after_items = after.payload.get("questions")
+    observed["questions_after"] = {
+        "ok": after.ok,
+        "count": len(after_items) if isinstance(after_items, list) else -1,
+    }
+    continuation = client.call(
+        "plan", {"project": project["id"], "goal": GOAL_A}
+    )
+    plan_payload = continuation.payload.get("plan") or {}
+    plan_tasks = plan_payload.get("tasks")
+    planner_prompts = bridge.prompts_for("planner")
+    decision_prompt = planner_prompts[-1] if planner_prompts else ""
+    observed["continuation"] = {
+        "ok": continuation.ok,
+        "kind": str(continuation.payload.get("kind") or ""),
+        "has_plan_id": bool(str(plan_payload.get("id") or "")),
+        "not_paused": plan_payload.get("paused") is not True,
+        "has_tasks": isinstance(plan_tasks, list) and bool(plan_tasks),
+    }
+    observed["planner_prompt"] = {
+        "contains_choices": all(
+            label in decision_prompt for label in CHOSEN_A
+        ),
+        "contains_free_text": FREE_TEXT_A in decision_prompt,
+    }
+    tasks = client.call("tasks", {"project": project["id"]})
+    task_items = tasks.payload.get("tasks")
+    observed["tasks"] = {
+        "ok": tasks.ok,
+        "has_task": any(
+            str(item.get("title") or "") == "Add the greeting feature"
+            for item in (task_items if isinstance(task_items, list) else [])
+        ),
+    }
+    status = client.call("status", {"project": project["id"]})
+    release = status.payload.get("release")
+    view = status.payload.get("project")
+    project_view = view if isinstance(view, dict) else {}
+    observed["status"] = {
+        "ok": status.ok,
+        "release_present": (
+            isinstance(release, dict)
+            and bool(str(release.get("id") or ""))
+            and bool(str(release.get("title") or ""))
+            and bool(str(release.get("status") or ""))
+        ),
+        "task_listed": any(
+            str(item.get("title") or "") == "Add the greeting feature"
+            for item in (project_view.get("tasks") or [])
+        ),
+    }
+    return observed
+
+
+def _protected_operation(
+    address: str,
+    port: int,
+    ca_file: Path,
+    operation: str,
+    request: Mapping[str, Any],
+    *,
+    token: str | None = None,
+) -> tuple[int, dict[str, Any]]:
+    headers = {
+        VERSION_HEADER: str(API_VERSION),
+        "Content-Type": "application/json",
+    }
+    if token is not None:
+        headers[AUTH_HEADER] = "Bearer " + token
+    return _protected_http(
+        address,
+        port,
+        ca_file,
+        "POST",
+        "/v1/operations/" + operation,
+        headers,
+        json.dumps(request, ensure_ascii=False).encode("utf-8"),
+    )
+
+
+def _plain_operation(
+    address: str,
+    port: int,
+    operation: str,
+    request: Mapping[str, Any],
+    *,
+    token: str | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    sent = {
+        VERSION_HEADER: str(API_VERSION),
+        "Content-Type": "application/json",
+    }
+    if token is not None:
+        sent[AUTH_HEADER] = "Bearer " + token
+    if headers:
+        sent.update({str(key): str(value) for key, value in headers.items()})
+    return _plain_http(
+        address,
+        port,
+        "POST",
+        "/v1/operations/" + operation,
+        sent,
+        json.dumps(request, ensure_ascii=False).encode("utf-8"),
+    )
+
+
+def realtime_delivery_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    """The real-time over HTTP properties one client's delivery must hold."""
+
+    stream = observed["stream"]
+    return {
+        "a subscribed client receives the snapshot first and every live "
+        "event is attributed": (
+            stream["ack_type"] == "subscribed"
+            and stream["ack_operation"] == "subscribe"
+            and stream["ack_project_matches"]
+            and stream["first_event"] == "snapshot"
+            and stream["snapshot_project_matches"]
+            and stream["snapshot_has_fields"]
+            and stream["snapshot_first"]
+            and stream["all_attributed"]
+        ),
+        "the operation streams its documented text progress before the "
+        "operation ends": (
+            observed["output"]["count"] >= 1
+            and observed["output"]["all_documented"]
+            and observed["output"]["live_present"]
+            and observed["output"]["concatenated_matches"]
+            and observed["output"]["first_before_completion"]
+        ),
+        "the live work-event stream reports the running activity while the "
+        "request is in flight": (
+            observed["stream_activity"]["arrived"]
+            and observed["stream_activity"]["action_matches"]
+            and observed["stream_activity"]["project_matches"]
+            and observed["stream_activity"]["before_completion"]
+        ),
+        "events arrive in the order the daemon produced them and by "
+        "subscription alone": (
+            observed["ordering"]["running_before_completed"]
+            and observed["ordering"]["completed_before_next_operation"]
+            and stream["client_frames"] == 1
+        ),
+        "the operation delivers its documented result when the work ends": (
+            observed["say"]["ok"]
+            and observed["say"]["kind"] == "answer"
+            and observed["say"]["request_id_matches"]
+            and observed["say"]["text_matches"]
+        ),
+        "the conversation records the message and the answer": (
+            observed["history"]["ok"]
+            and observed["history"]["has_user_message"]
+            and observed["history"]["has_answer"]
+        ),
+        "an in-flight request streams its partial answer and is interrupted "
+        "at the client's request": (
+            observed["partial"]["arrived"]
+            and observed["partial"]["live"]
+            and INTERRUPT_PARTIAL in observed["partial"]["text"]
+            and observed["in_flight"]
+            and observed["interrupt"]["ok"]
+            and observed["interrupt"]["kind"] == "interrupt"
+            and observed["interrupt"]["request_id_matches"]
+            and observed["interrupt"]["interrupted"] is True
+            and observed["interrupt"]["reason"] == ""
+            and observed["interrupt"]["operation"] == "say"
+            and observed["interrupt"]["project_matches"]
+            and observed["interrupt"]["accepted_while_running"]
+        ),
+        "the interrupted request ends interrupted with the delivered part and "
+        "no further text": (
+            observed["say_result"]["ok"] is False
+            and observed["say_result"]["code"] == "interrupted"
+            and observed["say_result"]["kind"] == "interrupted"
+            and observed["say_result"]["interrupted"] is True
+            and observed["say_result"]["text_matches"]
+            and observed["say_result"]["error_states_it"]
+            and observed["say_result"]["no_further_text"]
+        ),
+        "the conversation records the interrupted answer": (
+            observed["interrupted_history"]["has_interrupted"]
+            and observed["interrupted_history"]["text_matches"]
+        ),
+    }
+
+
+def access_question_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    """The owner question, its answer and the continued work over HTTP."""
+
+    return {
+        "an owner question asked during planning is delivered to the client "
+        "with its options": (
+            observed["plan"]["failed_with"] == "operation_failed"
+            and observed["plan"]["names_question"]
+            and observed["questions"]["ok"]
+            and observed["questions"]["kind"] == "questions"
+            and observed["questions"]["count"] == 1
+            and observed["questions"]["documented"]
+            and observed["questions"]["options_documented"]
+        ),
+        "the answer the client gives is applied and the question leaves the "
+        "pending list": (
+            observed["answer"]["ok"]
+            and observed["answer"]["kind"] == "answer"
+            and observed["answer"]["status"] == "answered"
+            and observed["answer"]["choices_match"]
+            and observed["answer"]["text_matches"]
+            and observed["answer"]["own_text"]
+            and observed["answer"]["declined"] is False
+            and observed["questions_after"]["ok"]
+            and observed["questions_after"]["count"] == 0
+        ),
+        "the daemon continues after the client's answer with the answer "
+        "reaching the agent": (
+            observed["continuation"]["ok"]
+            and observed["continuation"]["kind"] == "plan"
+            and observed["continuation"]["has_plan_id"]
+            and observed["continuation"]["not_paused"]
+            and observed["continuation"]["has_tasks"]
+            and observed["planner_prompt"]["contains_choices"]
+            and observed["planner_prompt"]["contains_free_text"]
+        ),
+        "the continued plan records its task and release": (
+            observed["tasks"]["ok"]
+            and observed["tasks"]["has_task"]
+            and observed["status"]["ok"]
+            and observed["status"]["release_present"]
+            and observed["status"]["task_listed"]
+        ),
+    }
+
+
+def http_local_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    fresh = observed["fresh"]
+    access = observed["access"]
+    facts: dict[str, bool] = {
+        "every scenario starts from freshly reset state with its own daemon, "
+        "credential, tokens and project state": (
+            fresh["daemon_started"]
+            and fresh["no_endpoint_before_start"]
+            and fresh["projects_after_add"] == 1
+            and fresh["history_empty"]
+            and fresh["tokens_empty"]
+            and fresh["credential_created_by_daemon"]
+        ),
+        "the local credential and its endpoint are kept private to the current "
+        "user on the loopback interface": (
+            access["endpoint_private"]
+            and access["credential_private"]
+            and access["endpoint_loopback"]
+            and access["credential_created_by_daemon"]
+            and access["daemon_pid_alive"]
+        ),
+        "a client with nothing configured performs client operations over HTTP "
+        "and receives the documented results": (
+            access["projects_ok"]
+            and access["projects_kind"]
+            and access["projects_count"] == 1
+            and access["use_ok"]
+            and access["use_project_matches"]
+            and access["selected_after_use"]
+            and access["session_ok"]
+            and access["cli_operation_ok"]
+        ),
+        "the local credential appears in no client output, in no command "
+        "output and in no project record": (
+            access["credential_absent_from_replies"]
+            and access["credential_absent_from_command_output"]
+            and access["credential_absent_from_records"]
+        ),
+        "an access without the local credential, with another credential or "
+        "through a file the current user cannot trust is not served as "
+        "trusted local access": (
+            access["anonymous_status"] == 401
+            and access["anonymous_code"] == "unauthorized"
+            and access["anonymous_structured"]
+            and access["wrong_status"] == 401
+            and access["wrong_code"] == "unauthorized"
+            and access["untrusted_refused"]
+            and access["untrusted_message"]
+            and access["recovered_after_refusals"]
+        ),
+        "the daemon keeps running and serves later operations normally": (
+            access["still_ok"]
+            and access["still_running"]
+            and access["pid_same"]
+        ),
+    }
+    facts.update(realtime_delivery_facts(observed["realtime"]))
+    facts.update(access_question_facts(observed["question"]))
+    return facts
+
+
+def scenario_http_local_access() -> dict[str, Any]:
+    state = ScenarioState("http_local_access")
+    try:
+        record_path, token_path = _local_access_paths(state.home)
+        fresh: dict[str, Any] = {
+            "no_endpoint_before_start": (
+                not record_path.exists() and not token_path.exists()
+            ),
+        }
+        state.start_daemon(paused=True)
+        project = state.add_project("demo", "A small local tool.")
+        responder = RealtimeResponder()
+        bridge = state.start_bridge(responder)
+        client = state.client
+        address, port, credential = client.establish()
+        startup = client.call("projects")
+        first_history = client.call("history", {"session": "local"})
+        fresh.update(
+            {
+                "daemon_started": state.pid > 0 and _alive(state.pid),
+                "projects_after_add": len(_projects_by_id(startup)),
+                "history_empty": first_history.payload.get("history") == [],
+                "tokens_empty": not (
+                    state.home / "daemon.access_tokens.json"
+                ).exists(),
+                "credential_created_by_daemon": bool(credential)
+                and token_path.exists(),
+            }
+        )
+        observed: dict[str, Any] = {"fresh": fresh}
+
+        record_state, _record_reason = _file_state(record_path)
+        token_state, _token_reason = _file_state(token_path)
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            record = {}
+        projects = client.call("projects")
+        use = client.call("use", {"project": project["id"], "session": "local"})
+        session = client.call("session", {"session": "local"})
+        selected = client.call("projects")
+        selected_items = _projects_by_id(selected)
+        command = _client_operation(state.home, ["projects", "--json"])
+
+        anonymous_status, anonymous_payload = _plain_operation(
+            address, port, "projects", {}
+        )
+        wrong_status, wrong_payload = _plain_operation(
+            address,
+            port,
+            "projects",
+            {},
+            token="not-the-local-credential",
+        )
+        recovered = client.call("projects")
+
+        untrusted = {"refused": False, "message": False, "restored": False}
+        try:
+            os.chmod(token_path, 0o644)
+            os.chmod(state.home, 0o755)
+            probe = ContractClient(state.home)
+            try:
+                probe.establish()
+            except ContractUnavailable as exc:
+                untrusted["refused"] = True
+                untrusted["message"] = (
+                    "not private to the current user" in str(exc)
+                )
+        finally:
+            os.chmod(token_path, 0o600)
+            os.chmod(state.home, 0o700)
+        untrusted["restored"] = ContractClient(state.home).reachable()
+
+        observed["realtime"] = _exercise_realtime(client, project, responder)
+        observed["question"] = _exercise_question(
+            client, project, bridge, responder
+        )
+        still = client.call("projects")
+        status = state.lifecycle.status()
+
+        observed["access"] = {
+            "endpoint_private": record_state == "trusted",
+            "credential_private": token_state == "trusted",
+            "endpoint_loopback": _loopback(str(record.get("address") or "")),
+            "credential_created_by_daemon": fresh[
+                "credential_created_by_daemon"
+            ],
+            "daemon_pid_alive": state.pid > 0 and _alive(state.pid),
+            "projects_ok": projects.ok,
+            "projects_kind": str(projects.payload.get("kind") or ""),
+            "projects_count": len(_projects_by_id(projects)),
+            "use_ok": use.ok and str(use.payload.get("kind") or "") == "use",
+            "use_project_matches": _project_matches(
+                use.payload.get("project"), project
+            ),
+            "selected_after_use": any(
+                str(item.get("id") or "") == project["id"]
+                and item.get("selected") is True
+                for item in selected_items
+            ),
+            "session_ok": (
+                session.ok
+                and _project_matches(session.payload.get("project"), project)
+                and session.payload.get("questions") == []
+            ),
+            "cli_operation_ok": (
+                command.get("code") == 0
+                and (command.get("payload") or {}).get("ok") is True
+                and str((command.get("payload") or {}).get("kind") or "")
+                == "projects"
+            ),
+            "credential_absent_from_replies": credential
+            not in json.dumps(client.timeline, ensure_ascii=False, default=str),
+            "credential_absent_from_command_output": credential
+            not in (
+                str(command.get("stdout") or "")
+                + str(command.get("stderr") or "")
+            ),
+            "credential_absent_from_records": not _secret_in_tree(
+                state.home, credential, [token_path, record_path]
+            )
+            and not _secret_in_tree(
+                Path(str(project["workspace"])), credential, []
+            ),
+            "anonymous_status": anonymous_status,
+            "anonymous_code": _error_code(anonymous_payload),
+            "anonymous_structured": (
+                anonymous_payload.get("type") == "error"
+                and anonymous_payload.get("ok") is False
+                and anonymous_payload.get("api_version") == API_VERSION
+                and bool(_error_message(anonymous_payload))
+                and set(anonymous_payload.keys())
+                <= {"api_version", "type", "ok", "error"}
+            ),
+            "wrong_status": wrong_status,
+            "wrong_code": _error_code(wrong_payload),
+            "untrusted_refused": untrusted["refused"],
+            "untrusted_message": untrusted["message"],
+            "recovered_after_refusals": bool(recovered.ok)
+            and bool(untrusted["restored"]),
+            "still_ok": still.ok,
+            "still_running": bool(status.get("running")),
+            "pid_same": int(status.get("pid") or 0) == state.pid,
+        }
+
+        facts = http_local_facts(observed)
+        missing = [name for name, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "a same-machine client reaches the daemon over HTTP with "
+                "nothing configured, receives the streamed output, live "
+                "events, an owner question and its answer, interruption and "
+                "the result in real time while other access is refused",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+        return _result(checks, signature, state.reset_seconds)
+    finally:
+        state.close()
+
+
+def _token_entries(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+    items = payload.get("tokens")
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
+
+
+def http_remote_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    token = observed["token"]
+    proxy = observed["proxy"]
+    remote = observed["remote"]
+    facts: dict[str, bool] = {
+        "the owner creates a token whose secret is shown only at creation and "
+        "is never stored in the clear": (
+            token["create_ok"]
+            and token["secret_present"]
+            and token["created_at_present"]
+            and token["last_used_null_before_use"]
+            and token["store_private"]
+            and token["secret_absent_from_store"]
+        ),
+        "a later listing shows the token's name, creation time and last use "
+        "with no secret": (
+            token["list_ok"]
+            and token["list_count"] == 1
+            and token["list_name_matches"]
+            and token["list_created_matches"]
+            and token["list_last_used_null"]
+            and token["list_secret_absent"]
+            and token["list_text_secret_absent"]
+        ),
+        "no operation and no reply returns the secret again": (
+            token["second_create_refused"]
+            and token["secret_absent_from_replies"]
+            and token["secret_absent_from_store_after_use"]
+            and token["secret_absent_from_listing_after_use"]
+            and token["last_used_recorded_after_use"]
+        ),
+        "the remote request reaches the daemon through a TLS-terminating "
+        "reverse proxy while the daemon terminates no TLS connection": (
+            proxy["handshakes"] >= 1
+            and proxy["forwarded"] >= 1
+            and bool(proxy["tls_versions"])
+            and all(
+                version.startswith("TLS")
+                for version in proxy["tls_versions"]
+            )
+            and proxy["daemon_handshake"]["connected"]
+            and proxy["daemon_handshake"]["handshake"] is False
+            and proxy["endpoint_loopback"]
+            and proxy["network_reported_enabled"]
+        ),
+        "the forwarded remote request carrying a valid owner-created token is "
+        "served by the daemon of this engine home": (
+            remote["established"]
+            and remote["instance_matches"]
+            and remote["projects_ok"]
+            and remote["projects_kind"]
+            and remote["projects_count"] == 1
+        ),
+        "a same-machine client with no token keeps being served while the "
+        "remote token is in use": (
+            remote["local_ok"] and remote["local_kind"] == "projects"
+        ),
+    }
+    facts.update(realtime_delivery_facts(observed["realtime"]))
+    facts.update(access_question_facts(observed["question"]))
+    return facts
+
+
+def scenario_http_remote_token_access() -> dict[str, Any]:
+    state = ScenarioState("http_remote_token_access")
+    proxy: TlsTerminatingProxy | None = None
+    material = Path(tempfile.mkdtemp(prefix="f-tls-"))
+    try:
+        daemon_config.set_value(
+            state.home, "daemon.network_access", "true"
+        )
+        state.start_daemon(paused=True)
+        project = state.add_project("demo", "A small local tool.")
+        responder = RealtimeResponder()
+        bridge = state.start_bridge(responder)
+        local = state.client
+        address, port, _credential = local.establish()
+        status = state.lifecycle.status()
+
+        store = state.home / "daemon.access_tokens.json"
+        created = _client_operation(
+            state.home, ["token", "create", TOKEN_NAME, "--json"]
+        )
+        created_payload = created.get("payload") or {}
+        secret = str(created_payload.get("secret") or "")
+        listed = _client_operation(
+            state.home, ["token", "list", "--json"]
+        )
+        listed_payload = listed.get("payload") or {}
+        entries = _token_entries(listed_payload)
+
+        certificate, key = _tls_material(material)
+        proxy = TlsTerminatingProxy((address, port), certificate, key)
+        proxy.start()
+        remote = RemoteContractClient(
+            proxy.address, proxy.port, secret, state.home, certificate
+        )
+        established = True
+        try:
+            remote.establish()
+        except ContractUnavailable:
+            established = False
+        remote_projects = remote.call("projects")
+        remote_items = _projects_by_id(remote_projects)
+        local_projects = local.call("projects")
+        daemon_handshake = _daemon_tls_handshake(address, port)
+
+        observed: dict[str, Any] = {}
+        observed["token"] = {
+            "create_ok": (
+                created.get("code") == 0
+                and created_payload.get("ok") is True
+                and str(created_payload.get("operation") or "") == "create"
+            ),
+            "secret_present": bool(secret),
+            "created_at_present": bool(
+                str(created_payload.get("created_at") or "")
+            ),
+            "last_used_null_before_use": (
+                created_payload.get("last_used_at") is None
+            ),
+            "store_private": _file_state(store)[0] == "trusted",
+            "secret_absent_from_store": secret
+            not in _file_text(store),
+            "list_ok": (
+                listed.get("code") == 0
+                and listed_payload.get("ok") is True
+                and str(listed_payload.get("operation") or "") == "list"
+            ),
+            "list_count": len(entries),
+            "list_name_matches": len(entries) == 1
+            and str(entries[0].get("name") or "") == TOKEN_NAME,
+            "list_created_matches": len(entries) == 1
+            and str(entries[0].get("created_at") or "")
+            == str(created_payload.get("created_at") or ""),
+            "list_last_used_null": len(entries) == 1
+            and entries[0].get("last_used_at") is None,
+            "list_secret_absent": len(entries) == 1
+            and "secret" not in entries[0]
+            and secret not in json.dumps(entries, ensure_ascii=False),
+            "list_text_secret_absent": secret
+            not in (
+                str(listed.get("stdout") or "")
+                + str(listed.get("stderr") or "")
+            ),
+        }
+        observed["proxy"] = {
+            "handshakes": int(proxy.records["handshakes"]),
+            "forwarded": int(proxy.records["forwarded"]),
+            "tls_versions": list(proxy.records["tls_versions"]),
+            "endpoint_loopback": _loopback(address),
+            "daemon_handshake": daemon_handshake,
+            "network_reported_enabled": (
+                "network access is enabled" in str(status.get("stdout") or "").lower()
+            ),
+        }
+        observed["remote"] = {
+            "established": established,
+            "instance_matches": remote.reachable(),
+            "projects_ok": remote_projects.ok,
+            "projects_kind": str(remote_projects.payload.get("kind") or ""),
+            "projects_count": len(remote_items),
+            "local_ok": local_projects.ok,
+            "local_kind": str(local_projects.payload.get("kind") or ""),
+        }
+
+        observed["realtime"] = _exercise_realtime(
+            remote, project, responder
+        )
+        observed["question"] = _exercise_question(
+            remote, project, bridge, responder
+        )
+
+        after = _client_operation(
+            state.home, ["token", "list", "--json"]
+        )
+        after_payload = after.get("payload") or {}
+        after_entries = _token_entries(after_payload)
+        again = _client_operation(
+            state.home, ["token", "create", TOKEN_NAME, "--json"]
+        )
+        local_after = local.call("projects")
+        observed["token"].update(
+            {
+                "second_create_refused": (
+                    again.get("code") != 0
+                    and (again.get("payload") or {}).get("ok") is False
+                    and str((again.get("payload") or {}).get("secret") or "")
+                    == ""
+                ),
+                "secret_absent_from_replies": secret
+                not in json.dumps(
+                    remote.timeline, ensure_ascii=False, default=str
+                ),
+                "secret_absent_from_store_after_use": secret
+                not in _file_text(store),
+                "secret_absent_from_listing_after_use": secret
+                not in (
+                    str(after.get("stdout") or "")
+                    + str(after.get("stderr") or "")
+                    + json.dumps(after_entries, ensure_ascii=False)
+                ),
+                "last_used_recorded_after_use": len(after_entries) == 1
+                and bool(str(after_entries[0].get("last_used_at") or "")),
+            }
+        )
+        observed["remote"]["local_ok"] = local_after.ok
+
+        facts = http_remote_facts(observed)
+        missing = [name for name, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "a client from another machine reaches the daemon through a "
+                "TLS-terminating reverse proxy with an owner-created token and "
+                "receives the same real-time service as a local client",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+        return _result(checks, signature, state.reset_seconds)
+    finally:
+        if proxy is not None:
+            proxy.stop()
+        shutil.rmtree(material, ignore_errors=True)
+        state.close()
+
+
+def http_refusal_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    revoked = observed["revoked"]
+    missing = observed["missing"]
+    plaintext = observed["plaintext"]
+    default = observed["default"]
+    enabled = observed["enabled"]
+    coexist = observed["coexistence"]
+    return {
+        "the same remote token is served before its revocation": (
+            revoked["served_before"]
+            and revoked["served_kind"] == "projects"
+            and revoked["revoke_ok"]
+        ),
+        "a revoked token is refused with a clear structured error naming the "
+        "refusal": (
+            revoked["status"] == 401
+            and revoked["code"] == "unauthorized"
+            and revoked["structured"]
+            and bool(revoked["message"])
+        ),
+        "the revoked-token refusal happens before any work starts and "
+        "discloses no work, project or session information": (
+            revoked["no_work_started"]
+            and revoked["history_unchanged"]
+            and revoked["state_unchanged"]
+            and revoked["reveals_nothing"]
+        ),
+        "a remote request with no token is refused with a clear structured "
+        "error and starts no work": (
+            missing["status"] == 401
+            and missing["code"] == "unauthorized"
+            and missing["structured"]
+            and bool(missing["message"])
+            and missing["no_work_started"]
+            and missing["history_unchanged"]
+            and missing["reveals_nothing"]
+        ),
+        "a direct plaintext request claiming a non-local origin without the "
+        "protected channel is refused, serves nothing and produces no access "
+        "token": (
+            plaintext["status"] == 403
+            and plaintext["code"] == "unprotected_channel"
+            and plaintext["structured"]
+            and plaintext["no_work_started"]
+            and plaintext["history_unchanged"]
+            and plaintext["reveals_nothing"]
+            and plaintext["http_proto_refused"]
+            and plaintext["store_unchanged"]
+            and plaintext["no_token_in_reply"]
+        ),
+        "a daemon with its default configuration listens only on the local "
+        "interface and refuses remote access with a clear structured error": (
+            default["network_reported_disabled"]
+            and default["endpoint_loopback"]
+            and default["local_ok"]
+            and default["remote_status"] == 403
+            and default["remote_code"] == "remote_access_disabled"
+            and default["remote_structured"]
+            and default["remote_no_work"]
+        ),
+        "a remote client is served only after the owner explicitly enables "
+        "network access": (
+            enabled["network_reported_enabled"]
+            and enabled["endpoint_loopback"]
+            and enabled["served"]
+            and enabled["served_kind"] == "projects"
+        ),
+        "a same-machine client with no token keeps being served after the "
+        "remote token is revoked": (
+            coexist["local_ok"] and coexist["local_kind"] == "projects"
+        ),
+    }
+
+
+def scenario_http_access_refusals() -> dict[str, Any]:
+    state = ScenarioState("http_access_refusals")
+    default_state = ScenarioState("http_access_refusals_default")
+    proxy: TlsTerminatingProxy | None = None
+    default_proxy: TlsTerminatingProxy | None = None
+    enabled_proxy: TlsTerminatingProxy | None = None
+    material = Path(tempfile.mkdtemp(prefix="f-tls-"))
+    try:
+        daemon_config.set_value(
+            state.home, "daemon.network_access", "true"
+        )
+        state.start_daemon(paused=True)
+        project = state.add_project("demo", "A small local tool.")
+
+        def answer(
+            role: str, system: str, prompt: str, messages: list[Any]
+        ):
+            if role == "classify":
+                return Answer(
+                    json.dumps({"kind": "question", "reason": "a question"})
+                )
+            if role == "agent":
+                return Answer(
+                    json.dumps(
+                        {"kind": "answer", "reply": REFUSAL_ANSWER},
+                        ensure_ascii=False,
+                    )
+                )
+            return None
+
+        state.start_bridge(answer)
+        address, port, _credential = state.client.establish()
+        certificate, key = _tls_material(material)
+
+        created = _client_operation(
+            state.home, ["token", "create", TOKEN_NAME, "--json"]
+        )
+        secret = str((created.get("payload") or {}).get("secret") or "")
+        second = _client_operation(
+            state.home, ["token", "create", SECOND_TOKEN_NAME, "--json"]
+        )
+        second_secret = str(
+            (second.get("payload") or {}).get("secret") or ""
+        )
+
+        proxy = TlsTerminatingProxy((address, port), certificate, key)
+        proxy.start()
+        served_before = RemoteContractClient(
+            proxy.address, proxy.port, secret, state.home, certificate
+        ).call("projects")
+
+        history_before = state.client.call("history", {"session": "local"})
+        tasks_before = state.client.call("tasks", {"project": project["id"]})
+        revoked_command = _client_operation(
+            state.home, ["token", "revoke", TOKEN_NAME, "--json"]
+        )
+        refused_request = {
+            "params": {
+                "text": REFUSED_MESSAGE,
+                "project": project["id"],
+                "actor": "owner",
+            },
+            "request_id": "refused-say-1",
+        }
+        revoked_status, revoked_payload = _protected_operation(
+            proxy.address,
+            proxy.port,
+            certificate,
+            "say",
+            refused_request,
+            token=secret,
+        )
+        missing_status, missing_payload = _protected_operation(
+            proxy.address,
+            proxy.port,
+            certificate,
+            "say",
+            refused_request,
+        )
+        history_after = state.client.call("history", {"session": "local"})
+        tasks_after = state.client.call("tasks", {"project": project["id"]})
+
+        store = state.home / "daemon.access_tokens.json"
+        store_before = _file_text(store)
+        plaintext_status, plaintext_payload = _plain_operation(
+            address,
+            port,
+            "say",
+            refused_request,
+            token=second_secret,
+            headers={"X-Forwarded-For": REMOTE_ORIGIN},
+        )
+        http_proto_status, http_proto_payload = _plain_operation(
+            address,
+            port,
+            "say",
+            refused_request,
+            token=second_secret,
+            headers={
+                "X-Forwarded-For": REMOTE_ORIGIN,
+                "X-Forwarded-Proto": "http",
+            },
+        )
+        store_after = _file_text(store)
+        local_after_revoke = state.client.call("projects")
+
+        def same_view(
+            before: Exchange, after: Exchange
+        ) -> bool:
+            return (
+                before.ok
+                and after.ok
+                and before.payload.get("history") == after.payload.get("history")
+            )
+
+        def unchanged(a: Exchange, b: Exchange, key: str) -> bool:
+            return a.ok and b.ok and a.payload.get(key) == b.payload.get(key)
+
+        served_work = any(
+            REFUSED_MESSAGE in str(item)
+            for item in (state.bridge.prompts if state.bridge else [])
+        )
+        observed: dict[str, Any] = {}
+        observed["revoked"] = {
+            "served_before": bool(served_before.ok),
+            "served_kind": str(served_before.payload.get("kind") or ""),
+            "revoke_ok": (
+                revoked_command.get("code") == 0
+                and (revoked_command.get("payload") or {}).get("ok") is True
+            ),
+            **_refusal_summary(revoked_status, revoked_payload, project),
+            "no_work_started": not served_work,
+            "history_unchanged": same_view(history_before, history_after),
+            "state_unchanged": unchanged(tasks_before, tasks_after, "tasks"),
+        }
+        observed["missing"] = {
+            **_refusal_summary(missing_status, missing_payload, project),
+            "no_work_started": not served_work,
+            "history_unchanged": same_view(history_before, history_after),
+        }
+        observed["plaintext"] = {
+            **_refusal_summary(plaintext_status, plaintext_payload, project),
+            "http_proto_refused": (
+                http_proto_status == 403
+                and _error_code(http_proto_payload) == "unprotected_channel"
+            ),
+            "no_work_started": not served_work,
+            "history_unchanged": same_view(history_before, history_after),
+            "store_unchanged": store_before == store_after,
+            "no_token_in_reply": (
+                "secret" not in json.dumps(plaintext_payload, default=str)
+                and second_secret not in json.dumps(plaintext_payload)
+            ),
+        }
+        observed["coexistence"] = {
+            "local_ok": local_after_revoke.ok,
+            "local_kind": str(local_after_revoke.payload.get("kind") or ""),
+        }
+
+        default_state.start_daemon(paused=True)
+        default_project = default_state.add_project(
+            "demo", "A small local tool."
+        )
+        default_status = default_state.lifecycle.status()
+        default_address, default_port, _default_credential = (
+            default_state.client.establish()
+        )
+        default_created = _client_operation(
+            default_state.home,
+            ["token", "create", TOKEN_NAME, "--json"],
+        )
+        default_secret = str(
+            (default_created.get("payload") or {}).get("secret") or ""
+        )
+        default_local = default_state.client.call("projects")
+        default_proxy = TlsTerminatingProxy(
+            (default_address, default_port), certificate, key
+        )
+        default_proxy.start()
+        default_remote_status, default_remote_payload = _protected_operation(
+            default_proxy.address,
+            default_proxy.port,
+            certificate,
+            "say",
+            {
+                "params": {
+                    "text": REFUSED_MESSAGE,
+                    "project": default_project["id"],
+                    "actor": "owner",
+                },
+                "request_id": "refused-default-1",
+            },
+            token=default_secret,
+        )
+        default_summary = _refusal_summary(
+            default_remote_status, default_remote_payload, default_project
+        )
+        observed["default"] = {
+            **default_summary,
+            "network_reported_disabled": (
+                "network access is disabled"
+                in str(default_status.get("stdout") or "").lower()
+            ),
+            "endpoint_loopback": _loopback(default_address),
+            "local_ok": default_local.ok,
+            "remote_status": default_remote_status,
+            "remote_code": _error_code(default_remote_payload),
+            "remote_structured": default_summary["structured"],
+            "remote_no_work": not any(
+                REFUSED_MESSAGE in str(item)
+                for item in (
+                    default_state.bridge.prompts if default_state.bridge else []
+                )
+            ),
+        }
+
+        default_state.lifecycle.stop()
+        daemon_config.set_value(
+            default_state.home, "daemon.network_access", "true"
+        )
+        default_state.start_daemon(paused=True)
+        enabled_status = default_state.lifecycle.status()
+        enabled_address, enabled_port, _enabled_credential = (
+            default_state.client.establish()
+        )
+        enabled_proxy = TlsTerminatingProxy(
+            (enabled_address, enabled_port), certificate, key
+        )
+        enabled_proxy.start()
+        enabled_client = RemoteContractClient(
+            enabled_proxy.address,
+            enabled_proxy.port,
+            default_secret,
+            default_state.home,
+            certificate,
+        )
+        served = enabled_client.call("projects")
+        observed["enabled"] = {
+            "network_reported_enabled": (
+                "network access is enabled"
+                in str(enabled_status.get("stdout") or "").lower()
+            ),
+            "endpoint_loopback": _loopback(enabled_address),
+            "served": served.ok,
+            "served_kind": str(served.payload.get("kind") or ""),
+        }
+
+        facts = http_refusal_facts(observed)
+        missing_names = [name for name, held in facts.items() if not held]
+        detail = (
+            "not holding: " + "; ".join(missing_names) if missing_names else ""
+        )
+        if missing_names:
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "a revoked token, a missing token and a direct plaintext "
+                "remote attempt are refused with clear structured errors, the "
+                "default daemon refuses remote access until the owner enables "
+                "network access, and the local client keeps being served",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+        return _result(
+            checks, signature, state.reset_seconds + default_state.reset_seconds
+        )
+    finally:
+        for active in (proxy, default_proxy, enabled_proxy):
+            if active is not None:
+                active.stop()
+        shutil.rmtree(material, ignore_errors=True)
+        default_state.close()
+        state.close()
+
+
+def remote_target_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    address_only = observed["address_only"]
+    token_only = observed["token_only"]
+    local = observed["local"]
+    return {
+        "a remote target with no token fails clearly naming the missing token "
+        "and starts nothing locally": (
+            address_only["code"] != 0
+            and address_only["bounded"]
+            and address_only["names_missing_token"]
+            and address_only["no_daemon"]
+            and address_only["no_endpoint"]
+            and address_only["no_process"]
+        ),
+        "a remote target with no address fails clearly naming the missing "
+        "address, discloses no supplied token and starts nothing locally": (
+            token_only["code"] != 0
+            and token_only["bounded"]
+            and token_only["names_missing_address"]
+            and token_only["token_not_disclosed"]
+            and token_only["no_daemon"]
+            and token_only["no_endpoint"]
+            and token_only["no_process"]
+        ),
+        "the same invocation with nothing configured still reaches the "
+        "same-machine daemon path": (
+            local["code"] == 0
+            and local["ok"]
+            and local["kind"] == "projects"
+        ),
+    }
+
+
+def scenario_remote_target_validation() -> dict[str, Any]:
+    state = ScenarioState("remote_target_validation")
+    supplied_token = "remote-token-value-1234567890"
+    try:
+        record_path, token_path = _local_access_paths(state.home)
+        before = state.lifecycle.status()
+
+        address_only = _client_operation(
+            state.home,
+            ["projects", "--json"],
+            extra_env={"FORGEL_DAEMON_ADDRESS": "https://daemon.example:443"},
+        )
+        after_address = state.lifecycle.status()
+        address_processes = _processes_for(str(state.home))
+        address_error = str((address_only.get("payload") or {}).get("error") or "")
+
+        token_only = _client_operation(
+            state.home,
+            ["projects", "--json"],
+            extra_env={"FORGEL_DAEMON_TOKEN": supplied_token},
+        )
+        after_token = state.lifecycle.status()
+        token_processes = _processes_for(str(state.home))
+        token_error = str((token_only.get("payload") or {}).get("error") or "")
+        token_output = (
+            str(token_only.get("stdout") or "") + str(token_only.get("stderr") or "")
+        )
+
+        local = _client_operation(state.home, ["projects", "--json"])
+        local_payload = local.get("payload") or {}
+        state.lifecycle.stop()
+
+        observed = {
+            "address_only": {
+                "code": int(address_only.get("code") or 0),
+                "bounded": (
+                    not address_only.get("timed_out")
+                    and float(address_only.get("elapsed") or 0.0)
+                    <= FORWARD_BOUND_SECONDS
+                ),
+                "names_missing_token": (
+                    "token" in address_error.lower()
+                    and "missing" in address_error.lower()
+                ),
+                "no_daemon": not (
+                    bool(before.get("running"))
+                    or bool(after_address.get("running"))
+                ),
+                "no_endpoint": not record_path.exists()
+                and not token_path.exists(),
+                "no_process": not address_processes,
+            },
+            "token_only": {
+                "code": int(token_only.get("code") or 0),
+                "bounded": (
+                    not token_only.get("timed_out")
+                    and float(token_only.get("elapsed") or 0.0)
+                    <= FORWARD_BOUND_SECONDS
+                ),
+                "names_missing_address": (
+                    "address" in token_error.lower()
+                    and "missing" in token_error.lower()
+                ),
+                "token_not_disclosed": supplied_token not in token_output,
+                "no_daemon": not (
+                    bool(before.get("running"))
+                    or bool(after_token.get("running"))
+                ),
+                "no_endpoint": not record_path.exists()
+                and not token_path.exists(),
+                "no_process": not token_processes,
+            },
+            "local": {
+                "code": int(local.get("code") or 0),
+                "ok": local_payload.get("ok") is True,
+                "kind": str(local_payload.get("kind") or ""),
+            },
+        }
+        facts = remote_target_facts(observed)
+        missing = [name for name, held in facts.items() if not held]
+        detail = "not holding: " + "; ".join(missing) if missing else ""
+        if missing:
+            detail += "; observed: " + json.dumps(
+                observed, ensure_ascii=False, default=str
+            )
+        checks = [
+            (
+                "a remote target missing its address or its token fails "
+                "clearly naming what is missing and starts nothing on the "
+                "local machine",
+                all(facts.values()),
+                detail,
+            )
+        ]
+        signature = {"facts": {key: bool(value) for key, value in facts.items()}}
+        return _result(checks, signature, state.reset_seconds)
+    finally:
+        state.close()
+
+
 # ----------------------------------------------------------- progress guard
 
 
@@ -3546,6 +5621,10 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "interrupt_in_flight": scenario_interrupt_in_flight,
     "protocol_version": scenario_protocol_version,
     "progress_reaches_watchdog": scenario_progress_reaches_watchdog,
+    "http_local_access": scenario_http_local_access,
+    "http_remote_token_access": scenario_http_remote_token_access,
+    "http_access_refusals": scenario_http_access_refusals,
+    "remote_target_validation": scenario_remote_target_validation,
 }
 
 

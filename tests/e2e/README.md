@@ -531,6 +531,48 @@ started; a private listener that does not answer as the daemon fails clearly
 within a bounded time instead of hanging. A missing property names the broken
 behaviour in the failed check.
 
+The `http_local_access` scenario proves the HTTP access of a same-machine client
+that configures nothing: the running daemon issues its own private local
+credential and loopback interface record, and a client with no token in its
+configuration performs the documented client operations over HTTP and receives
+their results while the run shows that credential in no reply, in no command
+output and in no project record. An access presenting no local credential, a
+different credential, or reaching an interface whose access files are not
+private to the current user is not served as trusted local access, and the
+daemon keeps serving afterwards. The same scenario proves the real-time channel
+over HTTP: the reply text and progress of a running operation, the live work
+events and the operation result arriving in the documented order before the
+operation ends, an owner question with its options and the applied answer, the
+continuing work, and the interruption of an in-flight request with the part
+already delivered recorded in the conversation, none of it obtained by polling.
+
+The `http_remote_token_access` scenario proves remote access: the owner creates
+a named access token whose full secret appears only at creation and is stored in
+no readable form, a later listing reports the token's name, creation time and
+last use with no secret, and no operation returns the secret again. A client on
+another machine reaches the daemon through a real TLS-terminating reverse proxy
+that reports the originating address and the HTTPS scheme, the daemon itself
+terminates no TLS connection, and the request carrying the valid token receives
+the same service as a local client — the same results, streamed output and
+progress, live work events, owner question and answer, interruption and result —
+while a same-machine client with no token keeps being served.
+
+The `http_access_refusals` scenario proves the refusals: the same remote token
+is served before it is revoked and afterwards refused with the documented
+structured error, before any work starts and disclosing no work, project or
+session information; a remote request with no token is refused the same way; a
+direct plaintext request claiming a non-local origin without the protected
+channel is refused, serves nothing and produces no token; a daemon with its
+default configuration listens only on the local interface and refuses remote
+access until the owner enables network access; and the same-machine client keeps
+being served after the revocation.
+
+The `remote_target_validation` scenario proves that a client addressing a remote
+daemon without its token, and one given a token without an address, each fail
+with the documented clear error naming what is missing and start no daemon, open
+no listener and leave no process behind, while the same invocation with nothing
+configured still reaches the same-machine daemon path.
+
 Every scenario is order-independent and starts from fully reset state of its own
 fresh engine home, so no scenario depends on state left by another: each gives
 the same outcome when run alone, inside the whole set, or in another order, and

@@ -880,5 +880,560 @@ class ProgressCoverageTest(unittest.TestCase):
         )
 
 
+def _realtime_prefix() -> dict[str, Any]:
+    return {
+        "stream": {
+            "ack_type": "subscribed",
+            "ack_operation": "subscribe",
+            "ack_project_matches": True,
+            "first_event": "snapshot",
+            "snapshot_project_matches": True,
+            "snapshot_has_fields": True,
+            "snapshot_first": True,
+            "all_attributed": True,
+            "client_frames": 1,
+        },
+        "output": {
+            "count": 2,
+            "all_documented": True,
+            "live_present": True,
+            "concatenated_matches": True,
+            "first_before_completion": True,
+        },
+        "stream_activity": {
+            "arrived": True,
+            "action_matches": True,
+            "project_matches": True,
+            "before_completion": True,
+        },
+        "ordering": {
+            "running_before_completed": True,
+            "completed_before_next_operation": True,
+        },
+        "say": {
+            "ok": True,
+            "kind": "answer",
+            "request_id_matches": True,
+            "text_matches": True,
+        },
+        "history": {
+            "ok": True,
+            "has_user_message": True,
+            "has_answer": True,
+        },
+        "partial": {
+            "arrived": True,
+            "live": True,
+            "text": "Partial answer before interrupt",
+        },
+        "in_flight": True,
+        "interrupt": {
+            "ok": True,
+            "kind": "interrupt",
+            "request_id_matches": True,
+            "interrupted": True,
+            "reason": "",
+            "operation": "say",
+            "project_matches": True,
+            "accepted_while_running": True,
+        },
+        "say_result": {
+            "ok": False,
+            "code": "interrupted",
+            "kind": "interrupted",
+            "interrupted": True,
+            "text_matches": True,
+            "error_states_it": True,
+            "no_further_text": True,
+        },
+        "interrupted_history": {
+            "has_interrupted": True,
+            "text_matches": True,
+        },
+    }
+
+
+def _access_question() -> dict[str, Any]:
+    return {
+        "plan": {"failed_with": "operation_failed", "names_question": True},
+        "questions": {
+            "ok": True,
+            "kind": "questions",
+            "count": 1,
+            "documented": True,
+            "options_documented": True,
+        },
+        "answer": {
+            "ok": True,
+            "kind": "answer",
+            "status": "answered",
+            "choices_match": True,
+            "text_matches": True,
+            "own_text": True,
+            "declined": False,
+        },
+        "questions_after": {"ok": True, "count": 0},
+        "continuation": {
+            "ok": True,
+            "kind": "plan",
+            "has_plan_id": True,
+            "not_paused": True,
+            "has_tasks": True,
+        },
+        "planner_prompt": {
+            "contains_choices": True,
+            "contains_free_text": True,
+        },
+        "tasks": {"ok": True, "has_task": True},
+        "status": {
+            "ok": True,
+            "release_present": True,
+            "task_listed": True,
+        },
+    }
+
+
+def _http_local() -> dict[str, Any]:
+    return {
+        "fresh": {
+            "no_endpoint_before_start": True,
+            "daemon_started": True,
+            "projects_after_add": 1,
+            "history_empty": True,
+            "tokens_empty": True,
+            "credential_created_by_daemon": True,
+        },
+        "access": {
+            "endpoint_private": True,
+            "credential_private": True,
+            "endpoint_loopback": True,
+            "credential_created_by_daemon": True,
+            "daemon_pid_alive": True,
+            "projects_ok": True,
+            "projects_kind": "projects",
+            "projects_count": 1,
+            "use_ok": True,
+            "use_project_matches": True,
+            "selected_after_use": True,
+            "session_ok": True,
+            "cli_operation_ok": True,
+            "credential_absent_from_replies": True,
+            "credential_absent_from_command_output": True,
+            "credential_absent_from_records": True,
+            "anonymous_status": 401,
+            "anonymous_code": "unauthorized",
+            "anonymous_structured": True,
+            "wrong_status": 401,
+            "wrong_code": "unauthorized",
+            "untrusted_refused": True,
+            "untrusted_message": True,
+            "recovered_after_refusals": True,
+            "still_ok": True,
+            "still_running": True,
+            "pid_same": True,
+        },
+        "realtime": _realtime_prefix(),
+        "question": _access_question(),
+    }
+
+
+def _http_remote() -> dict[str, Any]:
+    return {
+        "token": {
+            "create_ok": True,
+            "secret_present": True,
+            "created_at_present": True,
+            "last_used_null_before_use": True,
+            "store_private": True,
+            "secret_absent_from_store": True,
+            "list_ok": True,
+            "list_count": 1,
+            "list_name_matches": True,
+            "list_created_matches": True,
+            "list_last_used_null": True,
+            "list_secret_absent": True,
+            "list_text_secret_absent": True,
+            "second_create_refused": True,
+            "secret_absent_from_replies": True,
+            "secret_absent_from_store_after_use": True,
+            "secret_absent_from_listing_after_use": True,
+            "last_used_recorded_after_use": True,
+        },
+        "proxy": {
+            "handshakes": 2,
+            "forwarded": 2,
+            "tls_versions": ["TLSv1.3", "TLSv1.3"],
+            "endpoint_loopback": True,
+            "daemon_handshake": {
+                "connected": True,
+                "handshake": False,
+                "error": "the handshake operation timed out",
+            },
+            "network_reported_enabled": True,
+        },
+        "remote": {
+            "established": True,
+            "instance_matches": True,
+            "projects_ok": True,
+            "projects_kind": "projects",
+            "projects_count": 1,
+            "local_ok": True,
+            "local_kind": "projects",
+        },
+        "realtime": _realtime_prefix(),
+        "question": _access_question(),
+    }
+
+
+def _refusal() -> dict[str, Any]:
+    def refused(code: str) -> dict[str, Any]:
+        return {
+            "status": 401,
+            "code": code,
+            "message": "refused",
+            "structured": True,
+            "reveals_nothing": True,
+        }
+
+    return {
+        "revoked": {
+            "served_before": True,
+            "served_kind": "projects",
+            "revoke_ok": True,
+            **refused("unauthorized"),
+            "no_work_started": True,
+            "history_unchanged": True,
+            "state_unchanged": True,
+        },
+        "missing": {
+            **refused("unauthorized"),
+            "no_work_started": True,
+            "history_unchanged": True,
+        },
+        "plaintext": {
+            "status": 403,
+            "code": "unprotected_channel",
+            "message": "unprotected",
+            "structured": True,
+            "reveals_nothing": True,
+            "http_proto_refused": True,
+            "no_work_started": True,
+            "history_unchanged": True,
+            "store_unchanged": True,
+            "no_token_in_reply": True,
+        },
+        "default": {
+            "status": 403,
+            "code": "remote_access_disabled",
+            "message": "disabled",
+            "structured": True,
+            "reveals_nothing": True,
+            "network_reported_disabled": True,
+            "endpoint_loopback": True,
+            "local_ok": True,
+            "remote_status": 403,
+            "remote_code": "remote_access_disabled",
+            "remote_structured": True,
+            "remote_no_work": True,
+        },
+        "enabled": {
+            "network_reported_enabled": True,
+            "endpoint_loopback": True,
+            "served": True,
+            "served_kind": "projects",
+        },
+        "coexistence": {"local_ok": True, "local_kind": "projects"},
+    }
+
+
+def _remote_target() -> dict[str, Any]:
+    return {
+        "address_only": {
+            "code": 1,
+            "bounded": True,
+            "names_missing_token": True,
+            "no_daemon": True,
+            "no_endpoint": True,
+            "no_process": True,
+        },
+        "token_only": {
+            "code": 1,
+            "bounded": True,
+            "names_missing_address": True,
+            "token_not_disclosed": True,
+            "no_daemon": True,
+            "no_endpoint": True,
+            "no_process": True,
+        },
+        "local": {"code": 0, "ok": True, "kind": "projects"},
+    }
+
+
+class HttpAccessFactTest(unittest.TestCase):
+    """The HTTP access proof turns red on a single regressed property."""
+
+    def setUp(self) -> None:
+        self.driver = _load_driver()
+
+    def _assert_turns_red(
+        self,
+        facts: Any,
+        observed: dict[str, Any],
+        mutate: Any,
+        fact: str,
+    ) -> None:
+        self.assertEqual(
+            [name for name, held in facts(observed).items() if not held],
+            [],
+        )
+        mutate(observed)
+        after = facts(observed)
+        self.assertFalse(after[fact], f"{fact} stayed green")
+
+    def test_the_local_access_facts_fail_on_a_regression(self) -> None:
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["access"].update({"anonymous_status": 200}),
+            "an access without the local credential, with another credential "
+            "or through a file the current user cannot trust is not served "
+            "as trusted local access",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["access"].update(
+                {"credential_absent_from_records": False}
+            ),
+            "the local credential appears in no client output, in no command "
+            "output and in no project record",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["fresh"].update({"tokens_empty": False}),
+            "every scenario starts from freshly reset state with its own "
+            "daemon, credential, tokens and project state",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["realtime"]["output"].update(
+                {"first_before_completion": False}
+            ),
+            "the operation streams its documented text progress before the "
+            "operation ends",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["realtime"]["stream_activity"].update(
+                {"before_completion": False}
+            ),
+            "the live work-event stream reports the running activity while "
+            "the request is in flight",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["realtime"]["interrupt"].update(
+                {"accepted_while_running": False}
+            ),
+            "an in-flight request streams its partial answer and is "
+            "interrupted at the client's request",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["realtime"]["stream"].update({"client_frames": 4}),
+            "events arrive in the order the daemon produced them and by "
+            "subscription alone",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["question"]["answer"].update({"choices_match": False}),
+            "the answer the client gives is applied and the question leaves "
+            "the pending list",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
+            lambda o: o["question"]["continuation"].update({"has_tasks": False}),
+            "the daemon continues after the client's answer with the answer "
+            "reaching the agent",
+        )
+
+    def test_the_remote_access_facts_fail_on_a_regression(self) -> None:
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["token"].update({"secret_absent_from_store": False}),
+            "the owner creates a token whose secret is shown only at creation "
+            "and is never stored in the clear",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["token"].update({"list_secret_absent": False}),
+            "a later listing shows the token's name, creation time and last "
+            "use with no secret",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["token"].update({"last_used_recorded_after_use": False}),
+            "no operation and no reply returns the secret again",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["proxy"]["daemon_handshake"].update(
+                {"handshake": True}
+            ),
+            "the remote request reaches the daemon through a TLS-terminating "
+            "reverse proxy while the daemon terminates no TLS connection",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["proxy"].update({"handshakes": 0}),
+            "the remote request reaches the daemon through a TLS-terminating "
+            "reverse proxy while the daemon terminates no TLS connection",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["remote"].update({"projects_ok": False}),
+            "the forwarded remote request carrying a valid owner-created token "
+            "is served by the daemon of this engine home",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["remote"].update({"local_ok": False}),
+            "a same-machine client with no token keeps being served while the "
+            "remote token is in use",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["realtime"]["say_result"].update(
+                {"no_further_text": False}
+            ),
+            "the interrupted request ends interrupted with the delivered part "
+            "and no further text",
+        )
+
+    def test_the_refusal_facts_fail_on_a_regression(self) -> None:
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["revoked"].update({"status": 200, "code": ""}),
+            "a revoked token is refused with a clear structured error naming "
+            "the refusal",
+        )
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["revoked"].update({"no_work_started": False}),
+            "the revoked-token refusal happens before any work starts and "
+            "discloses no work, project or session information",
+        )
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["missing"].update({"status": 200, "code": ""}),
+            "a remote request with no token is refused with a clear "
+            "structured error and starts no work",
+        )
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["plaintext"].update({"store_unchanged": False}),
+            "a direct plaintext request claiming a non-local origin without "
+            "the protected channel is refused, serves nothing and produces no "
+            "access token",
+        )
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["default"].update({"remote_status": 200}),
+            "a daemon with its default configuration listens only on the "
+            "local interface and refuses remote access with a clear "
+            "structured error",
+        )
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["enabled"].update({"served": False}),
+            "a remote client is served only after the owner explicitly enables "
+            "network access",
+        )
+        self._assert_turns_red(
+            self.driver.http_refusal_facts,
+            _refusal(),
+            lambda o: o["coexistence"].update({"local_ok": False}),
+            "a same-machine client with no token keeps being served after the "
+            "remote token is revoked",
+        )
+
+    def test_the_remote_target_facts_fail_on_a_regression(self) -> None:
+        self._assert_turns_red(
+            self.driver.remote_target_facts,
+            _remote_target(),
+            lambda o: o["address_only"].update({"no_daemon": False}),
+            "a remote target with no token fails clearly naming the missing "
+            "token and starts nothing locally",
+        )
+        self._assert_turns_red(
+            self.driver.remote_target_facts,
+            _remote_target(),
+            lambda o: o["address_only"].update({"names_missing_token": False}),
+            "a remote target with no token fails clearly naming the missing "
+            "token and starts nothing locally",
+        )
+        self._assert_turns_red(
+            self.driver.remote_target_facts,
+            _remote_target(),
+            lambda o: o["token_only"].update({"no_process": False}),
+            "a remote target with no address fails clearly naming the missing "
+            "address, discloses no supplied token and starts nothing locally",
+        )
+        self._assert_turns_red(
+            self.driver.remote_target_facts,
+            _remote_target(),
+            lambda o: o["token_only"].update({"no_endpoint": False}),
+            "a remote target with no address fails clearly naming the missing "
+            "address, discloses no supplied token and starts nothing locally",
+        )
+        self._assert_turns_red(
+            self.driver.remote_target_facts,
+            _remote_target(),
+            lambda o: o["local"].update({"code": 1}),
+            "the same invocation with nothing configured still reaches the "
+            "same-machine daemon path",
+        )
+
+    def test_the_new_scenarios_are_declared_under_the_daemon_api_gate(self) -> None:
+        driver = self.driver
+        environment = load_environment(ProjectLayout.detect(REPO_ROOT))
+        assert environment is not None
+        command = next(
+            item for item in environment.e2e if SCRIPT in item
+        )
+        scenarios = list(dict(environment.e2e_scenarios).get(command, ()))
+        for name in (
+            "http_local_access",
+            "http_remote_token_access",
+            "http_access_refusals",
+            "remote_target_validation",
+        ):
+            self.assertIn(name, driver.SCENARIO_ORDER)
+            self.assertIn(name, scenarios)
+            self.assertIn(name, driver.SCENARIO_RUNNERS)
+        self.assertEqual(scenarios, list(driver.SCENARIO_ORDER))
+
+
 if __name__ == "__main__":
     unittest.main()

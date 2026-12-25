@@ -71,7 +71,18 @@
 # multi-select questions with free text, interrupts an in-flight request and
 # meets the clear protocol incompatibility statement; the same run proves that
 # structured test progress reaches the watchdog while the run is still going and
-# that a run without it, or one that loses it, is red. The eighth proves the
+# that a run without it, or one that loses it, is red. The same gate declares the
+# HTTP access scenarios: a same-machine client with nothing configured reaches
+# the daemon over HTTP and receives the streamed output, the live work events,
+# an owner question and its answer, an interruption and the result in real time
+# while access without the private local credential is refused; a client from
+# another machine reaches the daemon through a TLS-terminating reverse proxy
+# with an owner-created token whose secret is shown only at creation and
+# receives the same service; a revoked token, a missing token and a direct
+# plaintext remote attempt are refused with clear structured errors and a
+# default daemon stays local-only until the owner enables network access; and a
+# remote target missing its address or its token fails clearly naming the
+# missing piece without starting anything locally. The eighth proves the
 # planner-facing gates, the quality check verdict, the completeness decision
 # and the next-release selection agent on native tool calling in the real
 # engine: the release requirements gate, the planner's correction decision, the
@@ -115,7 +126,7 @@ e2e_scenarios:
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py :: control_extraction,acceptance_e2e,long_output_reaches_reading_roles"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions"
-  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog"
+  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py :: release_requirements_gate,planner_correction_decision,audit_verdict_gate,quality_check_verdict,completeness_decision,selection_declared_action,converted_roles_native_tools"
 env:
   PYTHONPATH: src
