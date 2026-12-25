@@ -1,0 +1,118 @@
+{
+  "id": "20261225151842_prove-parallel-projects-preserved-invari",
+  "title": "Prove parallel projects, preserved invariants and the SQLite version check in a declared end-to-end run",
+  "spec": "docs/program/specs/20261225151842_prove-parallel-projects-preserved-invari.md",
+  "summary": "A declared real end-to-end scenario starts the real daemon, runs two projects at the same time and shows that a long command in one project does not block the other while the previous invariants (ordering inside a project, interruption, owner questions, events and errors) still hold, and that the SQLite version check refuses an unsupported library with a clear failure; the scenario is deterministic, resets its state between cases, runs from a fully clean start and fails with the name of the violated property.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Two projects worked in parallel by one daemon",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Previous per-project guarantees preserved under concurrent project work",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Refusal of an unsupported database library version on the real path",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Declared, deterministic and documented end-to-end proof",
+      "requirements": [
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
+  "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "SQLite (the real database library the engine runs on, in WAL journal mode)",
+      "interface": "In-process real library, no server: the engine's ledger opens it directly with `import sqlite3`, `sqlite3.connect(...)` and `PRAGMA journal_mode=WAL` (src/forgel/ledger.py:13, 57-68); the installer's own helper reaches the same ledger file with `sqlite3.connect(uri, uri=True, timeout=5)` to read the daemon lock row (install.sh:64, 1167-1182). The version the check compares is therefore whatever the running process loaded, readable through the interpreter's own `sqlite3.sqlite_version`. The declared end-to-end stack carries two genuinely real libraries: the compliant pinned one and a second, older one built from real SQLite source below 3.51.3; the refusing case loads that older library into the unmodified engine process and the unmodified installation diagnostic, so no value is injected, reported or substituted. The engine-side comparison is `forgel.versions.compare` / `forgel.versions.key` (src/forgel/versions.py:101-131), unit-tested by tests/test_versions.py. The end-to-end scenarios run under the declared commands of the environment contract (`python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_*.py`, environment.yaml:116-130) with a fresh engine home per scenario and no network, Docker or cloud resource (environment.yaml:111-113), so both libraries are prepared when the stack is built and nothing external is contacted at run time.",
+      "docs": "SQLite WAL-reset bug: https://sqlite.org/wal.html#walresetbug ; the fix version: https://www.sqlite.org/releaselog/3_51_3.html ; Python standard library `sqlite3`, whose `sqlite3.sqlite_version` reports the version of the library the interpreter actually loaded; repository contract in environment.yaml (e2e commands and the 'no network, Docker or cloud resources' rule) and docs/scenarios.md ('the scenario exercises the runtime, not a mock console', docs/scenarios.md:18-23).",
+      "mode": "direct",
+      "evidence": "src/forgel/ledger.py:1-18 (docstring 'Append-only project ledger backed by SQLite', `import sqlite3` at line 13), :50-69 (Ledger.__init__: `sqlite3.connect(str(self.path), timeout=30)`, `PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, and the read-only URI path with `immutable=1` when no -wal file exists). install.sh:64 (`import sqlite3` in the installer helper) and install.sh:1164-1182 (daemon_owner opens `<home>/ledger.sqlite3` read-only with `sqlite3.connect(uri, uri=True, timeout=5)` and reads `daemon_lock`). src/forgel/versions.py:101-131 (`key`, `compare`, the single parser and ordering) with tests/test_versions.py:6-58 (ordering, pre-release stages, unreadable versions), the 'already-present, unit-tested comparison' the task names. environment.yaml:111-113 ('Every scenario starts from a fresh engine home, so its outcome does not depend on the order of the set. No command touches the network, Docker or cloud resources.'), :116-130 (the declared e2e and e2e_scenarios commands, which become the declaration for the parallel-projects and SQLite-refusal scenarios), and :131-132 (`env: PYTHONPATH: src`). environment/Dockerfile:1-13 (the stack is `python:3.12-slim` plus git and the X/terminal packages for the terminal gate: SQLite is the library linked into that local interpreter, not a service). Makefile:7-11 (`make test` = unittest discover over tests, `make lint`), which keeps the unit suite of tests/test_versions.py separate from the e2e gates as FORGEL.md requires.",
+      "stub": ""
+    },
+    {
+      "name": "External model service (the owner's language-model provider)",
+      "interface": "Local answer source declared by the project's own environment contract, no provider endpoint and no credential: `forgel.model.build_model_client` (src/forgel/model.py:1158-1165) selects the client from `FORGEL_MODEL_MODE`. With `FORGEL_MODEL_MODE=script` it reads `<home>/model-script.json` (`responses` list, or a bare list) and returns `ScriptedModelClient` (src/forgel/model.py:1081-1098, 1018-1046; `answers_local = True`); with `bridge` or `subagent` it returns `BridgeModelClient` on `FORGEL_MODEL_BRIDGE_DIR` (default `<home>/model-bridge`), which writes `<id>.request.json` and waits for `<id>.response.json` / `.response.txt` supplied by a driver outside the engine (src/forgel/model.py:654-662, 740-797, 1076-1080). Declared commands for the scenarios: `FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_*.py` and `PYTHONPATH=src python tests/e2e/run_*.py`, selected per scenario with `:: name` (environment.yaml:116-130). For the parallel-projects scenario each project's answers are supplied outside the product through this same declared interface, so the long step in one project is scripted work, not provider latency; `answers_supplied_locally` / `LOCAL_ANSWER_MODES` keep the provider's peak-hours hold from blocking such a run.",
+      "docs": "docs/scenarios.md:21-23 ('The model endpoint is the only external service a scenario may call. Use a scripted model client or FORGEL_MODEL_MODE=script when the run must be fully offline.'); docs/engine-behaviour.md:192-200 ('Work that spends nothing at the provider': a scripted run, the file bridge or an external subagent executes every step and finishes with its own verdict while a peak window is open; only a run that needs the provider's own answers reports the paused state); CHANGELOG.md:86-95 (the file bridge as a local answer path: the engine writes the request, waits for the answer file, 'so a local run spends no provider budget').",
+      "mode": "direct",
+      "evidence": "src/forgel/model.py:33-36 (`LOCAL_ANSWER_MODES = frozenset({\"script\", \"bridge\", \"subagent\"})` with the comment that none of them asks the model provider); :1018-1046 (`class ScriptedModelClient`, `answers_local = True`, canned responses recorded for inspection); :1065-1098 (`_build_model_client`, mode `script` reading `home / \"model-script.json\"`, mode `bridge`/`subagent` reading `FORGEL_MODEL_BRIDGE_DIR`); :1138-1155 (`answers_supplied_locally`: a client with `answers_local` True, or a mode in LOCAL_ANSWER_MODES, means answers come from outside the product and spend no provider budget); :654-662 (`BridgeModelClient` docstring: 'the driver is outside Forgel ... This keeps a local run from spending provider budget'); :1158-1165 (`build_model_client`, the single client constructor the specification names). environment.yaml:116-124 — the first two declared e2e commands pass `FORGEL_MODEL_MODE=script`, and :111-113 states every scenario starts from a fresh engine home with no network, Docker or cloud resource, which is the fresh-state and determinism requirement the parallel-projects scenario must meet. docs/scenarios.md:18-23 and :34-46 (scenario runs are a separate category, `make scenario-test` is the scripted, token-free suite). docs/engine-behaviour.md:192-200, cited above, is the rule that a locally supplied run is never held by the peak-hour policy. CHANGELOG.md:86-95 describes the model-call behaviour and the file bridge as the local answer path.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "parallel_projects",
+        "parallel_invariants",
+        "sqlite_version_requirement"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:18:42+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T15:18:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
