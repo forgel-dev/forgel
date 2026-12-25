@@ -36,6 +36,7 @@ from forgel import (
     daemon_http,
     entry,
     forwarding,
+    secrets as secret_store,
 )
 from forgel.config import Settings
 from forgel.daemon import run_daemon
@@ -2071,6 +2072,98 @@ class HttpLocalAccessTest(unittest.TestCase):
         payload = json.loads(completed.stdout.strip().splitlines()[-1])
         self.assertTrue(payload["ok"], payload)
         self.assertEqual(payload["kind"], "projects")
+
+
+    def test_a_gone_peer_ends_the_wait_for_answer_input(self) -> None:
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        self.addCleanup(listener.close)
+        address, port = listener.getsockname()[:2]
+        client = daemon_http.connect_tcp(address, port, timeout=5)
+        assert client is not None
+        self.addCleanup(client.close)
+        listener.settimeout(5)
+        server, _peer = listener.accept()
+        channel = daemon_http.RequestInput()
+        reply = daemon_http.HttpReply(server, on_finish=channel.close)
+        self.addCleanup(reply.abort)
+        reader = daemon_http.HttpResponseReader(client, time.monotonic() + 5)
+        self.assertEqual(reader.status, 200)
+        reply.send_frame(
+            {"api_version": daemon_api.API_VERSION, "type": "need_stdin"}
+        )
+        line = reader.read_line()
+        assert line is not None
+        self.assertEqual(json.loads(line.decode("utf-8"))["type"], "need_stdin")
+
+        box: dict[str, Any] = {}
+
+        def wait_for_input() -> None:
+            started = time.monotonic()
+            box["frame"] = channel.read(deadline=time.monotonic() + 15)
+            box["waited"] = time.monotonic() - started
+
+        waiter = threading.Thread(target=wait_for_input, daemon=True)
+        waiter.start()
+        time.sleep(0.2)
+        self.assertTrue(waiter.is_alive(), "the operation waits for input")
+        client.close()
+        waiter.join(10)
+        self.assertFalse(waiter.is_alive(), "a gone client ends the input wait")
+        self.assertIsNone(box.get("frame"))
+        self.assertLess(float(box.get("waited", 15)), 5.0)
+
+    def test_a_client_that_disconnects_at_an_input_prompt_frees_the_daemon(
+        self,
+    ) -> None:
+        environment = _base_env(self.home, self.userhome)
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "command",
+                {"argv": ["secret", "set", "PROMPTED_KEY"]},
+                {
+                    "cwd": str(self.work),
+                    "env": environment,
+                    "surface": "json",
+                    "stdin": {
+                        "present": True,
+                        "isatty": False,
+                        "answerable": True,
+                    },
+                },
+            )
+            frame["request_id"] = "waiting-for-a-secret"
+            connection = http_support.open_operation(path, frame, timeout=15)
+            try:
+                connection.settimeout(15)
+                reader = daemon_http.HttpResponseReader(connection)
+                self.assertEqual(reader.status, 200)
+                kinds: list[str] = []
+                while True:
+                    line = reader.read_line()
+                    self.assertIsNotNone(line, "the operation asks for input")
+                    if not line.strip():
+                        continue
+                    reply = json.loads(line.decode("utf-8"))
+                    kinds.append(str(reply.get("type") or ""))
+                    if reply.get("type") == "need_stdin":
+                        break
+                self.assertIn("need_stdin", kinds)
+            finally:
+                connection.close()
+            started = time.monotonic()
+            result, _frames = http_support.exchange_result(
+                path, _request("projects", {}), timeout=10
+            )
+            self.assertLess(time.monotonic() - started, 10.0)
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+        self.assertFalse(
+            secret_store.secrets_path(self.home).exists(),
+            "the abandoned prompt stored no secret",
+        )
 
 
 class ContractSchemaTest(unittest.TestCase):

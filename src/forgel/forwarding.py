@@ -516,8 +516,12 @@ class DaemonRequestServer:
                 pass
             return False
         input_channel = daemon_http.RequestInput()
-        reply = daemon_http.HttpReply(connection)
-        reply.on_finish = input_channel.close
+        # A client that disconnects while the operation waits for answer
+        # input closes the channel, so the waiting operation sees end of
+        # input instead of holding the daemon's loop forever.
+        reply = daemon_http.HttpReply(
+            connection, on_finish=input_channel.close
+        )
         self._enqueue((reply, input_channel, validated))
         return True
 

@@ -511,10 +511,15 @@ class HttpReply:
 
     Frames are queued without blocking the daemon's loop and written by one
     sender thread; the response ends when the writer reaches the end of the
-    queue after :meth:`finish` or when a slow or gone client is abandoned.
+    queue after :meth:`finish` or when a slow or gone client is abandoned. A
+    client that closes its connection while the operation waits for answer
+    input is noticed by the writer, which ends the response and runs the
+    finish hook so the waiting operation sees end of input.
     """
 
-    def __init__(self, connection: socket.socket) -> None:
+    def __init__(
+        self, connection: socket.socket, on_finish: Any = None
+    ) -> None:
         self._connection = connection
         self._frames: "queue.Queue[dict[str, Any] | None]" = queue.Queue(
             maxsize=REPLY_QUEUE
@@ -522,7 +527,7 @@ class HttpReply:
         self._closed = threading.Event()
         self._hook_lock = threading.Lock()
         self._hook_done = False
-        self.on_finish: Any = None
+        self.on_finish: Any = on_finish
         self._writer = threading.Thread(
             target=self._write_loop, name="forgel-reply-send", daemon=True
         )
@@ -604,6 +609,8 @@ class HttpReply:
                 try:
                     item = self._frames.get(timeout=0.2)
                 except queue.Empty:
+                    if self.peer_gone():
+                        break
                     continue
                 if item is None:
                     break
