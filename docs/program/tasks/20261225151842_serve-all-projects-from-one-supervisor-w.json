@@ -133,7 +133,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -154,11 +154,15 @@
     {
       "status": "failed",
       "at": "2026-12-25T18:12:14+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-25T18:12:40+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
-  "started_at": "2026-12-25T17:48:43+00:00",
-  "finished_at": "2026-12-25T18:12:14+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented the daemon supervisor routing for parallel projects.\n\nWhat changed:\n- `DaemonRequestServer` now routes every accepted operation by its addressed project. Global operations (`projects`, `session`, `use`, `status` and the event-stream subscription) stay with the supervising part and are answered without waiting on project work, including while project workers are held in long steps.\n- Operations addressed to a project are queued per project and served only by that project's own work: by the project's worker at its step boundaries while it runs, or by a per-project operation lane when no worker is active. Within one project requests keep arrival order and never overlap; different projects proceed independently.\n- A per-project gate in `preemption` serializes a project's background work with operations addressed to it without blocking other projects. Worker controllers are bound to their project and no longer share one global dispatch lock.\n- The daemon loop keeps serving supervisor operations while project workers run, and the lock remains owned by the daemon for its lifetime.\n- Owner messages preempt only their addressed project's work after the current step; interruptions naming a request are routed to the project owning it (using the request registry or the accepted request's recorded project), and answers reach only the addressed project. A short step-boundary grace keeps a request already on the wire from being missed.\n- Request project resolution is shared between routing and event attribution (including engine command flags/positional project arguments), so shared-stream events stay attributed to the project, release, task and stage that produced them.\n- Added `tests/test_supervisor_routing.py` covering routed operations on one API surface, global operations under held project steps, per-project ordering and isolation, owner-message preemption, interruption, question listing/answers, refusals before project work, the daemon lock, and concurrent event attribution/snapshots.\n\nVerification run: `python3 -m unittest tests.test_supervisor_routing` (11 tests pass). Also reran the affected existing suites (`test_command_forwarding`, `test_parallel_projects`, `test_owner_message_interruption`, `test_daemon_questions_interrupt`, `test_daemon_event_stream`, `test_daemon_api`, `test_daemon_request_failures`, `test_daemon_lock`, `test_daemon_lifecycle`, `test_daemon`, plus adjacent daemon/stream/runtime tests) — all pass. `python3 -m compileall -q -x templates src tests` passes.; final test command exited 1",
     "files_changed": [
@@ -881,12 +885,14 @@
     },
     "report": "docs/program/agent/20261225151842_serve-all-projects-from-one-supervisor-w.md",
     "last_failure": {
-      "kind": "infrastructure",
-      "message": "model call failed: the watchdog stopped the call: The guarded model call's transport has been idle for the entire 600s observation window (bytes_read 0, bytes_written frozen at 1043095, net deltas 0), with the worker thread parked in poll() on the established api.deepseek.com socket and the main thread blocked joining it, so no progress is possible without external intervention."
-    },
-    "failure": {
       "kind": "qa",
       "message": "Implemented the daemon supervisor routing for parallel projects.\n\nWhat changed:\n- `DaemonRequestServer` now routes every accepted operation by its addressed project. Global operations (`projects`, `session`, `use`, `status` and the event-stream subscription) stay with the supervising part and are answered without waiting on project work, including while project workers are held in long steps.\n- Operations addressed to a project are queued per project and served only by that project's own work: by the project's worker at its step boundaries while it runs, or by a per-project operation lane when no worker is active. Within one project requests keep arrival order and never overlap; different projects proceed independently.\n- A per-project gate in `preemption` serializes a project's background work with operations addressed to it without blocking other projects. Worker controllers are bound to their project and no longer share one global dispatch lock.\n- The daemon loop keeps serving supervisor operations while project workers run, and the lock remains owned by the daemon for its lifetime.\n- Owner messages preempt only their addressed project's work after the current step; interruptions naming a request are routed to the project owning it (using the request registry or the accepted request's recorded project), and answers reach only the addressed project. A short step-boundary grace keeps a request already on the wire from being missed.\n- Request project resolution is shared between routing and event attribution (including engine command flags/positional project arguments), so shared-stream events stay attributed to the project, release, task and stage that produced them.\n- Added `tests/test_supervisor_routing.py` covering routed operations on one API surface, global operations under held project steps, per-project ordering and isolation, owner-message preemption, interruption, question listing/answers, refusals before project work, the daemon lock, and concurrent event attribution/snapshots.\n\nVerification run: `python3 -m unittest tests.test_supervisor_routing` (11 tests pass). Also reran the affected existing suites (`test_command_forwarding`, `test_parallel_projects`, `test_owner_message_interruption`, `test_daemon_questions_interrupt`, `test_daemon_event_stream`, `test_daemon_api`, `test_daemon_request_failures`, `test_daemon_lock`, `test_daemon_lifecycle`, `test_daemon`, plus adjacent daemon/stream/runtime tests) — all pass. `python3 -m compileall -q -x templates src tests` passes.; final test command exited 1"
-    }
+    },
+    "rework_count": 1,
+    "feedback": [
+      "QA command `python3 -m unittest tests.test_supervisor_routing` exited 1: `SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project` failed with `TypeError: 'NoneType' object is not subscriptable` at tests/test_supervisor_routing.py:848, where the `wait_for` predicate does `get_task(layout_b, str(task_b[\"id\"]))[\"status\"]`.",
+      "The suite is demonstrably flaky: repeated identical runs of `python3 -m unittest tests.test_supervisor_routing` in this task's history exited 0, then 1, then 0, then 1. The test must pass reliably on repeated runs.",
+      "Root cause: `forgel.tasks.get_task` returns None when `read_json` hits a partly written file (`write_json` in src/forgel/artifacts.py writes in place), so a poll running while a worker updates the task sees None and the predicate crashes instead of retrying. Make the wait robust to a transiently unavailable task state (e.g. treat a missing/unreadable task as not yet matching, or make the corresponding task-state read/write safe for concurrent readers in this parallel-daemon change), then rerun tests.test_supervisor_routing several times consecutively to prove the failure is gone."
+    ]
   }
 }
