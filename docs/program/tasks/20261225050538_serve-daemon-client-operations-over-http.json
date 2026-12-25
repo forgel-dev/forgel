@@ -132,7 +132,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -169,11 +169,15 @@
     {
       "status": "running",
       "at": "2026-12-25T10:21:25+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T10:28:57+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
   "started_at": "2026-12-25T10:13:05+00:00",
-  "finished_at": "2026-12-25T10:21:25+00:00",
+  "finished_at": "2026-12-25T10:28:57+00:00",
   "result": {
     "summary": "Fixed the blocking liveness defect from the previous review and kept the rest of the HTTP transport work as delivered.\n\nDefect and fix:\n- `src/forgel/daemon_http.py`: `HttpReply._write_loop` now checks `peer_gone()` on each idle poll of its frame queue (the same mechanism the event-stream sender already uses), so a client that closes its connection while an accepted operation waits for answer input ends the response and runs the finish hook; the hook therefore closes the request's `RequestInput`, and the waiting operation sees end of input instead of blocking the daemon's single work loop forever. `HttpReply` now takes the finish hook in its constructor (`on_finish=None`) and stores it before starting the writer thread, removing the race where the writer could end before the hook was attached.\n- `src/forgel/forwarding.py`: `DaemonRequestServer._accept_operation` passes `input_channel.close` as the reply's finish hook at construction.\n\nTests added in `tests/test_daemon_api.py` (`HttpLocalAccessTest`):\n- `test_a_gone_peer_ends_the_wait_for_answer_input`: a real loopback connection with `HttpReply` + `RequestInput`; after a `need_stdin` frame the client closes and the pending input wait ends promptly with end of input (confirmed to fail when `peer_gone` is disabled).\n- `test_a_client_that_disconnects_at_an_input_prompt_frees_the_daemon`: a real daemon serves a `command` request (`secret set`) that blocks at an interactive prompt; the client disconnects after `need_stdin`, and a following `projects` request completes within a bounded time and the abandoned prompt stored no secret (confirmed to wedge the daemon and time out when `peer_gone` is disabled).\n\nTesting: `python3 -m unittest tests.test_daemon_api tests.test_command_forwarding tests.test_daemon_event_stream tests.test_daemon_questions_interrupt tests.test_owner_message_interruption tests.test_daemon_request_failures tests.test_daemon_lifecycle tests.test_daemon_api_e2e` (165 tests passed), plus `tests.test_daemon tests.test_daemon_lock tests.test_cli_entry` (49 tests passed).",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
@@ -1181,6 +1185,15 @@
         "tag": "v0.19.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
