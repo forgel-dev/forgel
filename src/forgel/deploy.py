@@ -638,6 +638,8 @@ def _context_files() -> dict[str, tuple[bytes, int]]:
         "README.md",
         "LICENSE",
         "deploy/entrypoint.sh",
+        "environment/sqlite_version.py",
+        "environment/build_sqlite.sh",
     ):
         path = ROOT / name
         if not path.exists():
