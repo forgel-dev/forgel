@@ -1,10 +1,10 @@
 # Agent Run: Serve all projects from one supervisor with routed operations, messages and events
 
 - Task: `20261225151842_serve-all-projects-from-one-supervisor-w`
-- Status: `failed`
+- Status: `done`
 - Repository: `main`
-- Steps: 266
-- Finished: 2026-12-25T18:12:14+00:00
+- Steps: 284
+- Finished: 2026-12-25T18:16:15+00:00
 
 ## Requirements
 
@@ -20,10 +20,7 @@
 
 ## Assumptions
 
-- The global operations are the contract's project list (`projects`), daemon/project status (`status`), project selection (`use`) and sessions (`session`), plus the event-stream subscription; they are served by the supervisor itself.
-- A request's project is the one it names (project parameter, engine command project flag or positional project argument) or the project selected for its session; a request naming no resolvable project stays with the supervisor so its existing handler refuses it with the existing structured error before any project work runs.
-- Per-project operation lanes execute queued operations when no project worker is active; while a project worker runs it holds its project gate and takes its own queued operations at its step boundaries.
-- The project of a request with a request_id is remembered from acceptance so an interruption naming only the request reaches the project that owns it even before execution registers it.
+- Making artifact JSON writes atomic is the fix for the transiently unavailable task record, rather than weakening the test predicate to tolerate a missing task state.
 
 ## Test Removals
 
@@ -34,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 266
-- Estimated input tokens (all calls): 52003452
-- Provider input/output tokens: 68438103 / 221845
-- Provider cache hit/miss tokens: 67878912 / 559191
-- Estimated prompt at the end: 338324 tokens
+- Model calls: 284
+- Estimated input tokens (all calls): 52972910
+- Provider input/output tokens: 69534532 / 230401
+- Provider cache hit/miss tokens: 68928256 / 606276
+- Estimated prompt at the end: 61965 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261225151842_serve-all-projects-from-one-supervisor-w.md`)
@@ -288,24 +285,18 @@ The owner still runs exactly one daemon and clients still talk to one place. A m
 
 ## Summary
 
-Implemented the daemon supervisor routing for parallel projects.
+Fixed the flaky supervisor routing failure by making JSON artifact writes atomic, then proved the suite passes on repeated consecutive runs.
 
-What changed:
-- `DaemonRequestServer` now routes every accepted operation by its addressed project. Global operations (`projects`, `session`, `use`, `status` and the event-stream subscription) stay with the supervising part and are answered without waiting on project work, including while project workers are held in long steps.
-- Operations addressed to a project are queued per project and served only by that project's own work: by the project's worker at its step boundaries while it runs, or by a per-project operation lane when no worker is active. Within one project requests keep arrival order and never overlap; different projects proceed independently.
-- A per-project gate in `preemption` serializes a project's background work with operations addressed to it without blocking other projects. Worker controllers are bound to their project and no longer share one global dispatch lock.
-- The daemon loop keeps serving supervisor operations while project workers run, and the lock remains owned by the daemon for its lifetime.
-- Owner messages preempt only their addressed project's work after the current step; interruptions naming a request are routed to the project owning it (using the request registry or the accepted request's recorded project), and answers reach only the addressed project. A short step-boundary grace keeps a request already on the wire from being missed.
-- Request project resolution is shared between routing and event attribution (including engine command flags/positional project arguments), so shared-stream events stay attributed to the project, release, task and stage that produced them.
-- Added `tests/test_supervisor_routing.py` covering routed operations on one API surface, global operations under held project steps, per-project ordering and isolation, owner-message preemption, interruption, question listing/answers, refusals before project work, the daemon lock, and concurrent event attribution/snapshots.
-
-Verification run: `python3 -m unittest tests.test_supervisor_routing` (11 tests pass). Also reran the affected existing suites (`test_command_forwarding`, `test_parallel_projects`, `test_owner_message_interruption`, `test_daemon_questions_interrupt`, `test_daemon_event_stream`, `test_daemon_api`, `test_daemon_request_failures`, `test_daemon_lock`, `test_daemon_lifecycle`, `test_daemon`, plus adjacent daemon/stream/runtime tests) — all pass. `python3 -m compileall -q -x templates src tests` passes.; final test command exited 1
+- `write_json` in `src/forgel/artifacts.py` now writes the payload to a uniquely named temporary file in the target directory and replaces the target with `os.replace`, cleaning up the temporary file on failure. A concurrent reader (for example the routing tests polling a task record while a project worker updates it) therefore always sees a complete record instead of a partially written file, and `get_task` no longer returns None mid-write. This keeps the daemon's state reads consistent while several projects work at once.
+- Added `SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers` in `tests/test_supervisor_routing.py`: one thread updates a task record repeatedly while another reads it in a loop; the test asserts every read returns a complete record with a status and that each write replaced the file rather than overwriting it in place.
+- Verification: `python3 -m unittest tests.test_supervisor_routing` passed 5 consecutive runs before the new test was added and 4 consecutive runs after; `tests.test_tasks` passed; the affected daemon and artifact suites (`test_command_forwarding`, `test_parallel_projects`, `test_daemon_request_failures`, `test_daemon_questions_interrupt`, `test_daemon_event_stream`, `test_daemon_api`, `test_owner_message_interruption`, `test_questions`, `test_pending_messages`, `test_daemon_lock`, `test_daemon_lifecycle`, `test_daemon`) passed; `compileall` and `git diff --check` passed.
 
 ## Files Changed
 
 This task's own work only; work another task recorded is not part of it.
 
 - `src/forgel/api_requests.py`
+- `src/forgel/artifacts.py`
 - `src/forgel/daemon.py`
 - `src/forgel/event_stream.py`
 - `src/forgel/forwarding.py`
@@ -385,363 +376,100 @@ This task's own work only; work another task recorded is not part of it.
 - `["git", "diff", "--check"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_supervisor_routing", "tests.test_daemon_questions_interrupt"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_supervisor_routing"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_tasks", "tests.test_supervisor_routing"]` → exit 0
+- `["python3", "-c", "import subprocess, sys\ncodes = []\nfor i in range(5):\n    done = subprocess.run([sys.executable, '-m', 'unittest', 'tests.test_supervisor_routing'], capture_output=True, text=True)\n    codes.append(done.returncode)\n    print('run', i + 1, 'exit', done.returncode)\n    if done.returncode:\n        print(done.stderr[-2000:])\nsys.exit(1 if any(codes) else 0)"]` → exit 0
+- `["python3", "-c", "import subprocess, sys\ncodes = []\nfor i in range(4):\n    done = subprocess.run([sys.executable, '-m', 'unittest', 'tests.test_supervisor_routing'], capture_output=True, text=True)\n    codes.append(done.returncode)\n    print('run', i + 1, 'exit', done.returncode)\n    if done.returncode:\n        print(done.stderr[-3000:])\nsys.exit(1 if any(codes) else 0)"]` → exit 0
+- `["python3", "-c", "import subprocess, sys\nmodules = ['tests.test_command_forwarding', 'tests.test_parallel_projects', 'tests.test_daemon_request_failures', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_event_stream', 'tests.test_daemon_api', 'tests.test_owner_message_interruption', 'tests.test_questions', 'tests.test_pending_messages', 'tests.test_daemon_lock', 'tests.test_daemon_lifecycle', 'tests.test_daemon']\ndone = subprocess.run([sys.executable, '-m', 'unittest'] + modules, capture_output=True, text=True)\nprint('exit', done.returncode)\nif done.returncode:\n    print(done.stderr[-4000:])\nsys.exit(done.returncode)"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["git", "diff", "--check"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_supervisor_routing"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project (0.078s)
-FORGEL_TEST_EVENT {"duration": 0.077505, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_finish"}
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project (0.079s)
+FORGEL_TEST_EVENT {"duration": 0.078546, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events (0.370s)
-FORGEL_TEST_EVENT {"duration": 0.37044, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_start"}
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events (0.278s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (0.046s)
+FORGEL_TEST_EVENT {"duration": 0.278353, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (0.051s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project
-FORGEL_TEST_EVENT {"duration": 0.046355, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.050826, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_start"}
-failed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project (0.062s)
-FORGEL_TEST_EVENT {"duration": 0.061946, "status": "failed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project (0.075s)
+FORGEL_TEST_EVENT {"duration": 0.075424, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held
 passed tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held (0.141s)
+FORGEL_TEST_EVENT {"duration": 0.140648, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request
-FORGEL_TEST_EVENT {"duration": 0.140513, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request (0.592s)
-FORGEL_TEST_EVENT {"duration": 0.591527, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request (0.596s)
+FORGEL_TEST_EVENT {"duration": 0.596361, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds (0.262s)
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds (0.263s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project
-FORGEL_TEST_EVENT {"duration": 0.262158, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.262888, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project (0.061s)
-FORGEL_TEST_EVENT {"duration": 0.060748, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project (0.068s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held (0.047s)
-FORGEL_TEST_EVENT {"duration": 0.04676, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.067608, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held (0.046s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events (0.274s)
-FORGEL_TEST_EVENT {"duration": 0.274457, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_finish"}
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work
+FORGEL_TEST_EVENT {"duration": 0.045754, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events (0.280s)
+FORGEL_TEST_EVENT {"duration": 0.279638, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_start"}
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052806, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work (0.048s)
-FORGEL_TEST_EVENT {"duration": 0.04799, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_finish"}
-
-======================================================================
-ERROR: test_an_owner_message_preempts_only_the_addressed_project (tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_supervisor_routing.py", line 846, in test_an_owner_message_preempts_only_the_addressed_project
-    wait_for(
-    ~~~~~~~~^
-        lambda: str(
-        ^^^^^^^^^^^^
-    ...<2 lines>...
-        == "done"
-        ^^^^^^^^^
-    ),
-    ^
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_supervisor_routing.py", line 45, in wait_for
-    if predicate():
-       ~~~~~~~~~^^
-  File "/Users/okalistratov/Documents/sites/metaharness/tests/test_supervisor_routing.py", line 848, in <lambda>
-    get_task(layout_b, str(task_b["id"]))["status"]
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
-TypeError: 'NoneType' object is not subscriptable
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.051715, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 11 tests in 1.981s
+Ran 12 tests in 1.982s
 
-FAILED (errors=1)
-FORGEL_TEST_EVENT {"failed": 1, "passed": 10, "skipped": 0, "status": "failed", "terminated": 0, "type": "summary"}
+OK
+FORGEL_TEST_EVENT {"failed": 0, "passed": 12, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: git status --porcelain && git diff --stat — See what the previous attempt already changed
-- read_file: src/forgel/forwarding.py
-- run: ['git', 'status', '--porcelain'] — See what the previous attempt already changed
-- run: ['git', 'diff', '--stat'] — See size of changes made so far
-- run: ['wc', '-l', 'src/forgel/daemon.py', 'src/forgel/daemon_api.py', 'src/forgel/daemon_http.py', 'src/forgel/forwarding.py', 'src/forgel/event_stream.py', 'src/forgel/preemption.py', 'src/forgel/api_questions.py', 'src/forgel/api_requests.py', 'src/forgel/progress.py', 'src/forgel/runtime_ops.py', 'src/forgel/work_state.py', 'src/forgel/daemon_config.py', 'src/forgel/daemon_claim.py', 'tests/test_parallel_projects.py', 'tests/test_owner_message_interruption.py', 'tests/test_daemon_event_stream.py', 'tests/test_daemon_questions_interrupt.py', 'tests/test_daemon_api.py', 'tests/test_command_forwarding.py', 'tests/test_daemon_lock.py', 'tests/test_daemon_lifecycle.py'] — Know the size of the files involved before reading
-- run: ['git', 'log', '--oneline', '-15'] — See recent commits of this release
-- run: ['git', 'show', '--stat', 'HEAD'] — See the latest commit content
-- run: ['git', 'show', '--stat', 'ab54c6f7'] — See what the earlier attempt of this task produced
-- read_file: docs/program/plans/20261225142331_parallel-work-on-several-projects-in-one.md
-- run: ['git', 'show', 'ab54c6f7:docs/program/tasks/20261225151842_serve-all-projects-from-one-supervisor-w.md'] — Read the previous attempt's report/notes
-- run: ['ls', 'docs/program/tasks', 'docs/program/specs'] — List task and spec files
-- run: ['git', 'show', '--stat', 'ab54c6f7'] — Find report path in commit
-- run: ['git', 'show', '--name-only', '--format=', 'ab54c6f7'] — Find the report file path
-- run: ['ls', '-la', 'docs/program/tasks'] — List task artifact files
-- run: ['git', 'show', 'ab54c6f7:docs/program/agent/20261225151842_serve-all-projects-from-one-supervisor-w.md'] — Read previous attempt's report
-- search_files: ^(class |def |    def ) @ src/forgel/daemon.py — Map daemon.py structure
-- search_files: ^(class |def |    def ) @ src/forgel/event_stream.py — Map event_stream.py structure
-- search_files: ^(class |def |    def ) @ src/forgel/preemption.py — Map preemption.py structure
-- search_files: ^(class |def |    def ) @ src/forgel/daemon_api.py — Map daemon_api.py structure
-- run: ['git', 'show', '--stat', 'c60ffba1'] — See worker task change set
-- run: ['git', 'show', '--stat', '253edd45'] — See storage task change set
-- run: ['git', 'show', '--stat', '4d456c7e'] — See worker thread implementation commit
-- run: ['git', 'show', '--stat', '76ba61b5'] — See SQLite worker connection commit
-- read_file: src/forgel/process_state.py
-- run: ['git', 'show', '4d456c7e', '--', 'src/forgel/daemon.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py', 'src/forgel/cli.py', 'src/forgel/runtime_ops.py', 'src/forgel/adopt.py'] — Read the worker task implementation to understand current architecture
-- context_page: obs-185 page 2 — Read rest of the worker implementation diff
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/event_stream.py
-- read_file: src/forgel/event_stream.py
-- read_file: src/forgel/event_stream.py
-- search_files: supervis|GLOBAL|global operation|Global operation|global_operation @ src/forgel — Find existing supervisor/global operation code
-- read_file: tests/test_parallel_projects.py
-- search_files:     def test_ @ tests/test_parallel_projects.py — List existing parallel project tests
-- search_files:     def test_ @ tests/test_daemon_event_stream.py — List event stream tests
-- search_files:     def test_ @ tests/test_daemon_questions_interrupt.py — List questions/interrupt tests
-- search_files:     def test_ @ tests/test_command_forwarding.py — List command forwarding tests
-- read_file: tests/test_parallel_projects.py
-- read_file: tests/test_parallel_projects.py
-- read_file: src/forgel/daemon_api.py
-- read_file: src/forgel/daemon_api.py
-- read_file: src/forgel/daemon_api.py
-- read_file: src/forgel/daemon_api.py
-- search_files: ^### |^##  @ docs/daemon-api.md — Find contract sections in daemon API doc
-- search_files: def cmd_|CLIENT_CLI|def dispatch|raise SystemExit|status @ src/forgel/client.py — Check client command implementations
-- read_file: docs/daemon-api.md
-- read_file: docs/daemon-api.md
-- read_file: docs/daemon-api.md
-- run: ['ls', 'docs/program/specs'] — List specs to locate the sibling task spec
-- search_files: Global operations|global operations|project list|project selection|sessions @ docs/program/specs/20261225151842_prove-parallel-projects-preserved-invari.md — See how sibling spec names global operations
-- read_file: docs/program/specs/20261225151842_prove-parallel-projects-preserved-invari.md
-- read_file: docs/program/specs/20261225151842_prove-parallel-projects-preserved-invari.md
-- read_file: src/forgel/api_questions.py
-- read_file: src/forgel/api_requests.py
-- search_files: class ProgressWatch|class AllProjectsWatch|def attach|def _emit|project @ src/forgel/progress.py — Locate progress watch event emission
-- read_file: src/forgel/progress.py
-- read_file: src/forgel/progress.py
-- read_file: tests/test_parallel_projects.py
-- read_file: tests/http_support.py
-- read_file: src/forgel/daemon_http.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: tests/test_command_forwarding.py
-- read_file: tests/test_command_forwarding.py
-- read_file: tests/test_command_forwarding.py
-- read_file: docs/program/specs/20261225151842_run-each-project-in-its-own-synchronous-.md
-- search_files: def _running_daemon|def _start_daemon|run_daemon|run_once|DaemonRequestServer|serve_pending @ tests/test_daemon_api.py — See how daemon API tests run the daemon
-- search_files: def _running_daemon|def _start_daemon|run_daemon|run_once|DaemonRequestServer|serve_pending @ tests/test_daemon_questions_interrupt.py — See how questions/interrupt tests run the daemon
-- search_files: def _running_daemon|def _start_daemon|run_daemon|run_once|DaemonRequestServer|serve_pending @ tests/test_daemon_event_stream.py — See how event stream tests run the daemon
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_daemon_questions_interrupt.py
-- read_file: src/forgel/session.py
-- read_file: src/forgel/projects.py
-- search_files: def (say|projects|session|use|active|tasks|status|questions|answer|task|plan|pause|resume|history|project_for)\( @ src/forgel/client_cli.py — Locate client operation handlers
-- search_files: def |COMMANDS|handler @ src/forgel/client_cli.py — Map client_cli structure
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- search_files: unknown project|operation_failed|no project @ tests/test_daemon_api.py — See existing structured errors for unknown/missing project
-- search_files: unknown project|no project @ tests/test_daemon_questions_interrupt.py — See existing question unknown project errors
-- read_file: tests/test_daemon_api.py
-- search_files: checkpoint|pending|answer|wait @ src/forgel/agent.py — See how questions and checkpoints interact in agent work
-- search_files: \.answer\(|questions\.get|POLL|sleep|wait @ src/forgel/planner.py — See question waiting in planner
-- search_files: questions\.(get|pending|open|ask|wait)|wait_for_answer|sleep @ src/forgel — Find where agents wait on question answers
-- search_files: _request_frame @ tests/test_parallel_projects.py — Inspect the request frames used in parallel project tests
-- read_file: tests/test_parallel_projects.py
-- read_file: tests/test_parallel_projects.py
-- search_files: get_ident|thread.ident|loop_ident|currently working|forgel-project @ tests — Find tests asserting operation execution thread
-- read_file: tests/test_command_forwarding.py
-- read_file: tests/test_daemon_questions_interrupt.py
-- search_files: threading|local\(\)|def _connection|def connection|per-thread @ src/forgel/ledger.py — Check Ledger thread safety
-- read_file: src/forgel/storage.py
-- read_file: src/forgel/daemon_claim.py
-- search_files: daemon_claim|daemon_lock|acquire_daemon|release_daemon|claim @ src/forgel — Find daemon lock usage across engine
-- search_files: project_scope|worker_scope|preemption\. @ src/forgel/daemon.py — Find where daemon sets project scopes and checkpoints
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/progress.py
-- run: ['python3', '-c', 'from forgel import cli; print(sorted(cli._operation_names(cli.build_parser())))'] — List forwarded CLI operations
-- search_files: add_parser\(|--project|project_id @ src/forgel/cli.py — See how CLI operations name a project
-- search_files: add_parser\("(projects|say|active|session|use|questions|answer|tasks|history)" @ src/forgel/cli.py — Check how client-looking operations are registered in CLI parser
-- run: ['python3', '-c', 'from forgel import cli; p=cli.build_parser(); import io, contextlib; print([a for a in dir(p)])'] — Inspect parser object
-- search_files: def _operation_names|def build_parser @ src/forgel/cli.py — See how operation names are collected
-- read_file: src/forgel/cli.py
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/activity.py
-- search_files: preemption\.current_client|current_client\(\) @ src/forgel — See where current_client is used in operations
-- search_files: handling_owner_message|serving_request|request_execution|owner_message_guard|handling\b @ src/forgel — Find preemption state usages in operations
-- search_files: worker_scope|project_serial|dispatch_lock|daemon_scope|Controller\( @ tests — Find tests using preemption controller internals
-- search_files: \.serve_pending\(|\.take_pending_request\(|\.take_deferred\(|\.defer_request\(|\.execute_request\(|_incoming|_deferred @ tests — Find tests using DaemonRequestServer internals
-- read_file: tests/test_daemon_request_failures.py
-- search_files: DaemonRequestServer\(|daemon_scope\( @ tests — Find all tests constructing a request server
-- read_file: tests/test_parallel_projects.py
-- read_file: tests/test_daemon_event_stream.py
-- read_file: tests/test_daemon_questions_interrupt.py
-- read_file: tests/test_daemon_questions_interrupt.py
-- read_file: tests/test_daemon_event_stream.py
-- read_file: tests/test_daemon_api.py
-- search_files: Thread\(|threading @ tests/test_daemon_api.py — Check concurrency in daemon API tests
-- read_file: tests/test_daemon_api.py
-- run: ['git', 'log', '--oneline', '-8', '--', 'src/forgel/progress.py', 'src/forgel/event_stream.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py'] — See when stream attribution/supervision code was introduced
-- read_file: src/forgel/project_resolution.py
-- run: ['python3', '-c', 'from forgel import cli; p=cli.build_parser();\nfor argv in (["status", "proj1", "--json", "--home", "/tmp/x"], ["run", "proj1"], ["list", "--home", "/tmp/x"], ["task", "proj1", "add", "--title", "x"], ["config", "proj1"]):\n    try:\n        a=p.parse_args(argv); print(argv, \'->\', getattr(a, \'project_id\', None))\n    except BaseException as e:\n        print(argv, \'ERR\', type(e).__name__, e)'] — Check CLI parser project_id extraction
-- read_file: src/forgel/cli.py
-- read_file: src/forgel/cli.py
-- edit_file: src/forgel/project_resolution.py — prepare helper imports (Mapping needed)
-- edit_file: src/forgel/project_resolution.py — Add Mapping import for the request helper
-- edit_file: src/forgel/project_resolution.py — Import project/session resolution helpers
-- read_file: src/forgel/project_resolution.py
-- edit_file: src/forgel/project_resolution.py — Add request project resolution helper used by routing and stream attribution
-- edit_file: src/forgel/preemption.py — Bind a controller to its project and keep its dispatch lock per project
-- read_file: src/forgel/preemption.py
-- edit_file: src/forgel/preemption.py — Worker and lane controllers take only their own project's queued operations
-- read_file: src/forgel/preemption.py
-- edit_file: src/forgel/preemption.py — Give each project its own controller, project queue and dispatch lock
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/preemption.py
-- edit_file: src/forgel/preemption.py — Add per-project gate shared by project workers and operation lanes
-- edit_file: src/forgel/api_requests.py — Let the supervisor route an interruption to the project owning the named request
-- edit_file: src/forgel/event_stream.py — Attribute request activity to the project the request names, including command project arguments
-- edit_file: src/forgel/event_stream.py — Import the shared request project helper
-- edit_file: src/forgel/event_stream.py — Use the imported helper name
-- edit_file: src/forgel/daemon.py — An operation holding a project's gate is that project's own work
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- edit_file: src/forgel/daemon.py — Give each project worker its project queue and keep the supervisor answering while workers run
-- edit_file: src/forgel/daemon.py — Keep the supervisor loop serving its own operations while project workers run
-- edit_file: src/forgel/forwarding.py — Import shared project resolution for request routing
-- edit_file: src/forgel/forwarding.py — Name the global operations the supervisor answers itself
-- edit_file: src/forgel/forwarding.py — Add per-project request queues and a controller registration to the server
-- read_file: src/forgel/forwarding.py
-- edit_file: src/forgel/forwarding.py — Add supervisor routing, per-project queues and per-project operation lanes to the request server
-- edit_file: src/forgel/forwarding.py — Avoid starting two lanes for one project during startup
-- search_files: def _request_project|def _accept_operation|self\._enqueue\(\(reply, input_channel, validated\)\) @ src/forgel/forwarding.py — Locate insertion points for request routing
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- edit_file: src/forgel/forwarding.py — Route an accepted operation to its project or to the supervisor
-- edit_file: src/forgel/forwarding.py — Resolve a request's project through the shared contract rule and dispatch it
-- search_files:     def close\(self\) -> None: @ src/forgel/forwarding.py — Inspect server close to abort project queues too
-- read_file: src/forgel/forwarding.py
-- edit_file: src/forgel/forwarding.py — Close connections queued for project lanes too
-- read_file: src/forgel/ledger.py
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Check existing forwarding tests after routing changes
-- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects'] — Check parallel project tests after routing changes
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_request_failures', 'tests.test_daemon_questions_interrupt'] — Check question, answer and interruption behaviour under routing
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_event_stream', 'tests.test_daemon_api'] — Check event stream and contract tests after routing changes
-- search_files: def close\( @ src/forgel/ledger.py — Check Ledger.close releases the thread connection
-- read_file: src/forgel/ledger.py
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption', 'tests.test_daemon_lock', 'tests.test_daemon_lifecycle', 'tests.test_daemon'] — Check preemption, daemon lock, lifecycle and daemon tests
-- read_file: tests/test_owner_message_interruption.py
-- read_file: tests/test_owner_message_interruption.py
-- read_file: tests/test_owner_message_interruption.py
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues'] — Reproduce the failing owner-message test alone
-- read_file: tests/test_owner_message_interruption.py
-- read_file: tests/test_owner_message_interruption.py
-- read_file: tests/test_owner_message_interruption.py
-- search_files: transcript @ src/forgel/coding_agent.py — Find when the coding agent writes its transcript
-- search_files: transcript @ src/forgel/agent.py — Check whether the project agent writes a task transcript
-- search_files: checkpoint|_append_transcript @ src/forgel/coding_agent.py — See ordering of model calls, actions and transcript writes
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles'] — Reproduce failing owner-message tests together
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing'] — Run failing owner-message test alone
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/daemon.py
-- search_files: CodingAgent\( @ src/forgel/daemon.py — See which client the coding agent receives
-- search_files: class CodingAgent @ src/forgel/coding_agent.py — Inspect CodingAgent client wrapping
-- read_file: src/forgel/coding_agent.py
-- edit_file: src/forgel/preemption.py — Allow a short wait for a request already on the wire at a step boundary
-- edit_file: src/forgel/preemption.py — Keep owner messages and interruptions already on the wire at a step boundary taken up there
-- edit_file: src/forgel/forwarding.py — Expose the wire-arrival check to project step checkpoints
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles'] — Recheck the failing owner-message scenarios after the step-boundary grace
-- edit_file: src/forgel/forwarding.py — Remember the project of accepted requests for routing interruptions
-- edit_file: src/forgel/forwarding.py — Route an interruption to the project of a request that is still queued or running
-- edit_file: src/forgel/forwarding.py — Record the project of each accepted request with an id
-- search_files: self\._requests\.finish\(handle\) @ src/forgel/forwarding.py — Find request completion cleanup point
-- read_file: src/forgel/forwarding.py
-- edit_file: src/forgel/forwarding.py — Keep the first accepted owner of a request id
-- edit_file: src/forgel/forwarding.py — Forget the request project once the request has ended
-- edit_file: src/forgel/forwarding.py — Forget the request project once the request has ended
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption'] — Confirm all owner-message interruption tests pass
-- search_files: class HttpResponseReader @ src/forgel/daemon_http.py — Understand stream reading behaviour for the new tests
-- read_file: src/forgel/daemon_http.py
-- search_files: def _recv @ src/forgel/daemon_http.py — Check recv timeout behaviour for stream test reader
-- read_file: src/forgel/daemon_http.py
-- read_file: tests/test_daemon_event_stream.py
-- search_files: def create_task @ src/forgel/tasks.py — Check create_task parameters for release attribution in tests
-- read_file: src/forgel/tasks.py
-- search_files: def plan_release|def save_release|def load_release @ src/forgel/release_train.py — See release creation helpers for event attribution test
-- read_file: src/forgel/release_train.py
-- write_file: tests/test_supervisor_routing.py — Add unit tests for supervisor routing, global operations, messages, questions, refusals, lock and event attribution
-- read_file: src/forgel/daemon.py
-- edit_file: tests/test_supervisor_routing.py — Make the held-step hook fail loudly if never released
-- edit_file: tests/test_supervisor_routing.py — Assert the documented project state value
-- edit_file: tests/test_supervisor_routing.py — Run one real daemon for the late subscriber check
-- edit_file: tests/test_supervisor_routing.py — Drop an unused import
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing'] — Run the new supervisor routing tests
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project'] — Reproduce the owner-message routing test alone
-- run: ['python3', '-c', "import threading, unittest\nfrom tests import test_supervisor_routing as m\norig = m.GateClient.complete\ndef wrapped(self, messages, model=None):\n    system = str(messages[0].content) if messages else ''\n    if 'You classify' not in system:\n        print('COMPLETE', threading.current_thread().name, str(getattr(messages[0], 'content', ''))[:30])\n    return orig(self, messages, model)\nm.GateClient.complete = wrapped\nsuite = unittest.TestLoader().loadTestsFromName('tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project')\nunittest.TextTestRunner(verbosity=2).run(suite)"] — Inspect which thread handles the owner message in the failing test
-- run: ['python3', '-c', "import threading, unittest\nfrom tests import test_supervisor_routing as m\norig = m.GateClient.complete\ndef wrapped(self, messages, model=None):\n    system = str(messages[0].content) if messages else ''\n    print('COMPLETE', threading.current_thread().name, repr(system[:80]))\n    return orig(self, messages, model)\nm.GateClient.complete = wrapped\nsuite = unittest.TestLoader().loadTestsFromName('tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project')\nunittest.TextTestRunner(verbosity=2).run(suite)"] — Print every model call made by the test
-- read_file: src/forgel/client_cli.py
-- read_file: tests/test_supervisor_routing.py
-- run: ['python3', '-c', "import threading, unittest\nfrom forgel import client_cli\nfrom tests import test_supervisor_routing as m\norig_state = m.GateClient.state\ndef state(self, tag):\n    value = orig_state(self, tag)\n    print('STATE', tag, 'started', value['started'].is_set(), 'release', value['release'].is_set(), id(value))\n    return value\nm.GateClient.state = state\norig_say = client_cli.say\ndef say(settings, ledger, args):\n    from forgel import preemption\n    print('SAY thread', threading.current_thread().name, 'client', type(preemption.current_client()).__name__ if preemption.current_client() else None, 'project', getattr(args, 'project_id', ''))\n    return orig_say(settings, ledger, args)\nclient_cli.say = say\norig_complete = m.GateClient.complete\ndef complete(self, messages, model=None):\n    print('COMPLETE', threading.current_thread().name, repr(str(messages[0].content)[:40]) if messages else '')\n    return orig_complete(self, messages, model)\nm.GateClient.complete = complete\nsuite = unittest.TestLoader().loadTestsFromName('tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project')\nunittest.TextTestRunner(verbosity=2).run(suite)"] — Trace the owner-message routing test execution
-- read_file: src/forgel/entry.py
-- read_file: src/forgel/client.py
-- read_file: tests/test_supervisor_routing.py
-- run: ['python3', '-c', "import unittest, threading\nfrom tests import test_supervisor_routing as m\norig_complete = m.GateClient.complete\ndef complete(self, messages, model=None):\n    state = self.state('alpha' if 'ALPHA-TAG' in ' '.join(str(getattr(x,'content','')) for x in messages if getattr(x,'role','')=='user') else 'beta')\n    state['thread'] = threading.current_thread().name\n    return orig_complete(self, messages, model)\nm.GateClient.complete = complete\norig_start = m.SupervisorRoutingTest._start_cycle\ndef start(self, server, client):\n    runner, errors = orig_start(self, server, client)\n    self._client_ref = client\n    return runner, errors\nm.SupervisorRoutingTest._start_cycle = start\nsuite = unittest.TestLoader().loadTestsFromName('tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project')\nres = unittest.TextTestRunner(verbosity=0).run(suite)\nfor name, case in []:\n    pass\n"] — Record the thread of the model answer
-- run: ['python3', '-c', "import sys, unittest, threading\nfrom tests import test_supervisor_routing as m\norig_complete = m.GateClient.complete\ndef complete(self, messages, model=None):\n    content = ' '.join(str(getattr(x,'content','')) for x in messages if getattr(x,'role','')=='user')\n    state = self.state('alpha' if 'ALPHA-TAG' in content else 'beta')\n    state['thread'] = threading.current_thread().name\n    sys.__stdout__.write('COMPLETE THREAD ' + threading.current_thread().name + '\\n'); sys.__stdout__.flush()\n    return orig_complete(self, messages, model)\nm.GateClient.complete = complete\norig_state = m.GateClient.state\ndef state(self, tag):\n    value = orig_state(self, tag)\n    sys.__stdout__.write('STATE ' + tag + ' thread=' + str(value.get('thread')) + ' started=' + str(value['started'].is_set()) + '\\n'); sys.__stdout__.flush()\n    return value\nm.GateClient.state = state\nsuite = unittest.TestLoader().loadTestsFromName('tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project')\nunittest.TextTestRunner(verbosity=0).run(suite)"] — Show which thread handled the model answer
-- read_file: src/forgel/daemon.py
-- run: ['python3', '-c', "import sys, unittest, threading\nfrom forgel import preemption\norig_acq = preemption.acquire_project\norig_rel = preemption.release_project\ndef acq(pid, timeout=None):\n    r = orig_acq(pid, timeout)\n    sys.__stdout__.write(f'ACQ {pid} {threading.current_thread().name} timeout={timeout} -> {r}\\n'); sys.__stdout__.flush()\n    return r\ndef rel(pid):\n    sys.__stdout__.write(f'REL {pid} {threading.current_thread().name}\\n'); sys.__stdout__.flush()\n    return orig_rel(pid)\npreemption.acquire_project = acq\npreemption.release_project = rel\nsuite = unittest.TestLoader().loadTestsFromName('tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project')\nunittest.TextTestRunner(verbosity=0).run(suite)"] — Trace project gate acquisition in the failing test
-- edit_file: tests/test_supervisor_routing.py — Add helpers for opening a request before a step boundary and reading its reply
-- edit_file: tests/test_supervisor_routing.py — Open the owner message on the wire before the step boundary releases the hook
-- edit_file: tests/test_supervisor_routing.py — Capture the held project records after their running state is recorded
-- edit_file: tests/test_supervisor_routing.py — Let stream tests stop their daemon before joining it
-- edit_file: tests/test_supervisor_routing.py — Use the socket type in the stream and open-request test helpers
-- edit_file: tests/test_supervisor_routing.py — Use the stop handle of the daemon
-- edit_file: tests/test_supervisor_routing.py — Stop the daemon before joining it in the shared-stream test
-- edit_file: tests/test_supervisor_routing.py — Use the stop handle of the daemon in the late subscriber test
-- edit_file: tests/test_supervisor_routing.py — Stop the daemon before joining it in the late subscriber test
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing'] — Run the supervisor routing tests after fixes
-- run: ['sed', '-n', '1,80p', 'Makefile'] — Check lint and test targets
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_command_surface_gate', 'tests.test_daemon_remote_access', 'tests.test_contract', 'tests.test_activity_stream', 'tests.test_work_state', 'tests.test_chat_runtime', 'tests.test_pending_messages', 'tests.test_inspection_observation_delivery'] — Check adjacent daemon, stream and runtime tests for regressions
-- read_file: src/forgel/event_stream.py
-- read_file: src/forgel/daemon.py
-- edit_file: tests/test_supervisor_routing.py — Keep the concurrent work limited to the tasks so the test does not wait on release processing
-- edit_file: tests/test_supervisor_routing.py — Remove a helper no longer used by the stream test
-- edit_file: tests/test_supervisor_routing.py — Remove the unused release train import
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing'] — Verify the supervisor tests pass and stay fast
-- edit_file: tests/test_supervisor_routing.py — Close the request socket even when a check fails
-- edit_file: tests/test_supervisor_routing.py — Wait for beta's completion record instead of assuming the hook set it first
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing'] — Verify the supervisor tests are stable
-- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects', 'tests.test_owner_message_interruption', 'tests.test_daemon_request_failures'] — Recheck the existing parallel, owner-message and request failure suites after the final changes
-- run: ['git', 'diff', '--stat', '--', 'src', 'tests'] — Review the size of the implementation change set
-- run: ['git', 'diff', '--', 'src/forgel/preemption.py'] — Review preemption changes
-- run: ['git', 'diff', '--', 'src/forgel/forwarding.py'] — Review the forwarding server changes
-- edit_file: src/forgel/project_resolution.py — Silence argument parser diagnostics during request resolution
-- edit_file: src/forgel/project_resolution.py — Keep unparsed command lines from writing diagnostics to the daemon output
-- run: ['git', 'diff', '--', 'src/forgel/daemon.py', 'src/forgel/event_stream.py', 'src/forgel/project_resolution.py', 'src/forgel/api_requests.py'] — Review the remaining source changes
-- run: ['git', 'status', '--porcelain'] — Confirm only intended source and test files changed
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Check the source and tests compile cleanly
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_supervisor_routing'] — Run the forwarding and new supervisor tests after the final source edits
-- edit_file: src/forgel/forwarding.py — Keep request routing safe when the ledger cannot be opened
-- edit_file: src/forgel/forwarding.py — Keep the module description aligned with routed request handling
-- edit_file: src/forgel/event_stream.py — Keep the stream description aligned with concurrent project work
-- run: ['git', 'diff', '--check'] — Check for whitespace errors in the change set
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing', 'tests.test_daemon_questions_interrupt'] — Final run of the new tests and the question/interruption suite
+- search_files: def wait_for|get_task\(layout_b @ tests/test_supervisor_routing.py — Find the flaky wait predicate in the routing test
+- search_files: def write_json|def read_json @ src/forgel/artifacts.py — Inspect the artifact read/write implementation
+- read_file: src/forgel/artifacts.py — Read the JSON helpers
+- read_file: tests/test_supervisor_routing.py — Read the wait helper in the routing test
+- read_file: src/forgel/tasks.py — Inspect task read/write paths
+- search_files: write_json|write_text|atomic|os\.replace @ src/forgel — Find existing atomic-write helpers or usages
+- search_files: def get_task @ src/forgel/tasks.py — Inspect get_task behavior on missing or unreadable files
+- read_file: src/forgel/control.py — See the existing atomic-write convention
+- read_file: src/forgel/tasks.py — Read get_task body
+- read_file: src/forgel/control.py — Read the atomic write helper
+- read_file: tests/test_supervisor_routing.py — Read the failing wait predicate for context
+- search_files: def update_task @ src/forgel/tasks.py — Check update_task signature for a concurrency test
+- edit_file: src/forgel/artifacts.py — Make JSON artifact writes atomic so concurrent readers never see a partial task record
+- run: ['python3', '-m', 'unittest', 'tests.test_tasks', 'tests.test_supervisor_routing'] — Verify atomic writes against task tests and the routing suite
+- bash: for i in 1 2 3 4 5 6; do python3 -m unittest tests.test_supervisor_routing >/tmp/sup_$i.log 2>&1; code=$?; echo "run $i exit $code"; if [ $code -ne 0 ]; then tail -30 /tmp/sup_$i.log; fi; done — Prove the flaky owner-message preemption test passes on repeated runs
+- run: ['python3', '-c', "import subprocess, sys\ncodes = []\nfor i in range(5):\n    done = subprocess.run([sys.executable, '-m', 'unittest', 'tests.test_supervisor_routing'], capture_output=True, text=True)\n    codes.append(done.returncode)\n    print('run', i + 1, 'exit', done.returncode)\n    if done.returncode:\n        print(done.stderr[-2000:])\nsys.exit(1 if any(codes) else 0)"] — Prove the routing suite passes on five consecutive runs
+- read_file: tests/test_supervisor_routing.py — See the test class tail to add an atomic task-state test
+- read_file: tests/test_supervisor_routing.py — Read the test class end
+- read_file: src/forgel/tasks.py — Inspect update_task behavior for the atomic write test
+- edit_file: tests/test_supervisor_routing.py — Import the task path helper for the task-state atomicity test
+- edit_file: tests/test_supervisor_routing.py — Add a test proving concurrent readers never see a partial task record
+- run: ['python3', '-c', "import subprocess, sys\ncodes = []\nfor i in range(4):\n    done = subprocess.run([sys.executable, '-m', 'unittest', 'tests.test_supervisor_routing'], capture_output=True, text=True)\n    codes.append(done.returncode)\n    print('run', i + 1, 'exit', done.returncode)\n    if done.returncode:\n        print(done.stderr[-3000:])\nsys.exit(1 if any(codes) else 0)"] — Verify the added test and repeated suite stability
+- run: ['python3', '-c', "import subprocess, sys\nmodules = ['tests.test_command_forwarding', 'tests.test_parallel_projects', 'tests.test_daemon_request_failures', 'tests.test_daemon_questions_interrupt', 'tests.test_daemon_event_stream', 'tests.test_daemon_api', 'tests.test_owner_message_interruption', 'tests.test_questions', 'tests.test_pending_messages', 'tests.test_daemon_lock', 'tests.test_daemon_lifecycle', 'tests.test_daemon']\ndone = subprocess.run([sys.executable, '-m', 'unittest'] + modules, capture_output=True, text=True)\nprint('exit', done.returncode)\nif done.returncode:\n    print(done.stderr[-4000:])\nsys.exit(done.returncode)"] — Re-verify affected daemon and artifact suites after the atomic write change
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Compile-check modified sources
+- run: ['git', 'diff', '--check'] — Check the diff for whitespace errors
+- run: ['git', 'diff', '--stat'] — Review the change set before reporting
