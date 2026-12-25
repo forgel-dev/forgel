@@ -3,8 +3,8 @@
 - Task: `20261225151842_require-a-minimum-sqlite-version-at-engi`
 - Status: `done`
 - Repository: `main`
-- Steps: 38
-- Finished: 2026-12-25T15:29:38+00:00
+- Steps: 67
+- Finished: 2026-12-25T15:37:15+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The installation health report check is labelled `sqlite` in the existing doctor label list and shows the version in use when passing.
-- The engine refusal applies to every operation except the identity report (`version`) and the installation health report (`doctor`); daemon API refusals reuse the existing result/error frame shapes without changing documented daemon API semantics.
-- The storage-library minimum is stated only in the installation requirements text (`docs/install.md`).
+- Exempt diagnostic commands run locally in the invoking process when the library is non-compliant, because the daemon cannot start on that library; on a compliant library their existing forwarding behaviour is unchanged.
+- The refusal for a local non-compliant engine is surfaced when the local ledger would actually be opened or the local daemon started, so relaying through a remote or already-running compliant daemon is not blocked by the client's own library.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 38
-- Estimated input tokens (all calls): 3648744
-- Provider input/output tokens: 4430943 / 43204
-- Provider cache hit/miss tokens: 4311424 / 119519
-- Estimated prompt at the end: 131445 tokens
+- Model calls: 67
+- Estimated input tokens (all calls): 5507931
+- Provider input/output tokens: 6638013 / 63329
+- Provider cache hit/miss tokens: 6442624 / 195389
+- Estimated prompt at the end: 89211 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261225151842_require-a-minimum-sqlite-version-at-engi.md`)
@@ -242,16 +241,18 @@ An owner whose machine has a database library older than 3.51.3 gets a clear ref
 
 ## Summary
 
-Implemented the SQLite minimum-version requirement at engine start and in the installation health report.
+Implemented the SQLite minimum-version requirement and fixed the two review defects from the previous attempt.
 
-- Added `src/forgel/sqlite_requirement.py`: minimum version 3.51.3, numeric component comparison (so 3.51.2 is refused while 3.51.3, 3.51.10 and 3.100.0 are accepted), a refusal message naming the version found, the minimum and the next action, and a shared refusal helper.
-- Engine entry points (`entry.main`, `entry.execute`, relaying in `forwarding.forward`, daemon request execution in `DaemonRequestServer._execute_request`, daemon startup in `cli.cmd_daemon`/`daemon.run_daemon`/`ensure_daemon`) refuse work on an older library before any database is created, opened or modified and before the background service starts. The identity report (`version`) and installation health report (`doctor`) remain runnable.
-- Added the SQLite guard to `Ledger` and the conversation database connection so no database can be created or opened on an older library.
-- Extended `forgel doctor` with a storage-library check: passes with the version in use, fails with the same refusal message, counts as an issue, ends unsuccessfully, skips opening the ledger while failing, and still reports the remaining checks.
-- Documented the minimum supported SQLite version 3.51.3, startup and health-report behaviour, and the owner action in the installation requirements (`docs/install.md`).
-- Added machine-independent tests in `tests/test_sqlite_requirement.py` covering comparison boundaries, refusal messages, the no-database guarantee on engine start and relayed paths, the identity report, and the doctor check; updated the recorded doctor baseline fixture for the new check line.
+This retry changed the guard placement:
+- `src/forgel/entry.py` (`main`) no longer refuses a relayed invocation on the invoking client process's own SQLite library before the daemon path is examined. Exempt diagnostics (`version`, `doctor`) run locally on a non-compliant machine; flag-only invocations (`--help`, `--version`) are not refused because they touch no database.
+- `src/forgel/entry.py` (`execute`) now applies the refusal only to non-exempt, non-flag commands, so `forgel --help` and `forgel --version` end successfully on an old library instead of failing with the SQLite refusal.
+- `src/forgel/forwarding.py` (`forward`) removed the client-side early refusal and instead catches the refusal raised only when the local engine path actually attempts to open the ledger, so a client with an old local library can still relay to a remote daemon or an already-running compliant daemon, while a truly local non-compliant engine still returns the readable refusal envelope.
 
-Tests run locally: the new test module, doctor tests, CLI entry/version/daemon lifecycle tests, and the full command-forwarding baseline comparison test all pass.
+The rest of the task from the earlier attempt remains: shared numeric version comparison and refusal wording in `src/forgel/sqlite_requirement.py`, guards in `Ledger`, conversation connections, daemon start/loop and daemon request execution, the storage-library check in `forgel doctor` that skips opening the ledger while failing, and the installation requirements text in `docs/install.md` stating the 3.51.3 minimum and behaviour.
+
+Tests added in `tests/test_sqlite_requirement.py` cover comparison boundaries, refusal wording, no-database guarantees, the identity report, flag-only invocations on an old library, a remote relay path reached before any local refusal, an already-running compliant daemon serving a client whose reported local library is old, and the doctor check on compliant and old libraries. The recorded command baseline fixture was updated for the new doctor check line.
+
+Verified with the task test command: 21 tests passed, including `tests.test_sqlite_requirement`, `tests.test_doctor`, and the command-forwarding direct-baseline comparison; related `tests.test_cli_entry`, `tests.test_engine_version` and `tests.test_daemon_lifecycle` also passed (33 tests).
 
 ## Files Changed
 
@@ -281,171 +282,161 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_cli_entry", "tests.test_engine_version", "tests.test_daemon_lifecycle"]` → exit 0
 - `["python3", "-m", "py_compile", "src/forgel/sqlite_requirement.py", "src/forgel/entry.py", "src/forgel/forwarding.py", "src/forgel/ledger.py", "src/forgel/conversation.py", "src/forgel/cli.py", "src/forgel/daemon.py", "tests/test_sqlite_requirement.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_sqlite_requirement", "tests.test_doctor", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
+- `["python3", "-c", "import sqlite3; print(sqlite3.sqlite_version)"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sqlite_requirement"]` → exit 1
+- `["python3", "-c", "from forgel import forwarding, cli, client; print(forwarding.should_forward(['status','--home','/tmp/x'])); print(forwarding.should_forward(['projects','--json','--home','/tmp/x'])); print(forwarding.should_forward(['doctor','--home','/tmp/x'])); print(forwarding.DIRECT_COMMANDS); print(client.CLIENT_COMMANDS)"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sqlite_requirement"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sqlite_requirement", "tests.test_doctor", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_cli_entry", "tests.test_engine_version", "tests.test_daemon_lifecycle"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sqlite_requirement", "tests.test_doctor", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000152, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00018, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library", "type": "test_start"}
 passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused (0.000s)
 running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library
+FORGEL_TEST_EVENT {"duration": 0.000483, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action", "type": "test_start"}
 passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library (0.000s)
 running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action
-FORGEL_TEST_EVENT {"duration": 0.000418, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 3.7e-05, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 4.4e-05, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components", "type": "test_start"}
 passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action (0.000s)
 running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components
+FORGEL_TEST_EVENT {"duration": 0.000157, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use", "type": "test_start"}
 passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components (0.000s)
 running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use
-FORGEL_TEST_EVENT {"duration": 0.000141, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use", "type": "test_start"}
-passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use (0.022s)
-FORGEL_TEST_EVENT {"duration": 0.021574, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use", "type": "test_finish"}
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use (0.026s)
+FORGEL_TEST_EVENT {"duration": 0.025595, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database", "type": "test_start"}
 running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database
-passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database (0.015s)
-FORGEL_TEST_EVENT {"duration": 0.014849, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database", "type": "test_finish"}
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.016822, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass", "type": "test_start"}
 running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass
-passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.041569, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass", "type": "test_finish"}
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass (0.047s)
+FORGEL_TEST_EVENT {"duration": 0.046844, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library", "type": "test_start"}
 running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library
 passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.023053, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.023297, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library", "type": "test_finish"}
 running tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out", "type": "test_start"}
-passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out (0.012s)
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out (0.013s)
 running tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists
-FORGEL_TEST_EVENT {"duration": 0.012379, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.013096, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists", "type": "test_start"}
 passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists (0.000s)
-running tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs
-FORGEL_TEST_EVENT {"duration": 0.000481, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000441, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.01657, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs
 passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs (0.008s)
-FORGEL_TEST_EVENT {"duration": 0.007778, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.008115, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library", "type": "test_start"}
 running tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library
 passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.00083, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library", "type": "test_finish"}
 running tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database
-FORGEL_TEST_EVENT {"duration": 0.000748, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database", "type": "test_start"}
-passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000568, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database", "type": "test_finish"}
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000404, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal", "type": "test_start"}
 running tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal
 passed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal (0.001s)
 running tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal
-FORGEL_TEST_EVENT {"duration": 0.000665, "status": "passed", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001369, "status": "passed", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal", "type": "test_start"}
-passed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000351, "status": "passed", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_start"}
+passed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal (0.015s)
+running tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal
+FORGEL_TEST_EVENT {"duration": 0.015414, "status": "passed", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal", "type": "test_start"}
+passed tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.012385, "status": "passed", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library", "type": "test_start"}
+running tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library
+passed tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library (0.305s)
+FORGEL_TEST_EVENT {"duration": 0.304947, "status": "passed", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library", "type": "test_finish"}
 running tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation
-passed tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation (0.142s)
-FORGEL_TEST_EVENT {"duration": 0.142465, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_start"}
+passed tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation (0.144s)
+FORGEL_TEST_EVENT {"duration": 0.143939, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_finish"}
 running tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings
-passed tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.019465, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_start"}
+passed tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings (0.020s)
+FORGEL_TEST_EVENT {"duration": 0.020279, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (27.472s)
-FORGEL_TEST_EVENT {"duration": 27.472417, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (27.546s)
+FORGEL_TEST_EVENT {"duration": 27.545594, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 18 tests in 27.761s
+Ran 21 tests in 28.199s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 18, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 21, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: ls && cat environment/sqlite_version.py && sed -n '1,80p' environment/build_sqlite.sh && cat tests/test_image_sqlite.py | head -60 — Inspect existing sqlite version tooling and tests
-- bash: grep -rn "doctor" src/forgel/cli.py | head -30; grep -rln "sqlite3" src/forgel | head -30; grep -rn "sqlite" src/forgel/cli.py | head -40 — Locate doctor and sqlite usage
-- read_files: 3 file(s) — Inspect existing sqlite version tooling
-- search_files: sqlite @ src/forgel — Find sqlite usage in source
-- search_files: def .*doctor|doctor @ src/forgel — Locate doctor implementation
-- read_files: 3 file(s) — Read doctor implementation, install docs and doctor tests
-- search_files: def cmd_|def main|add_parser @ src/forgel/cli.py — Map CLI commands and entry points
-- read_file: docs/install.md
-- read_files: 3 file(s) — Read CLI entry, daemon commands, main
-- read_file: tests/test_doctor.py
-- read_files: 3 file(s) — Read run/status/daemon/version and main
-- read_files: 3 file(s) — Read daemon lifecycle and API entry
-- search_files: def run_daemon|def ensure_daemon|def stop_daemon|def daemon_status|def _cmd_daemon_state|def _cmd_daemon_stop @ src/forgel — Locate daemon lifecycle functions
-- search_files: def version|cmd_version|"version" @ src/forgel — Find version/identity command
-- search_files: server lifecycle|service lifecycle|daemon.*lifecycle|lifecycle.*daemon @ tests — Find daemon lifecycle e2e scenario
-- read_files: 3 file(s) — Read entry points, version report, forwarding/relay
-- read_files: 2 file(s) — Read daemon lifecycle and run loop
-- read_files: 1 file(s) — Read daemon API definitions and dispatch
-- search_files: def should_forward|def forward|def execute|maybe_dispatch|def run_request|execute\( @ src/forgel/forwarding.py — Find forwarding dispatch and execution
-- search_files: def maybe_dispatch|def _run|def handle @ src/forgel/client.py — Find client command dispatch
-- read_file: src/forgel/ledger.py
-- read_files: 4 file(s) — Read forwarding request execution and error relay
-- read_files: 2 file(s) — Read client dispatch and envelope format
-- read_files: 3 file(s) — Read daemon operation execution and failure envelope
-- search_files: def _failure_envelope|def _operation_kind|def emit_failure|failure @ src/forgel/forwarding.py — Find failure envelope implementation
-- search_files: doctor @ tests — Find doctor expectations in tests
-- search_files: DIRECT_COMMANDS|direct operations|stays direct|NON_FORWARDED|LIFECYCLE_OPERATIONS @ tests/test_command_forwarding.py — Inspect forwarding tests constraints
-- read_files: 1 file(s) — Read connect_or_start behaviour
-- read_files: 3 file(s) — Inspect command baseline test and doctor fixture
-- search_files: daemon_command_baseline|baseline @ tests/test_command_forwarding.py — Find baseline fixture usage
-- search_files: cli\.main\(|from forgel\.cli import main|entry\.execute\(|entry\.main\( @ tests — Find test invocation surfaces for CLI
-- read_files: 1 file(s) — Read daemon state/stop CLI helpers
-- read_files: 1 file(s) — Check cost command database usage
-- read_files: 2 file(s) — Read outcome relay back to caller
-- search_files: def terminal_frame|def error_frame|failure @ src/forgel/daemon_api.py — Read daemon API terminal frame shape
-- read_files: 2 file(s) — Read terminal frame and result outcome handling
-- run: ['python3', '-c', 'import sqlite3; print(sqlite3.sqlite_version)'] — Check SQLite version of the local check environment
-- read_file: environment/sqlite_version.py
-- read_file: docs/install.md
-- read_files: 3 file(s) — Find direct sqlite connections outside Ledger
-- search_files: sqlite3\.connect @ src/forgel — List all sqlite connection sites
-- read_files: 1 file(s) — Inspect daemon lifecycle e2e scenario (context only)
-- read_files: 2 file(s) — Read daemon request handling for client operations
-- search_files: def execute|handled|client_operation @ src/forgel/api_questions.py — See api_questions executed operations
-- read_files: 1 file(s) — Read result frame shape
-- search_files: def daemon_version_mismatch @ src/forgel/daemon_api.py — Check frame version validation
-- search_files: def _reject @ src/forgel/event_stream.py — See stream rejection frame
-- read_files: 1 file(s) — Read frame version mismatch check
-- read_files: 1 file(s) — Read stream reject frame
-- read_files: 2 file(s) — Read baseline normalization and comparison
-- write_file: src/forgel/sqlite_requirement.py — Add the engine-side SQLite minimum version module
-- read_file: src/forgel/entry.py
-- edit_file: src/forgel/entry.py — Refuse non-diagnostic operations before work starts on an old SQLite library
-- edit_file: src/forgel/forwarding.py — Refuse daemon API requests on an old SQLite library with a readable failure
-- edit_file: src/forgel/forwarding.py — Surface the refusal on the relaying client path before starting or contacting the daemon
-- edit_file: src/forgel/ledger.py — Refuse to create, open or modify a ledger database on an old SQLite library
-- edit_file: src/forgel/conversation.py — Refuse to open a conversation database on an old SQLite library
-- edit_file: src/forgel/cli.py — Name the storage-library check in the installation health report
-- edit_file: src/forgel/cli.py — Show the storage-library check and skip touching a database while it fails
-- edit_file: src/forgel/cli.py — Refuse to start the background service before opening or creating any database
-- edit_file: src/forgel/daemon.py — Never launch the background service from an old SQLite library
-- edit_file: src/forgel/daemon.py — Refuse to run the daemon loop on an old SQLite library before touching state
-- edit_file: src/forgel/locales/en.json — Localize the new doctor check label in English
-- edit_file: src/forgel/locales/ru.json — Localize the new doctor check label in Russian
-- read_files: 2 file(s) — Read locale entries for doctor labels
-- edit_file: src/forgel/locales/en.json — Localize the new doctor check label in English
-- edit_file: src/forgel/locales/ru.json — Localize the new doctor check label in Russian
-- edit_file: docs/install.md — State the minimum SQLite version and the owner's next action in installation requirements
-- run: ['python3', '-m', 'unittest', 'tests.test_doctor'] — Verify doctor tests pass with the new storage-library check
-- run: ['python3', '-c', "import sqlite3, tempfile, os, argparse, io; from contextlib import redirect_stdout; from unittest.mock import patch; from forgel.cli import cmd_doctor; t=tempfile.mkdtemp(); env={'FORGEL_MODEL_MODE':'off','FORGEL_MODEL_API_KEY':''}; o=io.StringIO();\nimport contextlib\nwith patch.dict(os.environ, env, clear=False), redirect_stdout(o):\n    code=cmd_doctor(argparse.Namespace(home=t))\nprint(repr(o.getvalue())); print('code', code)"] — Inspect exact doctor output spacing for the baseline fixture
-- edit_file: tests/fixtures/daemon_command_baseline.json — Record the new storage-library check in the recorded direct-processing doctor baseline
-- write_file: tests/test_sqlite_requirement.py — Add machine-independent tests for the SQLite minimum, refusal paths and doctor check
-- run: ['python3', '-m', 'unittest', 'tests.test_sqlite_requirement', 'tests.test_doctor'] — Run the new tests and doctor tests
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.CommandForwardingTest.test_every_operation_matches_the_recorded_direct_baseline'] — Check doctor baseline fixture still matches
-- search_files: ^class .*Test|def test_every_operation_matches_the_recorded_direct_baseline @ tests/test_command_forwarding.py — Find baseline test class name
-- search_files: ^class  @ tests/test_command_forwarding.py — List test classes in forwarding tests
-- read_file: tests/test_command_forwarding.py
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline'] — Verify every forwarded operation matches the updated baseline including doctor
-- read_files: 4 file(s) — Review the edited integration points
-- run: ['python3', '-m', 'unittest', 'tests.test_cli_entry', 'tests.test_engine_version', 'tests.test_daemon_lifecycle'] — Check entry, version and daemon lifecycle behaviour after the change
-- run: ['python3', '-m', 'py_compile', 'src/forgel/sqlite_requirement.py', 'src/forgel/entry.py', 'src/forgel/forwarding.py', 'src/forgel/ledger.py', 'src/forgel/conversation.py', 'src/forgel/cli.py', 'src/forgel/daemon.py', 'tests/test_sqlite_requirement.py'] — Confirm changed Python files compile
+- read_file: src/forgel/entry.py — Inspect the guard placement in entry.py for the flagged defects
+- read_file: src/forgel/forwarding.py — Inspect the relay guard in forwarding.py
+- search_files: sqlite_requirement @ src/forgel — Locate all SQLite guard sites
+- search_files: ^def (forward|should_forward|execute|serve_loop) @ src/forgel/forwarding.py — Locate forward entry function
+- read_file: src/forgel/sqlite_requirement.py — Review the shared helper
+- read_file: src/forgel/forwarding.py — Inspect server-side execution guard
+- read_file: src/forgel/forwarding.py — Inspect should_forward and dispatch logic
+- read_file: src/forgel/forwarding.py — Inspect forward function guard
+- search_files: entry\.execute|entry\.main|from \. import entry|import entry @ src/forgel — Find all callers of entry.execute
+- search_files: EXEMPT_COMMANDS|refuse\(|UnsupportedSqliteError|sqlite_requirement @ tests/test_sqlite_requirement.py — Review current tests for expected behavior
+- read_file: src/forgel/ledger.py — Check where Ledger guard runs relative to opening a database
+- read_file: tests/test_sqlite_requirement.py — Review the current test suite for the guard behaviour
+- read_file: src/forgel/forwarding.py — See how the daemon executes requests and uses entry.execute
+- read_file: tests/test_sqlite_requirement.py — Read the rest of the sqlite requirement tests
+- read_file: src/forgel/cli.py — Review the daemon command guard
+- read_file: src/forgel/cli.py — Review the doctor storage-library check
+- search_files: --version|version= @ src/forgel/cli.py — Check how the CLI handles --version and --help
+- search_files: def _prepare_environment|def _verify_remote_daemon|def _verify_daemon @ src/forgel/forwarding.py — Confirm these helpers open no local database
+- search_files: ^def main\(|^def maybe_dispatch @ src/forgel — Check dispatch for --help/--version
+- read_file: src/forgel/forwarding.py — Check environment preparation touches no database
+- read_file: src/forgel/cli.py — Check cli.main flag handling
+- read_file: src/forgel/client.py — Check client dispatch handles flags
+- search_files: settings_from_env|RemoteEndpoint|_verify_remote_daemon|FORGEL_REMOTE @ tests — Find existing remote forwarding tests to follow their mocking pattern
+- search_files: def test_.*already|running daemon|recorded @ tests/test_command_forwarding.py — Find existing test patterns for an already-running daemon
+- search_files: remote|REMOTE @ tests/test_command_forwarding.py — Check remote forwarding test patterns
+- search_files: def forward|forwarding\.forward|_OperationChannel|RemoteEndpoint @ tests/test_daemon_remote_access.py — Find how tests relay through a remote daemon
+- search_files: ADDRESS_VARIABLE|TOKEN_VARIABLE|def settings_from_env|class RemoteEndpoint @ src/forgel/remote_client.py — Learn remote client settings shape for a test
+- search_files: FORGEL_REMOTE_ADDRESS|ADDRESS_VARIABLE|remote daemon @ tests — Find tests exercising forwarding to a remote daemon
+- search_files: def test_|subprocess|Popen|ensure_daemon|run_daemon @ tests/test_daemon_lifecycle.py — See how tests run a real background daemon
+- read_file: src/forgel/forwarding.py — Inspect relay exchange to design a focused test
+- search_files: LocalEndpoint|_OperationChannel|daemon_http|run_server|DaemonRequestServer @ tests — Find lightweight daemon relay test harness
+- read_file: tests/test_command_forwarding.py — Understand the in-process DaemonRequestServer test harness
+- read_file: tests/test_daemon_lifecycle.py — See subprocess daemon helper for a real compliant daemon test
+- read_file: src/forgel/remote_client.py — Check RemoteEndpoint fields for a test double
+- edit_file: src/forgel/entry.py — Let relaying inspect the daemon path first and keep flag-only invocations available
+- edit_file: src/forgel/forwarding.py — Refuse only when the local engine path actually opens a local database
+- run: ['python3', '-c', 'import sqlite3; print(sqlite3.sqlite_version)'] — Confirm the host library is compliant for the real daemon test
+- bash: grep -n "test_an_old_library\|test_the_invoking\|class Relayed\|class EngineStart\|class Doctor" -n tests/test_sqlite_requirement.py — Locate insertion points in the test file
+- edit_file: tests/test_sqlite_requirement.py — Import the helpers needed for the new client-path tests
+- edit_file: tests/test_sqlite_requirement.py — Cover flag-only invocations that read no database
+- edit_file: tests/test_sqlite_requirement.py — Prove a relaying client with an older local library still reaches a remote or running compliant daemon
+- run: ['python3', '-m', 'unittest', 'tests.test_sqlite_requirement'] — Run the SQLite requirement tests including the new client-path cases
+- search_files: doctor @ tests/test_command_forwarding.py — Check whether doctor is a forwarded operation in the baseline
+- search_files: def _operation_names|DIRECT_COMMANDS|doctor @ src/forgel/cli.py — Find how operation names are listed and whether doctor is forwarded
+- search_files: doctor @ tests/fixtures/daemon_command_baseline.json — Check baseline entries for doctor
+- run: ['python3', '-c', "from forgel import forwarding, cli, client; print(forwarding.should_forward(['status','--home','/tmp/x'])); print(forwarding.should_forward(['projects','--json','--home','/tmp/x'])); print(forwarding.should_forward(['doctor','--home','/tmp/x'])); print(forwarding.DIRECT_COMMANDS); print(client.CLIENT_COMMANDS)"] — Check which commands are forwarded to the daemon
+- edit_file: src/forgel/entry.py — Run the exempt diagnostics locally on an old library while keeping relayed commands on the daemon path
+- edit_file: tests/test_sqlite_requirement.py — Use a forwarded operation for the remote relay test
+- edit_file: tests/test_sqlite_requirement.py — Use an operation that succeeds without a selected project
+- run: ['python3', '-m', 'unittest', 'tests.test_sqlite_requirement'] — Re-run the SQLite requirement tests after fixes
+- run: ['python3', '-m', 'unittest', 'tests.test_sqlite_requirement', 'tests.test_doctor', 'tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline'] — Run the task test command after the fixes
+- run: ['python3', '-m', 'unittest', 'tests.test_cli_entry', 'tests.test_engine_version', 'tests.test_daemon_lifecycle'] — Check related entry and daemon lifecycle behaviour is intact
