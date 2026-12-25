@@ -1,0 +1,107 @@
+{
+  "id": "20261225125904_repository-unit-test-gate-green-without-",
+  "title": "Repository unit test gate green without external network access",
+  "spec": "docs/program/specs/20261225125904_repository-unit-test-gate-green-without-.md",
+  "summary": "Adopting a linked repository and extracting a project's control folder complete in the engine's unit test environment without contacting any external network service, whether or not GitHub credentials are present on the machine, so the engine's repository unit test gate passes.",
+  "requirements": [
+    "Adoption without a usable service: when hosting credentials are configured on the machine but the service cannot be reached or refuses the request, adopting a local folder that has no remote origin completes; the project is created and usable, its repository is recorded as local, and the adoption outcome states that no remote was created and why. An unreachable or refusing service never ends the adoption in an unhandled failure.",
+    "Control extraction without a usable service: under the same conditions, moving a project's control state into its own repository completes; the control folder ends up as a local repository at the chosen target, the project points at it, and the state moves as it otherwise does. An unusable hosting service neither prevents nor breaks the move.",
+    "Successful remote creation preserved: when the hosting service is reachable and the credentials permit it, the created remote is recorded on the project and used exactly as before; only the outcome for a service that cannot be used changes, and the reason stated on the unusable path stays accurate so a real misconfiguration is not hidden.",
+    "Suite independent of host credentials: the engine's unit checks produce the same result whether or not hosting credentials are configured on the machine, and no check creates, modifies or deletes anything in an external service.",
+    "No external reach from the affected flows: with hosting credentials present on the machine, adopting a linked repository and extracting a project's control folder complete with no attempt to reach a host outside the machine, and their results equal those on a machine without credentials.",
+    "Repository unit gate green offline: the repository's unit gate passes with external network unavailable, including the flows that adopt a linked repository and that extract a project's control folder into a separate repository, and passing does not depend on the absence of credentials on the machine.",
+    "Both outcomes verified without a real external request: the behaviour for a successful remote creation and for an unusable service is verified without any request leaving the machine, the success path showing that the created remote is recorded and the unusable path showing that the flow completes locally and states the reason.",
+    "Declared control-extraction scenario under the same conditions: the declared real end-to-end scenario for control-folder extraction completes with hosting credentials present and external network unavailable — control is moved into a separate repository and the acceptance repository is created — reports the same outcomes as before, and reaches no host outside the machine."
+  ],
+  "acceptance": [
+    "Adoption with credentials and an unusable service: with hosting credentials present and the service unreachable or refusing, linked adoption completes, the project's repository is recorded as local, the reason is stated in the adoption outcome, and no unhandled error escapes — judged by the repository unit gate.",
+    "Extraction with credentials and an unusable service: under the same conditions control extraction completes, the control folder is a valid local repository at the target, and the project points at it — judged by the repository unit gate.",
+    "Success path kept and covered: the checks that describe a created remote still exist, are not weakened, and pass without any real external request, alongside the covered unusable-service path — judged by the repository unit gate and by review.",
+    "Unit gate on a credentialed offline machine: the repository unit gate passes with hosting credentials configured on the machine and external network unavailable, and nothing fails because of an attempt to reach a host outside the machine — judged by the repository unit gate.",
+    "No external reach from the affected flows: with host credentials present, linked adoption and control-folder extraction complete with no attempt to leave the machine and with the same results as on a machine without credentials — judged by the repository unit gate.",
+    "Control-extraction scenario offline: the declared control-extraction end-to-end scenario passes with credentials present and external network unavailable and reports all of its outcomes satisfied — judged by review of the declared scenario run."
+  ],
+  "work_packages": [
+    {
+      "title": "Adoption and control extraction complete when the hosting service cannot be used",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Repository unit gate independent of host credentials and network",
+      "requirements": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Declared control-extraction scenario under the same conditions",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Daemon API migration from a local Unix socket to a public HTTP REST API",
+  "release_id": "20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [
+    {
+      "name": "GitHub REST API (hosting service used for remote repository creation)",
+      "interface": "The engine reaches GitHub only through forgel.providers.github_api.GithubAPI: user() (GET /user, owner lookup) and create_repo(owner, name, private, description) (POST /orgs/{owner}/repos or /user/repos), errors surfaced as GithubAPIError(status, message). This external service is not reachable in the unit test environment and no check may call it (environment.yaml: 'No command touches the network, Docker or cloud resources'). The code already exposes a deterministic test seam: GithubAPI(token, api_base=..., opener=...) and the api= parameter of forgel.adopt.create_repository/publish_repository. Provide the in-process StubGithubAPI below as the deterministic replacement; inject it through api=, patch forgel.adopt.GithubAPI, or pass it as the opener so no HTTP request is ever made. It supports the account-owner lookup, repository creation, the 422 'already exists' refusal and the unreachable/403 refusal cases that adoption must handle.",
+      "docs": "https://docs.github.com/en/rest/repos/repos",
+      "mode": "stub",
+      "evidence": "src/forgel/providers/github_api.py lines 48-59 (GithubAPI __init__ accepts an injectable opener instead of urllib.request.urlopen), lines 96-108 (unreachable/DNS and non-HTTP errors become GithubAPIError(0, 'GitHub API is not reachable by DNS (api.github.com)...')), lines 141-163 (user() GET /user and create_repo() POST /orgs/{owner}/repos or /user/repos); src/forgel/adopt.py lines 683-757 (_maybe_create_remote: GithubAuth resolve, client.user() owner lookup, _create_remote, git remote/push) and lines 1384-1406 (_create_remote maps GithubAPIError status 422 to an 'already exists' AdoptError); tests/test_repo_create.py lines 31-61 (FakeAPI with user() returning {'login': 'octocat'} and create_repo() raising GithubAPIError(422, 'name already exists') or returning full_name/clone_url) and lines 95-130 (create_repository called with api=FakeAPI(), auth=AuthToken('tok','pat')); tests/test_github_flow.py lines 91-98 (DownAPI raises GithubAPIError(0, 'nodename nor servname provided')) and lines 114-156 (_without_github_credentials patches urllib.request.urlopen with an AssertionError so any real request fails the test); tests/test_github_api.py lines 11-35 (opener() returns in-process Response objects and HTTPError, no socket); environment.yaml lines 111-113 ('No command touches the network, Docker or cloud resources.'); docs/scenarios.md lines 11-17 (repository creation is local, GitHub credentials stripped, nothing leaves the machine).",
+      "stub": "\"\"\"Deterministic in-process stub for the GitHub REST API used by adoption.\n\nMirrors the contract of forgel.providers.github_api.GithubAPI that the engine\ncalls for remote repository creation: user() (GET /user) and\ncreate_repo(owner, name, private, description) (POST /orgs/{owner}/repos or\nPOST /user/repos). It performs no network I/O.\n\"\"\"\nfrom __future__ import annotations\n\nfrom typing import Any\n\n\nclass GithubAPIError(RuntimeError):\n    def __init__(self, status: int, message: str) -> None:\n        super().__init__(message)\n        self.status = status\n        self.message = message\n\n\nclass StubGithubAPI:\n    \"\"\"Drop-in replacement for GithubAPI in offline unit tests.\"\"\"\n\n    def __init__(\n        self,\n        login: str = \"octocat\",\n        *,\n        existing: set[tuple[str, str]] | None = None,\n        reachable: bool = True,\n        refuse_status: int | None = None,\n        refuse_message: str = \"Resource not accessible by integration\",\n    ) -> None:\n        self.login = login\n        self.existing = set(existing or ())\n        self.reachable = reachable\n        self.refuse_status = refuse_status\n        self.refuse_message = refuse_message\n        self.created: list[dict[str, Any]] = []\n        self.user_calls = 0\n\n    def _check(self) -> None:\n        if not self.reachable:\n            raise GithubAPIError(\n                0,\n                \"GitHub API is not reachable by DNS (api.github.com). \"\n                \"Check VPN/network and retry.\",\n            )\n        if self.refuse_status is not None:\n            raise GithubAPIError(self.refuse_status, self.refuse_message)\n\n    def user(self) -> dict[str, Any]:\n        self.user_calls += 1\n        self._check()\n        return {\"login\": self.login}\n\n    def create_repo(\n        self,\n        owner: str,\n        name: str,\n        private: bool = True,\n        description: str = \"\",\n    ) -> dict[str, Any]:\n        self._check()\n        key = (owner, name)\n        if key in self.existing:\n            raise GithubAPIError(\n                422,\n                \"Repository creation failed. (name already exists on this account)\",\n            )\n        self.existing.add(key)\n        self.created.append(\n            {\n                \"owner\": owner,\n                \"name\": name,\n                \"private\": private,\n                \"description\": description,\n            }\n        )\n        full_name = f\"{owner}/{name}\"\n        return {\n            \"full_name\": full_name,\n            \"clone_url\": f\"https://github.com/{full_name}.git\",\n        }"
+    },
+    {
+      "name": "Git version control tool",
+      "interface": "The locally installed `git` executable, invoked as a subprocess through forgel.git_ops._run/_ok (`subprocess.run([\"git\", *args], ...)`) and adopt.py `_git` (`subprocess.run([\"git\", *args], cwd=str(target), ...)`). Used only on local paths: `git init`, `git add`, `git commit`, `git tag`, `git rev-parse`, `git status`, `git show`, `git remote add`, `git clone` of a local folder and `git push` to a local bare repository created in the test's temporary directory. No network remote is needed.",
+      "docs": "https://git-scm.com/docs",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 3-11: 'The test suite creates and inspects real git repositories...' and `apt-get install -y --no-install-recommends git ca-certificates ...`; environment.yaml lines 3-6: 'Tests import the package from `src`, and the suite creates git repositories, so the image carries git.'; environment.yaml lines 111-113: 'No command touches the network, Docker or cloud resources.'; Makefile lines 7-8: `test: $(PYTHON) -m forgel.test_wrapper --adapter unittest -- $(PYTHON) -m unittest discover -s tests -v`; src/forgel/git_ops.py lines 24-45 (`_run` runs `[\"git\", *args]` with `GIT_TERMINAL_PROMPT=0` and raises GitOperationError on failure) and lines 89-128 (`current_branch`, `is_dirty`, `head_sha`, `remote_branch_sha` via local git commands); src/forgel/adopt.py lines 167-174 (`_git` helper) and lines 599-657 (`_ensure_source_repository`: `git rev-parse`, `git init -b main`, `git add -A`, `git commit`); tests/test_adopt.py lines 32-52 (fixture repositories created with `git init`, `git add -A`, `git commit`) and lines 129-137 (`git tag` shows `forgel-baseline`); tests/test_github_flow.py lines 173-175 (a local bare remote: `git init --bare` plus `git symbolic-ref HEAD refs/heads/main`) and lines 233 (`git push origin main` into that local bare remote).",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T12:59:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T12:59:04+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T12:59:04+00:00",
+  "started_at": "2026-12-25T12:59:04+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
