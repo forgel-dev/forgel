@@ -22,14 +22,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     from . import forwarding, sqlite_requirement
 
-    if not sqlite_requirement.is_supported():
-        command = str(arguments[0]) if arguments else ""
-        if (
-            command
-            and command not in sqlite_requirement.EXEMPT_COMMANDS
-            and not command.startswith("-")
-        ):
-            return sqlite_requirement.refuse(arguments)
+    if (
+        arguments
+        and not sqlite_requirement.is_supported()
+        and str(arguments[0]) in sqlite_requirement.EXEMPT_COMMANDS
+    ):
+        # A non-compliant machine cannot run the daemon, so the diagnostic
+        # commands run in this process where they touch no database.
         return execute(arguments)
     if forwarding.should_forward(arguments):
         return forwarding.forward(arguments)
@@ -45,7 +44,10 @@ def execute(arguments: Sequence[str]) -> int:
     try:
         if arguments and not sqlite_requirement.is_supported():
             command = str(arguments[0])
-            if command not in sqlite_requirement.EXEMPT_COMMANDS:
+            if (
+                command not in sqlite_requirement.EXEMPT_COMMANDS
+                and not command.startswith("-")
+            ):
                 return sqlite_requirement.refuse(arguments)
         return _dispatch(arguments)
     except ModelUnavailable as exc:

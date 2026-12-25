@@ -1966,14 +1966,6 @@ def forward(arguments: Sequence[str]) -> int:
     _prepare_environment(arguments)
     from . import sqlite_requirement
 
-    if not sqlite_requirement.is_supported():
-        command = str(arguments[0]) if arguments else ""
-        if command in sqlite_requirement.EXEMPT_COMMANDS:
-            from . import entry
-
-            return int(entry.execute(arguments))
-        _failure_envelope(arguments, sqlite_requirement.refusal_message())
-        return 1
     try:
         remote = remote_client.settings_from_env()
     except remote_client.RemoteConfigError as exc:
@@ -1990,6 +1982,9 @@ def forward(arguments: Sequence[str]) -> int:
             endpoint = remote
             home = Path()
             recorded = True
+    except sqlite_requirement.UnsupportedSqliteError as exc:
+        _failure_envelope(arguments, str(exc))
+        return 1
     except (DaemonUnavailable, remote_client.RemoteConnectionError) as exc:
         _failure_envelope(arguments, _redact_token(str(exc), token))
         return 1

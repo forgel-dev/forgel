@@ -4,13 +4,23 @@ import argparse
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from forgel import cli, entry, forwarding, sqlite_requirement
+from forgel import (
+    cli,
+    daemon_http,
+    entry,
+    forwarding,
+    remote_client,
+    sqlite_requirement,
+)
 from forgel.ledger import Ledger
 from forgel.secrets import set_secret
 from forgel.sqlite_requirement import (
@@ -19,6 +29,8 @@ from forgel.sqlite_requirement import (
     is_supported,
     refusal_message,
 )
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _doctor_environment(home: Path) -> dict[str, str]:
@@ -151,6 +163,20 @@ class EngineStartRefusalTest(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertTrue(payload["version"])
 
+    def test_flag_only_invocations_stay_available_on_an_old_library(
+        self,
+    ) -> None:
+        for flag in ("--version", "--help"):
+            with self.subTest(flag=flag):
+                out, err = io.StringIO(), io.StringIO()
+                with patch("sqlite3.sqlite_version", "3.51.2"):
+                    with redirect_stdout(out), redirect_stderr(err):
+                        with self.assertRaises(SystemExit) as caught:
+                            entry.main([flag])
+                self.assertEqual(caught.exception.code, 0)
+                self.assertNotIn("SQLite", err.getvalue())
+                self.assertTrue(out.getvalue().strip())
+
 
 class RelayedOperationRefusalTest(unittest.TestCase):
     def test_a_relayed_operation_surfaces_the_refusal(self) -> None:
@@ -183,6 +209,109 @@ class RelayedOperationRefusalTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn(refusal_message("3.51.2"), err.getvalue())
             self.assertFalse((home / "ledger.sqlite3").exists())
+
+
+class RelayingClientLibraryTest(unittest.TestCase):
+    def test_a_remote_daemon_is_reached_before_any_local_refusal(self) -> None:
+        remote = remote_client.RemoteEndpoint(
+            "https://example.test", "example.test", 443, "remote-token"
+        )
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            with patch("sqlite3.sqlite_version", "3.51.2"):
+                with patch.object(
+                    forwarding.remote_client,
+                    "settings_from_env",
+                    return_value=remote,
+                ):
+                    with patch.object(
+                        forwarding,
+                        "_verify_remote_daemon",
+                        side_effect=remote_client.RemoteConnectionError(
+                            "remote verification attempted"
+                        ),
+                    ):
+                        with redirect_stdout(out), redirect_stderr(err):
+                            code = entry.main(
+                                ["projects", "--json", "--home", str(home)]
+                            )
+            self.assertEqual(code, 1)
+            self.assertIn(
+                "remote verification attempted", err.getvalue()
+            )
+            self.assertNotIn(
+                refusal_message("3.51.2"), err.getvalue()
+            )
+            self.assertFalse((home / "ledger.sqlite3").exists())
+
+    def test_a_running_daemon_serves_a_client_with_an_old_local_library(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            home.mkdir()
+            env = {
+                **os.environ,
+                "PYTHONPATH": str(REPO_ROOT / "src"),
+                "FORGEL_HOME": str(home),
+                "FORGEL_MODEL_MODE": "script",
+                "FORGEL_MODEL_API_KEY": "",
+                "FORGEL_PEAK_POLICY": "always",
+                "FORGEL_PRODUCT_AGENT": "0",
+                "FORGEL_DAEMON_STOP": "0.5",
+            }
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "daemon",
+                    "--home",
+                    str(home),
+                ],
+                cwd=str(REPO_ROOT),
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            try:
+                deadline = time.monotonic() + 20
+                endpoint = None
+                while time.monotonic() < deadline:
+                    try:
+                        endpoint = daemon_http.read_local_access(home)
+                    except daemon_http.AccessRefused:
+                        endpoint = None
+                    if endpoint is not None:
+                        break
+                    if process.poll() is not None:
+                        self.fail(
+                            "the daemon exited before serving "
+                            f"(exit {process.returncode})"
+                        )
+                    time.sleep(0.05)
+                self.assertIsNotNone(endpoint)
+                out, err = io.StringIO(), io.StringIO()
+                with patch("sqlite3.sqlite_version", "3.51.2"):
+                    with redirect_stdout(out), redirect_stderr(err):
+                        code = entry.main(
+                            ["projects", "--json", "--home", str(home)]
+                        )
+                self.assertEqual(code, 0, err.getvalue())
+                payload = json.loads(out.getvalue())
+                self.assertTrue(payload["ok"])
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
 
 
 class DoctorStorageLibraryCheckTest(unittest.TestCase):
