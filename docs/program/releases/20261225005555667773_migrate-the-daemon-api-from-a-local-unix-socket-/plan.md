@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Daemon API migration from a local Unix socket to a public HTTP REST API
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-25T05:05:38+00:00
 - Plan: `20261225005630_migrate-the-daemon-api-from-a-local-unix`
 
@@ -37,10 +37,10 @@ Not in this release: rewriting Forgel Code, the SDK, the Telegram bot and the we
 - `20261225050538_make-clients-connect-to-a-remote-daemon-` — Make clients connect to a remote daemon with an explicit address and token and fail clearly when one is missing (main, done)
 - `20261225050538_prove-the-http-daemon-api-local-remote-a` — Prove the HTTP daemon API local, remote and revoked-token behaviour in a declared end-to-end run (main, done)
 - `20261225050538_serve-daemon-client-operations-over-http` — Serve daemon client operations over HTTP on the loopback interface with automatic local access (main, done)
-- `20261225125904_repository-unit-test-gate-green-without-` — Repository unit test gate green without external network access (main, pending)
+- `20261225125904_repository-unit-test-gate-green-without-` — Repository unit test gate green without external network access (main, done)
 
 ## Audit
 
-- Rounds: 1
-- Verdict: fail
+- Rounds: 2
+- Verdict: pass
 - Report: `docs/program/releases/20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-/audit.md`

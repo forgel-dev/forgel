@@ -7,15 +7,15 @@
   "plan_id": "20261225005630_migrate-the-daemon-api-from-a-local-unix",
   "scope": {},
   "created_at": "2026-12-25T05:05:38+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
+    "20261225125904_repository-unit-test-gate-green-without-",
     "20261225050538_serve-daemon-client-operations-over-http",
     "20261225050538_deliver-the-interactive-work-channel-ove",
     "20261225050538_add-revocable-remote-access-tokens-and-o",
     "20261225050538_make-clients-connect-to-a-remote-daemon-",
     "20261225050538_document-the-http-rest-daemon-api-contra",
-    "20261225050538_prove-the-http-daemon-api-local-remote-a",
-    "20261225125904_repository-unit-test-gate-green-without-"
+    "20261225050538_prove-the-http-daemon-api-local-remote-a"
   ],
   "repos": {
     "main": {
@@ -33,9 +33,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
-    "summary": "The delivered change set in `main` (27 files, base fb74b98..head e31dbec) implements the release well: the daemon API becomes a public HTTP REST contract with a loopback-only default, an automatically issued per-user local credential for same-machine trust, opt-in network exposure behind a TLS-terminating reverse proxy that the daemon never replaces, owner-created revocable access tokens whose secret is shown once and only metadata afterwards, remote addressing in the client with clear failures for a missing address/token and no local auto-start for a remote target, documentation of the contract and remote setup, and a declared end-to-end gate with four new named scenarios (http_local_access, http_remote_token_access, http_access_refusals, remote_target_validation). Every recorded planner question of this release is answered by the owner and the implementation follows the answers; no unanswered or declined question, no unattributed owner decision and no contradictory decision was found. All eight program e2e runs are green, including the client terminal run (46 scenarios, engine 0.19.0-alpha.6) and the daemon API gate (24 passed, each scenario run twice in different orders with state reset), and the client repository's unit suite is green (1159 tests). Internal alpha 0.19.0-alpha.6 is present in the code and no final version is written.\n\nThe audit nevertheless fails on the repository unit gate of `main`: `python3 -m unittest discover -s tests` exits 1 with 4 errors (2510 passed, 4 errors). The four failing scenarios — three control-extraction scenarios and one linked-repository adoption scenario — resolve a GitHub credential from the machine environment and open a real connection to api.github.com, which the test environment forbids, so the release's required repository unit gate is red and unverified.\n\nTwo record corrections were applied to the coverage matrix: the matrix in the release record cites a task 5 (the end-to-end proof task) that does not exist in the released task list; the end-to-end proof is task 4, and the rows were corrected accordingly. One advisory finding (the remote refusal of token administration being decided from the first raw argument) was re-checked and is not blocking: the engine's option parsers are attached to the subcommand, so a command line that begins with something other than the token subcommand does not reach token administration; the suggestion is kept as advisory only.",
+    "rounds": 2,
+    "verdict": "pass",
+    "summary": "Audited the release \"Daemon API migration from a local Unix socket to a public HTTP REST API\" (main, 0.19.0 internal alpha) as a whole against the owner's request, the recorded owner questions and answers, the release record (tasks 0-6) and the delivered change set (38 files).\n\nDelivered and verified: the daemon client API is an HTTP REST interface on the loopback listener with handshake, documented operations, ndjson streaming of running operations, the live work-event stream, owner questions/answers, in-flight interruption, versioning and structured errors; trusted same-machine access needs no owner-configured token, through a per-user credential only the current OS user can read (owner's answered choice q-136e7a969092); remote access is an explicit owner decision with named revocable tokens whose secret is shown once and afterwards only name, creation time and last use are listed (q-a22cce43658b), network access off by default, and token transfer only behind a TLS-terminating reverse proxy while the daemon terminates no TLS and refuses direct remote or unprotected requests (q-054640e167b9); local auto-start applies only to the same machine and a remote target missing its address or token fails clearly without starting anything; lifecycle operations stay direct (q-8399274988fb). No third-party dependency is added (pyproject.toml changes only the internal alpha version), the daemon core stays synchronous, and nothing outside the engine is rewritten (Forgel Code, SDK, Telegram bot and web interface are recorded later releases; planned_releases is empty).\n\nTask 6 (\"Repository unit test gate green without external network access\") owns the changes the HTTP migration touched in the shared code path: adoption and control extraction now complete as local work and state plainly why no remote repository was created when the hosting service is not configured, its credentials are unusable, the owner cannot be resolved or the service refuses, and the unit suite is isolated from host hosting credentials with no outgoing reach; the success path is kept. Its evidence is the repository unit gate (output:unit:1, 2519 tests OK, exit 0) and the declared control-extraction scenario (output:e2e:4, control_extraction passed), with QA pass and review pass recorded on the task.\n\nVerification evidence for the release: main unit run 2519 tests OK (exit 0); client repository unit run 1159 tests OK (exit 0); all eight declared e2e gates green, including run_daemon_api_e2e.py with the four new HTTP access scenarios (24 passed), run_client_terminal_e2e.py (46 real-terminal scenarios, engine 0.19.0-alpha.7) and run_release_session_e2e.py (51 passed). Every recorded owner question about this release's scope is answered and the delivered behaviour matches each answer; no unattributed owner decision was found. No requirement gap, security defect or data-loss risk was found.\n\nThe remaining findings are minor and non-blocking: two sub-assertions inside the new HTTP-access e2e scenarios are vacuous, while the properties they name stay proven by neighbouring observations and the unit suite. The coverage matrix is corrected: task 5 is listed as the primary transport deliverer, task 6 now carries its own row with its acceptance and evidence, the audited unit run is recorded as green (the round-1 note about failures in the control-extraction/adoption tests is resolved by task 6), and the engine version observed by the real-terminal client gate is corrected to 0.19.0-alpha.7.",
     "report": "docs/program/releases/20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-/audit.md",
     "task_ids": [
       "20261225050538_add-revocable-remote-access-tokens-and-o",
@@ -43,7 +43,8 @@
       "20261225050538_document-the-http-rest-daemon-api-contra",
       "20261225050538_make-clients-connect-to-a-remote-daemon-",
       "20261225050538_prove-the-http-daemon-api-local-remote-a",
-      "20261225050538_serve-daemon-client-operations-over-http"
+      "20261225050538_serve-daemon-client-operations-over-http",
+      "20261225125904_repository-unit-test-gate-green-without-"
     ],
     "revisions": {
       "20261225050538_add-revocable-remote-access-tokens-and-o": "done|e45d99f9551b7ee65be902c09144abb9238ce2cd|0",
@@ -51,70 +52,33 @@
       "20261225050538_document-the-http-rest-daemon-api-contra": "done|c5a47934a62b01d5f31c0b1b784e033ade155318|0",
       "20261225050538_make-clients-connect-to-a-remote-daemon-": "done|dba46f097bb07dab915c0dcf1699e3489c2c31a2|0",
       "20261225050538_prove-the-http-daemon-api-local-remote-a": "done|e442fa50ec33f25b28ef38c1a703dd6051f73d53|0",
-      "20261225050538_serve-daemon-client-operations-over-http": "done|bcd9eba28f4a45c4d640b061dbb4b947609e88a3|0"
+      "20261225050538_serve-daemon-client-operations-over-http": "done|bcd9eba28f4a45c4d640b061dbb4b947609e88a3|0",
+      "20261225125904_repository-unit-test-gate-green-without-": "done|84e49253fd09a755e923437eafc15c6f410022c8|0"
     },
-    "at": "2026-12-25T12:59:04+00:00",
+    "at": "2026-12-25T14:21:48+00:00",
     "phase": "done",
-    "calls": 42,
+    "calls": 45,
     "verdict_gate_history": [
       {
-        "decision": "agree",
-        "reason": "The fail verdict matches the recorded evidence: the main repository's required unit command exited 1 with four ExternalCallForbidden errors, the blocking finding is supported and carries a usable new_task action, and the second finding is a supported non-blocking advisory.",
-        "errors": [],
-        "at": "2026-12-25T12:59:04+00:00",
-        "verdict": "fail",
-        "findings": 2,
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "main",
-              "issue": "The main repository's unit command exits 1 with four errors: control-extraction and linked-repository adoption scenarios reach out to api.github.com, which the test environment forbids, so the release's repository unit gate is red.",
-              "behavior": "The engine's repository unit gate must pass with no external network available: adopting a linked repository and extracting a project's control folder have to complete in the unit test environment without contacting an external service, whether or not the machine holds GitHub credentials.",
-              "evidence": "run_results unit:1, `python3 -m unittest discover -s tests` in /Users/okalistratov/Documents/sites/metaharness, exit_code 1, 'Ran 2514 tests ... FAILED (errors=4)'. Errors: test_e2e_layout.E2ELayoutTest.test_control_extraction_carries_the_complete_launch_declaration, test_e2e_layout.E2ELayoutTest.test_control_extraction_moves_a_configured_control_folder, test_e2e_layout.E2ELayoutTest.test_control_extraction_moves_e2e_to_its_own_repository and test_repo_create.LinkedRepoCreateTest.test_a_linked_project_can_create_new_repositories. All four fail in src/forgel/adopt.py:_maybe_create_remote -> github_auth.py resolve('auto') -> _app_token -> urllib.request.urlopen, with sitecustomize.ExternalCallForbidden: connect to ('api.github.com', 443) leaves this machine (output:unit:1 pages 177-180). The test files involved are not part of the 27 changed files, but the gate they belong to is the repository unit gate of main, which every task's acceptance and this release depend on.",
-              "suggestion": "Keep the unit scenarios independent of credentials that may be configured on the machine running the tests.",
-              "action": "new_task",
-              "task": {
-                "title": "Repository unit test gate green without external network access",
-                "request": "Adopting a linked repository and extracting a project's control folder complete in the engine's unit test environment without contacting any external network service, whether or not GitHub credentials are present on the machine, so the engine's repository unit test gate passes.",
-                "acceptance": [
-                  "The engine's unit test suite passes with no external network access available, including the control-extraction and linked-repository adoption scenarios."
-                ],
-                "repo_id": "main"
-              }
-            },
-            "text": "The main repository's unit command exits 1 with four errors: control-extraction and linked-repository adoption scenarios reach out to api.github.com, which the test environment forbids, so the release's repository unit gate is red.",
-            "supported": true,
-            "reason": "The finding is supported: the recorded unit run of main exits 1 with exactly the four errors named, all caused by adopt._maybe_create_remote resolving auto GitHub auth and attempting to connect to api.github.com, which the test guard forbids. This makes the release's required repository unit gate red, so the fail verdict is the valid outcome, and the proposed new_task (title, request, acceptance, repo_id main) is a usable action.",
-            "evidence": "run_results unit:1 exit_code 1; output:unit:1 tail: 'Ran 2514 tests ... FAILED (errors=4)' and pages 177-179 naming test_e2e_layout.E2ELayoutTest.test_control_extraction_carries_the_complete_launch_declaration, test_control_extraction_moves_a_configured_control_folder, test_control_extraction_moves_e2e_to_its_own_repository and test_repo_create.LinkedRepoCreateTest.test_a_linked_project_can_create_new_repositories, each ending in sitecustomize.ExternalCallForbidden: connect to ('api.github.com', 443) through src/forgel/adopt.py:_maybe_create_remote -> src/forgel/providers/github_auth.py resolve('auto')."
-          },
-          {
-            "index": 2,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "minor",
-              "repo_id": "main",
-              "issue": "The refusal of access-token administration from another machine is decided from the first element of the raw forwarded argument list instead of from the parsed command.",
-              "behavior": "A request from another machine must never be able to create, list or revoke access tokens, whatever the arrangement of the forwarded command line.",
-              "evidence": "src/forgel/forwarding.py, DaemonRequestServer._token_administration: `return str(argv[0]) == \"token\"` after only checking that params.argv is a non-empty list. Re-checked against the delivered CLI definitions in the same diff: the `token` subparser carries its own `--json` and `--home` options (src/forgel/cli.py, build_parser) as do the other subcommands, so a command line whose first positional is not the token subcommand is not dispatched to token administration by the engine's option parser; the bypass the reviewer described could not be shown to be reachable, and tests/test_daemon_remote_access.py covers the token create/list/revoke argument forms.",
-              "suggestion": "Decide the refusal from the command actually parsed out of the request, so that option ordering can never change the outcome.",
-              "action": "none"
-            },
-            "text": "The refusal of access-token administration from another machine is decided from the first element of the raw forwarded argument list instead of from the parsed command.",
-            "supported": true,
-            "reason": "The finding is supported as the advisory it is: the delivered code does decide token-administration refusal from the first element of the raw forwarded argv, but the auditor's re-check found no reachable bypass through the CLI's subcommand-attached option parsers and the remote-access tests cover the token create/list/revoke forms; it is marked minor with action 'none', so it is not enforced as blocking.",
-            "evidence": "diff:main page 8, src/forgel/forwarding.py DaemonRequestServer._token_administration: checks params.argv is a non-empty list and returns str(argv[0]) == 'token', used only when a remote request is accepted; the auditor's own re-check and the recorded test_daemon_remote_access.py token administration coverage."
-          }
+        "decision": "return",
+        "reason": "The pass verdict fits the recorded green checks, but finding 1 and the coverage matrix contradict the release record, which holds a reviewed, QA-passed release task (index 6) delivering exactly the change the result calls unattributed and leaves unjudged.",
+        "errors": [
+          "Finding 1 (process_defect, action new_task) is contradicted by the recorded release record: the adoption and test-isolation change is listed and reviewed by release task index 6, '20261225125904_repository-unit-test-gate-green-without-' ('Repository unit test gate green without external network access'), status done, qa pass, review pass. Its files_changed are README.md, src/forgel/adopt.py, src/forgel/chat.py, src/forgel/locales/en.json, src/forgel/locales/ru.json, tests/github_support.py, tests/test_adopt.py, tests/test_chat_router.py, tests/test_coding_agent.py, tests/test_e2e.py, tests/test_e2e_layout.py, tests/test_free_text_spec.py, tests/test_owner_message_interruption.py, tests/test_planner.py and tests/test_repo_create.py — i.e. the very files the finding asserts no release task lists. The finding's own sentence 'None of tasks 0-5 lists adopt.py ...' shows the audit inspected only tasks 0-5 and omitted task index 6; the review summary of that task describes the same behaviour ('no remote repository was created: ...', the shared credential/urllib isolation helper) and it is the task that owns this change.",
+          "The 'new_task' action of finding 1 must not stand: it would create and review work that already exists as a completed release task (index 6) with its own requirements, acceptance criteria, QA and review. Drop the finding or restate it against the record without proposing a new task.",
+          "The coverage matrix omits task index 6 entirely, so acceptance criteria the result was asked to judge have no evidence in the result: adoption with credentials and an unusable service completes locally with the reason stated; control extraction completes locally under the same conditions; the success path is kept and covered; the unit gate passes on a credentialed offline machine; the affected flows make no external reach; the declared control-extraction scenario passes offline. None of these appears in any coverage row. Cover them with the recorded evidence (output:unit:1 2519 tests OK, exit 0; output:e2e:4 control-extraction scenario green; task index 6 qa pass and review pass) or state a supported reason why a criterion is not met.",
+          "The summary's statement that the earlier reference to the control-extraction/adoption tests was a 'stale reference' to be removed is wrong: those checks are the acceptance evidence of release task index 6 (its requirements and acceptance are judged by the repository unit gate and by review of the declared control-extraction scenario), so removing the reference leaves that task's acceptance unaudited rather than cleaning the matrix."
         ],
+        "at": "2026-12-25T14:20:29+00:00",
+        "verdict": "pass",
+        "findings": 3,
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "required_checks": [
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "unit",
@@ -204,6 +168,183 @@
               "acceptance": [],
               "qa_status": "pass",
               "review_status": "pass"
+            },
+            {
+              "id": "20261225125904_repository-unit-test-gate-green-without-",
+              "status": "done",
+              "acceptance": [
+                "Adoption with credentials and an unusable service: with hosting credentials present and the service unreachable or refusing, linked adoption completes, the project's repository is recorded as local, the reason is stated in the adoption outcome, and no unhandled error escapes — judged by the repository unit gate.",
+                "Extraction with credentials and an unusable service: under the same conditions control extraction completes, the control folder is a valid local repository at the target, and the project points at it — judged by the repository unit gate.",
+                "Success path kept and covered: the checks that describe a created remote still exist, are not weakened, and pass without any real external request, alongside the covered unusable-service path — judged by the repository unit gate and by review.",
+                "Unit gate on a credentialed offline machine: the repository unit gate passes with hosting credentials configured on the machine and external network unavailable, and nothing fails because of an attempt to reach a host outside the machine — judged by the repository unit gate.",
+                "No external reach from the affected flows: with host credentials present, linked adoption and control-folder extraction complete with no attempt to leave the machine and with the same results as on a machine without credentials — judged by the repository unit gate.",
+                "Control-extraction scenario offline: the declared control-extraction end-to-end scenario passes with credentials present and external network unavailable and reports all of its outcomes satisfied — judged by review of the declared scenario run."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
+            }
+          ],
+          "known_repos": [
+            "main",
+            "code"
+          ]
+        }
+      },
+      {
+        "decision": "agree",
+        "reason": "The pass verdict matches the recorded evidence: every required unit and e2e run exited 0, every task is done with review pass, task 6's six acceptance criteria are each evidenced, and the two findings are minor, non-blocking and supported by the delivered diff.",
+        "errors": [],
+        "at": "2026-12-25T14:21:48+00:00",
+        "verdict": "pass",
+        "findings": 2,
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "issue": "The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression.",
+              "behavior": "The scenario still proves that an in-flight request is interrupted at the client's request, but not through this comparison.",
+              "task_id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+              "evidence": "tests/e2e/run_daemon_api_e2e.py, _exercise_realtime: 'interrupt_seq = result_seq(interrupt_frames, interrupt_result)' is taken from the interrupt connection's frames while 'say_result_seq = result_seq(say_frames, say_result)' is taken from the interrupted say connection's frames; each Connection numbers its own received frames from 1, so 'interrupt_seq < say_result_seq' compares two unrelated counters. The property stays established by the neighbouring 'in_flight' observation recorded before the interrupt is sent, by the interrupt result's interrupted flag and request id, and by the interrupted terminal result; tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session covers the same behaviour in the unit suite (output:unit:1).",
+              "suggestion": "Derive the 'accepted while running' property from evidence comparable across connections (for example an observation taken when the interrupt is sent), or drop this redundant sub-check and rely on the in-flight observation that already precedes it.",
+              "action": "none"
+            },
+            "text": "The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression.",
+            "supported": true,
+            "reason": "The delivered code does compare frame sequence numbers taken from two independent connections, so the 'accepted_while_running' clause cannot establish the interrupt was accepted while the request was still running; the property stays proven by the separate in_flight observation recorded before the interrupt is sent and by the interrupt/terminal result fields, and the finding is minor with action 'none'.",
+            "evidence": "diff:main pages 19-21: _exercise_realtime takes 'interrupt_seq = result_seq(interrupt_frames, interrupt_result)' from interrupt_connection.frames and 'say_result_seq = result_seq(say_frames, say_result)' from interrupted_say.frames, then sets 'accepted_while_running': bool(interrupt_seq) and interrupt_seq < say_result_seq; observed['in_flight'] = interrupted_say.result_frame is None is recorded before the interrupt is sent, and realtime_delivery_facts also gates the same fact on observed['in_flight'], observed['interrupt']['interrupted'] is True and the interrupted say_result code 'interrupted' (output:e2e:7 fact 'an in-flight request streams its partial answer and is interrupted at the client's request' passed)."
+          },
+          {
+            "index": 2,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "issue": "The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started.",
+              "behavior": "The scenario still proves the default daemon reports network access disabled, listens on loopback and refuses a remote request with the structured remote_access_disabled error, but the 'starts no work' clause is assumed rather than observed.",
+              "task_id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+              "evidence": "tests/e2e/run_daemon_api_e2e.py, scenario_http_access_refusals: 'remote_no_work': not any(REFUSED_MESSAGE in str(item) for item in (default_state.bridge.prompts if default_state.bridge else [])) — default_state.start_bridge(...) is never called (only the enabled 'state' gets a bridge), so the expression always evaluates not any([]) == True. The refusal itself is proven by remote_status == 403 and remote_code == 'remote_access_disabled', and tests.test_daemon_remote_access.RemoteAccessTest.test_default_network_access_is_off_and_local_access_needs_no_token covers it in the unit suite (output:unit:1).",
+              "suggestion": "Start a recording model bridge for the default-configured daemon as is already done for the enabled one, so that 'no work started' is measured instead of assumed.",
+              "action": "none"
+            },
+            "text": "The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started.",
+            "supported": true,
+            "reason": "The default-configured daemon in the refusal scenario is never given a model bridge, so the 'remote_no_work' clause reads an empty prompt list and is trivially true; the refusal itself is independently observed through the 403 'remote_access_disabled' structured error and the loopback/network-disabled status, and the finding is minor with action 'none'.",
+            "evidence": "diff:main pages 25-26 and 24: scenario_http_access_refusals calls state.start_bridge(answer) only for the enabled 'state'; default_state only gets start_daemon/add_project/establish, and the observation is 'remote_no_work': not any(REFUSED_MESSAGE in str(item) for item in (default_state.bridge.prompts if default_state.bridge else [])); http_refusal_facts requires default['remote_status'] == 403 and default['remote_code'] == 'remote_access_disabled' as well as remote_no_work, and output:e2e:7 records the fact 'a daemon with its default configuration listens only on the local interface and refuses remote access with a clear structured error' as True."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "required_checks": [
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 0
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+              "exit_code": 0
+            }
+          ],
+          "tasks": [
+            {
+              "id": "20261225050538_add-revocable-remote-access-tokens-and-o",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225050538_deliver-the-interactive-work-channel-ove",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225050538_document-the-http-rest-daemon-api-contra",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "skipped",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225050538_make-clients-connect-to-a-remote-daemon-",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225050538_serve-daemon-client-operations-over-http",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225125904_repository-unit-test-gate-green-without-",
+              "status": "done",
+              "acceptance": [
+                "Adoption with credentials and an unusable service: with hosting credentials present and the service unreachable or refusing, linked adoption completes, the project's repository is recorded as local, the reason is stated in the adoption outcome, and no unhandled error escapes — judged by the repository unit gate.",
+                "Extraction with credentials and an unusable service: under the same conditions control extraction completes, the control folder is a valid local repository at the target, and the project points at it — judged by the repository unit gate.",
+                "Success path kept and covered: the checks that describe a created remote still exist, are not weakened, and pass without any real external request, alongside the covered unusable-service path — judged by the repository unit gate and by review.",
+                "Unit gate on a credentialed offline machine: the repository unit gate passes with hosting credentials configured on the machine and external network unavailable, and nothing fails because of an attempt to reach a host outside the machine — judged by the repository unit gate.",
+                "No external reach from the affected flows: with host credentials present, linked adoption and control-folder extraction complete with no attempt to leave the machine and with the same results as on a machine without credentials — judged by the repository unit gate.",
+                "Control-extraction scenario offline: the declared control-extraction end-to-end scenario passes with credentials present and external network unavailable and reports all of its outcomes satisfied — judged by review of the declared scenario run."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
             }
           ],
           "known_repos": [
@@ -214,37 +355,201 @@
       }
     ],
     "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression.",
+        "behavior": "The scenario still proves that an in-flight request is interrupted at the client's request, but not through this comparison.",
+        "task_id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+        "evidence": "tests/e2e/run_daemon_api_e2e.py, _exercise_realtime: 'interrupt_seq = result_seq(interrupt_frames, interrupt_result)' is taken from the interrupt connection's frames while 'say_result_seq = result_seq(say_frames, say_result)' is taken from the interrupted say connection's frames; each Connection numbers its own received frames from 1, so 'interrupt_seq < say_result_seq' compares two unrelated counters. The property stays established by the neighbouring 'in_flight' observation recorded before the interrupt is sent, by the interrupt result's interrupted flag and request id, and by the interrupted terminal result; tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session covers the same behaviour in the unit suite (output:unit:1).",
+        "suggestion": "Derive the 'accepted while running' property from evidence comparable across connections (for example an observation taken when the interrupt is sent), or drop this redundant sub-check and rely on the in-flight observation that already precedes it.",
+        "action": "none"
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started.",
+        "behavior": "The scenario still proves the default daemon reports network access disabled, listens on loopback and refuses a remote request with the structured remote_access_disabled error, but the 'starts no work' clause is assumed rather than observed.",
+        "task_id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+        "evidence": "tests/e2e/run_daemon_api_e2e.py, scenario_http_access_refusals: 'remote_no_work': not any(REFUSED_MESSAGE in str(item) for item in (default_state.bridge.prompts if default_state.bridge else [])) — default_state.start_bridge(...) is never called (only the enabled 'state' gets a bridge), so the expression always evaluates not any([]) == True. The refusal itself is proven by remote_status == 403 and remote_code == 'remote_access_disabled', and tests.test_daemon_remote_access.RemoteAccessTest.test_default_network_access_is_off_and_local_access_needs_no_token covers it in the unit suite (output:unit:1).",
+        "suggestion": "Start a recording model bridge for the default-configured daemon as is already done for the enabled one, so that 'no work started' is measured instead of assumed.",
+        "action": "none"
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "Public HTTP REST API of the daemon instead of the local Unix socket, preserving the same operation set and contract behaviour (API versioning, structured errors, ordering, request interruption, owner questions and answers, step-level interruption of background work, live work-event stream)",
+        "tasks": [
+          5,
+          1,
+          0,
+          4
+        ],
+        "acceptance": [
+          "Every documented client operation succeeds over the daemon's HTTP REST interface and every structured failure, versioning, ordering, interruption, owner questions and answers and step-level interruption behave as documented",
+          "End-to-end gate runs the named scenarios that prove the local, remote and refused access paths on the finished stack"
+        ],
+        "evidence": "main unit run: 2519 tests OK, exit 0 (output:unit:1), including tests.test_daemon_api, tests.test_daemon_questions_interrupt, tests.test_interactive_channel, tests.test_command_forwarding and tests.test_owner_message_interruption; declared gate run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation -> 24 passed (output:e2e:7); reviews of tasks 5, 1, 0 and 4 passed"
+      },
+      {
+        "requirement": "Existing local commands and the current Forgel Code work keep working through the daemon without breaking; nothing outside the engine is rewritten",
+        "tasks": [
+          5,
+          0,
+          3,
+          4
+        ],
+        "acceptance": [
+          "Existing same-machine command expectations (outcomes, machine-readable envelopes, failures, exit statuses) still hold with the HTTP REST interface in place",
+          "The current Forgel Code client keeps working unchanged: messages, streaming replies, questions and answers, interruption, project handling and the terminal interface"
+        ],
+        "evidence": "tests/fixtures/daemon_command_baseline.json, tests/test_command_forwarding.py and tests/test_daemon_command_surface_gate.py green in output:unit:1; client repository suite 1159 tests OK (output:unit:2); run_client_terminal_e2e.py 46 real-terminal scenarios passed against engine 0.19.0-alpha.7 (output:e2e:6); run_client_e2e.py, run_session_e2e.py, run_release_session_e2e.py (51 passed), run_control_e2e.py, run_self_hosting_e2e.py and run_planner_gates_native_e2e.py all green"
+      },
+      {
+        "requirement": "Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream arrive in real time without polling",
+        "tasks": [
+          1,
+          5,
+          4
+        ],
+        "acceptance": [
+          "Operation output, progress, input requests and structured outcome arrive while the operation is still running and nothing arrives after the outcome",
+          "A subscribed client receives live work events while work runs with no status request; a long-running operation is never cut short"
+        ],
+        "evidence": "tests.test_interactive_channel (4 tests), tests.test_daemon_api and tests.test_daemon_questions_interrupt green in output:unit:1; e2e live_delivery, questions_and_answers, interrupt_in_flight, http_local_access and http_remote_token_access passed (output:e2e:7): the HTTP scenarios observe streamed text, live work events, an owner question with options and its applied answer, and an in-flight interruption over the real daemon"
+      },
+      {
+        "requirement": "No external dependencies: the engine keeps using only the Python standard library; the daemon core stays synchronous, no asynchronous rewrite",
+        "tasks": [
+          5,
+          0,
+          3,
+          4
+        ],
+        "acceptance": [
+          "Nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available",
+          "The daemon executes its operations one at a time in their order; no third-party runtime dependency is added"
+        ],
+        "evidence": "tests.test_daemon_api HttpLocalAccessTest.test_the_daemon_listens_only_on_the_loopback_interface and test_the_daemon_serves_with_no_third_party_runtime_library green in output:unit:1; pyproject.toml diff changes only the internal alpha version; reviews of tasks 5, 0 and 3 confirm standard-library-only modules (socket, ssl, threading, hashlib, secrets, urllib) and a synchronous core"
+      },
+      {
+        "requirement": "Trusted access from the same machine works without the owner configuring a token, on the same trust boundary as the local socket (only the current OS user)",
+        "tasks": [
+          5,
+          0,
+          3,
+          4
+        ],
+        "acceptance": [
+          "From a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner",
+          "The issued local credential cannot be read by another OS user; a request with no credential or a foreign credential fails with the documented structured failure"
+        ],
+        "evidence": "tests.test_daemon_api HttpLocalAccessTest and EndpointRuleTest (credential/endpoint privacy, foreign-owner and non-private-file refusal, no connection to an untrusted listener) green in output:unit:1; e2e scenario http_local_access passed against the real daemon and real credential store (output:e2e:7); README.md and docs/daemon-api.md reviewed in task 2"
+      },
+      {
+        "requirement": "External remote access through revocable access tokens the owner explicitly creates (create, view, revoke), secret shown once and metadata afterwards",
+        "tasks": [
+          0,
+          2,
+          4
+        ],
+        "acceptance": [
+          "Creating a token shows its secret once; listing shows only name, creation time and last use; nothing reproduces the secret",
+          "Revocation takes effect immediately while another active token keeps authenticating with no restart; tokens survive a restart"
+        ],
+        "evidence": "tests.test_daemon_remote_access TokenStoreTest and RemoteAccessTest (secret shown once and never stored, metadata-only listing, duplicate names refused, immediate revocation, tokens survive restart, secret never in records/logs/events/refusals, token administration refused from another machine) green in output:unit:1; e2e scenarios http_remote_token_access and http_access_refusals passed (output:e2e:7); README.md and docs/daemon-api.md reviewed in task 2"
+      },
+      {
+        "requirement": "Default daemon listens only on the local interface; network access is enabled explicitly; token transfer happens only over a protected channel (TLS-terminating reverse proxy), never in the clear",
+        "tasks": [
+          0,
+          2,
+          4
+        ],
+        "acceptance": [
+          "With default settings the status report says network access is disabled and no request from another machine reaches the API; with network access enabled a request from another machine without a confirmed protected channel is refused with a structured error, whether or not it carries a token; a direct plaintext request claiming a non-local origin is refused"
+        ],
+        "evidence": "tests.test_daemon_remote_access RemoteAccessTest.test_default_network_access_is_off_and_local_access_needs_no_token, test_enabled_network_requires_a_confirmed_protected_channel, test_disabling_network_access_returns_to_local_only_on_restart green in output:unit:1; e2e scenario http_access_refusals facts passed, including refusal of a direct plaintext non-local origin with unprotected_channel and the daemon accepting no TLS connection of its own (output:e2e:7); daemon_config defaults daemon.network_access to false; docs reviewed in task 2"
+      },
+      {
+        "requirement": "Local auto-start of the daemon works as before only for the same machine; daemon start/stop/status stay direct CLI operations; for a remote address the client reports a clear error when the address or token is not set",
+        "tasks": [
+          3,
+          5,
+          4
+        ],
+        "acceptance": [
+          "An operation with no daemon running starts one on the same machine and completes through it; lifecycle operations stay direct",
+          "A remote address with no token and a token with no remote address each fail naming the missing piece, start no daemon and do not fall back to the local daemon"
+        ],
+        "evidence": "tests.test_client_remote_access RemoteSettingsTest and RemoteClientTest (13 tests) green in output:unit:1; ForwardingEntryTest lifecycle and auto-start tests green; e2e scenarios remote_target_validation (both misconfigurations, no daemon, endpoint or process left behind, the unconfigured invocation still reaching the local path) and daemon_lifecycle passed (output:e2e:7); README.md and docs/daemon-api.md state automatic start as same-machine only"
+      },
+      {
+        "requirement": "The daemon API contract documents the HTTP REST form, the two access types, the remote setup and the clear remote-target errors so a third-party client author can use it",
+        "tasks": [
+          2,
+          5
+        ],
+        "acceptance": [
+          "The published contract and user documentation describe the HTTP REST form, the automatic local credential, the owner-created revocable tokens, the loopback-only default and the reverse-proxy-only protected channel, judged by review of the text"
+        ],
+        "evidence": "docs/daemon-api.md and README.md ('Daemon API and Remote Access') in the diff; review of task 2 passed against the delivered engine (forwarding refusal chain, token store semantics, daemon.network_access, forgel token create|list|revoke, remote client env contract, same-machine-only auto-start); no automated check reads a documentation file"
+      },
+      {
+        "requirement": "Adoption and control extraction never fail because the hosting service is unusable: they complete as local work with the stated reason, and the engine's repository unit gate stays green and reaches no external service",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "Adoption with hosting credentials and an unusable service completes locally with the reason stated",
+          "Control extraction completes locally under the same conditions",
+          "The success path of creating a remote repository is kept and covered",
+          "The unit gate passes on a credentialed offline machine",
+          "The affected flows make no external reach",
+          "The declared control-extraction scenario passes offline"
+        ],
+        "evidence": "task 6 (20261225125904_repository-unit-test-gate-green-without-, status done, QA pass, review pass) owns src/forgel/adopt.py, src/forgel/chat.py, src/forgel/locales/{en,ru}.json, README.md, tests/github_support.py and tests/test_adopt.py, tests/test_chat_router.py, tests/test_repo_create.py, tests/test_e2e_layout.py, tests/test_free_text_spec.py, tests/test_planner.py, tests/test_coding_agent.py, tests/test_owner_message_interruption.py, tests/test_e2e.py; repository unit gate green: 2519 tests OK, exit 0 (output:unit:1), with tests/github_support.py making the suite independent of host credentials and refusing any outgoing request; declared run_control_e2e.py :: control_extraction scenario passed, 3 scenarios green including the control repository publication and the separated acceptance repository (output:e2e:4); README adoption and /control extract text plus the console reply now state why no remote repository was created"
+      },
+      {
+        "requirement": "Not in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface; later roadmap releases stay out",
+        "tasks": [
+          5
+        ],
+        "acceptance": [
+          "Only the engine repository is changed and no capability of the current client is lost",
+          "The later releases recorded on the roadmap are not planned, started or delivered here"
+        ],
+        "evidence": "the change set touches only main (engine plus its tests and docs); planned_releases is empty; the roadmap records 'Parallel work on several projects inside one daemon', 'Python SDK for the HTTP REST daemon API', 'Forgel Code rewritten on the Python SDK' and 'New Telegram bot ... over the Python SDK' as later releases; each task's review confirms the scope"
+      }
+    ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict matches the recorded evidence: the main repository's required unit command exited 1 with four ExternalCallForbidden errors, the blocking finding is supported and carries a usable new_task action, and the second finding is a supported non-blocking advisory.",
+      "reason": "The pass verdict matches the recorded evidence: every required unit and e2e run exited 0, every task is done with review pass, task 6's six acceptance criteria are each evidenced, and the two findings are minor, non-blocking and supported by the delivered diff.",
       "errors": [],
-      "at": "2026-12-25T12:59:04+00:00",
-      "calls": 6,
+      "at": "2026-12-25T14:21:48+00:00",
+      "calls": 9,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "minor",
             "repo_id": "main",
-            "issue": "The main repository's unit command exits 1 with four errors: control-extraction and linked-repository adoption scenarios reach out to api.github.com, which the test environment forbids, so the release's repository unit gate is red.",
-            "behavior": "The engine's repository unit gate must pass with no external network available: adopting a linked repository and extracting a project's control folder have to complete in the unit test environment without contacting an external service, whether or not the machine holds GitHub credentials.",
-            "evidence": "run_results unit:1, `python3 -m unittest discover -s tests` in /Users/okalistratov/Documents/sites/metaharness, exit_code 1, 'Ran 2514 tests ... FAILED (errors=4)'. Errors: test_e2e_layout.E2ELayoutTest.test_control_extraction_carries_the_complete_launch_declaration, test_e2e_layout.E2ELayoutTest.test_control_extraction_moves_a_configured_control_folder, test_e2e_layout.E2ELayoutTest.test_control_extraction_moves_e2e_to_its_own_repository and test_repo_create.LinkedRepoCreateTest.test_a_linked_project_can_create_new_repositories. All four fail in src/forgel/adopt.py:_maybe_create_remote -> github_auth.py resolve('auto') -> _app_token -> urllib.request.urlopen, with sitecustomize.ExternalCallForbidden: connect to ('api.github.com', 443) leaves this machine (output:unit:1 pages 177-180). The test files involved are not part of the 27 changed files, but the gate they belong to is the repository unit gate of main, which every task's acceptance and this release depend on.",
-            "suggestion": "Keep the unit scenarios independent of credentials that may be configured on the machine running the tests.",
-            "action": "new_task",
-            "task": {
-              "title": "Repository unit test gate green without external network access",
-              "request": "Adopting a linked repository and extracting a project's control folder complete in the engine's unit test environment without contacting any external network service, whether or not GitHub credentials are present on the machine, so the engine's repository unit test gate passes.",
-              "acceptance": [
-                "The engine's unit test suite passes with no external network access available, including the control-extraction and linked-repository adoption scenarios."
-              ],
-              "repo_id": "main"
-            }
+            "issue": "The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression.",
+            "behavior": "The scenario still proves that an in-flight request is interrupted at the client's request, but not through this comparison.",
+            "task_id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+            "evidence": "tests/e2e/run_daemon_api_e2e.py, _exercise_realtime: 'interrupt_seq = result_seq(interrupt_frames, interrupt_result)' is taken from the interrupt connection's frames while 'say_result_seq = result_seq(say_frames, say_result)' is taken from the interrupted say connection's frames; each Connection numbers its own received frames from 1, so 'interrupt_seq < say_result_seq' compares two unrelated counters. The property stays established by the neighbouring 'in_flight' observation recorded before the interrupt is sent, by the interrupt result's interrupted flag and request id, and by the interrupted terminal result; tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session covers the same behaviour in the unit suite (output:unit:1).",
+            "suggestion": "Derive the 'accepted while running' property from evidence comparable across connections (for example an observation taken when the interrupt is sent), or drop this redundant sub-check and rely on the in-flight observation that already precedes it.",
+            "action": "none"
           },
-          "text": "The main repository's unit command exits 1 with four errors: control-extraction and linked-repository adoption scenarios reach out to api.github.com, which the test environment forbids, so the release's repository unit gate is red.",
+          "text": "The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression.",
           "supported": true,
-          "reason": "The finding is supported: the recorded unit run of main exits 1 with exactly the four errors named, all caused by adopt._maybe_create_remote resolving auto GitHub auth and attempting to connect to api.github.com, which the test guard forbids. This makes the release's required repository unit gate red, so the fail verdict is the valid outcome, and the proposed new_task (title, request, acceptance, repo_id main) is a usable action.",
-          "evidence": "run_results unit:1 exit_code 1; output:unit:1 tail: 'Ran 2514 tests ... FAILED (errors=4)' and pages 177-179 naming test_e2e_layout.E2ELayoutTest.test_control_extraction_carries_the_complete_launch_declaration, test_control_extraction_moves_a_configured_control_folder, test_control_extraction_moves_e2e_to_its_own_repository and test_repo_create.LinkedRepoCreateTest.test_a_linked_project_can_create_new_repositories, each ending in sitecustomize.ExternalCallForbidden: connect to ('api.github.com', 443) through src/forgel/adopt.py:_maybe_create_remote -> src/forgel/providers/github_auth.py resolve('auto')."
+          "reason": "The delivered code does compare frame sequence numbers taken from two independent connections, so the 'accepted_while_running' clause cannot establish the interrupt was accepted while the request was still running; the property stays proven by the separate in_flight observation recorded before the interrupt is sent and by the interrupt/terminal result fields, and the finding is minor with action 'none'.",
+          "evidence": "diff:main pages 19-21: _exercise_realtime takes 'interrupt_seq = result_seq(interrupt_frames, interrupt_result)' from interrupt_connection.frames and 'say_result_seq = result_seq(say_frames, say_result)' from interrupted_say.frames, then sets 'accepted_while_running': bool(interrupt_seq) and interrupt_seq < say_result_seq; observed['in_flight'] = interrupted_say.result_frame is None is recorded before the interrupt is sent, and realtime_delivery_facts also gates the same fact on observed['in_flight'], observed['interrupt']['interrupted'] is True and the interrupted say_result code 'interrupted' (output:e2e:7 fact 'an in-flight request streams its partial answer and is interrupted at the client's request' passed)."
         },
         {
           "index": 2,
@@ -252,16 +557,17 @@
             "kind": "code_defect",
             "severity": "minor",
             "repo_id": "main",
-            "issue": "The refusal of access-token administration from another machine is decided from the first element of the raw forwarded argument list instead of from the parsed command.",
-            "behavior": "A request from another machine must never be able to create, list or revoke access tokens, whatever the arrangement of the forwarded command line.",
-            "evidence": "src/forgel/forwarding.py, DaemonRequestServer._token_administration: `return str(argv[0]) == \"token\"` after only checking that params.argv is a non-empty list. Re-checked against the delivered CLI definitions in the same diff: the `token` subparser carries its own `--json` and `--home` options (src/forgel/cli.py, build_parser) as do the other subcommands, so a command line whose first positional is not the token subcommand is not dispatched to token administration by the engine's option parser; the bypass the reviewer described could not be shown to be reachable, and tests/test_daemon_remote_access.py covers the token create/list/revoke argument forms.",
-            "suggestion": "Decide the refusal from the command actually parsed out of the request, so that option ordering can never change the outcome.",
+            "issue": "The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started.",
+            "behavior": "The scenario still proves the default daemon reports network access disabled, listens on loopback and refuses a remote request with the structured remote_access_disabled error, but the 'starts no work' clause is assumed rather than observed.",
+            "task_id": "20261225050538_prove-the-http-daemon-api-local-remote-a",
+            "evidence": "tests/e2e/run_daemon_api_e2e.py, scenario_http_access_refusals: 'remote_no_work': not any(REFUSED_MESSAGE in str(item) for item in (default_state.bridge.prompts if default_state.bridge else [])) — default_state.start_bridge(...) is never called (only the enabled 'state' gets a bridge), so the expression always evaluates not any([]) == True. The refusal itself is proven by remote_status == 403 and remote_code == 'remote_access_disabled', and tests.test_daemon_remote_access.RemoteAccessTest.test_default_network_access_is_off_and_local_access_needs_no_token covers it in the unit suite (output:unit:1).",
+            "suggestion": "Start a recording model bridge for the default-configured daemon as is already done for the enabled one, so that 'no work started' is measured instead of assumed.",
             "action": "none"
           },
-          "text": "The refusal of access-token administration from another machine is decided from the first element of the raw forwarded argument list instead of from the parsed command.",
+          "text": "The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started.",
           "supported": true,
-          "reason": "The finding is supported as the advisory it is: the delivered code does decide token-administration refusal from the first element of the raw forwarded argv, but the auditor's re-check found no reachable bypass through the CLI's subcommand-attached option parsers and the remote-access tests cover the token create/list/revoke forms; it is marked minor with action 'none', so it is not enforced as blocking.",
-          "evidence": "diff:main page 8, src/forgel/forwarding.py DaemonRequestServer._token_administration: checks params.argv is a non-empty list and returns str(argv[0]) == 'token', used only when a remote request is accepted; the auditor's own re-check and the recorded test_daemon_remote_access.py token administration coverage."
+          "reason": "The default-configured daemon in the refusal scenario is never given a model bridge, so the 'remote_no_work' clause reads an empty prompt list and is trivially true; the refusal itself is independently observed through the 403 'remote_access_disabled' structured error and the loopback/network-disabled status, and the finding is minor with action 'none'.",
+          "evidence": "diff:main pages 25-26 and 24: scenario_http_access_refusals calls state.start_bridge(answer) only for the enabled 'state'; default_state only gets start_daemon/add_project/establish, and the observation is 'remote_no_work': not any(REFUSED_MESSAGE in str(item) for item in (default_state.bridge.prompts if default_state.bridge else [])); http_refusal_facts requires default['remote_status'] == 403 and default['remote_code'] == 'remote_access_disabled' as well as remote_no_work, and output:e2e:7 records the fact 'a daemon with its default configuration listens only on the local interface and refuses remote access with a clear structured error' as True."
         }
       ],
       "rejected_findings": [],
@@ -270,7 +576,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "unit",
@@ -360,6 +666,20 @@
             "acceptance": [],
             "qa_status": "pass",
             "review_status": "pass"
+          },
+          {
+            "id": "20261225125904_repository-unit-test-gate-green-without-",
+            "status": "done",
+            "acceptance": [
+              "Adoption with credentials and an unusable service: with hosting credentials present and the service unreachable or refusing, linked adoption completes, the project's repository is recorded as local, the reason is stated in the adoption outcome, and no unhandled error escapes — judged by the repository unit gate.",
+              "Extraction with credentials and an unusable service: under the same conditions control extraction completes, the control folder is a valid local repository at the target, and the project points at it — judged by the repository unit gate.",
+              "Success path kept and covered: the checks that describe a created remote still exist, are not weakened, and pass without any real external request, alongside the covered unusable-service path — judged by the repository unit gate and by review.",
+              "Unit gate on a credentialed offline machine: the repository unit gate passes with hosting credentials configured on the machine and external network unavailable, and nothing fails because of an attempt to reach a host outside the machine — judged by the repository unit gate.",
+              "No external reach from the affected flows: with host credentials present, linked adoption and control-folder extraction complete with no attempt to leave the machine and with the same results as on a machine without credentials — judged by the repository unit gate.",
+              "Control-extraction scenario offline: the declared control-extraction end-to-end scenario passes with credentials present and external network unavailable and reports all of its outcomes satisfied — judged by review of the declared scenario run."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
           }
         ],
         "known_repos": [
@@ -367,175 +687,12 @@
           "code"
         ]
       }
-    },
-    "errors": 0,
-    "findings": [
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The main repository's unit command exits 1 with four errors: control-extraction and linked-repository adoption scenarios reach out to api.github.com, which the test environment forbids, so the release's repository unit gate is red.",
-        "behavior": "The engine's repository unit gate must pass with no external network available: adopting a linked repository and extracting a project's control folder have to complete in the unit test environment without contacting an external service, whether or not the machine holds GitHub credentials.",
-        "evidence": "run_results unit:1, `python3 -m unittest discover -s tests` in /Users/okalistratov/Documents/sites/metaharness, exit_code 1, 'Ran 2514 tests ... FAILED (errors=4)'. Errors: test_e2e_layout.E2ELayoutTest.test_control_extraction_carries_the_complete_launch_declaration, test_e2e_layout.E2ELayoutTest.test_control_extraction_moves_a_configured_control_folder, test_e2e_layout.E2ELayoutTest.test_control_extraction_moves_e2e_to_its_own_repository and test_repo_create.LinkedRepoCreateTest.test_a_linked_project_can_create_new_repositories. All four fail in src/forgel/adopt.py:_maybe_create_remote -> github_auth.py resolve('auto') -> _app_token -> urllib.request.urlopen, with sitecustomize.ExternalCallForbidden: connect to ('api.github.com', 443) leaves this machine (output:unit:1 pages 177-180). The test files involved are not part of the 27 changed files, but the gate they belong to is the repository unit gate of main, which every task's acceptance and this release depend on.",
-        "suggestion": "Keep the unit scenarios independent of credentials that may be configured on the machine running the tests.",
-        "action": "new_task",
-        "task": {
-          "title": "Repository unit test gate green without external network access",
-          "request": "Adopting a linked repository and extracting a project's control folder complete in the engine's unit test environment without contacting any external network service, whether or not GitHub credentials are present on the machine, so the engine's repository unit test gate passes.",
-          "acceptance": [
-            "The engine's unit test suite passes with no external network access available, including the control-extraction and linked-repository adoption scenarios."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The refusal of access-token administration from another machine is decided from the first element of the raw forwarded argument list instead of from the parsed command.",
-        "behavior": "A request from another machine must never be able to create, list or revoke access tokens, whatever the arrangement of the forwarded command line.",
-        "evidence": "src/forgel/forwarding.py, DaemonRequestServer._token_administration: `return str(argv[0]) == \"token\"` after only checking that params.argv is a non-empty list. Re-checked against the delivered CLI definitions in the same diff: the `token` subparser carries its own `--json` and `--home` options (src/forgel/cli.py, build_parser) as do the other subcommands, so a command line whose first positional is not the token subcommand is not dispatched to token administration by the engine's option parser; the bypass the reviewer described could not be shown to be reachable, and tests/test_daemon_remote_access.py covers the token create/list/revoke argument forms.",
-        "suggestion": "Decide the refusal from the command actually parsed out of the request, so that option ordering can never change the outcome.",
-        "action": "none"
-      }
-    ],
-    "coverage": [
-      {
-        "requirement": "Public HTTP REST API of the daemon instead of a local Unix socket, with the same operation set and the same contract behaviour preserved (API versioning, structured errors, operation ordering, request interruption, owner questions and answers, step-level interruption of background work, live work-event stream)",
-        "tasks": [
-          0,
-          1,
-          4
-        ],
-        "acceptance": [
-          "Every documented client operation succeeds over the daemon's HTTP REST interface and every structured failure, versioning, ordering, interruption, owner questions and answers and step-level interruption behave as documented",
-          "End-to-end gate runs the named scenarios that prove the local, remote and refused access paths on the finished stack"
-        ],
-        "evidence": "Repository unit test gate of main over tests/test_daemon_api.py, tests/test_daemon_questions_interrupt.py, tests/test_command_forwarding.py, tests/test_daemon_command_surface_gate.py (all green in the audit run; the 4 errors in that run are unrelated control-extraction/adoption tests, see finding); declared gate `run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation` passed (24 passed, output:e2e:7); task 0/1/3/4 reviews passed."
-      },
-      {
-        "requirement": "Existing local commands and the current Forgel Code work through the daemon without breaking; nothing outside the engine is rewritten",
-        "tasks": [
-          0,
-          2,
-          3,
-          4
-        ],
-        "acceptance": [
-          "Existing same-machine command expectations (outcomes, machine-readable envelopes, failures, exit statuses) still hold with the HTTP REST interface in place",
-          "The current Forgel Code client keeps working unchanged: messages, streaming replies, questions and answers, interruption, project handling and the terminal interface"
-        ],
-        "evidence": "tests/fixtures/daemon_command_baseline.json updated and tests/test_command_forwarding.py + tests/test_daemon_command_surface_gate.py green (67 tests in task 0 QA, full suite in audit run); client repository unit suite `python3 -m unittest discover -s tests` in `code`: 1159 tests OK (output:unit:2); real-terminal client gate run_client_terminal_e2e.py: 46 scenarios passed, engine 0.19.0-alpha.6 (output:e2e:6); run_client_e2e.py, run_session_e2e.py, run_release_session_e2e.py, run_control_e2e.py, run_self_hosting_e2e.py, run_planner_gates_native_e2e.py all green."
-      },
-      {
-        "requirement": "Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time, without polling",
-        "tasks": [
-          1,
-          4
-        ],
-        "acceptance": [
-          "Operation output, progress, input requests and structured outcome arrive while the operation is still running and nothing arrives after the outcome",
-          "A subscribed client receives live work events while work runs with no status request; a long-running operation is never cut short"
-        ],
-        "evidence": "tests/test_interactive_channel.py (4 tests) and tests/test_daemon_api.py present and passing in the audit's full unit run (output:unit:1); task 1 review passed; declared e2e scenarios live_delivery, questions_and_answers, interrupt_in_flight, http_local_access passed (output:e2e:7); the http_local_access scenario observes streamed output, live events and an interruption while the operation is in flight."
-      },
-      {
-        "requirement": "No external dependencies: the engine keeps using only the Python standard library; the daemon core stays synchronous, no asynchronous rewrite",
-        "tasks": [
-          0,
-          1,
-          3,
-          4
-        ],
-        "acceptance": [
-          "Nothing the daemon listens on is reachable from outside the local machine, and the engine starts and serves with no third-party runtime library available",
-          "The daemon executes its operations one at a time in their order; no third-party runtime dependency is added"
-        ],
-        "evidence": "tests/test_daemon_api.py HttpLocalAccessTest.test_the_daemon_listens_only_on_the_loopback_interface and test_the_daemon_serves_with_no_third_party_runtime_library passed in the audit run; pyproject.toml diff adds no dependency; task 0 and task 3 reviews confirm standard-library-only modules and a synchronous core."
-      },
-      {
-        "requirement": "Trusted access from the same machine works without the owner configuring a token, on the same trust boundary as the local socket (only the current OS user)",
-        "tasks": [
-          0,
-          1,
-          3,
-          4
-        ],
-        "acceptance": [
-          "From a fresh project home a client running as the current user performs a documented operation through the local HTTP REST interface with nothing configured by the owner",
-          "The issued local credential cannot be read by another OS user; a request with no credential or a foreign credential fails with the documented structured failure"
-        ],
-        "evidence": "tests/test_daemon_api.py HttpLocalAccessTest and tests/test_daemon_remote_access.py EndpointRuleTest (credential/file-permission refusal tests) green in task QA and in the audit's full run; declared e2e scenario http_local_access passed (real daemon, real credential storage, real HTTP transport, output:e2e:7); docs/daemon-api.md and README.md reviewed in task 2."
-      },
-      {
-        "requirement": "External remote access through revocable access tokens the owner explicitly creates (create, view, revoke), secret shown once and metadata afterwards",
-        "tasks": [
-          0,
-          2,
-          4
-        ],
-        "acceptance": [
-          "Creating a token shows its secret once; listing shows only name, creation time and last use; nothing reproduces the secret",
-          "Revocation takes effect immediately while another active token keeps authenticating with no restart; tokens survive a restart"
-        ],
-        "evidence": "tests/test_daemon_remote_access.py TokenStoreTest (secret shown once, metadata only, duplicate names refused, immediate revocation) and RemoteAccessTest (revocation immediate and tokens survive restart, secret never in records/logs/events/refusals) green (13 tests in task QA, full run in audit); e2e scenarios http_remote_token_access and http_access_refusals passed (output:e2e:7); README.md remote-setup and revocation procedure reviewed in task 2."
-      },
-      {
-        "requirement": "Default daemon listens only on the local interface; network access is enabled explicitly; token transfer happens only over a protected channel (TLS-terminating reverse proxy), never in the clear",
-        "tasks": [
-          0,
-          2,
-          4
-        ],
-        "acceptance": [
-          "With default settings the status report says network access is disabled and no request from another machine reaches the API",
-          "With network access enabled a request from another machine without a confirmed protected channel is refused with a structured error, whether or not it carries a token; a direct plaintext request claiming a non-local origin is refused"
-        ],
-        "evidence": "tests/test_daemon_remote_access.py RemoteAccessTest.test_default_network_access_is_off_and_local_access_needs_no_token, test_enabled_network_requires_a_confirmed_protected_channel, test_disabling_network_access_returns_to_local_only_on_restart green; e2e scenario http_access_refusals facts (revoked token refused, no-token refused, direct plaintext non-local origin refused, default listens only locally, remote served only after explicit enabling) passed (output:e2e:7); daemon_config daemon.network_access default false; docs reviewed in task 2."
-      },
-      {
-        "requirement": "Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set; daemon start/stop/status stay direct CLI operations",
-        "tasks": [
-          0,
-          3,
-          4
-        ],
-        "acceptance": [
-          "An operation with no daemon running starts one on the same machine and completes through it; lifecycle operations stay direct",
-          "A remote address with no token and a token with no remote address each fail naming the missing piece, start no daemon and do not fall back to the local daemon"
-        ],
-        "evidence": "tests/test_client_remote_access.py RemoteSettingsTest and RemoteClientTest (13 tests, all passed in task QA and in the audit run); e2e scenario remote_target_validation facts (missing token fails naming the token and starts nothing locally; missing address fails naming the address and discloses no token; same-machine path unchanged) passed in both orders (output:e2e:7); README.md and docs/daemon-api.md state automatic start as same-machine only."
-      },
-      {
-        "requirement": "Not in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface; later roadmap releases stay out",
-        "tasks": [
-          0,
-          2,
-          3,
-          4
-        ],
-        "acceptance": [
-          "Only the engine repository is changed and no capability of the current client is lost",
-          "The later releases recorded on the roadmap are not planned, started or delivered here"
-        ],
-        "evidence": "The full diff of main touches only main (27 files, no client/SDK/bot/web changes); planned_releases is empty and the roadmap lists the parallel-projects, SDK, Forgel Code and Telegram bot releases as recorded later releases; each task's review confirms the scope."
-      },
-      {
-        "requirement": "The daemon API contract documents the HTTP REST form, the two access types and the remote setup so a third-party client author can use it",
-        "tasks": [
-          2
-        ],
-        "acceptance": [
-          "The published contract and user documentation describe the HTTP REST form, the automatic local credential, the owner-created revocable tokens, the loopback-only default and the reverse-proxy-only protected channel, judged by review of the text"
-        ],
-        "evidence": "docs/daemon-api.md and README.md in the diff; task 2 review passed against the delivered engine (no documentation-reading test added; QA correctly skipped as documentation-only)."
-      }
-    ]
+    }
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 8,
+  "revision": 18,
   "state_history": [
     {
       "status": "planned",
@@ -544,6 +701,14 @@
     {
       "status": "running",
       "at": "2026-12-25T05:05:39+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-25T14:21:48+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-25T14:21:50+00:00"
     }
   ],
   "roadmap_entry": {
@@ -552,5 +717,14 @@
     "index": 1
   },
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.19.0-alpha.7",
+      "to": "0.19.0"
+    }
+  ],
+  "versions_finalized": true
 }
