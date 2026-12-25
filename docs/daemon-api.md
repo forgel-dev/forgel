@@ -241,6 +241,10 @@ supports version `1`.
   reports the same version mismatch to its caller and does not guess at the
   reply's meaning.
 
+Relaxing the ordering a client may rely on does not change the version this
+daemon supports: it still supports version `1`, and a client written against
+the earlier ordering wording continues to be served.
+
 The live work-event stream described below is part of version `1`.
 
 A version is introduced or withdrawn by changing this document and the daemon
@@ -378,7 +382,9 @@ with the same structured outcome.
 
 The operations below are the base client operations. Each has its own parameters
 and its result fields; every parameter is optional unless marked required, and
-a parameter left out takes its stated default.
+a parameter left out takes its stated default. Which operations address a
+project and which are answered without waiting for any project's work is stated
+under [Ordering and concurrency](#ordering-and-concurrency).
 
 ### `say`
 
@@ -596,7 +602,8 @@ Ask the daemon to stop a named request that is in flight.
 The daemon accepts the interruption while the named request is still running
 rather than queuing it behind that request. It completes at most the step of
 that request already in progress and starts no later step of it; other requests
-and other projects are unaffected. With a project set, only a running request of
+and other projects are unaffected, and it never suspends, ends or delays the
+work of another project. With a project set, only a running request of
 that project can be interrupted; a request of another project is not visible
 and reads as an unknown request. A project id naming no project is reported
 with error `operation_failed`. A missing or empty `request_id` is refused with
@@ -719,18 +726,51 @@ Result: `kind` `command` and `exit_code`. A non-zero status is reported with
 
 ## Ordering and concurrency
 
-- One operation is carried out at a time in the daemon's single main loop;
-  operations are served in the order they arrive and never overlap one another.
-- An operation and an owner message (`say`) submitted while work runs are both
-  processed: neither is lost, reordered or duplicated.
-- An owner message taken up while background work runs suspends that work after
-  the step in progress — one model call or one action of the work — and the work
-  resumes from the step it reached once the message is handled. Work is never
-  interrupted beyond the step in progress.
+- Client operations addressed to the same project are carried out one at a
+  time, in the order they arrive, and never overlap one another: an operation
+  arriving while another operation of the same project runs waits in that
+  project's arrival order and starts once the running one ends.
+- Client operations addressed to different projects may be carried out at the
+  same time. A long-running piece of work in one project — a long command, a
+  long test run or a wait for an owner decision — neither delays nor blocks an
+  operation of another project.
+- The relative order between operations of different projects is undefined: a
+  client never relies on any ordering between different projects.
+- An operation that names a project — by its `project` parameter or through the
+  session it belongs to — is carried out in that project's order and against
+  that project. An operation naming a project the daemon does not know fails
+  with the documented failure outcome (`operation_failed`) and is never served
+  against another project.
+- An operation that addresses no project is served separately from project
+  work: it is not queued behind a project's running operation and completes
+  without waiting for it. The operations that address no project are:
+  - proving the interface is the daemon (`GET /v1/handshake`);
+  - listing the projects known to the daemon and reading the project holding
+    the engine's active work (`projects`, `active`);
+  - reading or selecting a session's project (`session`, `use`);
+  - resolving the project of a folder (`project-for`);
+  - reading a session's conversation (`history`);
+  - daemon-wide pause and resume (`pause`, `resume`);
+  - opening the live work-event stream (`GET /v1/events`).
+- An operation that acts across projects without a project scope acts on its
+  target without being queued behind the work it acts on, whichever project
+  that work belongs to: an `interrupt` is taken up while the request it names
+  runs, and an `answer` or decline settles the question the agent waits on
+  without waiting for that agent's work to end.
+- A read reports the state as it stands at the moment of the read. A read is
+  not ordered relative to a project's running operation: a client learns the
+  state the daemon holds at that instant and nothing stronger.
+- Every operation and owner message (`say`) submitted while work runs is
+  processed: none is lost, reordered within its project or duplicated.
+- An owner message taken up while background work runs suspends only the work
+  of the project the message names, after the step in progress — one model call
+  or one action of the work — and that work resumes from the step it reached
+  once the message is handled. Work is never interrupted beyond the step in
+  progress, and no other project's work is suspended, ended or delayed.
 - An `interrupt` operation submitted while a request runs is taken up at the
-  next step boundary rather than queued behind the request it names; that
-  request then ends at that boundary. Other requests arriving while a message is
-  handled wait in arrival order and start once that request's outcome is known.
+  next step boundary of that request rather than queued behind it; that request
+  then ends at that boundary, and no other project's work is suspended, ended
+  or delayed.
 - Several clients share one question state and one set of running requests: an
   answer or interruption from one client is observed and acted on by the others
   while the daemon keeps serving them.
@@ -760,8 +800,9 @@ parameter `project`:
 The request carries the contract version header and the local credential or
 the access token for another machine, like every other request. On acceptance the daemon replies `200` with
 `Content-Type: application/x-ndjson`, sends one `subscribed` frame and then
-sends `event` frames in the order the work happens, until the client closes the
-response. A subscription has no terminal result frame.
+sends `event` frames as work happens for each project in scope, in the order
+the work happens for that project, until the client closes the response. A
+subscription has no terminal result frame.
 
 Every event frame carries `api_version` and `type` `"event"`. It always carries
 these attribution fields:
@@ -790,14 +831,23 @@ a client never has to parse it.
 
 ### Ordering, state and disconnection
 
-- Events for one work item arrive in the order in which the daemon performed
-  the work: an action that started before another event is reported first, and
-  a transition is reported only after the work's own state already holds the
-  state it names.
+- Events belonging to one project arrive in the order the work happened for
+  that project: an action that started before another event of that project is
+  reported first, and a transition is reported only after the work's own state
+  already holds the state it names.
+- Events of different projects may interleave, and their relative order is
+  undefined: a client never relies on any ordering between different projects.
+  Every event carries its project attribution, described above; it is what
+  separates one project's events from another's.
+- A subscription reports the current state and the following events of every
+  project in scope independently: work in one project never withholds, delays
+  or reorders another project's events. The statement that nothing is running
+  is made per scope, as the `idle` event describes.
 - A client that subscribes while work is already running first receives the
-  `snapshot` of the current state, then the recent recorded actions marked
-  `history` and the stage running work has already reached, and then the live
-  events. It never receives an incomplete picture of the work already done.
+  `snapshot` of each project in scope's current state, then the recent recorded
+  actions marked `history` and the stage running work has already reached for
+  that project, and then the live events. It never receives an incomplete
+  picture of the work already done.
 - The same work is reported to every subscribed client. Several clients may
   subscribe at once; subscribing or disconnecting never affects another client
   or the running work.
@@ -809,14 +859,18 @@ a client never has to parse it.
   receives is the newest one, so any stretch it missed appears as a gap
   between the last event it read and the next event it receives.
 - A client joins again after a disconnect or a gap by opening a new
-  subscription with a new `GET /v1/events` request. It first receives the `snapshot` of
-  the current state and then the events that follow, so it recovers from that
-  state and continues without a separate history request.
-- Work that the daemon carries out inside its single main loop, including owner
-  messages and commands processed there, appears in the stream as runtime
-  `activity` events: an owner message is reported as `handle the owner
-  message`, a command as `run the command`, and another client operation as
-  `serve the client operation`, in the order the daemon handled them.
+  subscription with a new `GET /v1/events` request. It first receives the
+  `snapshot` of each project in scope's current state and then the events that
+  follow, so it recovers from that state and continues without a separate
+  history request.
+- Owner messages and commands the daemon handles, and the other client
+  operations it serves, appear in the stream as runtime `activity` events: an
+  owner message is reported as `handle the owner message`, a command as
+  `run the command`, and another client operation as `serve the client
+  operation`. An operation that addresses a project carries that project's
+  attribution, and its activity events arrive in the order that project's work
+  happened; activity events of different projects may interleave with an
+  undefined relative order.
 
 ## Daemon life cycle
 
