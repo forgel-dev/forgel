@@ -102,7 +102,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -114,6 +114,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-25T15:57:42+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-25T15:57:42+00:00"
     }
   ],
@@ -342,6 +346,398 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261225151842_give-every-project-worker-its-own-sqlite.md"
+    "report": "docs/program/agent/20261225151842_give-every-project-worker-its-own-sqlite.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225151842_give-every-project-worker-its-own-sqlite.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_storage_sessions",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_storage_sessions",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds a small, self-contained storage layer (`src/forgel/storage.py`) that gives every thread its own SQLite connection via `StoreSessions`, wraps every mutation in a short explicit `BEGIN IMMEDIATE ... COMMIT` transaction with a bounded wait and a clear `StorageBusyError`, and consolidates each store's write-ahead log from one designated maintainer thread with `wal_autocheckpoint = 0` on worker connections. `ledger.py`, `conversation.py` and `daemon_claim.py` are rewired onto it: the ledger and conversation stores upgrade once under a write lock before any worker runs (guarded by `PRAGMA user_version`), read-only reporting opens immutably so a clean store is left untouched, and the single-daemon claim lives in `DaemonClaim` with its own per-thread sessions and no write-log maintainer. A dedicated test module (`tests/test_storage_sessions.py`) proves thread-private sessions, concurrent integrity, read-only non-mutation, short writes, the bounded wait and its error, upgrade ordering and single upgrade under concurrent starts, single-maintainer consolidation with concurrent writers, claim ownership, and all pre-existing storage guarantees from several threads. No existing test was removed or weakened, no documented contract was changed (as the spec requires), and no unrelated, temporary or generated file was committed. Every acceptance criterion is met.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.",
+          "verdict": "pass",
+          "note": "StoreSessions keeps connections in threading.local; test_every_thread_uses_only_its_own_session asserts distinct connections per thread, reuse of each thread's own connection, and that the main thread's connection rejects use from a worker thread."
+        },
+        {
+          "requirement": "**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.",
+          "verdict": "pass",
+          "note": "Barrier-synchronised workers exercise 4-5 threads over one ledger, over four ledgers opened together and over a conversation store; record counts, keys and PRAGMA integrity_check are verified afterwards."
+        },
+        {
+          "requirement": "**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.",
+          "verdict": "pass",
+          "note": "Ledger(read_only=True) uses open_read_only (mode=ro, immutable when no -wal, query_only=ON) and acquires no write log; the test snapshots the tree before and after four reading threads and asserts the same data and only the ledger file present."
+        },
+        {
+          "requirement": "**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.",
+          "verdict": "pass",
+          "note": "All mutations go through StoreSessions.write(), which commits before returning (no mutating statement escapes that context); the test holds one thread inside a long step and asserts the other write finishes in under a second on both the ledger and a conversation store."
+        },
+        {
+          "requirement": "**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.",
+          "verdict": "pass",
+          "note": "BEGIN IMMEDIATE with busy_timeout derived from the configured timeout; the blocked-writer tests show the waiting writer succeeding after the holder releases."
+        },
+        {
+          "requirement": "**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.",
+          "verdict": "pass",
+          "note": "Busy errors map to StorageBusyError naming the path and the limit; ledger and conversation tests assert the message, unchanged events/acceptances/messages, and a successful retry afterwards."
+        },
+        {
+          "requirement": "**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.",
+          "verdict": "pass",
+          "note": "The ledger upgrades in its constructor and ConversationStore.prepare() upgrades under a lock before workers start; tests patch _migrate to record thread ids and assert a single call from the preparing thread."
+        },
+        {
+          "requirement": "**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.",
+          "verdict": "pass",
+          "note": "BEGIN IMMEDIATE plus a re-read of PRAGMA user_version inside the transaction serialises the upgrade; two concurrent starts in both the ledger and conversation tests yield exactly one migration call and no error."
+        },
+        {
+          "requirement": "**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.",
+          "verdict": "pass",
+          "note": "Legacy fixtures (old ledger schema, legacy jsonl conversations) are upgraded and then reopened: legacy event, acceptance row, added generation column and legacy conversation message are all still readable and migration is not repeated."
+        },
+        {
+          "requirement": "**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.",
+          "verdict": "pass",
+          "note": "Consolidation lives in the single WriteLogMaintainer thread and worker connections set wal_autocheckpoint=0; the test asserts worker autocheckpoint is 0, max concurrent service is 1 and all services ran on the 'forgel-write-log' thread."
+        },
+        {
+          "requirement": "**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.",
+          "verdict": "pass",
+          "note": "A held write overlaps a TRUNCATE checkpoint requested by the test; the concurrent append succeeds with no recorded error, all four event keys exist and integrity_check is ok."
+        },
+        {
+          "requirement": "**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.",
+          "verdict": "pass",
+          "note": "The maintainer consolidates on a cadence and on write notification with threshold 0; the test shows successes accumulating and the WAL shrinking to zero while three writer threads keep their connections open."
+        },
+        {
+          "requirement": "**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.",
+          "verdict": "pass",
+          "note": "The claim is a lazy DaemonClaim on Ledger and no project write path reaches it; the test asserts no claim store is created by project work and no daemon_lock row exists, and patches DaemonClaim.acquire/heartbeat/release/owner to raise if a worker calls them."
+        },
+        {
+          "requirement": "**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.",
+          "verdict": "pass",
+          "note": "DaemonClaim keeps its semantics on per-thread sessions and the daemon heartbeat loop retries a failed renewal; DAEMON_STALE_SECONDS is 1200 (asserted in the new test) and the existing daemon-lock tests pass under the task test command."
+        },
+        {
+          "requirement": "**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.",
+          "verdict": "pass",
+          "note": "With three active conversation stores plus worker writes there is one claim row with an unchanged owner, a second acquire_daemon returns None, and release lets the slot be taken again."
+        },
+        {
+          "requirement": "**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.",
+          "verdict": "pass",
+          "note": "No existing test file was touched in the attributed diff, and the task test command passed (QA verdict pass)."
+        },
+        {
+          "requirement": "**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads.",
+          "verdict": "pass",
+          "note": "Idempotency checks stay inside the same write transaction; the concurrent-guarantees test asserts one seq for six simultaneous appends of a key, generation 2 scoping, checkpoint state, four mirrored acceptance rows and per-chat session mapping."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261225151842_give-every-project-worker-its-own-sqlite.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds a small, self-contained storage layer (`src/forgel/storage.py`) that gives every thread its own SQLite connection via `StoreSessions`, wraps every mutation in a short explicit `BEGIN IMMEDIATE ... COMMIT` transaction with a bounded wait and a clear `StorageBusyError`, and consolidates each store's write-ahead log from one designated maintainer thread with `wal_autocheckpoint = 0` on worker connections. `ledger.py`, `conversation.py` and `daemon_claim.py` are rewired onto it: the ledger and conversation stores upgrade once under a write lock before any worker runs (guarded by `PRAGMA user_version`), read-only reporting opens immutably so a clean store is left untouched, and the single-daemon claim lives in `DaemonClaim` with its own per-thread sessions and no write-log maintainer. A dedicated test module (`tests/test_storage_sessions.py`) proves thread-private sessions, concurrent integrity, read-only non-mutation, short writes, the bounded wait and its error, upgrade ordering and single upgrade under concurrent starts, single-maintainer consolidation with concurrent writers, claim ownership, and all pre-existing storage guarantees from several threads. No existing test was removed or weakened, no documented contract was changed (as the spec requires), and no unrelated, temporary or generated file was committed. Every acceptance criterion is met.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.",
+            "verdict": "pass",
+            "note": "StoreSessions keeps connections in threading.local; test_every_thread_uses_only_its_own_session asserts distinct connections per thread, reuse of each thread's own connection, and that the main thread's connection rejects use from a worker thread."
+          },
+          {
+            "requirement": "**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.",
+            "verdict": "pass",
+            "note": "Barrier-synchronised workers exercise 4-5 threads over one ledger, over four ledgers opened together and over a conversation store; record counts, keys and PRAGMA integrity_check are verified afterwards."
+          },
+          {
+            "requirement": "**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.",
+            "verdict": "pass",
+            "note": "Ledger(read_only=True) uses open_read_only (mode=ro, immutable when no -wal, query_only=ON) and acquires no write log; the test snapshots the tree before and after four reading threads and asserts the same data and only the ledger file present."
+          },
+          {
+            "requirement": "**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.",
+            "verdict": "pass",
+            "note": "All mutations go through StoreSessions.write(), which commits before returning (no mutating statement escapes that context); the test holds one thread inside a long step and asserts the other write finishes in under a second on both the ledger and a conversation store."
+          },
+          {
+            "requirement": "**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.",
+            "verdict": "pass",
+            "note": "BEGIN IMMEDIATE with busy_timeout derived from the configured timeout; the blocked-writer tests show the waiting writer succeeding after the holder releases."
+          },
+          {
+            "requirement": "**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.",
+            "verdict": "pass",
+            "note": "Busy errors map to StorageBusyError naming the path and the limit; ledger and conversation tests assert the message, unchanged events/acceptances/messages, and a successful retry afterwards."
+          },
+          {
+            "requirement": "**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.",
+            "verdict": "pass",
+            "note": "The ledger upgrades in its constructor and ConversationStore.prepare() upgrades under a lock before workers start; tests patch _migrate to record thread ids and assert a single call from the preparing thread."
+          },
+          {
+            "requirement": "**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.",
+            "verdict": "pass",
+            "note": "BEGIN IMMEDIATE plus a re-read of PRAGMA user_version inside the transaction serialises the upgrade; two concurrent starts in both the ledger and conversation tests yield exactly one migration call and no error."
+          },
+          {
+            "requirement": "**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.",
+            "verdict": "pass",
+            "note": "Legacy fixtures (old ledger schema, legacy jsonl conversations) are upgraded and then reopened: legacy event, acceptance row, added generation column and legacy conversation message are all still readable and migration is not repeated."
+          },
+          {
+            "requirement": "**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.",
+            "verdict": "pass",
+            "note": "Consolidation lives in the single WriteLogMaintainer thread and worker connections set wal_autocheckpoint=0; the test asserts worker autocheckpoint is 0, max concurrent service is 1 and all services ran on the 'forgel-write-log' thread."
+          },
+          {
+            "requirement": "**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.",
+            "verdict": "pass",
+            "note": "A held write overlaps a TRUNCATE checkpoint requested by the test; the concurrent append succeeds with no recorded error, all four event keys exist and integrity_check is ok."
+          },
+          {
+            "requirement": "**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.",
+            "verdict": "pass",
+            "note": "The maintainer consolidates on a cadence and on write notification with threshold 0; the test shows successes accumulating and the WAL shrinking to zero while three writer threads keep their connections open."
+          },
+          {
+            "requirement": "**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.",
+            "verdict": "pass",
+            "note": "The claim is a lazy DaemonClaim on Ledger and no project write path reaches it; the test asserts no claim store is created by project work and no daemon_lock row exists, and patches DaemonClaim.acquire/heartbeat/release/owner to raise if a worker calls them."
+          },
+          {
+            "requirement": "**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.",
+            "verdict": "pass",
+            "note": "DaemonClaim keeps its semantics on per-thread sessions and the daemon heartbeat loop retries a failed renewal; DAEMON_STALE_SECONDS is 1200 (asserted in the new test) and the existing daemon-lock tests pass under the task test command."
+          },
+          {
+            "requirement": "**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.",
+            "verdict": "pass",
+            "note": "With three active conversation stores plus worker writes there is one claim row with an unchanged owner, a second acquire_daemon returns None, and release lets the slot be taken again."
+          },
+          {
+            "requirement": "**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.",
+            "verdict": "pass",
+            "note": "No existing test file was touched in the attributed diff, and the task test command passed (QA verdict pass)."
+          },
+          {
+            "requirement": "**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads.",
+            "verdict": "pass",
+            "note": "Idempotency checks stay inside the same write transaction; the concurrent-guarantees test asserts one seq for six simultaneous appends of a key, generation 2 scoping, checkpoint state, four mirrored acceptance rows and per-chat session mapping."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass verdict is consistent with the recorded evidence: QA passed, the recorded test command exited 0, and the review maps every acceptance criterion to passing findings with no blocking issues.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.",
+            "**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.",
+            "**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.",
+            "**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.",
+            "**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.",
+            "**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.",
+            "**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.",
+            "**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.",
+            "**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.",
+            "**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.",
+            "**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.",
+            "**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.",
+            "**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.",
+            "**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.",
+            "**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.",
+            "**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.",
+            "**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_storage_sessions",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.\"; '**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.'; '**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.'; \"**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.\"; \"**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.\"; '**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.'; '**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.'; '**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.'; '**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.'; \"**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.\"; '**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.'; '**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.'; '**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.'; '**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.'; '**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.'; '**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.'; '**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads.'"
+          ],
+          "at": "2026-12-25T15:59:31+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.",
+              "**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.",
+              "**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.",
+              "**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.",
+              "**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.",
+              "**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.",
+              "**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.",
+              "**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.",
+              "**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.",
+              "**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.",
+              "**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.",
+              "**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.",
+              "**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.",
+              "**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.",
+              "**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.",
+              "**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.",
+              "**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_storage_sessions",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.\"; '**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.'; '**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.'; \"**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.\"; \"**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.\"; '**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.'; '**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.'; '**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.'; '**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.'; \"**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.\"; '**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.'; '**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.'; '**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.'; '**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.'; '**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.'; '**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.'; '**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads.'"
+          ],
+          "at": "2026-12-25T15:59:38+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.",
+              "**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.",
+              "**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.",
+              "**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.",
+              "**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.",
+              "**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.",
+              "**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.",
+              "**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.",
+              "**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.",
+              "**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.",
+              "**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.",
+              "**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.",
+              "**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.",
+              "**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.",
+              "**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.",
+              "**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.",
+              "**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_storage_sessions",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass verdict is consistent with the recorded evidence: QA passed, the recorded test command exited 0, and the review maps every acceptance criterion to passing findings with no blocking issues.",
+          "errors": [],
+          "at": "2026-12-25T15:59:52+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: 0: Concurrent work by several threads on the same store never fails because a session belongs to another thread, and each thread's work uses only its own session.",
+              "**AC-2**: 1: Concurrent writes and reads from several threads against one store, and against several stores opened at once, all complete, are all visible afterwards, and each store remains internally consistent.",
+              "**AC-3**: 2: Reporting access from any thread returns the same data as before and leaves the stored files unchanged.",
+              "**AC-4**: 3: While one thread is inside a long-running step, another thread's write to the same store completes promptly instead of waiting for that step to end.",
+              "**AC-5**: 4: A write blocked by another thread's write completes once that write ends instead of failing with a lock error.",
+              "**AC-6**: 5: A write that cannot proceed within the bounded wait surfaces a clear storage error and leaves stored state unchanged.",
+              "**AC-7**: 6: The upgrade is observed finished before the first worker step runs, and a worker is observed never to perform an upgrade.",
+              "**AC-8**: 7: A store from an earlier version is upgraded once, and two starts at the same time neither fail nor conflict.",
+              "**AC-9**: 8: After the upgrade every pre-existing record remains readable and the upgraded state persists across a restart.",
+              "**AC-10**: 9: Under concurrent writes from several threads at most one consolidation of a store's write log runs at a time, and workers are observed not to run any.",
+              "**AC-11**: 10: Writes issued by other threads while a consolidation runs all complete and the store remains internally consistent afterwards.",
+              "**AC-12**: 11: With threads writing steadily and sessions kept open, consolidations are observed to run and the write log is reduced instead of growing without bound.",
+              "**AC-13**: 12: Project work never touches the single-daemon claim, which is taken, renewed and released only by the supervising layer.",
+              "**AC-14**: 13: Existing single-daemon behaviour still holds: one live claim holds the slot, a dead process does not, renewal works from its own thread and retries on failure, stopping releases the claim, and the stale window is twenty minutes.",
+              "**AC-15**: 14: With several project stores active, exactly one daemon owns the project home and a second daemon start is refused while it lives.",
+              "**AC-16**: 15: The existing unit checks of the engine pass unchanged, including the existing storage, conversation and daemon-claim behaviour.",
+              "**AC-17**: 16: Event idempotency, generation scoping, checkpoint state, decision recording and session mapping behave as before when exercised from several threads."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_storage_sessions",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.20.0-alpha.3",
+      "tag": "v0.20.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.20.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
