@@ -119,7 +119,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -131,6 +131,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-25T10:42:34+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-25T10:42:34+00:00"
     }
   ],
@@ -491,6 +495,461 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261225050538_deliver-the-interactive-work-channel-ove.md"
+    "report": "docs/program/agent/20261225050538_deliver-the-interactive-work-channel-ove.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225050538_deliver-the-interactive-work-channel-ove.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=live_delivery,questions_and_answers,interrupt_in_flight python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_interactive_channel tests.test_daemon_api tests.test_daemon_questions_interrupt",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=live_delivery,questions_and_answers,interrupt_in_flight python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_interactive_channel tests.test_daemon_api tests.test_daemon_questions_interrupt",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change completes the interactive work channel over the daemon's loopback HTTP interface. src/forgel/forwarding.py now pumps the daemon's step checkpoint and interruption check on a short per-read deadline while an operation waits for owner input, so other client operations (status, tasks, questions, interrupt) are served and a named in-flight request can be stopped while it waits for a file-change confirmation, with no total inactivity limit on the operation. src/forgel/client_cli.py checks interruption before and after taking the owner's decision in `settle_changes` and reports the structured interrupted outcome carrying the delivered text (recorded as an interrupted answer) through one helper, leaving pending proposals undecided and any later decision unable to change files. The new tests (tests/test_interactive_channel.py plus additions in tests/test_daemon_api.py and tests/test_daemon_questions_interrupt.py) drive a real daemon over its HTTP interface: output before the terminal outcome, nothing after it, ordering, subscription alongside a streaming operation, a separate connection's operation completing while one streams, live delivery of an input request answered to a normal outcome, interruption while waiting for confirmation, and an unsupported version refused without disturbing running work; the remaining channel behaviours are present and covered by the existing event-stream, question and preemption tests. No tests were removed, no documentation-reading test or third-party dependency was added, the engine stays synchronous, the contract version, operation set and work-event kinds are untouched, and only the needed files were committed. No blocking defect was found in the attributed diff.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: A0 — Connected over the daemon's network API, a client receives output and progress pieces of an operation that is still running — observed before that operation ends — while sending no polling request.",
+          "verdict": "pass",
+          "note": "tests/test_interactive_channel.py::test_output_arrives_before_the_outcome_and_nothing_follows_it drives a real daemon over loopback HTTP and observes the first streamed piece while the answer is held, asserting no result frame has arrived yet and sending no polling request."
+        },
+        {
+          "requirement": "**AC-2**: A1 — An operation's structured outcome arrives on the same live delivery after its output and progress, and a successful and a failed operation are distinguishable from the structured outcome alone.",
+          "verdict": "pass",
+          "note": "The same test asserts the terminal result frame follows the output; the daemon derives ok/kind/error code from the structured result (daemon_api.terminal_frame), and failure outcomes are covered by the structured-error tests in tests/test_daemon_api.py and tests/test_daemon_questions_interrupt.py."
+        },
+        {
+          "requirement": "**AC-3**: A2 — In the declared interactive runs, delivered pieces arrive in the order the operation produced them and none is reordered or duplicated.",
+          "verdict": "pass",
+          "note": "The new test asserts piece order and that no output frame follows the result frame and the response ends after it; one operation writes through a single sender."
+        },
+        {
+          "requirement": "**AC-4**: A3 — A client subscribed to the work-event stream while running an operation receives both the operation's live pieces and the work events, with neither withholding or delaying the other.",
+          "verdict": "pass",
+          "note": "tests/test_interactive_channel.py::test_a_subscription_and_a_streaming_operation_arrive_together opens a real subscription and a streaming operation and observes both the operation's output and the subscription activity events concurrently."
+        },
+        {
+          "requirement": "**AC-5**: A4 — While one client's long-running operation streams, another client's operation over a separate connection completes and returns its result before the streaming operation ends.",
+          "verdict": "pass",
+          "note": "tests/test_interactive_channel.py::test_another_operation_completes_while_one_operation_streams; the new `_ReplyInput._pump` also serves waiting client operations while an operation blocks on answer input."
+        },
+        {
+          "requirement": "**AC-6**: A5 — An answer, an interruption or an owner message submitted by one connected client is observed by another connected client, and the daemon keeps serving both.",
+          "verdict": "pass",
+          "note": "Covered by tests/test_daemon_questions_interrupt.py (answering through the API lets a waiting agent continue; simultaneous answers settle a question once; interruption from another connection, including the new confirmation case) and the shared event-stream tests."
+        },
+        {
+          "requirement": "**AC-7**: A6 — A running operation that needs owner input delivers its input request to the connected client before the operation ends, and the client's answer lets the operation continue and end with its normal structured outcome.",
+          "verdict": "pass",
+          "note": "New tests/test_daemon_api.py::test_an_input_request_lets_a_running_operation_continue_to_its_outcome asserts need_stdin before result and the accepted proposal applied."
+        },
+        {
+          "requirement": "**AC-8**: A7 — A pending agent question delivered to the client carries the offered options in the order offered with their descriptions, whether several answers may be chosen, that the owner's own text is accepted, and the project it belongs to; a group of questions asked together arrives as one ordered list.",
+          "verdict": "pass",
+          "note": "Existing coverage over the same network API in tests/test_daemon_questions_interrupt.py (question listing with options, multi-select, free text, project, group delivery)."
+        },
+        {
+          "requirement": "**AC-9**: A8 — A single-select question accepts exactly one option or the owner's own text, a multi-select accepts several options with or without own text, own text alone is accepted, a decline settles the question without a decision, and every invalid answer is refused with a structured failure naming the reason while the question keeps its state.",
+          "verdict": "pass",
+          "note": "tests/test_daemon_questions_interrupt.py::test_answer_forms_record_the_decision_and_deliver_it_once, test_invalid_answers_are_refused_and_leave_the_question_open, test_settled_answers_and_declines_keep_their_existing_semantics."
+        },
+        {
+          "requirement": "**AC-10**: A9 — A waiting agent receives an answer exactly once and only after every question of a group is settled; another connected client sees the question as settled; an answer scoped to a project does not settle another project's question, and an unknown project is reported as a structured failure.",
+          "verdict": "pass",
+          "note": "test_a_group_of_questions_delivers_only_after_every_one_settles, test_unknown_project_and_unknown_question_are_structured_errors, test_simultaneous_answers_settle_a_question_exactly_once."
+        },
+        {
+          "requirement": "**AC-11**: A10 — A subscribed client receives live work events while work runs — model and runtime actions, a task status change and a release stage change — with no status request and no reading of command output.",
+          "verdict": "pass",
+          "note": "tests/test_daemon_event_stream.py::test_work_events_arrive_live_from_start_to_completion; the new interactive test also observes the runtime activity of owner-message handling through the subscription."
+        },
+        {
+          "requirement": "**AC-12**: A11 — A subscription opened while work is already running receives the current state first, then the recorded history and the running work's stage, then live events; after a disconnect and a new subscription the client recovers and keeps receiving events.",
+          "verdict": "pass",
+          "note": "test_a_late_subscriber_receives_current_state_before_live_events, test_a_returning_client_receives_current_state_then_new_events; the new interactive test asserts the snapshot is the first event."
+        },
+        {
+          "requirement": "**AC-13**: A12 — Events for one work item are delivered in the order the work was performed, transitions follow the state change, and two subscribed clients receive the same work events.",
+          "verdict": "pass",
+          "note": "test_two_subscribers_and_one_disconnecting_keep_work_running and the ordering assertions in tests/test_daemon_event_stream.py."
+        },
+        {
+          "requirement": "**AC-14**: A13 — A subscriber that stops consuming does not delay the daemon, the running work or another subscriber; missed events are not replayed to it; a later subscriber still receives the current state and the events after it.",
+          "verdict": "pass",
+          "note": "test_a_slow_subscriber_never_blocks_work_or_another_client and test_events_held_for_a_client_are_bounded_and_keep_the_newest."
+        },
+        {
+          "requirement": "**AC-15**: A14 — A named long-running request is stopped by another client's interruption while the live delivery of that request stays open: it ends with the structured interrupted outcome carrying the text delivered so far, delivers no further step, and other requests and projects complete normally.",
+          "verdict": "pass",
+          "note": "test_interrupting_a_running_request_stops_it_and_keeps_the_session and test_a_partially_delivered_answer_is_kept_and_marked_interrupted; the diff adds interruption while a request waits for a file-change confirmation via `_ReplyInput._pump` and the checks in `settle_changes`, with the `_interrupted` helper reporting the partial text and recording it as an interrupted answer."
+        },
+        {
+          "requirement": "**AC-16**: A15 — Repeating an interruption of the same running request, or addressing a request that already finished or is unknown, reports the structured outcome that nothing more was interrupted, and a naturally finished request keeps its natural outcome.",
+          "verdict": "pass",
+          "note": "test_interruption_outcomes_are_distinct_and_only_accepted_stops and test_interrupting_unknown_finished_or_other_project_changes_nothing."
+        },
+        {
+          "requirement": "**AC-17**: A16 — Interruption does not settle a pending question or a pending file-change confirmation, and answering the question afterwards settles it normally without restarting the stopped request.",
+          "verdict": "pass",
+          "note": "The new tests/test_daemon_questions_interrupt.py::test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided proves the proposal stays undecided, no change is applied, and a later decision changes no file; test_interruption_leaves_a_pending_question_and_never_resumes covers the question case."
+        },
+        {
+          "requirement": "**AC-18**: A17 — An owner message submitted while background work runs suspends that work after the current step and resumes it afterwards, with neither the message nor the work lost, duplicated or reordered.",
+          "verdict": "pass",
+          "note": "tests/test_owner_message_interruption.py (step-boundary suspension and resumption) and test_a_message_accepted_after_an_interrupted_request_waits_for_it."
+        },
+        {
+          "requirement": "**AC-19**: A18 — A live delivery or a subscription opened with an unsupported contract version is refused with the structured version-mismatch outcome, while the daemon and its running work continue and serve correct requests afterwards.",
+          "verdict": "pass",
+          "note": "New tests/test_interactive_channel.py::test_an_unsupported_version_on_an_operation_leaves_running_work_alone, plus test_daemon_event_stream.py::test_an_incompatible_version_on_the_stream_is_reported_clearly and test_structured_errors_and_version_mismatch_change_nothing."
+        },
+        {
+          "requirement": "**AC-20**: A19 — An operation that runs longer than any client inactivity limit, including a long silent stretch with no output, still delivers its output, input requests and structured outcome without being cut short.",
+          "verdict": "pass",
+          "note": "The client bounds the reply only for an endpoint no recorded live daemon backs (REPLY_SECONDS), proven by test_a_long_operation_of_a_real_daemon_is_not_cut_short; the new `_ReplyInput` read uses a short per-read deadline with no overall limit, so a silent stretch or a wait for input never terminates the operation."
+        },
+        {
+          "requirement": "Constraint: no third-party runtime library or web framework; the engine stays synchronous.",
+          "verdict": "pass",
+          "note": "The diff adds only stdlib usage (`time.monotonic` deadline read, existing preemption module); no async rewrite or new dependency."
+        },
+        {
+          "requirement": "Constraint: no change to the contract version, operation set, stable error codes, existing contract semantics, work-event kinds or question features.",
+          "verdict": "pass",
+          "note": "The diff touches neither daemon_api nor event_stream nor api_questions; it reuses existing interruption and version semantics."
+        },
+        {
+          "requirement": "Constraint: include every file the task needs, exclude unrelated, temporary, debug or generated files; no weakened or removed tests; no test that reads documentation.",
+          "verdict": "pass",
+          "note": "No test removal detected; the three test files drive the real daemon over HTTP and read no documentation file; the commit contains only src/forgel/client_cli.py, src/forgel/forwarding.py and the three test files."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261225050538_deliver-the-interactive-work-channel-ove.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The attributed change completes the interactive work channel over the daemon's loopback HTTP interface. src/forgel/forwarding.py now pumps the daemon's step checkpoint and interruption check on a short per-read deadline while an operation waits for owner input, so other client operations (status, tasks, questions, interrupt) are served and a named in-flight request can be stopped while it waits for a file-change confirmation, with no total inactivity limit on the operation. src/forgel/client_cli.py checks interruption before and after taking the owner's decision in `settle_changes` and reports the structured interrupted outcome carrying the delivered text (recorded as an interrupted answer) through one helper, leaving pending proposals undecided and any later decision unable to change files. The new tests (tests/test_interactive_channel.py plus additions in tests/test_daemon_api.py and tests/test_daemon_questions_interrupt.py) drive a real daemon over its HTTP interface: output before the terminal outcome, nothing after it, ordering, subscription alongside a streaming operation, a separate connection's operation completing while one streams, live delivery of an input request answered to a normal outcome, interruption while waiting for confirmation, and an unsupported version refused without disturbing running work; the remaining channel behaviours are present and covered by the existing event-stream, question and preemption tests. No tests were removed, no documentation-reading test or third-party dependency was added, the engine stays synchronous, the contract version, operation set and work-event kinds are untouched, and only the needed files were committed. No blocking defect was found in the attributed diff.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: A0 — Connected over the daemon's network API, a client receives output and progress pieces of an operation that is still running — observed before that operation ends — while sending no polling request.",
+            "verdict": "pass",
+            "note": "tests/test_interactive_channel.py::test_output_arrives_before_the_outcome_and_nothing_follows_it drives a real daemon over loopback HTTP and observes the first streamed piece while the answer is held, asserting no result frame has arrived yet and sending no polling request."
+          },
+          {
+            "requirement": "**AC-2**: A1 — An operation's structured outcome arrives on the same live delivery after its output and progress, and a successful and a failed operation are distinguishable from the structured outcome alone.",
+            "verdict": "pass",
+            "note": "The same test asserts the terminal result frame follows the output; the daemon derives ok/kind/error code from the structured result (daemon_api.terminal_frame), and failure outcomes are covered by the structured-error tests in tests/test_daemon_api.py and tests/test_daemon_questions_interrupt.py."
+          },
+          {
+            "requirement": "**AC-3**: A2 — In the declared interactive runs, delivered pieces arrive in the order the operation produced them and none is reordered or duplicated.",
+            "verdict": "pass",
+            "note": "The new test asserts piece order and that no output frame follows the result frame and the response ends after it; one operation writes through a single sender."
+          },
+          {
+            "requirement": "**AC-4**: A3 — A client subscribed to the work-event stream while running an operation receives both the operation's live pieces and the work events, with neither withholding or delaying the other.",
+            "verdict": "pass",
+            "note": "tests/test_interactive_channel.py::test_a_subscription_and_a_streaming_operation_arrive_together opens a real subscription and a streaming operation and observes both the operation's output and the subscription activity events concurrently."
+          },
+          {
+            "requirement": "**AC-5**: A4 — While one client's long-running operation streams, another client's operation over a separate connection completes and returns its result before the streaming operation ends.",
+            "verdict": "pass",
+            "note": "tests/test_interactive_channel.py::test_another_operation_completes_while_one_operation_streams; the new `_ReplyInput._pump` also serves waiting client operations while an operation blocks on answer input."
+          },
+          {
+            "requirement": "**AC-6**: A5 — An answer, an interruption or an owner message submitted by one connected client is observed by another connected client, and the daemon keeps serving both.",
+            "verdict": "pass",
+            "note": "Covered by tests/test_daemon_questions_interrupt.py (answering through the API lets a waiting agent continue; simultaneous answers settle a question once; interruption from another connection, including the new confirmation case) and the shared event-stream tests."
+          },
+          {
+            "requirement": "**AC-7**: A6 — A running operation that needs owner input delivers its input request to the connected client before the operation ends, and the client's answer lets the operation continue and end with its normal structured outcome.",
+            "verdict": "pass",
+            "note": "New tests/test_daemon_api.py::test_an_input_request_lets_a_running_operation_continue_to_its_outcome asserts need_stdin before result and the accepted proposal applied."
+          },
+          {
+            "requirement": "**AC-8**: A7 — A pending agent question delivered to the client carries the offered options in the order offered with their descriptions, whether several answers may be chosen, that the owner's own text is accepted, and the project it belongs to; a group of questions asked together arrives as one ordered list.",
+            "verdict": "pass",
+            "note": "Existing coverage over the same network API in tests/test_daemon_questions_interrupt.py (question listing with options, multi-select, free text, project, group delivery)."
+          },
+          {
+            "requirement": "**AC-9**: A8 — A single-select question accepts exactly one option or the owner's own text, a multi-select accepts several options with or without own text, own text alone is accepted, a decline settles the question without a decision, and every invalid answer is refused with a structured failure naming the reason while the question keeps its state.",
+            "verdict": "pass",
+            "note": "tests/test_daemon_questions_interrupt.py::test_answer_forms_record_the_decision_and_deliver_it_once, test_invalid_answers_are_refused_and_leave_the_question_open, test_settled_answers_and_declines_keep_their_existing_semantics."
+          },
+          {
+            "requirement": "**AC-10**: A9 — A waiting agent receives an answer exactly once and only after every question of a group is settled; another connected client sees the question as settled; an answer scoped to a project does not settle another project's question, and an unknown project is reported as a structured failure.",
+            "verdict": "pass",
+            "note": "test_a_group_of_questions_delivers_only_after_every_one_settles, test_unknown_project_and_unknown_question_are_structured_errors, test_simultaneous_answers_settle_a_question_exactly_once."
+          },
+          {
+            "requirement": "**AC-11**: A10 — A subscribed client receives live work events while work runs — model and runtime actions, a task status change and a release stage change — with no status request and no reading of command output.",
+            "verdict": "pass",
+            "note": "tests/test_daemon_event_stream.py::test_work_events_arrive_live_from_start_to_completion; the new interactive test also observes the runtime activity of owner-message handling through the subscription."
+          },
+          {
+            "requirement": "**AC-12**: A11 — A subscription opened while work is already running receives the current state first, then the recorded history and the running work's stage, then live events; after a disconnect and a new subscription the client recovers and keeps receiving events.",
+            "verdict": "pass",
+            "note": "test_a_late_subscriber_receives_current_state_before_live_events, test_a_returning_client_receives_current_state_then_new_events; the new interactive test asserts the snapshot is the first event."
+          },
+          {
+            "requirement": "**AC-13**: A12 — Events for one work item are delivered in the order the work was performed, transitions follow the state change, and two subscribed clients receive the same work events.",
+            "verdict": "pass",
+            "note": "test_two_subscribers_and_one_disconnecting_keep_work_running and the ordering assertions in tests/test_daemon_event_stream.py."
+          },
+          {
+            "requirement": "**AC-14**: A13 — A subscriber that stops consuming does not delay the daemon, the running work or another subscriber; missed events are not replayed to it; a later subscriber still receives the current state and the events after it.",
+            "verdict": "pass",
+            "note": "test_a_slow_subscriber_never_blocks_work_or_another_client and test_events_held_for_a_client_are_bounded_and_keep_the_newest."
+          },
+          {
+            "requirement": "**AC-15**: A14 — A named long-running request is stopped by another client's interruption while the live delivery of that request stays open: it ends with the structured interrupted outcome carrying the text delivered so far, delivers no further step, and other requests and projects complete normally.",
+            "verdict": "pass",
+            "note": "test_interrupting_a_running_request_stops_it_and_keeps_the_session and test_a_partially_delivered_answer_is_kept_and_marked_interrupted; the diff adds interruption while a request waits for a file-change confirmation via `_ReplyInput._pump` and the checks in `settle_changes`, with the `_interrupted` helper reporting the partial text and recording it as an interrupted answer."
+          },
+          {
+            "requirement": "**AC-16**: A15 — Repeating an interruption of the same running request, or addressing a request that already finished or is unknown, reports the structured outcome that nothing more was interrupted, and a naturally finished request keeps its natural outcome.",
+            "verdict": "pass",
+            "note": "test_interruption_outcomes_are_distinct_and_only_accepted_stops and test_interrupting_unknown_finished_or_other_project_changes_nothing."
+          },
+          {
+            "requirement": "**AC-17**: A16 — Interruption does not settle a pending question or a pending file-change confirmation, and answering the question afterwards settles it normally without restarting the stopped request.",
+            "verdict": "pass",
+            "note": "The new tests/test_daemon_questions_interrupt.py::test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided proves the proposal stays undecided, no change is applied, and a later decision changes no file; test_interruption_leaves_a_pending_question_and_never_resumes covers the question case."
+          },
+          {
+            "requirement": "**AC-18**: A17 — An owner message submitted while background work runs suspends that work after the current step and resumes it afterwards, with neither the message nor the work lost, duplicated or reordered.",
+            "verdict": "pass",
+            "note": "tests/test_owner_message_interruption.py (step-boundary suspension and resumption) and test_a_message_accepted_after_an_interrupted_request_waits_for_it."
+          },
+          {
+            "requirement": "**AC-19**: A18 — A live delivery or a subscription opened with an unsupported contract version is refused with the structured version-mismatch outcome, while the daemon and its running work continue and serve correct requests afterwards.",
+            "verdict": "pass",
+            "note": "New tests/test_interactive_channel.py::test_an_unsupported_version_on_an_operation_leaves_running_work_alone, plus test_daemon_event_stream.py::test_an_incompatible_version_on_the_stream_is_reported_clearly and test_structured_errors_and_version_mismatch_change_nothing."
+          },
+          {
+            "requirement": "**AC-20**: A19 — An operation that runs longer than any client inactivity limit, including a long silent stretch with no output, still delivers its output, input requests and structured outcome without being cut short.",
+            "verdict": "pass",
+            "note": "The client bounds the reply only for an endpoint no recorded live daemon backs (REPLY_SECONDS), proven by test_a_long_operation_of_a_real_daemon_is_not_cut_short; the new `_ReplyInput` read uses a short per-read deadline with no overall limit, so a silent stretch or a wait for input never terminates the operation."
+          },
+          {
+            "requirement": "Constraint: no third-party runtime library or web framework; the engine stays synchronous.",
+            "verdict": "pass",
+            "note": "The diff adds only stdlib usage (`time.monotonic` deadline read, existing preemption module); no async rewrite or new dependency."
+          },
+          {
+            "requirement": "Constraint: no change to the contract version, operation set, stable error codes, existing contract semantics, work-event kinds or question features.",
+            "verdict": "pass",
+            "note": "The diff touches neither daemon_api nor event_stream nor api_questions; it reuses existing interruption and version semantics."
+          },
+          {
+            "requirement": "Constraint: include every file the task needs, exclude unrelated, temporary, debug or generated files; no weakened or removed tests; no test that reads documentation.",
+            "verdict": "pass",
+            "note": "No test removal detected; the three test files drive the real daemon over HTTP and read no documentation file; the commit contains only src/forgel/client_cli.py, src/forgel/forwarding.py and the three test files."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass verdict is consistent with the recorded evidence: QA passed, both recorded checks exited 0, every acceptance criterion is marked pass with coverage that matches the shown diff, and no blocking findings are stated.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A0 — Connected over the daemon's network API, a client receives output and progress pieces of an operation that is still running — observed before that operation ends — while sending no polling request.",
+            "**AC-2**: A1 — An operation's structured outcome arrives on the same live delivery after its output and progress, and a successful and a failed operation are distinguishable from the structured outcome alone.",
+            "**AC-3**: A2 — In the declared interactive runs, delivered pieces arrive in the order the operation produced them and none is reordered or duplicated.",
+            "**AC-4**: A3 — A client subscribed to the work-event stream while running an operation receives both the operation's live pieces and the work events, with neither withholding or delaying the other.",
+            "**AC-5**: A4 — While one client's long-running operation streams, another client's operation over a separate connection completes and returns its result before the streaming operation ends.",
+            "**AC-6**: A5 — An answer, an interruption or an owner message submitted by one connected client is observed by another connected client, and the daemon keeps serving both.",
+            "**AC-7**: A6 — A running operation that needs owner input delivers its input request to the connected client before the operation ends, and the client's answer lets the operation continue and end with its normal structured outcome.",
+            "**AC-8**: A7 — A pending agent question delivered to the client carries the offered options in the order offered with their descriptions, whether several answers may be chosen, that the owner's own text is accepted, and the project it belongs to; a group of questions asked together arrives as one ordered list.",
+            "**AC-9**: A8 — A single-select question accepts exactly one option or the owner's own text, a multi-select accepts several options with or without own text, own text alone is accepted, a decline settles the question without a decision, and every invalid answer is refused with a structured failure naming the reason while the question keeps its state.",
+            "**AC-10**: A9 — A waiting agent receives an answer exactly once and only after every question of a group is settled; another connected client sees the question as settled; an answer scoped to a project does not settle another project's question, and an unknown project is reported as a structured failure.",
+            "**AC-11**: A10 — A subscribed client receives live work events while work runs — model and runtime actions, a task status change and a release stage change — with no status request and no reading of command output.",
+            "**AC-12**: A11 — A subscription opened while work is already running receives the current state first, then the recorded history and the running work's stage, then live events; after a disconnect and a new subscription the client recovers and keeps receiving events.",
+            "**AC-13**: A12 — Events for one work item are delivered in the order the work was performed, transitions follow the state change, and two subscribed clients receive the same work events.",
+            "**AC-14**: A13 — A subscriber that stops consuming does not delay the daemon, the running work or another subscriber; missed events are not replayed to it; a later subscriber still receives the current state and the events after it.",
+            "**AC-15**: A14 — A named long-running request is stopped by another client's interruption while the live delivery of that request stays open: it ends with the structured interrupted outcome carrying the text delivered so far, delivers no further step, and other requests and projects complete normally.",
+            "**AC-16**: A15 — Repeating an interruption of the same running request, or addressing a request that already finished or is unknown, reports the structured outcome that nothing more was interrupted, and a naturally finished request keeps its natural outcome.",
+            "**AC-17**: A16 — Interruption does not settle a pending question or a pending file-change confirmation, and answering the question afterwards settles it normally without restarting the stopped request.",
+            "**AC-18**: A17 — An owner message submitted while background work runs suspends that work after the current step and resumes it afterwards, with neither the message nor the work lost, duplicated or reordered.",
+            "**AC-19**: A18 — A live delivery or a subscription opened with an unsupported contract version is refused with the structured version-mismatch outcome, while the daemon and its running work continue and serve correct requests afterwards.",
+            "**AC-20**: A19 — An operation that runs longer than any client inactivity limit, including a long silent stretch with no output, still delivers its output, input requests and structured outcome without being cut short."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=live_delivery,questions_and_answers,interrupt_in_flight python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_interactive_channel tests.test_daemon_api tests.test_daemon_questions_interrupt",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: A0 — Connected over the daemon's network API, a client receives output and progress pieces of an operation that is still running — observed before that operation ends — while sending no polling request.\"; \"**AC-2**: A1 — An operation's structured outcome arrives on the same live delivery after its output and progress, and a successful and a failed operation are distinguishable from the structured outcome alone.\"; '**AC-3**: A2 — In the declared interactive runs, delivered pieces arrive in the order the operation produced them and none is reordered or duplicated.'; \"**AC-4**: A3 — A client subscribed to the work-event stream while running an operation receives both the operation's live pieces and the work events, with neither withholding or delaying the other.\"; \"**AC-5**: A4 — While one client's long-running operation streams, another client's operation over a separate connection completes and returns its result before the streaming operation ends.\"; '**AC-6**: A5 — An answer, an interruption or an owner message submitted by one connected client is observed by another connected client, and the daemon keeps serving both.'; \"**AC-7**: A6 — A running operation that needs owner input delivers its input request to the connected client before the operation ends, and the client's answer lets the operation continue and end with its normal structured outcome.\"; \"**AC-8**: A7 — A pending agent question delivered to the client carries the offered options in the order offered with their descriptions, whether several answers may be chosen, that the owner's own text is accepted, and the project it belongs to; a group of questions asked together arrives as one ordered list.\"; \"**AC-9**: A8 — A single-select question accepts exactly one option or the owner's own text, a multi-select accepts several options with or without own text, own text alone is accepted, a decline settles the question without a decision, and every invalid answer is refused with a structured failure naming the reason while the question keeps its state.\"; \"**AC-10**: A9 — A waiting agent receives an answer exactly once and only after every question of a group is settled; another connected client sees the question as settled; an answer scoped to a project does not settle another project's question, and an unknown project is reported as a structured failure.\"; '**AC-11**: A10 — A subscribed client receives live work events while work runs — model and runtime actions, a task status change and a release stage change — with no status request and no reading of command output.'; \"**AC-12**: A11 — A subscription opened while work is already running receives the current state first, then the recorded history and the running work's stage, then live events; after a disconnect and a new subscription the client recovers and keeps receiving events.\"; '**AC-13**: A12 — Events for one work item are delivered in the order the work was performed, transitions follow the state change, and two subscribed clients receive the same work events.'; '**AC-14**: A13 — A subscriber that stops consuming does not delay the daemon, the running work or another subscriber; missed events are not replayed to it; a later subscriber still receives the current state and the events after it.'; \"**AC-15**: A14 — A named long-running request is stopped by another client's interruption while the live delivery of that request stays open: it ends with the structured interrupted outcome carrying the text delivered so far, delivers no further step, and other requests and projects complete normally.\"; '**AC-16**: A15 — Repeating an interruption of the same running request, or addressing a request that already finished or is unknown, reports the structured outcome that nothing more was interrupted, and a naturally finished request keeps its natural outcome.'; '**AC-17**: A16 — Interruption does not settle a pending question or a pending file-change confirmation, and answering the question afterwards settles it normally without restarting the stopped request.'; '**AC-18**: A17 — An owner message submitted while background work runs suspends that work after the current step and resumes it afterwards, with neither the message nor the work lost, duplicated or reordered.'; '**AC-19**: A18 — A live delivery or a subscription opened with an unsupported contract version is refused with the structured version-mismatch outcome, while the daemon and its running work continue and serve correct requests afterwards.'; '**AC-20**: A19 — An operation that runs longer than any client inactivity limit, including a long silent stretch with no output, still delivers its output, input requests and structured outcome without being cut short.'"
+          ],
+          "at": "2026-12-25T10:46:31+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A0 — Connected over the daemon's network API, a client receives output and progress pieces of an operation that is still running — observed before that operation ends — while sending no polling request.",
+              "**AC-2**: A1 — An operation's structured outcome arrives on the same live delivery after its output and progress, and a successful and a failed operation are distinguishable from the structured outcome alone.",
+              "**AC-3**: A2 — In the declared interactive runs, delivered pieces arrive in the order the operation produced them and none is reordered or duplicated.",
+              "**AC-4**: A3 — A client subscribed to the work-event stream while running an operation receives both the operation's live pieces and the work events, with neither withholding or delaying the other.",
+              "**AC-5**: A4 — While one client's long-running operation streams, another client's operation over a separate connection completes and returns its result before the streaming operation ends.",
+              "**AC-6**: A5 — An answer, an interruption or an owner message submitted by one connected client is observed by another connected client, and the daemon keeps serving both.",
+              "**AC-7**: A6 — A running operation that needs owner input delivers its input request to the connected client before the operation ends, and the client's answer lets the operation continue and end with its normal structured outcome.",
+              "**AC-8**: A7 — A pending agent question delivered to the client carries the offered options in the order offered with their descriptions, whether several answers may be chosen, that the owner's own text is accepted, and the project it belongs to; a group of questions asked together arrives as one ordered list.",
+              "**AC-9**: A8 — A single-select question accepts exactly one option or the owner's own text, a multi-select accepts several options with or without own text, own text alone is accepted, a decline settles the question without a decision, and every invalid answer is refused with a structured failure naming the reason while the question keeps its state.",
+              "**AC-10**: A9 — A waiting agent receives an answer exactly once and only after every question of a group is settled; another connected client sees the question as settled; an answer scoped to a project does not settle another project's question, and an unknown project is reported as a structured failure.",
+              "**AC-11**: A10 — A subscribed client receives live work events while work runs — model and runtime actions, a task status change and a release stage change — with no status request and no reading of command output.",
+              "**AC-12**: A11 — A subscription opened while work is already running receives the current state first, then the recorded history and the running work's stage, then live events; after a disconnect and a new subscription the client recovers and keeps receiving events.",
+              "**AC-13**: A12 — Events for one work item are delivered in the order the work was performed, transitions follow the state change, and two subscribed clients receive the same work events.",
+              "**AC-14**: A13 — A subscriber that stops consuming does not delay the daemon, the running work or another subscriber; missed events are not replayed to it; a later subscriber still receives the current state and the events after it.",
+              "**AC-15**: A14 — A named long-running request is stopped by another client's interruption while the live delivery of that request stays open: it ends with the structured interrupted outcome carrying the text delivered so far, delivers no further step, and other requests and projects complete normally.",
+              "**AC-16**: A15 — Repeating an interruption of the same running request, or addressing a request that already finished or is unknown, reports the structured outcome that nothing more was interrupted, and a naturally finished request keeps its natural outcome.",
+              "**AC-17**: A16 — Interruption does not settle a pending question or a pending file-change confirmation, and answering the question afterwards settles it normally without restarting the stopped request.",
+              "**AC-18**: A17 — An owner message submitted while background work runs suspends that work after the current step and resumes it afterwards, with neither the message nor the work lost, duplicated or reordered.",
+              "**AC-19**: A18 — A live delivery or a subscription opened with an unsupported contract version is refused with the structured version-mismatch outcome, while the daemon and its running work continue and serve correct requests afterwards.",
+              "**AC-20**: A19 — An operation that runs longer than any client inactivity limit, including a long silent stretch with no output, still delivers its output, input requests and structured outcome without being cut short."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=live_delivery,questions_and_answers,interrupt_in_flight python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_interactive_channel tests.test_daemon_api tests.test_daemon_questions_interrupt",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass verdict is consistent with the recorded evidence: QA passed, both recorded checks exited 0, every acceptance criterion is marked pass with coverage that matches the shown diff, and no blocking findings are stated.",
+          "errors": [],
+          "at": "2026-12-25T10:46:45+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A0 — Connected over the daemon's network API, a client receives output and progress pieces of an operation that is still running — observed before that operation ends — while sending no polling request.",
+              "**AC-2**: A1 — An operation's structured outcome arrives on the same live delivery after its output and progress, and a successful and a failed operation are distinguishable from the structured outcome alone.",
+              "**AC-3**: A2 — In the declared interactive runs, delivered pieces arrive in the order the operation produced them and none is reordered or duplicated.",
+              "**AC-4**: A3 — A client subscribed to the work-event stream while running an operation receives both the operation's live pieces and the work events, with neither withholding or delaying the other.",
+              "**AC-5**: A4 — While one client's long-running operation streams, another client's operation over a separate connection completes and returns its result before the streaming operation ends.",
+              "**AC-6**: A5 — An answer, an interruption or an owner message submitted by one connected client is observed by another connected client, and the daemon keeps serving both.",
+              "**AC-7**: A6 — A running operation that needs owner input delivers its input request to the connected client before the operation ends, and the client's answer lets the operation continue and end with its normal structured outcome.",
+              "**AC-8**: A7 — A pending agent question delivered to the client carries the offered options in the order offered with their descriptions, whether several answers may be chosen, that the owner's own text is accepted, and the project it belongs to; a group of questions asked together arrives as one ordered list.",
+              "**AC-9**: A8 — A single-select question accepts exactly one option or the owner's own text, a multi-select accepts several options with or without own text, own text alone is accepted, a decline settles the question without a decision, and every invalid answer is refused with a structured failure naming the reason while the question keeps its state.",
+              "**AC-10**: A9 — A waiting agent receives an answer exactly once and only after every question of a group is settled; another connected client sees the question as settled; an answer scoped to a project does not settle another project's question, and an unknown project is reported as a structured failure.",
+              "**AC-11**: A10 — A subscribed client receives live work events while work runs — model and runtime actions, a task status change and a release stage change — with no status request and no reading of command output.",
+              "**AC-12**: A11 — A subscription opened while work is already running receives the current state first, then the recorded history and the running work's stage, then live events; after a disconnect and a new subscription the client recovers and keeps receiving events.",
+              "**AC-13**: A12 — Events for one work item are delivered in the order the work was performed, transitions follow the state change, and two subscribed clients receive the same work events.",
+              "**AC-14**: A13 — A subscriber that stops consuming does not delay the daemon, the running work or another subscriber; missed events are not replayed to it; a later subscriber still receives the current state and the events after it.",
+              "**AC-15**: A14 — A named long-running request is stopped by another client's interruption while the live delivery of that request stays open: it ends with the structured interrupted outcome carrying the text delivered so far, delivers no further step, and other requests and projects complete normally.",
+              "**AC-16**: A15 — Repeating an interruption of the same running request, or addressing a request that already finished or is unknown, reports the structured outcome that nothing more was interrupted, and a naturally finished request keeps its natural outcome.",
+              "**AC-17**: A16 — Interruption does not settle a pending question or a pending file-change confirmation, and answering the question afterwards settles it normally without restarting the stopped request.",
+              "**AC-18**: A17 — An owner message submitted while background work runs suspends that work after the current step and resumes it afterwards, with neither the message nor the work lost, duplicated or reordered.",
+              "**AC-19**: A18 — A live delivery or a subscription opened with an unsupported contract version is refused with the structured version-mismatch outcome, while the daemon and its running work continue and serve correct requests afterwards.",
+              "**AC-20**: A19 — An operation that runs longer than any client inactivity limit, including a long silent stretch with no output, still delivers its output, input requests and structured outcome without being cut short."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=live_delivery,questions_and_answers,interrupt_in_flight python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_interactive_channel tests.test_daemon_api tests.test_daemon_questions_interrupt",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.19.0-alpha.2",
+      "tag": "v0.19.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.19.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
