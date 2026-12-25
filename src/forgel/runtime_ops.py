@@ -11,11 +11,16 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping
 
-from . import specs, tasks
+from . import preemption, specs, tasks
 from .artifacts import write_text
 from .config import Settings
 from .control_flow import RUNTIME_OPERATIONS
-from .daemon import _run_task, handle_failure, run_once
+from .daemon import (
+    _run_task,
+    handle_failure,
+    project_work_running,
+    run_once,
+)
 from .layout import ProjectLayout
 from .ledger import Ledger
 from .model import ModelClient
@@ -40,6 +45,21 @@ from .tasks import get_task
 Log = Callable[[str], None]
 
 OPERATIONS = RUNTIME_OPERATIONS
+
+# Operations that run a project's own pipeline work. A request served beside
+# the daemon's worker threads never starts them for another project whose
+# worker is working on it at the same time.
+WORK_RUNNING_OPERATIONS = frozenset(
+    {
+        "task_finalize",
+        "task_process",
+        "task_qa",
+        "task_review",
+        "release_audit",
+        "release_finalize",
+        "release_replan",
+    }
+)
 
 
 def _task(
@@ -297,7 +317,13 @@ def _rewrite_specification(
         "rewritten; task restarted"
     )
     stored = tasks.get_task(layout, task_id)
-    if run and stored is not None:
+    if (
+        run
+        and stored is not None
+        and not (preemption.serving_request() and project_work_running())
+    ):
+        # While a daemon cycle drives the projects, the task stays queued for
+        # its own worker instead of running a second time beside it.
         _run_task(
             settings,
             ledger,
@@ -335,8 +361,23 @@ def run_operation(
             f"unknown runtime operation {name!r}; "
             f"expected one of {', '.join(OPERATIONS)}"
         )
+    if name in WORK_RUNNING_OPERATIONS and preemption.serving_request():
+        from .daemon import project_worker_elsewhere
+
+        if project_worker_elsewhere(str(project["id"])):
+            raise ValueError(
+                f"project {project['id']} is being worked on by its own "
+                f"worker right now; {name} did not start"
+            )
 
     if name == "drive":
+        if preemption.serving_request() and project_work_running():
+            # The cycle driving the projects already advances them; starting
+            # work here would run a project a second time beside its worker.
+            return (
+                "The runtime is already advancing the projects in their "
+                "workers."
+            )
         processed = run_once(settings, ledger, log=log)
         if not processed:
             return "The runtime had nothing runnable."

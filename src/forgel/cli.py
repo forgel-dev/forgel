@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence, TextIO
 
-from . import __version__, git_ops, language, specs, tasks
+from . import __version__, git_ops, language, process_state, specs, tasks
 from .adopt import (
     AdoptError,
     add_repository,
@@ -140,6 +140,19 @@ def _set_ui_language(argv: Sequence[str]) -> None:
         )
         else "en"
     )
+
+
+def _cwd_path(value: str | Path) -> Path:
+    """Resolve a path argument against the working directory of this call.
+
+    A direct command already runs in its own folder; a request carried out by
+    the daemon runs in the caller's folder through its own view.
+    """
+
+    path = Path(value).expanduser()
+    if path.is_absolute() or not process_state.view_active():
+        return path
+    return Path(os.getcwd()) / path
 
 
 def _settings(args: argparse.Namespace) -> Settings:
@@ -1515,7 +1528,11 @@ def cmd_repo(args: argparse.Namespace) -> int:
 
 
 def cmd_deploy(args: argparse.Namespace) -> int:
-    target = Path(args.file)
+    named = Path(args.file)
+    target = _cwd_path(args.file)
+    if args.action != "init" and not target.exists():
+        # Keep naming a missing file as the caller gave it.
+        target = named
     try:
         if args.action == "init":
             path = deploy_init(target)
@@ -1550,9 +1567,9 @@ def cmd_deploy(args: argparse.Namespace) -> int:
             deploy_restart(config)
         else:
             output = (
-                Path(args.output)
+                _cwd_path(args.output)
                 if args.output
-                else Path(
+                else _cwd_path(
                     "forgel-backup-"
                     + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
                     + ".tgz"
@@ -2002,7 +2019,9 @@ def cmd_control(args: argparse.Namespace) -> int:
         if args.action != "extract":
             print(_say("cli_control_usage"), file=sys.stderr)
             return 2
-        result = extract_control(settings, ledger, project, args.path)
+        result = extract_control(
+            settings, ledger, project, str(_cwd_path(args.path))
+        )
         print(_say("cli_control", path=result.control))
         print(
             _say(
@@ -2038,7 +2057,7 @@ def cmd_chat(args: argparse.Namespace) -> int:
 def cmd_scenario(args: argparse.Namespace) -> int:
     _settings(args)  # load the local env; the sandbox has its own home
     data = (
-        scenario.load_scenario(Path(args.scenario))
+        scenario.load_scenario(_cwd_path(args.scenario))
         if str(args.scenario or "").strip()
         else {}
     )
@@ -2049,15 +2068,15 @@ def cmd_scenario(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    fixture = Path(
+    fixture = _cwd_path(
         str(args.fixture or data.get("fixture") or ".")
-    ).expanduser()
+    )
     snapshot = str(args.snapshot or data.get("snapshot") or "")
     try:
         sandbox = scenario.create_sandbox(
             fixture,
             snapshot,
-            root=Path(args.root).expanduser() if args.root else None,
+            root=_cwd_path(args.root) if args.root else None,
             keep=bool(args.keep),
         )
     except scenario.ScenarioError as exc:

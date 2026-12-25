@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -19,10 +21,13 @@ from unittest.mock import patch
 
 from forgel import (
     api_requests,
+    daemon_api,
     daemon_config,
+    forwarding,
     pending,
     preemption,
     questions,
+    runtime_ops,
 )
 from forgel.config import Settings
 from forgel.daemon import run_daemon, run_once
@@ -32,6 +37,7 @@ from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.release_train import plan_release, save_release
 from forgel.tasks import create_task, get_task, list_tasks, update_task
+from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -170,17 +176,33 @@ class ParallelProjectsTest(unittest.TestCase):
             )
         return project, layout, task
 
-    def _start_cycle(self, client=None):
+    def _start_cycle(self, client=None, server=None):
         errors: list[BaseException] = []
+        log = lambda _message: None  # noqa: E731 - silent test log
 
         def run() -> None:
             try:
-                run_once(
-                    self.settings,
-                    self.ledger,
-                    log=lambda _message: None,
-                    client=client,
-                )
+                if server is None:
+                    run_once(
+                        self.settings,
+                        self.ledger,
+                        log=log,
+                        client=client,
+                    )
+                else:
+                    with preemption.daemon_scope(
+                        self.settings,
+                        self.ledger,
+                        log,
+                        server=server,
+                        client=client,
+                    ):
+                        run_once(
+                            self.settings,
+                            self.ledger,
+                            log=log,
+                            client=client,
+                        )
             except BaseException as exc:  # noqa: BLE001 - surfaced by the test
                 errors.append(exc)
 
@@ -581,39 +603,35 @@ class ParallelProjectsTest(unittest.TestCase):
 
     def test_a_limit_of_one_works_on_one_project_at_a_time(self) -> None:
         daemon_config.set_value(self.home, "daemon.max_projects", "1")
-        first, first_layout, first_task = self._project("Single First")
-        second, second_layout, second_task = self._project("Single Second")
-        first_started = threading.Event()
-        release_first = threading.Event()
-        second_started = threading.Event()
-        finished = threading.Event()
-        active = {"count": 0, "max": 0}
-        lock = threading.Lock()
+        projects = [
+            self._project("Single First"),
+            self._project("Single Second"),
+        ]
+        condition = threading.Condition()
+        state = {"active": 0, "max_active": 0, "started": []}
+        gates = {
+            str(project["id"]): threading.Event()
+            for project, _layout, _task in projects
+        }
 
-        def first_hook(project, task, layout):
-            with lock:
-                active["count"] += 1
-                active["max"] = max(active["max"], active["count"])
-            first_started.set()
-            if not release_first.wait(10):
-                raise RuntimeError("the first project was never released")
-            with lock:
-                active["count"] -= 1
-            finished.set()
-            return {"summary": "first done"}
-
-        def second_hook(project, task, layout):
-            with lock:
-                active["count"] += 1
-                active["max"] = max(active["max"], active["count"])
-            second_started.set()
-            with lock:
-                active["count"] -= 1
-            return {"summary": "second done"}
+        def hook(project, task, layout):
+            project_id = str(project["id"])
+            with condition:
+                state["active"] += 1
+                state["max_active"] = max(
+                    state["max_active"], state["active"]
+                )
+                state["started"].append(project_id)
+                condition.notify_all()
+            if not gates[project_id].wait(10):
+                raise RuntimeError("the held project was never released")
+            with condition:
+                state["active"] -= 1
+            return {"summary": f"{project_id} done"}
 
         hooks = {
-            str(first["id"]): first_hook,
-            str(second["id"]): second_hook,
+            str(project["id"]): hook
+            for project, _layout, _task in projects
         }
         with (
             patch("forgel.daemon.CodingAgent", agent_factory(hooks)),
@@ -621,30 +639,36 @@ class ParallelProjectsTest(unittest.TestCase):
         ):
             runner, errors = self._start_cycle(LocalClient())
             try:
-                self.assertTrue(first_started.wait(5))
+                self.assertTrue(
+                    wait_for(lambda: len(state["started"]) >= 1, 5)
+                )
+                first = state["started"][0]
+                other = next(
+                    project_id for project_id in gates if project_id != first
+                )
                 self.assertFalse(
-                    second_started.wait(0.5),
+                    wait_for(lambda: other in state["started"], 0.5),
                     "a second project started while the limit was one",
                 )
-                self.assertEqual(active["max"], 1)
-                release_first.set()
+                self.assertEqual(state["max_active"], 1)
+                gates[first].set()
                 self.assertTrue(
-                    second_started.wait(5),
-                    "the second project never started when the place freed",
+                    wait_for(lambda: other in state["started"], 5),
+                    "the waiting project never started when the place freed",
                 )
+                gates[other].set()
                 runner.join(10)
             finally:
-                release_first.set()
+                for event in gates.values():
+                    event.set()
                 runner.join(10)
         self.assertFalse(runner.is_alive())
         self.assertEqual(errors, [])
-        self.assertEqual(active["max"], 1)
-        self.assertEqual(
-            get_task(first_layout, str(first_task["id"]))["status"], "done"
-        )
-        self.assertEqual(
-            get_task(second_layout, str(second_task["id"]))["status"], "done"
-        )
+        self.assertEqual(state["max_active"], 1)
+        for _project, layout, task in projects:
+            self.assertEqual(
+                get_task(layout, str(task["id"]))["status"], "done"
+            )
 
     # ------------------------------------------------ configurable limit
 
@@ -1073,6 +1097,404 @@ class ParallelProjectsTest(unittest.TestCase):
             logs,
         )
         self.assertIn(str(beta["id"]), processed)
+
+    # ----------------------------- requests beside running project workers
+
+    def _request_frame(
+        self,
+        cwd: Path,
+        env: dict[str, str],
+        request_id: str,
+    ) -> dict:
+        return daemon_api.request_from_argv(
+            ["status", "--json", "--home", str(self.home)],
+            cwd=str(cwd),
+            env=env,
+            surface="json",
+            stdin={"present": False, "isatty": False, "answerable": True},
+            request_id=request_id,
+        )
+
+    def test_a_request_served_while_a_project_steps_stays_isolated(
+        self,
+    ) -> None:
+        alpha, layout_a, task_a = self._project("Request Alpha")
+        beta, layout_b, task_b = self._project("Request Beta")
+        work = self.home / "client-work"
+        work.mkdir()
+        server = forwarding.DaemonRequestServer(
+            self.home, lambda _message: None
+        )
+        self.addCleanup(server.close)
+        serve_now = threading.Event()
+        request_started = threading.Event()
+        step_done = {
+            str(alpha["id"]): threading.Event(),
+            str(beta["id"]): threading.Event(),
+        }
+        observed: dict[str, dict[str, str]] = {}
+        lock = threading.Lock()
+        marker = "FORGEL_CLIENT_ONLY_MARKER"
+        daemon_cwd = os.getcwd()
+
+        def child_state() -> str:
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import os, sys; sys.stdout.write("
+                    "os.getcwd() + '|' + "
+                    f"os.environ.get('{marker}', '') + '|' + {marker!r})",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            return completed.stdout.strip()
+
+        def make_hook(project_id: str):
+            def hook(project, task, layout):
+                if not serve_now.wait(10):
+                    raise RuntimeError("the request never reached the server")
+                # The step boundary is where a waiting request is taken up.
+                preemption.checkpoint()
+                if not request_started.wait(10):
+                    raise RuntimeError("the request was never served")
+                if project_id == str(alpha["id"]):
+                    print(f"PROJECT-OUTPUT-{project_id}")
+                with lock:
+                    observed[project_id] = {
+                        "cwd": os.getcwd(),
+                        "marker": os.environ.get(marker, ""),
+                        "child": child_state(),
+                    }
+                step_done[project_id].set()
+                return {"summary": f"{project_id} done"}
+
+            return hook
+
+        hooks = {
+            str(alpha["id"]): make_hook(str(alpha["id"])),
+            str(beta["id"]): make_hook(str(beta["id"])),
+        }
+        request_seen: dict[str, object] = {}
+        exchanges: dict[str, object] = {}
+
+        def execute(arguments):
+            request_started.set()
+            request_seen["cwd"] = os.getcwd()
+            request_seen["marker"] = os.environ.get(marker, "")
+            request_seen["child"] = child_state()
+            (work / "relative.txt").write_text("relative", encoding="utf-8")
+            request_seen["relative"] = Path("relative.txt").resolve().read_text(
+                encoding="utf-8"
+            )
+            request_seen["resolved_cwd"] = str(Path(".").resolve(strict=True))
+            print("REQUEST-OUTPUT")
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and not any(
+                event.is_set() for event in step_done.values()
+            ):
+                time.sleep(0.005)
+            request_seen["project_step_finished"] = any(
+                event.is_set() for event in step_done.values()
+            )
+            return 0
+
+        frame = self._request_frame(
+            work,
+            {
+                "FORGEL_HOME": str(self.home),
+                "PATH": os.environ.get("PATH", ""),
+                marker: "client",
+            },
+            "request-isolation",
+        )
+
+        def deliver() -> None:
+            result, output, frames = http_support.exchange(
+                self.home, frame, timeout=30.0
+            )
+            exchanges["result"] = result
+            exchanges["output"] = output
+            exchanges["frames"] = frames
+
+        with (
+            patch("forgel.daemon.CodingAgent", agent_factory(hooks)),
+            patch("forgel.daemon.handle_failure"),
+            patch("forgel.entry.execute", side_effect=execute),
+        ):
+            runner, errors = self._start_cycle(LocalClient(), server=server)
+            client_thread = threading.Thread(target=deliver, daemon=True)
+            client_thread.start()
+            try:
+                self.assertTrue(
+                    server.wait(10),
+                    "the request never reached the daemon server",
+                )
+                serve_now.set()
+                client_thread.join(20)
+                runner.join(20)
+            finally:
+                serve_now.set()
+                client_thread.join(20)
+                runner.join(20)
+        self.assertFalse(runner.is_alive())
+        self.assertFalse(client_thread.is_alive())
+        self.assertEqual(errors, [])
+        result = exchanges.get("result")
+        self.assertIsInstance(result, dict)
+        assert isinstance(result, dict)
+        self.assertTrue(result.get("ok"), result)
+        reply_output = "".join(
+            str(data)
+            for stream, data in exchanges.get("output", [])
+            if stream in {"stdout", "stderr"}
+        )
+        self.assertIn("REQUEST-OUTPUT", reply_output)
+        self.assertNotIn("PROJECT-OUTPUT", reply_output)
+        self.assertEqual(
+            Path(str(request_seen.get("cwd"))).resolve(), work.resolve()
+        )
+        self.assertEqual(request_seen.get("marker"), "client")
+        request_child = str(request_seen.get("child") or "").split("|")
+        self.assertEqual(Path(request_child[0]).resolve(), work.resolve())
+        self.assertEqual(request_child[1:], ["client", marker])
+        self.assertEqual(request_seen.get("relative"), "relative")
+        self.assertEqual(
+            Path(str(request_seen.get("resolved_cwd"))).resolve(),
+            work.resolve(),
+        )
+        self.assertTrue(
+            request_seen.get("project_step_finished"),
+            "a project step was suspended by the served request",
+        )
+        for project, layout, task in (
+            (alpha, layout_a, task_a),
+            (beta, layout_b, task_b),
+        ):
+            project_id = str(project["id"])
+            seen = observed.get(project_id)
+            self.assertIsNotNone(seen, project_id)
+            assert seen is not None
+            self.assertEqual(
+                Path(seen["cwd"]).resolve(), Path(daemon_cwd).resolve()
+            )
+            self.assertEqual(seen["marker"], "")
+            seen_child = seen["child"].split("|")
+            self.assertEqual(
+                Path(seen_child[0]).resolve(), Path(daemon_cwd).resolve()
+            )
+            self.assertEqual(seen_child[1:], ["", marker])
+            self.assertEqual(
+                get_task(layout, str(task["id"]))["status"], "done"
+            )
+
+    def test_a_drive_request_served_in_a_cycle_does_not_rerun_projects(
+        self,
+    ) -> None:
+        alpha, layout_a, task_a = self._project("Drive Alpha")
+        beta, layout_b, task_b = self._project("Drive Beta")
+        server = forwarding.DaemonRequestServer(
+            self.home, lambda _message: None
+        )
+        self.addCleanup(server.close)
+        serve_now = threading.Event()
+        release = threading.Event()
+        entries: dict[str, int] = {}
+        current: dict[str, int] = {}
+        highest: dict[str, int] = {}
+        lock = threading.Lock()
+        request_seen: dict[str, object] = {}
+        exchanges: dict[str, object] = {}
+
+        def make_hook(project_id: str):
+            def hook(project, task, layout):
+                with lock:
+                    entries[project_id] = entries.get(project_id, 0) + 1
+                    current[project_id] = current.get(project_id, 0) + 1
+                    highest[project_id] = max(
+                        highest.get(project_id, 0), current[project_id]
+                    )
+                if not serve_now.wait(10):
+                    raise RuntimeError("the request never reached the server")
+                preemption.checkpoint()
+                if not release.wait(10):
+                    raise RuntimeError("the held step was never released")
+                with lock:
+                    current[project_id] -= 1
+                return {"summary": f"{project_id} done"}
+
+            return hook
+
+        hooks = {
+            str(alpha["id"]): make_hook(str(alpha["id"])),
+            str(beta["id"]): make_hook(str(beta["id"])),
+        }
+
+        def execute(arguments):
+            request_seen["drive"] = runtime_ops.run_operation(
+                self.settings,
+                self.ledger,
+                alpha,
+                "drive",
+                {},
+                LocalClient(),
+                lambda _message: None,
+            )
+            with lock:
+                request_seen["entries"] = dict(entries)
+                request_seen["highest"] = dict(highest)
+                request_seen["current"] = dict(current)
+            for project, layout, task in (
+                (alpha, layout_a, task_a),
+                (beta, layout_b, task_b),
+            ):
+                stored = get_task(layout, str(task["id"]))
+                assert stored is not None
+                request_seen[f"status:{project['id']}"] = str(
+                    stored.get("status") or ""
+                )
+                request_seen[f"resume:{project['id']}"] = (
+                    stored.get("result") or {}
+                ).get("resume_count")
+            return 0
+
+        frame = self._request_frame(
+            self.home,
+            {
+                "FORGEL_HOME": str(self.home),
+                "PATH": os.environ.get("PATH", ""),
+            },
+            "request-drive",
+        )
+
+        def deliver() -> None:
+            result, output, frames = http_support.exchange(
+                self.home, frame, timeout=30.0
+            )
+            exchanges["result"] = result
+            exchanges["output"] = output
+            exchanges["frames"] = frames
+
+        with (
+            patch("forgel.daemon.CodingAgent", agent_factory(hooks)),
+            patch("forgel.daemon.handle_failure"),
+            patch("forgel.entry.execute", side_effect=execute),
+        ):
+            runner, errors = self._start_cycle(LocalClient(), server=server)
+            client_thread = threading.Thread(target=deliver, daemon=True)
+            client_thread.start()
+            try:
+                self.assertTrue(
+                    server.wait(10),
+                    "the request never reached the daemon server",
+                )
+                serve_now.set()
+                client_thread.join(20)
+                release.set()
+                runner.join(20)
+            finally:
+                serve_now.set()
+                release.set()
+                client_thread.join(20)
+                runner.join(20)
+        self.assertFalse(runner.is_alive())
+        self.assertFalse(client_thread.is_alive())
+        self.assertEqual(errors, [])
+        result = exchanges.get("result")
+        self.assertIsInstance(result, dict)
+        assert isinstance(result, dict)
+        self.assertTrue(result.get("ok"), result)
+        self.assertIn("already advancing", str(request_seen.get("drive")))
+        for project, layout, task in (
+            (alpha, layout_a, task_a),
+            (beta, layout_b, task_b),
+        ):
+            project_id = str(project["id"])
+            self.assertEqual(entries.get(project_id), 1, request_seen)
+            self.assertEqual(highest.get(project_id), 1, request_seen)
+            self.assertEqual(request_seen[f"status:{project_id}"], "running")
+            self.assertIsNone(request_seen[f"resume:{project_id}"])
+            self.assertEqual(
+                get_task(layout, str(task["id"]))["status"], "done"
+            )
+
+    def test_a_restart_from_a_served_request_leaves_the_task_queued(
+        self,
+    ) -> None:
+        project, layout, task = self._project("Restart Guard")
+        task_id = str(task["id"])
+        spec = {
+            "title": "Restart Guard",
+            "requirements": ["Do it"],
+            "acceptance": ["It is done"],
+        }
+
+        def restart() -> None:
+            runtime_ops.run_operation(
+                self.settings,
+                self.ledger,
+                project,
+                "task_restart",
+                {"task_id": task_id, "changes": "Do it again"},
+                LocalClient(),
+                lambda _message: None,
+            )
+
+        with (
+            patch(
+                "forgel.runtime_ops.specs.write_task_spec", return_value=spec
+            ),
+            patch("forgel.specs.render_spec", return_value="# Task Spec"),
+            patch("forgel.tasks.commit_task"),
+            patch(
+                "forgel.runtime_ops.project_work_running", return_value=True
+            ),
+            patch("forgel.runtime_ops._run_task") as run_task,
+        ):
+            with preemption.request_execution():
+                restart()
+            run_task.assert_not_called()
+            stored = get_task(layout, task_id)
+            assert stored is not None
+            self.assertEqual(stored["status"], "pending")
+            # Outside a served request the restarted task runs as before.
+            restart()
+            self.assertGreaterEqual(run_task.call_count, 1)
+
+    def test_a_served_request_never_runs_another_projects_work(self) -> None:
+        project, _layout, task = self._project("Busy Guard")
+        with (
+            patch(
+                "forgel.daemon.project_worker_elsewhere", return_value=True
+            ),
+            patch("forgel.runtime_ops.process_task_result") as process,
+        ):
+            with preemption.request_execution():
+                with self.assertRaises(ValueError) as caught:
+                    runtime_ops.run_operation(
+                        self.settings,
+                        self.ledger,
+                        project,
+                        "task_process",
+                        {"task_id": str(task["id"])},
+                        LocalClient(),
+                        lambda _message: None,
+                    )
+            self.assertIn("being worked on", str(caught.exception))
+            process.assert_not_called()
+            # Outside a served request the same operation runs as before.
+            runtime_ops.run_operation(
+                self.settings,
+                self.ledger,
+                project,
+                "task_process",
+                {"task_id": str(task["id"])},
+                LocalClient(),
+                lambda _message: None,
+            )
+            self.assertEqual(process.call_count, 1)
 
     # ------------------------------------- one synchronous daemon serves all
 

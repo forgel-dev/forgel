@@ -594,6 +594,9 @@ def _local_directory(value: str) -> Path | None:
     if not raw or "://" in raw or raw.startswith("git@"):
         return None
     path = Path(raw).expanduser()
+    if not path.is_absolute():
+        # A relative folder belongs to the working directory of this call.
+        path = Path(os.getcwd()) / path
     return path.resolve() if path.is_dir() else None
 
 

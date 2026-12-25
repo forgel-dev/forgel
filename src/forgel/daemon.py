@@ -1748,9 +1748,9 @@ def _project_has_work(
     """Whether the project has work to advance now.
 
     A waiting project - one waiting for an owner answer, a human decision at a
-    staging gate, a paused task, a stopped release or an unblocked task - has
-    no work in progress and never takes one of the places kept for projects
-    being worked on.
+    staging gate, a paused task, a blocked task or a stopped release - has no
+    work in progress and never takes one of the places kept for projects being
+    worked on.
     """
 
     project_id = str(project["id"])
@@ -1954,6 +1954,31 @@ def _run_project_once(
     return processed
 
 
+_worker_lock = threading.Lock()
+_active_workers: dict[str, threading.Thread] = {}
+
+
+def project_work_running(project_id: str | None = None) -> bool:
+    """Whether daemon worker threads are advancing project work right now.
+
+    With a project id, whether a worker thread of the running cycle is working
+    on that project.
+    """
+
+    with _worker_lock:
+        if project_id is None:
+            return bool(_active_workers)
+        return str(project_id) in _active_workers
+
+
+def project_worker_elsewhere(project_id: str) -> bool:
+    """Whether a worker thread other than this one is working on the project."""
+
+    with _worker_lock:
+        thread = _active_workers.get(str(project_id))
+    return thread is not None and thread is not threading.current_thread()
+
+
 def _run_once_in_scope(
     settings: Settings,
     ledger: Ledger,
@@ -1965,11 +1990,17 @@ def _run_once_in_scope(
     """Work on every project now, each in its own synchronous worker thread.
 
     At most the configured number of projects with work in progress run at
-    once; a waiting project holds no place and never delays the others.
+    once; a waiting project holds no place and never delays the others. A
+    cycle that already drives the projects owns their work, so a nested call -
+    such as a runtime operation triggered by a request served at a step
+    boundary - starts no second worker for any project.
     """
 
     from . import daemon_config
 
+    if project_work_running():
+        log("[daemon] a cycle is already working on the projects")
+        return []
     limit = daemon_config.max_projects(Path(settings.home))
     projects = _unique_projects(ledger, log)
     ordered_ids = [str(project["id"]) for project in projects]
@@ -1977,6 +2008,7 @@ def _run_once_in_scope(
     results_lock = threading.Lock()
     completed: queue.Queue[str] = queue.Queue()
     fatal: list[BaseException] = []
+    conflicts: list[ReleaseConflict] = []
     fatal_lock = threading.Lock()
     threads: list[threading.Thread] = []
     working: deque[dict[str, Any]] = deque()
@@ -1993,6 +2025,7 @@ def _run_once_in_scope(
             waiting.append(project)
 
     def run_project(project: dict[str, Any], counted: bool) -> None:
+        project_id = str(project["id"])
         processed = False
         scope = (
             preemption.worker_scope(controller)
@@ -2006,14 +2039,13 @@ def _run_once_in_scope(
                 )
         except ReleaseConflict as exc:
             # An owner message changed the same release while a background
-            # step still held its older copy. The newer state on disk stands.
-            log(
-                f"[daemon] {project['id']}: work state changed while the "
-                f"iteration ran; reloading: {exc}"
-            )
+            # step still held its older copy. The newer state on disk stands
+            # and the caller reloads it.
+            with fatal_lock:
+                conflicts.append(exc)
         except Exception as exc:  # noqa: BLE001 - one project must not stop the daemon
             log(
-                f"[daemon] {project['id']}: iteration failed: "
+                f"[daemon] {project_id}: iteration failed: "
                 f"{type(exc).__name__}: {exc}"
             )
         except BaseException as exc:  # noqa: BLE001 - engine stops propagate
@@ -2021,19 +2053,36 @@ def _run_once_in_scope(
                 fatal.append(exc)
         finally:
             with results_lock:
-                results[str(project["id"])] = processed
+                results[project_id] = processed
+            with _worker_lock:
+                if _active_workers.get(project_id) is threading.current_thread():
+                    del _active_workers[project_id]
             if counted:
-                completed.put(str(project["id"]))
+                completed.put(project_id)
 
     def start(project: dict[str, Any], counted: bool) -> None:
+        project_id = str(project["id"])
         thread = threading.Thread(
             target=run_project,
             args=(project, counted),
-            name=f"forgel-project-{project['id']}",
+            name=f"forgel-project-{project_id}",
             daemon=True,
         )
+        with _worker_lock:
+            if project_id in _active_workers:
+                log(f"[daemon] {project_id}: already being worked on; skipped")
+                if counted:
+                    completed.put(project_id)
+                return
+            _active_workers[project_id] = thread
         threads.append(thread)
-        thread.start()
+        try:
+            thread.start()
+        except BaseException:
+            with _worker_lock:
+                if _active_workers.get(project_id) is thread:
+                    del _active_workers[project_id]
+            raise
 
     def failed() -> bool:
         with fatal_lock:
@@ -2054,6 +2103,8 @@ def _run_once_in_scope(
         thread.join()
     if failed():
         raise fatal[0]
+    if conflicts:
+        raise conflicts[0]
     return [project_id for project_id in ordered_ids if results.get(project_id)]
 
 

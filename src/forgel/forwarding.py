@@ -1021,7 +1021,13 @@ class DaemonRequestServer:
         reader: Any,
         request: dict[str, Any],
     ) -> bool:
-        from . import client_cli, entry, preemption, sqlite_requirement
+        from . import (
+            client_cli,
+            entry,
+            preemption,
+            process_state,
+            sqlite_requirement,
+        )
 
         sender = _Sender(connection)
         operation = str(request.get("operation") or "")
@@ -1103,9 +1109,7 @@ class DaemonRequestServer:
             with self._input_lock:
                 self._inputs[request_id] = reader
 
-        old_cwd = os.getcwd()
-        old_env = dict(os.environ)
-        old_stdin, old_stdout, old_stderr = sys.stdin, sys.stdout, sys.stderr
+        old_stdin = sys.stdin
         code = 0
         system_exit = False
         failure = ""
@@ -1122,21 +1126,22 @@ class DaemonRequestServer:
             self.home, operation, params, context
         )
         try:
-            with guard, api_requests.active(handle):
+            with (
+                guard,
+                api_requests.active(handle),
+                preemption.request_execution(),
+                process_state.request_view(
+                    cwd=cwd,
+                    environ=environment,
+                    stdout=_ReplyOutput(sender, "stdout"),
+                    stderr=_ReplyOutput(sender, "stderr"),
+                ),
+            ):
                 capture_context = (
                     capture if capture is not None else contextlib.nullcontext()
                 )
                 with capture_context as captured:
                     try:
-                        os.chdir(cwd)
-                        if environment is not None:
-                            os.environ.clear()
-                            os.environ.update(
-                                {
-                                    str(key): str(value)
-                                    for key, value in environment.items()
-                                }
-                            )
                         sys.stdin = (
                             _ReplyInput(
                                 reader, sender, isatty, present, answerable
@@ -1144,8 +1149,6 @@ class DaemonRequestServer:
                             if present
                             else None
                         )
-                        sys.stdout = _ReplyOutput(sender, "stdout")
-                        sys.stderr = _ReplyOutput(sender, "stderr")
                         try:
                             if handled:
                                 result = api_questions.execute(
@@ -1209,17 +1212,7 @@ class DaemonRequestServer:
                     if isinstance(recorded, dict) and result is None:
                         result = recorded
         finally:
-            try:
-                os.chdir(old_cwd)
-            except OSError:
-                pass
-            os.environ.clear()
-            os.environ.update(old_env)
-            sys.stdin, sys.stdout, sys.stderr = (
-                old_stdin,
-                old_stdout,
-                old_stderr,
-            )
+            sys.stdin = old_stdin
             if handle is not None:
                 self._requests.finish(handle)
             if request_id:

@@ -394,6 +394,24 @@ def handling_owner_message() -> bool:
 
 
 @contextlib.contextmanager
+def request_execution() -> Iterator[None]:
+    """Name the daemon request being carried out on this thread."""
+
+    depth = getattr(_state, "request_depth", 0)
+    _state.request_depth = depth + 1
+    try:
+        yield
+    finally:
+        _state.request_depth = depth
+
+
+def serving_request() -> bool:
+    """Whether this thread is carrying out a daemon request now."""
+
+    return bool(getattr(_state, "request_depth", 0))
+
+
+@contextlib.contextmanager
 def owner_message_guard() -> Iterator[None]:
     """Keep an owner message from interrupting its own handling."""
 
