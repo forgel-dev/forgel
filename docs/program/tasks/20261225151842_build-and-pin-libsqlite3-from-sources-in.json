@@ -1,0 +1,262 @@
+{
+  "id": "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+  "title": "Build and pin libsqlite3 from sources in the Docker images with a build-time version check",
+  "spec": "docs/program/specs/20261225151842_build-and-pin-libsqlite3-from-sources-in.md",
+  "summary": "Both container images build the SQLite library from a pinned fresh amalgamation in a dedicated build stage and install it instead of inheriting the base image's library, and the build fails unless the compiled library matches the pinned version and is not below the required minimum, so the containerized environment — including the image the project's own checks run in — cannot silently regress to the vulnerable library.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Pinned SQLite compiled into both images",
+      "requirements": [
+        0,
+        1,
+        6
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Build-time version verification",
+      "requirements": [
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Images keep working and nothing else changes",
+      "requirements": [
+        5,
+        7
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_image_sqlite"
+  ],
+  "assumptions": [],
+  "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
+  "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "SQLite source releases",
+      "interface": "The dedicated build stage in each Dockerfile fetches the official SQLite source release archive for the pinned release, compiles its amalgamation, and fails the build unless the compiled library's reported release number equals the pin and is at least 3.51.3. Unit tests exercise the fetch/compile/version-verification contract through a deterministic source-release fixture instead of the network.",
+      "docs": "https://www.sqlite.org/download.html; https://www.sqlite.org/versionnumbers.html; https://www.sqlite.org/releaselog/3_51_3.html; https://www.sqlite.org/wal.html#walresetbug; repository: Dockerfile, environment/Dockerfile, environment.yaml",
+      "mode": "stub",
+      "evidence": "environment.yaml lines 111-114 state that every scenario starts from a fresh engine home and that 'No command touches the network, Docker or cloud resources', and line 114 declares `build: environment`; the two image definitions are Dockerfile line 1 `FROM python:3.12-slim` and environment/Dockerfile line 1 `FROM python:3.12-slim`, so SQLite source acquisition is a build-time external step. No vendored SQLite amalgamation or source archive exists in the repository (the tree has no sqlite source file and tools/ is empty). The pin equality and 3.51.3 minimum are specified in the dependency documentation above: https://www.sqlite.org/download.html and https://www.sqlite.org/versionnumbers.html define the official release archive and release-number format, and https://www.sqlite.org/releaselog/3_51_3.html and https://www.sqlite.org/wal.html#walresetbug are the fix confirmation for the minimum.",
+      "stub": "\"\"\"Deterministic stand-in for the official SQLite source release and compile step.\n\nEvidence: SQLite documents its source release archive and release-number format\nat https://www.sqlite.org/download.html and\nhttps://www.sqlite.org/versionnumbers.html. The task specification requires the\ncompiled library's release number to equal the pin and to be at least 3.51.3.\n\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Mapping\n\nMINIMUM_VERSION = \"3.51.3\"\n\n\ndef parse_release(text: str) -> tuple[int, ...]:\n    parts = text.strip().split(\".\")\n    if not parts or any(not part.isdigit() for part in parts):\n        raise ValueError(f\"not a SQLite release number: {text!r}\")\n    return tuple(int(part) for part in parts)\n\n\n@dataclass(frozen=True)\nclass SqliteRelease:\n    version: str\n    source_id: str\n    amalgamation: str\n\n    def reported(self) -> dict[str, str]:\n        \"\"\"Version values a compiled amalgamation reports.\"\"\"\n        return {\n            \"SQLITE_VERSION\": self.version,\n            \"SQLITE_SOURCE_ID\": self.source_id,\n            \"sqlite3_libversion\": self.version,\n        }\n\n\ndef fixture_release(version: str) -> SqliteRelease:\n    \"\"\"A deterministic source archive fixture for one pinned release.\"\"\"\n    return SqliteRelease(\n        version=version,\n        source_id=f\"stub-source-id-{version}\",\n        amalgamation=(\n            f'#define SQLITE_VERSION \"{version}\"\\n'\n            f'#define SQLITE_SOURCE_ID \"stub-source-id-{version}\"\\n'\n        ),\n    )\n\n\nclass SqliteSourceStub:\n    \"\"\"Replaces the download and compile steps of the image build.\"\"\"\n\n    def __init__(self, releases: Mapping[str, SqliteRelease] | None = None):\n        self._releases = dict(releases or {})\n\n    def fetch(self, version: str) -> SqliteRelease:\n        release = self._releases.get(version)\n        if release is None:\n            release = fixture_release(version)\n            self._releases[version] = release\n        return release\n\n    def compile(self, release: SqliteRelease) -> dict[str, str]:\n        return release.reported()\n\n    def verify(\n        self,\n        pinned: str,\n        reported: Mapping[str, str],\n        minimum: str = MINIMUM_VERSION,\n    ) -> None:\n        observed = reported[\"SQLITE_VERSION\"]\n        if observed != pinned:\n            raise RuntimeError(\n                f\"compiled SQLite {observed} does not equal the pin {pinned}\"\n            )\n        if parse_release(observed) < parse_release(minimum):\n            raise RuntimeError(\n                f\"compiled SQLite {observed} is below the required minimum \"\n                f\"{minimum}\"\n            )\n        library = reported.get(\"sqlite3_libversion\", observed)\n        if library != observed:\n            raise RuntimeError(\n                f\"sqlite3_libversion() reports {library}, expected {observed}\"\n            )"
+    },
+    {
+      "name": "Python base container image (3.12, slim variant)",
+      "interface": "Both Dockerfiles start FROM python:3.12-slim. The built images must make the compiled pinned SQLite library the one in force instead of the base image's library. Unit tests model the base image and its inherited SQLite library deterministically without pulling the image.",
+      "docs": "https://hub.docker.com/_/python; repository: Dockerfile, environment/Dockerfile, tests/test_container.py, tests/test_sandbox.py, environment.yaml",
+      "mode": "stub",
+      "evidence": "Dockerfile line 1: `FROM python:3.12-slim`; environment/Dockerfile line 1: `FROM python:3.12-slim`. The repository's tests use the same base image reference as a fixture value: tests/test_container.py lines 23-24 define `_FakeSession.image = \"python:3.12-slim\"`, and tests/test_sandbox.py lines 285-302 exercise sessions with `Environment(image=\"python:3.12-slim\")`. environment.yaml lines 111-114 state that no test command touches Docker or the network, so the real base image is not pulled during unit tests. The Docker Hub page is the documented source for the `python:3.12-slim` base image.",
+      "stub": "\"\"\"Deterministic stand-in for the python:3.12-slim base image in unit tests.\n\nEvidence: Dockerfile line 1 and environment/Dockerfile line 1 both declare\n`FROM python:3.12-slim`; tests/test_container.py and tests/test_sandbox.py use\nthe image tag `python:3.12-slim`. The base image is not pulled because\nenvironment.yaml states no test command touches Docker or the network.\n\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\n\nBASE_IMAGE = \"python:3.12-slim\"\n\n\n@dataclass(frozen=True)\nclass PythonBaseImageStub:\n    ref: str = BASE_IMAGE\n    python_version: str = \"3.12\"\n    variant: str = \"slim\"\n    inherited_sqlite: str = \"base-image-sqlite\"\n\n    def effective_sqlite(self, installed_by_build: str | None) -> str:\n        \"\"\"The SQLite library in force after the image build.\"\"\"\n        return installed_by_build or self.inherited_sqlite"
+    },
+    {
+      "name": "Distribution package repositories used during the image build",
+      "interface": "Image builds run apt-get update and apt-get install to obtain build packages, including the compilation toolchain for the SQLite amalgamation, from the base distribution's repositories in a build stage; the toolchain is not carried into the produced image. Unit tests use a deterministic apt repository, package index and per-stage installation model instead of the distribution repositories.",
+      "docs": "https://packages.debian.org/; repository: Dockerfile, environment/Dockerfile, docs/deploy.md, src/forgel/deploy.py, environment.yaml",
+      "mode": "stub",
+      "evidence": "Dockerfile lines 26-31 run `apt-get update`, `apt-get install -y --no-install-recommends curl ca-certificates git openssh-client`, then `rm -rf /var/lib/apt/lists/*`; environment/Dockerfile lines 8-11 run `apt-get update && apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6 && rm -rf /var/lib/apt/lists/*`. docs/deploy.md lines 24-32 describe installing from the distribution package manager, and src/forgel/deploy.py `_manual_instructions` uses `sudo apt-get update && sudo apt-get install -y ...` for Debian/Ubuntu. environment.yaml lines 111-114 state that no test command touches the network, so package repositories are not contacted in unit tests.",
+      "stub": "\"\"\"Deterministic apt repository and package-manager stub for image-build tests.\n\nEvidence: Dockerfile lines 26-31 and environment/Dockerfile lines 8-11 run\n`apt-get update` and `apt-get install -y --no-install-recommends ...` followed\nby `rm -rf /var/lib/apt/lists/*`; docs/deploy.md and src/forgel/deploy.py\ninstall Debian/Ubuntu packages with apt-get. Tests touch no network.\n\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass, field\n\nDEFAULT_INDEX = frozenset({\n    # Packages named in the repository Dockerfiles.\n    \"curl\", \"ca-certificates\", \"git\", \"openssh-client\",\n    \"xvfb\", \"xterm\", \"xfonts-base\", \"libx11-6\", \"libxtst6\",\n    # Debian C toolchain packages needed to compile the SQLite amalgamation.\n    \"build-essential\", \"gcc\", \"make\", \"libc6-dev\",\n})\n\n\n@dataclass\nclass BuildStagePackages:\n    updated: bool = False\n    installed: set[str] = field(default_factory=set)\n\n\nclass DistributionPackageStub:\n    def __init__(self, index: frozenset[str] = DEFAULT_INDEX):\n        self.index = index\n        self.stages: list[BuildStagePackages] = []\n\n    def new_stage(self) -> BuildStagePackages:\n        stage = BuildStagePackages()\n        self.stages.append(stage)\n        return stage\n\n    def apt_get(\n        self, stage: BuildStagePackages, argv: list[str]\n    ) -> tuple[int, str]:\n        if not argv:\n            return 1, \"apt-get: missing command\\n\"\n        command, args = argv[0], argv[1:]\n        if command == \"update\":\n            stage.updated = True\n            return 0, \"Hit:1 stub://distribution stable InRelease\\n\"\n        if command == \"install\":\n            if not stage.updated:\n                return 1, \"E: Run apt-get update first\\n\"\n            packages = [item for item in args if not item.startswith(\"-\")]\n            missing = sorted(\n                item for item in packages if item not in self.index\n            )\n            if missing:\n                return 100, (\n                    \"E: Unable to locate package \" + \" \".join(missing) + \"\\n\"\n                )\n            stage.installed.update(packages)\n            return 0, \"Setting up \" + \" \".join(packages) + \"\\n\"\n        if command == \"clean\":\n            return 0, \"\"\n        return 1, f\"apt-get: unsupported command {command!r}\\n\"\n\n    @staticmethod\n    def packages_in_final_image(final_stage: BuildStagePackages) -> set[str]:\n        \"\"\"Only packages installed in the final stage are carried into the image.\"\"\"\n        return set(final_stage.installed)"
+    },
+    {
+      "name": "Container image builder (Docker build)",
+      "interface": "The two Dockerfiles are built by the container builder; a failing build step aborts the build and no image is produced, which is how the SQLite version verification prevents an image from being produced. Unit tests drive a deterministic builder stub with scripted build steps, including a deliberately failing version-check step, instead of invoking Docker.",
+      "docs": "https://docs.docker.com/build/; repository: src/forgel/sandbox.py, src/forgel/deploy.py, .github/workflows/image.yml, tests/test_sandbox.py, tests/test_deploy.py, environment.yaml",
+      "mode": "stub",
+      "evidence": "src/forgel/sandbox.py lines 254-284 `DockerSandbox._build` runs `[\"build\", \"-t\", tag, \"-f\", dockerfile, context]` and raises `SandboxError(f\"build of {tag} failed: {text}\")` when the returned code is non-zero. src/forgel/deploy.py line 719 runs `[\"docker\", \"build\", \"-t\", image, str(ROOT)]`, and `Runner.local` lines 247-273 raises `DeployError` when the return code is non-zero. .github/workflows/image.yml lines 17-36 build the image with `docker/setup-buildx-action@v3` and `docker/build-push-action@v6`. tests/test_sandbox.py lines 44-70 define `RecordingSandbox` as the existing docker CLI test double and lines 229-244 `test_build_context_is_passed_to_docker` assert the `docker build` argv. environment.yaml lines 111-114 state that no test command touches Docker or network resources.",
+      "stub": "\"\"\"Deterministic stand-in for the Docker image builder in unit tests.\n\nEvidence:\n- src/forgel/sandbox.py _build runs [\"build\", \"-t\", tag, \"-f\", dockerfile,\n  context] and raises SandboxError(\"build of {tag} failed: {text}\") on a\n  non-zero code.\n- src/forgel/deploy.py runs [\"docker\", \"build\", \"-t\", image, ROOT] and\n  Runner.local raises DeployError on a non-zero return code.\n- .github/workflows/image.yml uses docker/build-push-action@v6.\n- environment.yaml states test commands touch no Docker or network.\n\"\"\"\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nfrom typing import Sequence\n\n\nclass BuildFailed(RuntimeError):\n    \"\"\"A build step failed, so the image was not produced.\"\"\"\n\n\n@dataclass(frozen=True)\nclass BuildStep:\n    name: str\n    returncode: int = 0\n    output: str = \"\"\n\n\n@dataclass(frozen=True)\nclass BuildResult:\n    tag: str\n    returncode: int\n    output: str\n    image_produced: bool\n\n\nclass DockerBuildStub:\n    def __init__(self, steps: Sequence[BuildStep] = ()):\n        self.steps = tuple(steps)\n        self.calls: list[list[str]] = []\n\n    def build(self, argv: Sequence[str]) -> BuildResult:\n        call = list(argv)\n        self.calls.append(call)\n        tag = \"\"\n        if \"-t\" in call:\n            index = call.index(\"-t\")\n            if index + 1 < len(call):\n                tag = call[index + 1]\n        lines: list[str] = []\n        for step in self.steps:\n            lines.append(f\"{step.name}: {step.output}\")\n            if step.returncode != 0:\n                return BuildResult(\n                    tag,\n                    step.returncode,\n                    \"\\n\".join(lines) + \"\\n\",\n                    False,\n                )\n        return BuildResult(tag, 0, \"\\n\".join(lines) + \"\\n\", True)\n\n    def sandbox_argv(\n        self, tag: str, dockerfile: str, context: str\n    ) -> list[str]:\n        return [\"build\", \"-t\", tag, \"-f\", dockerfile, context]\n\n    def deploy_argv(self, image: str, root: str) -> list[str]:\n        return [\"docker\", \"build\", \"-t\", image, root]\n\n    def sandbox_build(\n        self, tag: str, dockerfile: str, context: str\n    ) -> BuildResult:\n        result = self.build(self.sandbox_argv(tag, dockerfile, context))\n        if result.returncode != 0:\n            raise BuildFailed(f\"build of {tag} failed: {result.output}\")\n        return result\n\n    def deploy_build(self, image: str, root: str) -> BuildResult:\n        result = self.build(self.deploy_argv(image, root))\n        if result.returncode != 0:\n            raise BuildFailed(\n                f\"local command failed ({result.returncode}): \"\n                f\"docker build -t {image} {root}\\n\"\n                f\"{result.output.strip()}\"\n            )\n        return result"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:18:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T15:18:43+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T15:22:04+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T15:18:42+00:00",
+  "started_at": "2026-12-25T15:18:43+00:00",
+  "finished_at": "2026-12-25T15:22:04+00:00",
+  "result": {
+    "summary": "Both Forgel container images now compile a single pinned SQLite source release during their build and verify, inside the produced image, the SQLite version the image's own runtime loads.\n\nWhat changed:\n- Added `environment/sqlite_version.py`: the single shared pin (`PINNED_VERSION = \"3.55.0\"`, `MINIMUM_VERSION = \"3.51.3\"`), the official source archive name/URL derived from the pin (SQLite numbering, sqlite.org year directory), and the accept-or-reject decision exposed both as a function (`decision(found, pinned, minimum)`) and as a command (`pin`, `source-id`, `archive-name`, `archive-url`, `check FOUND`). The decision accepts only the exact pinned version, rejects a version below 3.51.3, rejects a version above 3.51.3 that differs from the pin, rejects a pin below the minimum, and every rejection names the version found, the pinned version and the required minimum.\n- Added `environment/build_sqlite.sh`: downloads the pinned `sqlite-autoconf` source archive using the checker, configures and compiles it with a shared library and installs it under `/opt/sqlite`. It runs only in a build-only stage.\n- `Dockerfile` (engine image) and `environment/Dockerfile` (check-environment image): each gained a `python:3.12-slim AS sqlite-builder` stage that installs the toolchain and runs `build_sqlite.sh`, and the produced image copies only `libsqlite3.so*` from that stage, replaces the base image's library in its multiarch library directory (falling back to `/usr/local/lib`), runs `ldconfig`, and then asks the produced image's own runtime (`python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'`) for the loaded version and runs `sqlite_version.py check` on it. Both images load the pin and the decision from the same shared file; neither produced image keeps a compiler, headers, sources or the checker. Everything the images already provided (pip install with optional sets, Docker CLI, unprivileged user, entrypoint, git, Xvfb/xterm/fonts/libx11/libxtst) is unchanged.\n- `src/forgel/deploy.py`: the deploy build context now uploads the two new `environment/` files the engine Dockerfile copies, so remote and local deploy builds of the engine image keep working.\n- Added `tests/test_image_sqlite.py`: proves the decision (below minimum rejected, above minimum but not the pin rejected, exact pin accepted, pin below minimum rejected, malformed rejected), proves the CLI behaviour used by the builds (accept with exit 0, reject with non-zero and a message naming found/pinned/minimum), proves the pin is at or above 3.51.3 and the archive numbering, and checks both image definitions: a single builder stage compiles from source, the produced stage installs the compiled shared library and then verifies the version its runtime loaded, no toolchain or source tree survives in the produced stage, both images take the pin from the shared file with no hardcoded release, and the deploy build context carries every non-`FROM` copy source of the engine Dockerfile.\n\nTests: `python3 -m unittest tests.test_image_sqlite tests.test_environment tests.test_deploy` — 79 tests, all pass (existing environment and deploy assertions unchanged). `compileall` on `src` and `tests` passes and `sh -n environment/build_sqlite.sh` is clean. No container build was run in this task (the sandbox allows only `docker compose`), matching the specification's assumption that the build definitions and the placement of the verification are judged by review while the decision itself is proven by the test gate.",
+    "files_changed": [
+      "Dockerfile",
+      "environment/Dockerfile",
+      "environment/build_sqlite.sh",
+      "environment/sqlite_version.py",
+      "src/forgel/deploy.py",
+      "tests/test_image_sqlite.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "curl",
+          "-fsS",
+          "https://www.sqlite.org/download.html"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSI",
+          "https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-fsSI",
+          "https://www.sqlite.org/2026/sqlite-autoconf-3510300.tar.gz"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_image_sqlite",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_deploy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "environment/build_sqlite.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os, sysconfig; m = sysconfig.get_config_var(\"MULTIARCH\") or \"\"; d = os.path.join(\"/usr/lib\", m) if m else \"\"; print(d if d and os.path.isdir(d) else \"/usr/local/lib\")"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_image_sqlite",
+          "tests.test_environment",
+          "tests.test_deploy"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_image_sqlite"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source (0.025s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release\nFORGEL_TEST_EVENT {\"duration\": 0.025464, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image\nFORGEL_TEST_EVENT {\"duration\": 0.001387, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version\nFORGEL_TEST_EVENT {\"duration\": 0.001344, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads\nFORGEL_TEST_EVENT {\"duration\": 0.001435, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime\nFORGEL_TEST_EVENT {\"duration\": 0.001146, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive\nFORGEL_TEST_EVENT {\"duration\": 0.001108, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00116, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version (0.042s)\nFORGEL_TEST_EVENT {\"duration\": 0.041732, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three (0.121s)\nFORGEL_TEST_EVENT {\"duration\": 0.121287, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile (0.080s)\nFORGEL_TEST_EVENT {\"duration\": 0.080034, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile\", \"type\": \"test_finish\"}\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001393, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001015, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001035, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001432, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted\nFORGEL_TEST_EVENT {\"duration\": 0.001324, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000996, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering\nFORGEL_TEST_EVENT {\"duration\": 0.000975, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000992, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 18 tests in 0.286s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 18, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Pinned release chosen is SQLite 3.55.0 (published source archive https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz, confirmed reachable), which is at or above the 3.51.3 floor.",
+      "The pin and the accept-or-reject decision live in one shared file under environment/ because the check-environment image build context is environment/ while the engine image build context is the repository root, so a single file must be reachable from both builds.",
+      "The compiled shared library replaces the base image's libsqlite3.so in its multiarch library directory (falling back to /usr/local/lib), which is deterministic across amd64 and arm64 where ld.so.conf directory ordering differs.",
+      "The verification queries the produced image's own Python runtime after the library is installed and ldconfig has run, so it observes the library actually in force rather than the source version string.",
+      "Deploy build contexts are built from an explicit file list in src/forgel/deploy.py, so the two new environment/ files were added to that list to keep the deployed engine image buildable."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 21,
+      "estimated_input_tokens": 1171043,
+      "provider_input_tokens": 1574674,
+      "provider_output_tokens": 40028,
+      "cache_hit_tokens": 1514368,
+      "cache_miss_tokens": 60306,
+      "estimated_tokens": 73628,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "2751652ebd9b6423174a8a4d008bfde10d99f23b",
+      "head": "4f781c3f00846e1332f82aac9828466f5db9ae64",
+      "commit": "4f781c3f00846e1332f82aac9828466f5db9ae64",
+      "commits": [
+        "4f781c3f00846e1332f82aac9828466f5db9ae64"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225151842_build-and-pin-libsqlite3-from-sources-in.md"
+  }
+}
