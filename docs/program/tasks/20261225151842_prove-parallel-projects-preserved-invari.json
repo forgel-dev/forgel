@@ -110,7 +110,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -147,11 +147,15 @@
     {
       "status": "running",
       "at": "2026-12-25T21:07:28+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T21:11:17+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T21:06:38+00:00",
-  "finished_at": "2026-12-25T21:07:28+00:00",
+  "finished_at": "2026-12-25T21:11:17+00:00",
   "result": {
     "summary": "The task's end-to-end proof was implemented and committed in the previous attempt; this retry confirmed the state and the task's unit tests pass (59 tests, exit 0). The earlier attempt stopped only because the reviewer's model call stalled on a dead transport, with no defect reported, so no further code change was needed.\n\nDelivered work:\n- Added three named scenarios to the declared daemon API end-to-end gate: `parallel_projects` (two adopted projects working concurrently under shipped defaults with a real long command held in one project until the scenario releases it, the other completing and answering, global operations answered while held, one event stream with per-project attribution and order, serial per-project ordering, structured invalid-request error and protocol-version incompatibility statement), `parallel_invariants` (single-select, multi-select and ordered-list owner questions answered with continuation, in-flight interruption with the delivered part recorded, and an owner message preempting background work after one completed step, each of three independently reset cases leaving the other project's work undisturbed), and `sqlite_version_refusal` (stack presence check plus real load of the genuinely older pinned SQLite library by the unmodified engine start and installation diagnostic, refusal naming the actually loaded version, the minimum and instructions with clean state, no supplied version, compliant-library start, diagnostic pass and subsequent successful start).\n- Declared `parallel_projects`, `parallel_invariants` and `sqlite_version_refusal` in `environment.yaml` under the daemon gate so the declaration matches the scenarios the gate offers, and described them in `tests/e2e/README.md`.\n- Extended `environment/sqlite_version.py`, `environment/build_sqlite.sh` and `environment/Dockerfile` so the end-to-end stack compiles the pinned older SQLite release (3.46.1) beside the compliant one (3.55.0), verifies both loaded versions at image build time, and never installs the older library as the runtime library; the product image keeps only the compliant library.\n- Added unit tests for the declarations, the new fact sets and the SQLite stack contract and pins.\n\nVerification: `python3 -m unittest tests.test_daemon_api_e2e tests.test_image_sqlite` passes (59 tests). The parallel scenarios passed on the real daemon in the prior attempt in both orders; the SQLite scenario's present-library path is covered by unit fact tests and its missing-library path is red naming the missing capability outside the built stack image.",
     "files_changed": [
@@ -957,6 +961,15 @@
         "tag": "v0.20.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
