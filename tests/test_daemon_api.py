@@ -883,6 +883,66 @@ class ContractBehaviourTest(unittest.TestCase):
                 (repo / "README.md").read_text(encoding="utf-8"), "# app\n"
             )
 
+    def test_an_input_request_lets_a_running_operation_continue_to_its_outcome(
+        self,
+    ) -> None:
+        _layout, repo = self._project_repo()
+        response = json.dumps(
+            {
+                "kind": "file_changes",
+                "reply": "Change the readme.",
+                "repo_id": "main",
+                "files": [
+                    {
+                        "path": "README.md",
+                        "content": "# app\n\nchanged\n",
+                    }
+                ],
+            }
+        )
+        (self.home / "model-script.json").write_text(
+            json.dumps({"responses": [response]}), encoding="utf-8"
+        )
+        environment = self._script_env()
+        with _running_daemon(self.home) as path:
+            frame = _request(
+                "say",
+                {"project": self.project, "text": "hello", "actor": "owner"},
+                {
+                    "cwd": str(repo),
+                    "env": environment,
+                    "surface": "json",
+                    "stdin": {
+                        "present": True,
+                        "isatty": False,
+                        "answerable": True,
+                    },
+                },
+            )
+            frame["request_id"] = "say-decide"
+            decision = json.dumps({"decision": "accept", "proposal": "p1"})
+            result, _output, frames = http_support.exchange(
+                path, frame, [decision + "\n"]
+            )
+            kinds = [str(item.get("type") or "") for item in frames]
+            self.assertIn("need_stdin", kinds)
+            self.assertIn("result", kinds)
+            self.assertLess(
+                kinds.index("need_stdin"),
+                kinds.index("result"),
+                "the input request arrived while the operation was running",
+            )
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            payload = result["result"]
+            self.assertTrue(payload["ok"], payload)
+            self.assertEqual(payload["kind"], "answer")
+            self.assertEqual(payload["proposal"][0]["decision"], "accept")
+            self.assertEqual(
+                (repo / "README.md").read_text(encoding="utf-8"),
+                "# app\n\nchanged\n",
+            )
+
     def test_a_message_reply_arrives_through_the_contract(self) -> None:
         (self.home / "model-script.json").write_text(
             json.dumps(

@@ -385,6 +385,38 @@ def _answer_stream() -> bool:
     return not stat.S_ISCHR(mode)
 
 
+def _interrupted(
+    args: Any,
+    layout: ProjectLayout,
+    key: str,
+    actor: str,
+    partial: list[str],
+) -> int:
+    """Report one interrupted message and keep the part already delivered."""
+
+    partial_text = "".join(partial)
+    if partial_text.strip():
+        append_history(
+            layout,
+            "assistant",
+            partial_text,
+            actor,
+            session=str(session_store.ledger_key(key)),
+            interrupted=True,
+        )
+    emit(
+        args,
+        envelope(
+            False,
+            "interrupted",
+            partial_text,
+            "the request was interrupted",
+            interrupted=True,
+        ),
+    )
+    return 1
+
+
 def say(settings: Settings, ledger: Ledger, args: Any) -> int:
     """Route one free-text message through the shared command router."""
 
@@ -505,27 +537,7 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             router, session_store.ledger_key(key), text, actor
         )
     except RequestInterrupted:
-        partial_text = "".join(partial)
-        if partial_text.strip():
-            append_history(
-                layout,
-                "assistant",
-                partial_text,
-                actor,
-                session=str(session_store.ledger_key(key)),
-                interrupted=True,
-            )
-        emit(
-            args,
-            envelope(
-                False,
-                "interrupted",
-                partial_text,
-                "the request was interrupted",
-                interrupted=True,
-            ),
-        )
-        return 1
+        return _interrupted(args, layout, key, actor, partial)
     except Exception as exc:  # noqa: BLE001 - one bad turn must not crash
         return fail(args, "say", str(exc))
     finally:
@@ -533,7 +545,10 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
             watcher.stop()
             watcher.join()
     if outcome.kind == "file_changes" and decidable:
-        return settle_changes(args, project, key, outcome)
+        try:
+            return settle_changes(args, project, key, outcome)
+        except RequestInterrupted:
+            return _interrupted(args, layout, key, actor, partial)
     payload = dict(outcome.payload)
     if payload.get("task") is not None:
         payload["task"] = task_view(payload["task"])
@@ -597,6 +612,9 @@ def settle_changes(
     no answer changes no file.
     """
 
+    from . import preemption
+
+    preemption.check_interrupted()
     layout = ProjectLayout.detect(project["workspace"])
     try:
         proposals = create_proposals(
@@ -616,6 +634,7 @@ def settle_changes(
         write(_proposal_event(proposal))
         sys.stdout.flush()
         decision = _decision(proposal.id)
+        preemption.check_interrupted()
         decided.append(
             {"proposal": proposal.id, "decision": decision or "undecided"}
         )

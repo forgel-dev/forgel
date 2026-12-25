@@ -185,6 +185,20 @@ class _ReplyInput(io.TextIOBase):
     def fileno(self) -> int:
         raise io.UnsupportedOperation("fileno")
 
+    def _pump(self) -> None:
+        """Take up waiting client requests while this operation waits for input."""
+
+        from . import preemption
+
+        preemption.checkpoint()
+        preemption.check_interrupted()
+
+    def _next_frame(self) -> Any:
+        try:
+            return self._reader.read(deadline=time.monotonic() + 0.05)
+        except TypeError:
+            return self._reader.read()
+
     def _pull(self) -> None:
         if self._eof:
             return
@@ -197,9 +211,12 @@ class _ReplyInput(io.TextIOBase):
                 }
             )
         while True:
+            self._pump()
             try:
-                frame = self._reader.read()
-            except (OSError, ValueError, TimeoutError):
+                frame = self._next_frame()
+            except TimeoutError:
+                continue
+            except (OSError, ValueError):
                 self._eof = True
                 return
             if frame is None:

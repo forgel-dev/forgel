@@ -41,6 +41,7 @@ from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
+from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from tests import http_support
 
@@ -312,6 +313,35 @@ class _StreamingClient:
             yield self.pieces[1]
 
         return pieces()
+
+
+class _FileChangesClient:
+    """A model client that proposes one file change and waits for a decision."""
+
+    answers_local = True
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def complete(self, messages: Any, model: str | None = None) -> str:
+        system = str(messages[0].content) if messages else ""
+        if "You classify the owner's message" in system:
+            self.calls.append("classify")
+            return json.dumps({"kind": "question"})
+        self.calls.append("answer")
+        return json.dumps(
+            {
+                "kind": "file_changes",
+                "reply": "Change the readme.",
+                "repo_id": "main",
+                "files": [
+                    {
+                        "path": "README.md",
+                        "content": "# app\n\nchanged\n",
+                    }
+                ],
+            }
+        )
 
 
 class _DaemonCase(unittest.TestCase):
@@ -1468,6 +1498,94 @@ class InterruptionTest(_DaemonCase):
             self.assertEqual(len(assistants), 1, history)
             self.assertEqual(assistants[0]["text"], "Part of the answer.")
             self.assertTrue(assistants[0].get("interrupted"), assistants)
+
+    def test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided(
+        self,
+    ) -> None:
+        set_entries(
+            self.layout_a,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        repo = self.layout_a.repo_path("main")
+        repo.mkdir(parents=True, exist_ok=True)
+        readme = repo / "README.md"
+        readme.write_text("# app\n", encoding="utf-8")
+        client = _FileChangesClient()
+        with _daemon(self.home, client=client) as path:
+            frame = self._say_frame(
+                self.project_a, "change the readme", "confirm-1"
+            )
+            frame["context"]["stdin"] = {
+                "present": True,
+                "isatty": False,
+                "answerable": True,
+            }
+            say = _SayConnection(path, frame)
+            self.assertTrue(
+                say.wait_output(lambda text: '"kind": "proposal"' in text),
+                f"the proposal never arrived: {say.output}",
+            )
+            # Other client operations are served while this request waits for
+            # the owner's decision, without waiting for the request to end.
+            started = time.monotonic()
+            status, _output = _exchange(
+                path, _request("status", {"project": self.project_a})
+            )
+            self.assertLess(time.monotonic() - started, 10.0)
+            assert status is not None
+            self.assertTrue(status["ok"], status)
+            listing, _output = _exchange(
+                path, _request("questions", {"project": self.project_a})
+            )
+            assert listing is not None
+            self.assertTrue(listing["ok"], listing)
+
+            interrupt = _exchange_async(
+                path,
+                _request(
+                    "interrupt",
+                    {
+                        "request_id": "confirm-1",
+                        "project": self.project_a,
+                    },
+                ),
+            )
+            interrupt_result = interrupt()
+            say_result = say.finish()
+            self.assertTrue(
+                interrupt_result["result"]["interrupted"], interrupt_result
+            )
+            assert say_result is not None
+            self.assertFalse(say_result["ok"])
+            self.assertEqual(say_result["error"]["code"], "interrupted")
+            inner = say_result["result"]
+            self.assertEqual(inner["kind"], "interrupted")
+            self.assertTrue(inner["interrupted"])
+            self.assertEqual(
+                readme.read_text(encoding="utf-8"),
+                "# app\n",
+                "the interrupted request applied no change",
+            )
+            output = "".join(say.output)
+            self.assertNotIn('"kind": "decision"', output)
+            # A decision delivered after the interruption changes no file.
+            after = http_support.post_input(
+                path,
+                "confirm-1",
+                "stdin",
+                json.dumps({"decision": "accept", "proposal": "p1"}) + "\n",
+            )
+            self.assertTrue(after.get("ok"), after)
+            time.sleep(0.1)
+            self.assertEqual(readme.read_text(encoding="utf-8"), "# app\n")
 
     def test_interrupting_unknown_finished_or_other_project_changes_nothing(
         self,
