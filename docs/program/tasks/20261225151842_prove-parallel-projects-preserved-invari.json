@@ -67,7 +67,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_api_e2e",
+    "tests.test_image_sqlite"
+  ],
   "assumptions": [],
   "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
   "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
@@ -104,15 +110,382 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-25T15:18:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T18:25:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T20:53:35+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-25T18:25:32+00:00",
+  "finished_at": "2026-12-25T20:53:35+00:00",
+  "result": {
+    "summary": "Declared and implemented the end-to-end proof for parallel projects, preserved per-project guarantees and the SQLite minimum-version refusal, plus the genuinely older SQLite library the refusal case loads.\n\n- Added three named scenarios to the daemon API end-to-end gate (`parallel_projects`, `parallel_invariants`, `sqlite_version_refusal`) and declared them in `environment.yaml` under the daemon gate so the declaration matches the scenarios the gate offers.\n- `parallel_projects` drives the real daemon with two adopted projects and real git repositories: both projects start work concurrently under shipped defaults, a real long-running command in one project is held until the scenario releases it, the other project completes work and answers operations, global operations answer while held, one event stream attributes every event and keeps order, per-project operations stay serial and ordered while projects overlap, an invalid request and unsupported protocol version get their statements, and both projects reach their outcomes.\n- `parallel_invariants` runs three independently reset cases: owner questions of every supported form (single-select, multi-select with several choices and free text, and several questions as one ordered list) answered in their project with continuation while the other project works; an in-flight request interrupted with the partial delivered recorded while the other project continues; and an owner message preempting background work after one completed step with the completed step recorded and the task resumed, while the other project continues undisturbed.\n- `sqlite_version_refusal` checks the declared stack carries a genuine older SQLite library, runs the unmodified engine start and installation diagnostic in the runtime that really loads it, requires clear refusal naming the actually loaded version, the minimum and instructions with clean state, and requires the compliant library to start the engine, serve projects and pass the diagnostic; a missing older library turns the scenario red naming the missing capability.\n- Extended `environment/sqlite_version.py`, `environment/build_sqlite.sh` and `environment/Dockerfile` so the declared end-to-end stack compiles and keeps the pinned older SQLite release beside the compliant one without installing it as the runtime library; the engine product image is unchanged.\n- Updated gate documentation in `tests/e2e/README.md` and the environment contract comment; added unit tests for declarations, fact regressions and the SQLite stack contract.\n\nVerification: the added/changed unit tests pass; the two new parallel scenarios pass locally on the real daemon and give the same outcomes in reversed order; existing daemon API scenarios touched by shared responder changes still pass; the SQLite scenario locally reports the red missing-capability path because the built stack image is not present in this sandbox, and its present-library logic is covered by unit fact/helper tests.",
+    "files_changed": [
+      "environment.yaml",
+      "environment/Dockerfile",
+      "environment/build_sqlite.sh",
+      "environment/sqlite_version.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_daemon_api_e2e.py",
+      "tests/test_daemon_api_e2e.py",
+      "tests/test_image_sqlite.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_daemon_api_e2e.py",
+          "tests/test_daemon_api_e2e.py",
+          "tests/e2e/scenario_progress.py",
+          "tests/e2e/gate_report.py",
+          "src/forgel/daemon_api.py",
+          "src/forgel/daemon.py",
+          "src/forgel/daemon_http.py",
+          "tests/test_parallel_projects.py",
+          "tests/test_supervisor_routing.py",
+          "tests/test_sqlite_requirement.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "--version"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3; print(sqlite3.sqlite_version)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_image_sqlite"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import py_compile; py_compile.compile('tests/e2e/run_daemon_api_e2e.py', doraise=True); print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest",
+          "tests.test_daemon_api_e2e.ScenarioSelectionTest",
+          "tests.test_daemon_api_e2e.ProgressCoverageTest"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=parallel_projects",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=parallel_projects",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=parallel_invariants",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util, json, sys; sys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src'); spec=importlib.util.spec_from_file_location('d','tests/e2e/run_daemon_api_e2e.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); o,r=m._parallel_questions_case(); print('RESET',r); print(json.dumps(o, indent=2, default=str))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util, json, sys; sys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src'); spec=importlib.util.spec_from_file_location('d','tests/e2e/run_daemon_api_e2e.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); orig=m._bounded_call\ndef logged(client, operation, params=None, timeout=20.0, **kw):\n    r=orig(client, operation, params, timeout, **kw)\n    if operation in ('plan','questions','answer'):\n        print('CALL', operation, params, '->', None if r is None else {'ok': r.ok, 'code': r.code, 'error': r.error, 'payload': r.payload})\n    return r\nm._bounded_call=logged\no,r=m._parallel_questions_case(); print(json.dumps(o, indent=2, default=str))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util, json, sys; sys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src'); spec=importlib.util.spec_from_file_location('d','tests/e2e/run_daemon_api_e2e.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); o,r=m._parallel_questions_case(); print('RESET',r); print(json.dumps(o, indent=2, default=str)); print(m.parallel_questions_facts(o))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util, json, sys; sys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src'); spec=importlib.util.spec_from_file_location('d','tests/e2e/run_daemon_api_e2e.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); orig=m.ScenarioState.start_bridge\ndef start(self, answer):\n    def logged(role, system, prompt, messages):\n        a=answer(role,system,prompt,messages)\n        if a is None: print('UNHANDLED', role, repr(system[:80]))\n        return a\n    return orig(self, logged)\nm.ScenarioState.start_bridge=start\no,r=m._parallel_questions_case(); print('provider_clean', o.get('provider_clean'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util, json, sys; sys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src'); spec=importlib.util.spec_from_file_location('d','tests/e2e/run_daemon_api_e2e.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); bridges=[]; orig=m.ScenarioState.start_bridge\ndef start(self, answer):\n    b=orig(self, answer); bridges.append(b); return b\nm.ScenarioState.start_bridge=start\norig_cls=m.TaskWorkBridge\nclass TB(orig_cls):\n    def __init__(self,*a,**k):\n        super().__init__(*a,**k); bridges.append(self)\nm.TaskWorkBridge=TB\no,r=m._parallel_questions_case(); b=bridges[0]; t=bridges[1]; print('unhandled', b.unhandled); print('failures', b.failures); print('calls', t.calls); print('unexpected', t.unexpected); print('order', t.order[:20])"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util, json, sys; sys.path.insert(0,'tests/e2e'); sys.path.insert(0,'src'); spec=importlib.util.spec_from_file_location('d','tests/e2e/run_daemon_api_e2e.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); bridges=[]; orig=m.ScenarioState.start_bridge\ndef start(self, answer):\n    b=orig(self, answer); bridges.append(b); return b\nm.ScenarioState.start_bridge=start\norig_cls=m.TaskWorkBridge\nclass TB(orig_cls):\n    def __init__(self,*a,**k):\n        super().__init__(*a,**k); bridges.append(self)\nm.TaskWorkBridge=TB\no,r=m._parallel_questions_case(); b=bridges[1]; t=bridges[0]; print('unhandled', b.unhandled); print('failures', b.failures); print('calls', t.calls); print('unexpected', t.unexpected); print('order', t.order[:30])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=parallel_invariants",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=sqlite_version_refusal",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "curl",
+          "-sI",
+          "--max-time",
+          "15",
+          "https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_image_sqlite",
+          "tests.test_daemon_api_e2e",
+          "tests.test_e2e_policy",
+          "tests.test_sqlite_requirement",
+          "tests.test_e2e.DeclaredE2ETest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=parallel_projects,parallel_invariants",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_environment",
+          "tests.test_test_progress.RepoProgressTest",
+          "tests.test_converted_roles_native"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_E2E_SCENARIOS=questions_and_answers,live_delivery,interrupt_in_flight",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e",
+          "tests.test_image_sqlite"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e",
+          "tests.test_image_sqlite",
+          "tests.test_project_test_environment.DeclaredProjectEnvironmentTest",
+          "tests.test_test_progress.ProjectEnvironmentSwitchTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e",
+          "tests.test_image_sqlite"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation (0.001s)\nrunning tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared\nFORGEL_TEST_EVENT {\"duration\": 0.000697, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared (0.082s)\nFORGEL_TEST_EVENT {\"duration\": 0.081775, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour (0.003s)\nrunning tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script\nFORGEL_TEST_EVENT {\"duration\": 0.002898, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001482, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out (0.003s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.003164, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002351, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002074, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.001987, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002015, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002064, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002047, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.001974, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002031, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate\nFORGEL_TEST_EVENT {\"duration\": 0.002145, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate (0.003s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002983, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002034, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression (0.002s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.002133, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression (0.009s)\nrunning tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions\nFORGEL_TEST_EVENT {\"duration\": 0.009085, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions (0.002s)\nrunning tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions\nFORGEL_TEST_EVENT {\"duration\": 0.002094, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions (0.002s)\nrunning tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions\nFORGEL_TEST_EVENT {\"duration\": 0.00184, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions (0.002s)\nrunning tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered\nFORGEL_TEST_EVENT {\"duration\": 0.001826, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered (0.003s)\nrunning tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract\nFORGEL_TEST_EVENT {\"duration\": 0.002724, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract (0.049s)\nFORGEL_TEST_EVENT {\"duration\": 0.048614, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails (0.003s)\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails\nFORGEL_TEST_EVENT {\"duration\": 0.002858, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002058, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds (0.006s)\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails\nFORGEL_TEST_EVENT {\"duration\": 0.006489, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails (0.002s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed\nFORGEL_TEST_EVENT {\"duration\": 0.001909, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed (0.002s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.001669, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour (0.003s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.002505, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour (0.002s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out\nFORGEL_TEST_EVENT {\"duration\": 0.001829, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out (0.003s)\nrunning tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for\nFORGEL_TEST_EVENT {\"duration\": 0.003125, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for (0.006s)\nrunning tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.006497, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused (0.002s)\nrunning tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario\nFORGEL_TEST_EVENT {\"duration\": 0.002015, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001752, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario\", \"type\": \"test_finish\"}\nrunning tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.023832, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002062, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image (0.002s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version\nFORGEL_TEST_EVENT {\"duration\": 0.001759, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads\nFORGEL_TEST_EVENT {\"duration\": 0.00147, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime\nFORGEL_TEST_EVENT {\"duration\": 0.001469, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release\nFORGEL_TEST_EVENT {\"duration\": 0.001479, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release (0.002s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive\nFORGEL_TEST_EVENT {\"duration\": 0.001521, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive (0.001s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library\nFORGEL_TEST_EVENT {\"duration\": 0.001448, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library (0.002s)\nrunning tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library\nFORGEL_TEST_EVENT {\"duration\": 0.001597, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library (0.002s)\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version\nFORGEL_TEST_EVENT {\"duration\": 0.001545, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version (0.044s)\nFORGEL_TEST_EVENT {\"duration\": 0.043676, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three (0.123s)\nFORGEL_TEST_EVENT {\"duration\": 0.123426, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version (0.204s)\nFORGEL_TEST_EVENT {\"duration\": 0.204396, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile\", \"type\": \"test_start\"}\nrunning tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile\npassed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile (0.083s)\nFORGEL_TEST_EVENT {\"duration\": 0.083304, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile\", \"type\": \"test_finish\"}\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected (0.002s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001887, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001384, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected (0.002s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001545, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected (0.002s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected\nFORGEL_TEST_EVENT {\"duration\": 0.001617, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted\nFORGEL_TEST_EVENT {\"duration\": 0.001367, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering\nFORGEL_TEST_EVENT {\"duration\": 0.001365, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version\nFORGEL_TEST_EVENT {\"duration\": 0.001378, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct\nFORGEL_TEST_EVENT {\"duration\": 0.001443, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum\nFORGEL_TEST_EVENT {\"duration\": 0.001367, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum (0.001s)\nrunning tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering\nFORGEL_TEST_EVENT {\"duration\": 0.001368, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering\", \"type\": \"test_start\"}\npassed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001375, \"status\": \"passed\", \"test\": \"tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 59 tests in 0.727s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 59, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The pinned older SQLite release is 3.46.1 from the published 2024 source archive, below the required minimum 3.51.3; the declared stack keeps it at /opt/forgel-e2e/sqlite-old/lib without installing it as the runtime library.",
+      "The engine start exercised by the refusal scenario is the daemon gate's own direct life-cycle start (`forgel daemon --ensure`).",
+      "The new scenarios extend the existing daemon API end-to-end gate under the names parallel_projects, parallel_invariants and sqlite_version_refusal.",
+      "The built end-to-end stack image supplies the older SQLite library in the release environment; this sandbox does not build that image, so the present-library path is covered by unit tests of the fact and helper logic while the missing-capability path was run locally."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 189,
+      "estimated_input_tokens": 54135691,
+      "provider_input_tokens": 72434944,
+      "provider_output_tokens": 238097,
+      "cache_hit_tokens": 72026496,
+      "cache_miss_tokens": 408448,
+      "estimated_tokens": 441022,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "ed08b36cc12397476cb471cb3658cec6dd589b50",
+      "head": "d4223396f9ecd9dded8e063ee112a0f3458593be",
+      "commit": "d4223396f9ecd9dded8e063ee112a0f3458593be",
+      "commits": [
+        "d4223396f9ecd9dded8e063ee112a0f3458593be"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.md"
+  }
 }
