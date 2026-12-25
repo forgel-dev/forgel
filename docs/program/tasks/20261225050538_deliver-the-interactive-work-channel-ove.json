@@ -119,7 +119,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -136,11 +136,15 @@
     {
       "status": "running",
       "at": "2026-12-25T10:42:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T10:46:51+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
   "started_at": "2026-12-25T10:29:04+00:00",
-  "finished_at": "2026-12-25T10:42:34+00:00",
+  "finished_at": "2026-12-25T10:46:51+00:00",
   "result": {
     "summary": "The interactive channel over the HTTP daemon interface now stays responsive while an operation waits for owner input: the input wait takes up waiting client requests at the step boundary, so other client operations are served and an interruption of the waiting request is accepted immediately. An interrupted request with a pending file-change confirmation ends with the structured interrupted outcome, applies or rejects nothing, and ignores any decision sent after the interruption; a pending question is likewise left untouched. Added focused tests proving live operation output arrives before and without frames after the structured outcome, a work-event subscription and a streaming operation deliver together, another client's operation completes while an operation streams, version refusal leaves running work serving, live input requests continue an operation to its normal outcome, and interruption works while waiting for confirmation. The existing event-stream, question, interruption and forwarding suites also pass unchanged.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
@@ -950,6 +954,15 @@
         "tag": "v0.19.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
