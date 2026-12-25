@@ -60,6 +60,7 @@ REASONS = {
     200: "OK",
     400: "Bad Request",
     401: "Unauthorized",
+    403: "Forbidden",
     404: "Not Found",
     405: "Method Not Allowed",
     411: "Length Required",
@@ -777,6 +778,98 @@ def authorized(headers: Mapping[str, str], credential: str) -> bool:
         return False
 
 
+def _forwarded_address(value: str) -> str:
+    text = value.strip().strip('"').strip()
+    if text.startswith("["):
+        end = text.find("]")
+        if end > 0:
+            return text[1:end]
+    if text.count(":") == 1:
+        host, _, port = text.partition(":")
+        if not port or port.isdigit():
+            return host
+    return text
+
+
+def forwarded_addresses(headers: Mapping[str, str]) -> list[str]:
+    """The originating machine addresses a reverse proxy reported."""
+
+    addresses: list[str] = []
+    forwarded = str(headers.get("forwarded") or "")
+    for element in forwarded.split(","):
+        for parameter in element.split(";"):
+            key, separator, value = parameter.partition("=")
+            if not separator or key.strip().lower() != "for":
+                continue
+            address = _forwarded_address(value)
+            if address:
+                addresses.append(address)
+    x_forwarded_for = str(headers.get("x-forwarded-for") or "")
+    for item in x_forwarded_for.split(","):
+        address = _forwarded_address(item)
+        if address:
+            addresses.append(address)
+    return addresses
+
+
+def forwarded_protocols(headers: Mapping[str, str]) -> list[str]:
+    """The transport protocols a reverse proxy reported for the request."""
+
+    protocols: list[str] = []
+    forwarded = str(headers.get("forwarded") or "")
+    for element in forwarded.split(","):
+        for parameter in element.split(";"):
+            key, separator, value = parameter.partition("=")
+            if not separator or key.strip().lower() != "proto":
+                continue
+            protocol = value.strip().strip('"').lower()
+            if protocol:
+                protocols.append(protocol)
+    x_forwarded_proto = str(headers.get("x-forwarded-proto") or "")
+    for item in x_forwarded_proto.split(","):
+        protocol = item.strip().lower()
+        if protocol:
+            protocols.append(protocol)
+    return protocols
+
+
+def request_from_another_machine(headers: Mapping[str, str]) -> bool:
+    """Whether the request's reported origin is another machine.
+
+    A request that reports no forwarded origin is treated as a same-machine
+    request. Any reported origin that is not a loopback address, or that
+    cannot be read as a loopback address, comes from another machine.
+    """
+
+    addresses = forwarded_addresses(headers)
+    if not addresses:
+        return False
+    return any(not _loopback(address) for address in addresses)
+
+
+def confirmed_protected_channel(headers: Mapping[str, str]) -> bool:
+    """Whether the front terminator confirmed an encrypted channel."""
+
+    protocols = forwarded_protocols(headers)
+    return bool(protocols) and all(
+        protocol == "https" for protocol in protocols
+    )
+
+
+def peer_is_loopback(connection: socket.socket) -> bool:
+    """Whether the connection itself was made on the daemon's machine."""
+
+    try:
+        peer = connection.getpeername()
+    except (OSError, ValueError):
+        return False
+    if isinstance(peer, tuple) and peer:
+        address = str(peer[0])
+    else:
+        address = str(peer)
+    return _loopback(address)
+
+
 def operation_target(operation: str) -> str:
     return OPERATIONS_PREFIX + unquote(operation)
 
@@ -805,13 +898,26 @@ def parse_input_target(path: str) -> str | None:
     return unquote(middle)
 
 
-def unauthorized_body() -> dict[str, Any]:
+def error_body(code: str, message: str) -> dict[str, Any]:
+    """One structured refusal in the contract's error envelope."""
+
     return {
         "api_version": daemon_api.API_VERSION,
         "type": "error",
         "ok": False,
-        "error": {
-            "code": "unauthorized",
-            "message": "the request carries no valid local access credential",
-        },
+        "error": {"code": str(code), "message": str(message)},
     }
+
+
+def unauthorized_body() -> dict[str, Any]:
+    return error_body(
+        "unauthorized",
+        "the request carries no valid local access credential",
+    )
+
+
+def remote_unauthorized_body() -> dict[str, Any]:
+    return error_body(
+        "unauthorized",
+        "the request carries no valid remote access token",
+    )

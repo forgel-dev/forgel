@@ -6846,7 +6846,7 @@ def daemon_command_facts(observed: dict[str, Any]) -> dict[str, bool]:
     stopped = {
         "ok": True,
         "kind": "daemon",
-        "text": "No daemon is running.",
+        "text": "No daemon is running. Network access is disabled.",
         "error": "",
         "operation": "status",
         "running": False,
@@ -6854,6 +6854,7 @@ def daemon_command_facts(observed: dict[str, Any]) -> dict[str, bool]:
         "host": "",
         "version": "",
         "engine": "",
+        "network_access": False,
     }
     nothing_stop = {
         "ok": True,
@@ -6878,7 +6879,10 @@ def daemon_command_facts(observed: dict[str, Any]) -> dict[str, bool]:
         expected = {
             "ok": True,
             "kind": "daemon",
-            "text": f"Daemon is running (pid {pid}, engine {version}).",
+            "text": (
+                f"Daemon is running (pid {pid}, engine {version}). "
+                "Network access is disabled."
+            ),
             "error": "",
             "operation": "status",
             "running": True,
@@ -6886,6 +6890,7 @@ def daemon_command_facts(observed: dict[str, Any]) -> dict[str, bool]:
             "host": hostname,
             "version": version,
             "engine": "__ENGINE__",
+            "network_access": False,
         }
         return pid > 0 and outcome_matches(name, expected)
 

@@ -127,7 +127,8 @@ class Ledger:
                 host          TEXT NOT NULL DEFAULT '',
                 started_at    TEXT NOT NULL,
                 heartbeat_at  TEXT NOT NULL,
-                version       TEXT NOT NULL DEFAULT ''
+                version       TEXT NOT NULL DEFAULT '',
+                network_access INTEGER NOT NULL DEFAULT 0
             );
             """
         )
@@ -137,6 +138,9 @@ class Ledger:
         self._ensure_column("approvals", "generation", "INTEGER NOT NULL DEFAULT 1")
         self._ensure_column(
             "daemon_lock", "version", "TEXT NOT NULL DEFAULT ''"
+        )
+        self._ensure_column(
+            "daemon_lock", "network_access", "INTEGER NOT NULL DEFAULT 0"
         )
         self._conn.execute(
             "CREATE INDEX IF NOT EXISTS events_project_generation "
@@ -646,6 +650,20 @@ class Ledger:
             )
             return cursor.rowcount > 0
 
+    def set_daemon_network_access(
+        self, pid: int, host: str, enabled: bool
+    ) -> bool:
+        """Record whether the running daemon serves remote network access."""
+
+        conn = self._lock()
+        with self._lock_mutex:
+            cursor = conn.execute(
+                "UPDATE daemon_lock SET network_access = ? "
+                "WHERE id = 1 AND pid = ? AND host = ?",
+                (1 if enabled else 0, int(pid), str(host)),
+            )
+            return cursor.rowcount > 0
+
     def release_daemon_lock(self, pid: int, host: str) -> None:
         conn = self._lock()
         with self._lock_mutex:
@@ -661,8 +679,8 @@ class Ledger:
         """The live daemon lock, or None when it is absent or stale."""
 
         query = (
-            "SELECT pid, host, started_at, heartbeat_at, version "
-            "FROM daemon_lock WHERE id = 1"
+            "SELECT pid, host, started_at, heartbeat_at, version, "
+            "network_access FROM daemon_lock WHERE id = 1"
         )
         if self.read_only:
             row = self._conn.execute(query).fetchone()

@@ -1644,8 +1644,15 @@ def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
     pid = int(info.get("pid") or 0)
     host = str(info.get("host") or "")
     engine = str(info.get("engine") or "")
+    network_access = bool(info.get("network_access"))
     if running and not engine:
         engine = _worker_engine(pid)
+    network = _say(
+        args,
+        "client_daemon_network_access_enabled"
+        if network_access
+        else "client_daemon_network_access_disabled",
+    )
     if running:
         key = (
             "client_daemon_status_running"
@@ -1654,7 +1661,7 @@ def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
         )
     else:
         key = "client_daemon_status_stopped"
-    text = _say(args, key, pid=pid, version=version)
+    text = _say(args, key, pid=pid, version=version, network=network)
     emit(
         args,
         envelope(
@@ -1667,6 +1674,7 @@ def _daemon_state(settings: Settings, ledger: Ledger, args: Any) -> int:
             host=host,
             version=version,
             engine=engine,
+            network_access=network_access,
         ),
     )
     return 0

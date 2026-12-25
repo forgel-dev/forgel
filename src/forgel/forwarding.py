@@ -33,7 +33,14 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from . import api_questions, api_requests, daemon_api, daemon_http, event_stream
+from . import (
+    access_tokens,
+    api_questions,
+    api_requests,
+    daemon_api,
+    daemon_http,
+    event_stream,
+)
 from .i18n import t as _t
 from .language import detect as detect_language
 
@@ -274,9 +281,15 @@ class _ReplyInput(io.TextIOBase):
 class DaemonRequestServer:
     """Accept HTTP operations and run them on the daemon's main thread."""
 
-    def __init__(self, home: Path | str, log: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        home: Path | str,
+        log: Callable[[str], None],
+        network_access: bool = False,
+    ) -> None:
         self.home = Path(home)
         self.log = log
+        self.network_access = bool(network_access)
         self.home.mkdir(parents=True, exist_ok=True)
         self.endpoint_path = daemon_http.endpoint_path(home)
         self.credential_path = daemon_http.credential_path(home)
@@ -414,36 +427,103 @@ class DaemonRequestServer:
                 except OSError:
                     pass
 
+    def _refuse(
+        self,
+        connection: socket.socket,
+        status: int,
+        body: Mapping[str, Any],
+    ) -> None:
+        try:
+            daemon_http.send_json(connection, status, body)
+        except OSError:
+            pass
+
+    def _send_handshake(self, connection: socket.socket) -> None:
+        self._refuse(
+            connection,
+            200,
+            {
+                "api_version": daemon_api.API_VERSION,
+                "type": "daemon",
+                "ok": True,
+                "instance": daemon_http.home_instance(self.home),
+            },
+        )
+
     def _route_http(
         self, connection: socket.socket, request: daemon_http.HttpRequest
     ) -> bool:
-        if request.method == "GET" and request.path == daemon_http.HANDSHAKE_PATH:
-            try:
-                daemon_http.send_json(
+        peer_local = daemon_http.peer_is_loopback(connection)
+        remote = (not peer_local) or daemon_http.request_from_another_machine(
+            request.headers
+        )
+        if remote:
+            if not peer_local:
+                self._refuse(
                     connection,
-                    200,
-                    {
-                        "api_version": daemon_api.API_VERSION,
-                        "type": "daemon",
-                        "ok": True,
-                        "instance": daemon_http.home_instance(self.home),
-                    },
+                    403,
+                    daemon_http.error_body(
+                        "untrusted_peer",
+                        "the connection was not made on the machine that "
+                        "runs the daemon; refusing the request",
+                    ),
                 )
-            except OSError:
-                pass
-            return False
-        if not daemon_http.authorized(request.headers, self._credential):
-            try:
-                daemon_http.send_json(
+                return False
+            if not self.network_access:
+                self._refuse(
+                    connection,
+                    403,
+                    daemon_http.error_body(
+                        "remote_access_disabled",
+                        "the request comes from another machine but network "
+                        "access is disabled on this daemon",
+                    ),
+                )
+                return False
+            if not daemon_http.confirmed_protected_channel(request.headers):
+                self._refuse(
+                    connection,
+                    403,
+                    daemon_http.error_body(
+                        "unprotected_channel",
+                        "the request from another machine arrived without a "
+                        "confirmed protected channel; a TLS-terminating "
+                        "reverse proxy in front of the daemon must confirm "
+                        "HTTPS before the request is served",
+                    ),
+                )
+                return False
+            offered = daemon_http.bearer_token(request.headers)
+            if not offered or not access_tokens.authenticate_token(
+                self.home, offered
+            ):
+                self._refuse(
+                    connection, 401, daemon_http.remote_unauthorized_body()
+                )
+                return False
+        else:
+            if (
+                request.method == "GET"
+                and request.path == daemon_http.HANDSHAKE_PATH
+            ):
+                self._send_handshake(connection)
+                return False
+            if not daemon_http.authorized(
+                request.headers, self._credential
+            ):
+                self._refuse(
                     connection, 401, daemon_http.unauthorized_body()
                 )
-            except OSError:
-                pass
+                return False
+        if request.method == "GET" and request.path == daemon_http.HANDSHAKE_PATH:
+            self._send_handshake(connection)
             return False
         if request.method == "POST":
             operation = daemon_http.parse_operation_target(request.path)
             if operation is not None:
-                return self._accept_operation(connection, request, operation)
+                return self._accept_operation(
+                    connection, request, operation, remote=remote
+                )
         if request.method == "GET" and request.path == daemon_http.EVENTS_PATH:
             return self._accept_stream(connection, request)
         if request.method == "POST":
@@ -507,11 +587,23 @@ class DaemonRequestServer:
             "request_id": data.get("request_id"),
         }
 
+    def _token_administration(self, request: Mapping[str, Any]) -> bool:
+        if request.get("operation") != daemon_api.COMMAND_OPERATION:
+            return False
+        params = request.get("params")
+        if not isinstance(params, Mapping):
+            return False
+        argv = params.get("argv")
+        if not isinstance(argv, list) or not argv:
+            return False
+        return str(argv[0]) == "token"
+
     def _accept_operation(
         self,
         connection: socket.socket,
         request: daemon_http.HttpRequest,
         operation: str,
+        remote: bool = False,
     ) -> bool:
         raw = self._operation_frame(request, operation)
         if isinstance(raw, daemon_api.ApiError):
@@ -528,6 +620,25 @@ class DaemonRequestServer:
             try:
                 daemon_http.send_frames(
                     connection, [daemon_api.error_frame(exc)]
+                )
+            except OSError:
+                pass
+            return False
+        if remote and self._token_administration(validated):
+            try:
+                daemon_http.send_frames(
+                    connection,
+                    [
+                        daemon_api.error_frame(
+                            daemon_api.ApiError(
+                                daemon_api.FORBIDDEN,
+                                "access token administration is available "
+                                "only on the machine that runs the daemon",
+                            ),
+                            operation,
+                            str(validated.get("request_id") or ""),
+                        )
+                    ],
                 )
             except OSError:
                 pass

@@ -27,6 +27,8 @@ UNSUPPORTED_OPERATION = "unsupported_operation"
 INVALID_PARAMS = "invalid_params"
 OPERATION_FAILED = "operation_failed"
 INTERNAL_ERROR = "internal_error"
+# The request is valid but not allowed from where it arrived.
+FORBIDDEN = "forbidden"
 # The request ended because a client interrupted it; its own result carries the
 # interrupted outcome and the part of the answer already delivered.
 INTERRUPTED = "interrupted"

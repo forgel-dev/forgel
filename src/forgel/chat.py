@@ -1772,7 +1772,7 @@ class CommandRouter:
                 return self._error(chat_id, "chat_error", error=exc)
             current = daemon_config.get_value(self.settings.home, key)
             note = ""
-            if key == "daemon.interval":
+            if key in {"daemon.interval", "daemon.network_access"}:
                 note = self._text(chat_id, "chat_config_restart")
             return Reply(
                 self._text(

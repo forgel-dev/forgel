@@ -48,7 +48,7 @@ def _stopped() -> dict:
     return {
         "ok": True,
         "kind": "daemon",
-        "text": "No daemon is running.",
+        "text": "No daemon is running. Network access is disabled.",
         "error": "",
         "operation": "status",
         "running": False,
@@ -56,6 +56,7 @@ def _stopped() -> dict:
         "host": "",
         "version": "",
         "engine": "",
+        "network_access": False,
     }
 
 
@@ -63,7 +64,10 @@ def _running(pid: int) -> dict:
     return {
         "ok": True,
         "kind": "daemon",
-        "text": f"Daemon is running (pid {pid}, engine {VERSION}).",
+        "text": (
+            f"Daemon is running (pid {pid}, engine {VERSION}). "
+            "Network access is disabled."
+        ),
         "error": "",
         "operation": "status",
         "running": True,
@@ -71,6 +75,7 @@ def _running(pid: int) -> dict:
         "host": HOST,
         "version": VERSION,
         "engine": ENGINE,
+        "network_access": False,
     }
 
 
@@ -569,7 +574,9 @@ class WorkerEngineAnswerTest(unittest.TestCase):
         data = json.loads(out.getvalue().strip())
         self.assertFalse(data["running"])
         self.assertEqual(data["engine"], "")
-        self.assertEqual(data["text"], "No daemon is running.")
+        self.assertEqual(
+            data["text"], "No daemon is running. Network access is disabled."
+        )
 
 
 if __name__ == "__main__":

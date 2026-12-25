@@ -767,6 +767,11 @@ def _cmd_daemon_state(settings: Settings, ledger: Ledger) -> int:
     running = bool(info.get("running"))
     version = str(info.get("version") or "")
     pid = int(info.get("pid") or 0)
+    network = _say(
+        "cli_daemon_network_enabled"
+        if bool(info.get("network_access"))
+        else "cli_daemon_network_disabled"
+    )
     if running:
         key = (
             "cli_daemon_status_running"
@@ -775,7 +780,7 @@ def _cmd_daemon_state(settings: Settings, ledger: Ledger) -> int:
         )
     else:
         key = "cli_daemon_status_stopped"
-    print(_say(key, pid=pid, version=version))
+    print(_say(key, pid=pid, version=version, network=network))
     return 0
 
 
@@ -1761,6 +1766,101 @@ def cmd_secret(args: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_token(args: argparse.Namespace) -> int:
+    from . import access_tokens
+
+    settings = _settings(args)
+    action = str(getattr(args, "action", "") or "list").lower()
+    name = str(getattr(args, "name", "") or "")
+    as_json = bool(getattr(args, "json", False))
+
+    def finish(
+        ok: bool, text: str = "", error: str = "", **payload: object
+    ) -> int:
+        if as_json:
+            data: dict[str, object] = {
+                "ok": ok,
+                "kind": "token",
+                "text": text,
+                "error": error,
+                "operation": action,
+            }
+            data.update(payload)
+            print(json.dumps(data, ensure_ascii=False))
+        elif ok:
+            if text:
+                print(text)
+        else:
+            print(_say("cli_error", error=error), file=sys.stderr)
+        return 0 if ok else 1
+
+    if action == "create":
+        if not name.strip():
+            return finish(False, error=_say("cli_token_name_required"))
+        try:
+            created = access_tokens.create_token(settings.home, name)
+        except access_tokens.AccessTokenError as exc:
+            return finish(False, error=str(exc))
+        headline = _say("cli_token_created", name=created["name"])
+        secret_line = _say(
+            "cli_token_secret", secret=created["secret"]
+        )
+        if as_json:
+            return finish(
+                True,
+                text=headline + "\n" + secret_line,
+                name=created["name"],
+                secret=created["secret"],
+                created_at=created["created_at"],
+            )
+        print(headline)
+        print(secret_line)
+        return 0
+    if action == "revoke":
+        if not name.strip():
+            return finish(False, error=_say("cli_token_name_required"))
+        try:
+            removed = access_tokens.revoke_token(settings.home, name)
+        except access_tokens.AccessTokenError as exc:
+            return finish(False, error=str(exc))
+        if not removed:
+            return finish(
+                False,
+                error=_say("cli_token_missing", name=name.strip()),
+            )
+        return finish(
+            True,
+            text=_say("cli_token_revoked", name=name.strip()),
+            name=name.strip(),
+        )
+    try:
+        entries = access_tokens.list_tokens(settings.home)
+    except access_tokens.AccessTokenError as exc:
+        return finish(False, error=str(exc))
+    lines = []
+    for entry in entries:
+        last_used = entry.get("last_used_at") or _say(
+            "cli_token_never_used"
+        )
+        lines.append(
+            _say(
+                "cli_token_entry",
+                name=entry["name"],
+                created=entry["created_at"],
+                last_used=last_used,
+            )
+        )
+    text = (
+        "\n".join(lines)
+        if lines
+        else _say("cli_token_list_empty")
+    )
+    if as_json:
+        return finish(True, text=text, tokens=entries)
+    print(text)
+    return 0
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     settings = _settings(args)
     ledger = _ledger(settings)
@@ -2318,6 +2418,20 @@ def build_parser() -> argparse.ArgumentParser:
     secret.add_argument("key", nargs="?", default="")
     secret.add_argument("--home", default=None)
     secret.set_defaults(func=cmd_secret)
+
+    token = subparsers.add_parser(
+        "token", help="Manage remote access tokens on this machine"
+    )
+    token.add_argument(
+        "action",
+        choices=["create", "list", "revoke"],
+        nargs="?",
+        default="list",
+    )
+    token.add_argument("name", nargs="?", default="")
+    token.add_argument("--json", action="store_true")
+    token.add_argument("--home", default=None)
+    token.set_defaults(func=cmd_token)
 
     daemon = subparsers.add_parser(
         "daemon", help="Run the long-lived orchestrator loop"

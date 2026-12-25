@@ -20,13 +20,14 @@ from typing import Any, Mapping
 CONFIG_FILENAME = "config.toml"
 
 DEFAULTS: dict[str, dict[str, Any]] = {
-    "daemon": {"interval": 2.0},
+    "daemon": {"interval": 2.0, "network_access": False},
     "models": {"base_url": "https://api.deepseek.com/v1"},
 }
 
 # dotted key -> (kind, minimum, maximum)
 SCHEMA: dict[str, tuple[str, float | None, float | None]] = {
     "daemon.interval": ("float", 0.1, 3600.0),
+    "daemon.network_access": ("bool", None, None),
     "models.base_url": ("str", None, None),
 }
 
@@ -91,6 +92,15 @@ def parse_value(key: str, raw: str) -> Any:
         ):
             raise DaemonConfigError("models.base_url must start with http:// or https://")
         return raw
+    if kind == "bool":
+        lowered = raw.lower()
+        if lowered in {"true", "1", "on", "yes"}:
+            return True
+        if lowered in {"false", "0", "off", "no"}:
+            return False
+        raise DaemonConfigError(
+            f"{key} must be true or false"
+        )
     try:
         value = float(raw) if kind == "float" else int(raw)
     except ValueError as exc:
@@ -107,23 +117,24 @@ def _render(data: Mapping[str, Mapping[str, Any]]) -> str:
         "daemon": [],
         "models": [],
     }
-    for section, name in (
-        ("daemon", "interval"),
-        ("models", "base_url"),
-    ):
-        if name not in data.get(section, {}):
+    for key in SCHEMA:
+        section, _, name = key.partition(".")
+        values = data.get(section, {})
+        if name not in values:
             continue
-        value = data[section][name]
-        if isinstance(value, str):
+        value = values[name]
+        if isinstance(value, bool):
+            literal = "true" if value else "false"
+        elif isinstance(value, str):
             literal = json.dumps(value)
         else:
             literal = repr(value)
-        sections[section].append(f"{name} = {literal}")
+        sections.setdefault(section, []).append(f"{name} = {literal}")
     lines = [
         "# Forgel daemon configuration. Secrets live in secrets.toml.",
     ]
     for section in ("daemon", "models"):
-        if not sections[section]:
+        if not sections.get(section):
             continue
         lines.append("")
         lines.append(f"[{section}]")

@@ -145,6 +145,7 @@ def _probes() -> list[Probe]:
         Probe("deploy-failure", "deploy", ("deploy", "status", "--file", "missing-deploy.env")),
         Probe("doctor", "doctor", ("doctor", "--home", "{home}"), env=(("PATH", ""),)),
         Probe("secret-list", "secret", ("secret", "list", "--home", "{home}")),
+        Probe("token-list", "token", ("token", "list", "--home", "{home}")),
         Probe("setup", "setup", ("setup",), subdir="setup"),
         Probe("scenario-empty", "scenario", ("scenario", "--home", "{home}")),
         Probe("init-failure", "init", ("init", "bad/name", "--brief", "A brief.", "--home", "{home}")),

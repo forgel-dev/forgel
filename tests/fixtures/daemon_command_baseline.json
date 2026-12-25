@@ -158,6 +158,9 @@
       "tasks-human",
       "tasks-json"
     ],
+    "token": [
+      "token-list"
+    ],
     "use": [
       "use-failure-human",
       "use-failure-json",
@@ -212,6 +215,7 @@
     "sync",
     "task",
     "tasks",
+    "token",
     "use",
     "version"
   ],
@@ -258,6 +262,7 @@
     "sync": "forwarded outcome equals this direct-processing baseline",
     "task": "forwarded outcome equals this direct-processing baseline",
     "tasks": "forwarded outcome equals this direct-processing baseline",
+    "token": "forwarded outcome equals this direct-processing baseline",
     "use": "forwarded outcome equals this direct-processing baseline",
     "version": "forwarded outcome equals this direct-processing baseline"
   },
@@ -333,6 +338,7 @@
     "tasks-failure-json": "tasks",
     "tasks-human": "tasks",
     "tasks-json": "tasks",
+    "token-list": "token",
     "use-failure-human": "use",
     "use-failure-json": "use",
     "use-success-human": "use",
@@ -414,12 +420,12 @@
     "daemon-status-human": {
       "exit": 0,
       "stderr": "",
-      "stdout": "No daemon is running.\n"
+      "stdout": "No daemon is running. Network access is disabled.\n"
     },
     "daemon-status-json": {
       "exit": 0,
       "stderr": "",
-      "stdout": "{\"ok\": true, \"kind\": \"daemon\", \"text\": \"No daemon is running.\", \"error\": \"\", \"operation\": \"status\", \"running\": false, \"pid\": 0, \"host\": \"\", \"version\": \"\", \"engine\": \"\"}\n"
+      "stdout": "{\"ok\": true, \"kind\": \"daemon\", \"text\": \"No daemon is running. Network access is disabled.\", \"error\": \"\", \"operation\": \"status\", \"running\": false, \"pid\": 0, \"host\": \"\", \"version\": \"\", \"engine\": \"\", \"network_access\": false}\n"
     },
     "daemon-stop-human": {
       "exit": 0,
@@ -695,6 +701,11 @@
       "exit": 0,
       "stderr": "",
       "stdout": "{\"ok\": true, \"kind\": \"tasks\", \"text\": \"No tasks. A product request sent as a plain message is planned and queues its tasks.\", \"error\": \"\", \"project\": {\"id\": \"<project>\", \"name\": \"demo\"}, \"tasks\": []}\n"
+    },
+    "token-list": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "No access tokens.\n"
     },
     "use-failure-human": {
       "exit": 1,

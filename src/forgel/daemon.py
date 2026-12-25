@@ -2100,7 +2100,13 @@ def daemon_status(settings: Settings, ledger: Ledger) -> dict[str, Any]:
 
     owner = _live_daemon_owner(ledger)
     if owner is None:
-        return {"running": False, "pid": 0, "host": "", "version": ""}
+        return {
+            "running": False,
+            "pid": 0,
+            "host": "",
+            "version": "",
+            "network_access": False,
+        }
     try:
         pid = int(owner.get("pid") or 0)
     except (TypeError, ValueError):
@@ -2110,6 +2116,7 @@ def daemon_status(settings: Settings, ledger: Ledger) -> dict[str, Any]:
         "pid": pid,
         "host": str(owner.get("host") or ""),
         "version": str(owner.get("version") or ""),
+        "network_access": bool(owner.get("network_access") or 0),
     }
 
 
@@ -2455,12 +2462,24 @@ def run_daemon(
     lease = acquire_daemon(ledger, log)
     if lease is None:
         return 0
-    pid, _host, _stop, lost, _thread = lease
+    pid, host, _stop, lost, _thread = lease
     cycles = 0
     previous: dict[int, Any] = {}
     server: Any = None
     stopped_by_signal = False
+    network_access = False
     try:
+        from . import daemon_config
+
+        try:
+            network_access = bool(
+                daemon_config.get_value(
+                    Path(settings.home), "daemon.network_access"
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - exposure stays off
+            log(f"[daemon] network access setting could not be read: {exc}")
+            network_access = False
         if threading.current_thread() is threading.main_thread():
 
             def stop_on_signal(_signum: int, _frame: Any) -> None:
@@ -2477,9 +2496,18 @@ def run_daemon(
         from .forwarding import DaemonRequestServer
 
         try:
-            server = DaemonRequestServer(settings.home, log)
+            server = DaemonRequestServer(
+                settings.home, log, network_access=network_access
+            )
         except OSError as exc:  # noqa: BLE001 - background work still runs
             log(f"[daemon] could not open the local HTTP interface: {exc}")
+        if server is not None:
+            try:
+                ledger.set_daemon_network_access(
+                    pid, host, network_access
+                )
+            except Exception:  # noqa: BLE001 - status never stops the loop
+                pass
         with preemption.daemon_scope(
             settings, ledger, log, server=server, client=client
         ):
