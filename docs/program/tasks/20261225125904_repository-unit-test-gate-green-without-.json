@@ -98,7 +98,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -115,11 +115,15 @@
     {
       "status": "running",
       "at": "2026-12-25T13:12:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T13:16:38+00:00"
     }
   ],
   "created_at": "2026-12-25T12:59:04+00:00",
   "started_at": "2026-12-25T12:59:04+00:00",
-  "finished_at": "2026-12-25T13:12:35+00:00",
+  "finished_at": "2026-12-25T13:16:38+00:00",
   "result": {
     "summary": "Implemented offline/credential-independent adoption and control extraction, preserved remote creation, and added deterministic tests.\n\nChanges:\n- `_maybe_create_remote` in `src/forgel/adopt.py` now treats an unusable hosting service (unreachable, refusing, or unusable credentials) as a local outcome for both linked adoption and control extraction, with an accurate reason in the outcome; missing credentials are distinguished from unusable credentials, and the created-remote success path is unchanged.\n- Adoption output in `src/forgel/chat.py` now states that no remote repository was created and includes the reason; English and Russian locale strings updated.\n- `README.md` updated to keep adoption and control-extraction remote statements accurate.\n- Added shared unit-test hosting isolation and deterministic in-process GitHub fakes in `tests/github_support.py`; applied isolation to every test module that adopts or extracts a local repository so the unit checks give the same result with or without host credentials and cannot reach an external host.\n- Added tests for adoption with unreachable/refusing services, adoption on a usable service recording the created remote and using it, control extraction with an unusable service, and chat output stating the reason no remote was created. Existing remote-creation tests remain intact.\n\nVerification:\n- Ran affected tests directly and through the test wrapper with fake hosting credentials configured and external calls refused; all passed.\n- Ran the declared `control_extraction` scenario through the wrapper with fake hosting credentials and external calls refused; all outcomes passed.\n- Ran `compileall` lint target successfully.",
     "files_changed": [
@@ -616,6 +620,15 @@
         "tag": "v0.19.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
