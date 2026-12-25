@@ -1,0 +1,248 @@
+{
+  "id": "20261225151842_require-a-minimum-sqlite-version-at-engi",
+  "title": "Require a minimum SQLite version at engine start and in the doctor",
+  "spec": "docs/program/specs/20261225151842_require-a-minimum-sqlite-version-at-engi.md",
+  "summary": "Landed after the images so the project's own check environment already has a compliant library, the engine refuses to start and the doctor reports a clear failure with the required minimum version and instructions when the SQLite library in use is older than the fixed version 3.51.3, so a database that would be corrupted by the WAL-reset bug is never opened for work; the installation requirements document states the minimum supported SQLite version as a stable requirement of the product, and the check is exercised by unit tests without relying on the installed library version at the test host.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Refusal to start work below the minimum library version, and acceptance at or above it",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Storage-library check in the installation health report without touching a database",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Stated minimum in the installation requirements and machine-independent proof with the start path kept intact",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_sqlite_requirement",
+    "tests.test_doctor",
+    "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+  ],
+  "assumptions": [],
+  "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
+  "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "SQLite database library (libsqlite3) used by the Python runtime",
+      "interface": "CPython standard-library `sqlite3` module with its linked libsqlite3, already imported and used by the repository — no install, package or service is needed. Usage for this task: read the version in use through `sqlite3.sqlite_version` (string) and `sqlite3.sqlite_version_info` (tuple) behind a single callable seam so both required checks consume one source. (a) Engine start: before a ledger is opened for work, order the reported version against the fixed minimum `3.51.3` with the existing parser/ordering `forgel.versions.compare(left, right) -> int | None` (returns None when unorderable) and refuse to start when older or unreadable, naming the minimum and the instructions. (b) Doctor: emit one additional row through the local helper `report(label, value, ok=True)` inside `cmd_doctor` (`src/forgel/cli.py` lines 1563-1568, printing `OK  <label> <value>` or `WARN ...` and appending the label to `issues` so the command returns 1 at lines 1721-1725), matching the row shape of the existing tool rows at lines 1708-1719 including the `git version` row whose detail is a version string. Unit tests do not assert the host library version: they patch the seam with `unittest.mock.patch` (the pattern at `tests/test_doctor.py` lines 32-36, `patch(\"forgel.cli.shutil.which\", ...)`) and cover older, equal, newer and unreadable strings; tests that open real ledgers keep using the real module (`tests/test_ledger.py` lines 11-20 build a `Ledger` on a `tempfile.TemporaryDirectory()` path), which the check environment's compliant library supports.",
+      "docs": "https://www.sqlite.org/wal.html#the-wal_reset_bug (WAL-reset bug that can corrupt a WAL database) and https://www.sqlite.org/releaselog/3_51_3.html (release that fixes it); CPython attributes https://docs.python.org/3/library/sqlite3.html#sqlite3.sqlite_version and `sqlite3.sqlite_version_info`; in-repository contracts `src/forgel/ledger.py`, `src/forgel/versions.py`, `src/forgel/cli.py`, `docs/install.md`.",
+      "mode": "direct",
+      "evidence": "Availability: `environment/Dockerfile` line 1 is `FROM python:3.12-slim`, which supplies the interpreter, the `sqlite3` module and the linked libsqlite3 without any package install; `environment.yaml` lines 114-115 declare `build: environment` and `mounts: [code]` with `env: PYTHONPATH: src` (lines 131-132), so the interpreter image is the build environment for the gates. Real use in product code: `src/forgel/ledger.py` line 13 `import sqlite3`; lines 50-69 open real databases — `sqlite3.connect(uri, uri=True, timeout=30)` with `PRAGMA query_only=ON` for read-only opens, and `sqlite3.connect(str(self.path), timeout=30)` followed by `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON` — which is exactly the write-ahead-log path the minimum version guards. Existing version ordering reused by the check: `src/forgel/versions.py` lines 117-131 `def compare(left, right) -> int | None` (returns None when either side cannot be ordered; pads components to three), already used for version comparison by `src/forgel/engine_version.py` line 24 `from . import versions`, and exercised by `tests/test_versions.py` lines 6-58 (ordering, trailing zeros, prerelease ordering, unreadable input `compare(\"latest\", \"1.0.0\") is None`). Doctor row surface: `src/forgel/cli.py` lines 1559-1561 open `cmd_doctor` with `issues: list[str]`, lines 1563-1568 define `report(label, value, ok=True)` printing `OK  ` / `WARN` with the label padded to 22 and appending failing labels to `issues`, lines 1708-1719 report the tool rows and the `git version` row (`report(\"git version\", version)` with a version string), and lines 1721-1725 print the issues summary and return 1, otherwise print the OK result and return 0. Test seams: `tests/test_doctor.py` lines 16-42 build an `argparse.Namespace(home=...)`, patch `forgel.cli.shutil.which` and capture stdout with `redirect_stdout`, asserting `RESULT: OK` and code 0; lines 44-60 assert code 1 when a row fails. `tests/test_ledger.py` lines 10-20 construct a real `Ledger` on `tempfile.TemporaryDirectory()` and register `close` via `addCleanup`. Documentation target: `docs/install.md` lines 150-161 hold the `## Requirements` section (`The engine needs Python 3.11 or newer...`) where the stable minimum supported SQLite version requirement belongs.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "daemon_lifecycle"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:18:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T15:24:25+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T15:29:38+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T15:18:42+00:00",
+  "started_at": "2026-12-25T15:24:25+00:00",
+  "finished_at": "2026-12-25T15:29:38+00:00",
+  "result": {
+    "summary": "Implemented the SQLite minimum-version requirement at engine start and in the installation health report.\n\n- Added `src/forgel/sqlite_requirement.py`: minimum version 3.51.3, numeric component comparison (so 3.51.2 is refused while 3.51.3, 3.51.10 and 3.100.0 are accepted), a refusal message naming the version found, the minimum and the next action, and a shared refusal helper.\n- Engine entry points (`entry.main`, `entry.execute`, relaying in `forwarding.forward`, daemon request execution in `DaemonRequestServer._execute_request`, daemon startup in `cli.cmd_daemon`/`daemon.run_daemon`/`ensure_daemon`) refuse work on an older library before any database is created, opened or modified and before the background service starts. The identity report (`version`) and installation health report (`doctor`) remain runnable.\n- Added the SQLite guard to `Ledger` and the conversation database connection so no database can be created or opened on an older library.\n- Extended `forgel doctor` with a storage-library check: passes with the version in use, fails with the same refusal message, counts as an issue, ends unsuccessfully, skips opening the ledger while failing, and still reports the remaining checks.\n- Documented the minimum supported SQLite version 3.51.3, startup and health-report behaviour, and the owner action in the installation requirements (`docs/install.md`).\n- Added machine-independent tests in `tests/test_sqlite_requirement.py` covering comparison boundaries, refusal messages, the no-database guarantee on engine start and relayed paths, the identity report, and the doctor check; updated the recorded doctor baseline fixture for the new check line.\n\nTests run locally: the new test module, doctor tests, CLI entry/version/daemon lifecycle tests, and the full command-forwarding baseline comparison test all pass.",
+    "files_changed": [
+      "docs/install.md",
+      "src/forgel/cli.py",
+      "src/forgel/conversation.py",
+      "src/forgel/daemon.py",
+      "src/forgel/entry.py",
+      "src/forgel/forwarding.py",
+      "src/forgel/ledger.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/sqlite_requirement.py",
+      "tests/fixtures/daemon_command_baseline.json",
+      "tests/test_sqlite_requirement.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3; print(sqlite3.sqlite_version)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_doctor"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3, tempfile, os, argparse, io; from contextlib import redirect_stdout; from unittest.mock import patch; from forgel.cli import cmd_doctor; t=tempfile.mkdtemp(); env={'FORGEL_MODEL_MODE':'off','FORGEL_MODEL_API_KEY':''}; o=io.StringIO();\nimport contextlib\nwith patch.dict(os.environ, env, clear=False), redirect_stdout(o):\n    code=cmd_doctor(argparse.Namespace(home=t))\nprint(repr(o.getvalue())); print('code', code)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sqlite_requirement",
+          "tests.test_doctor"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.CommandForwardingTest.test_every_operation_matches_the_recorded_direct_baseline"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_entry",
+          "tests.test_engine_version",
+          "tests.test_daemon_lifecycle"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "src/forgel/sqlite_requirement.py",
+          "src/forgel/entry.py",
+          "src/forgel/forwarding.py",
+          "src/forgel/ledger.py",
+          "src/forgel/conversation.py",
+          "src/forgel/cli.py",
+          "src/forgel/daemon.py",
+          "tests/test_sqlite_requirement.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sqlite_requirement",
+          "tests.test_doctor",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000152, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused (0.000s)\nrunning tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library\npassed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library (0.000s)\nrunning tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action\nFORGEL_TEST_EVENT {\"duration\": 0.000418, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 3.7e-05, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action (0.000s)\nrunning tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components\npassed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components (0.000s)\nrunning tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use\nFORGEL_TEST_EVENT {\"duration\": 0.000141, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.021574, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database\", \"type\": \"test_start\"}\nrunning tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database\npassed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database (0.015s)\nFORGEL_TEST_EVENT {\"duration\": 0.014849, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass\", \"type\": \"test_start\"}\nrunning tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass\npassed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass (0.042s)\nFORGEL_TEST_EVENT {\"duration\": 0.041569, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library\", \"type\": \"test_start\"}\nrunning tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library\npassed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023053, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library\", \"type\": \"test_finish\"}\nrunning tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out (0.012s)\nrunning tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists\nFORGEL_TEST_EVENT {\"duration\": 0.012379, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists (0.000s)\nrunning tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs\nFORGEL_TEST_EVENT {\"duration\": 0.000481, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs (0.008s)\nFORGEL_TEST_EVENT {\"duration\": 0.007778, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library\", \"type\": \"test_start\"}\nrunning tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library\npassed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library (0.001s)\nrunning tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database\nFORGEL_TEST_EVENT {\"duration\": 0.000748, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000568, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal\", \"type\": \"test_start\"}\nrunning tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal\npassed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal (0.001s)\nrunning tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal\nFORGEL_TEST_EVENT {\"duration\": 0.000665, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal\", \"type\": \"test_start\"}\npassed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000351, \"status\": \"passed\", \"test\": \"tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation\npassed tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation (0.142s)\nFORGEL_TEST_EVENT {\"duration\": 0.142465, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings\npassed tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.019465, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings\", \"type\": \"test_finish\"}\nrunning tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline\", \"type\": \"test_start\"}\npassed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (27.472s)\nFORGEL_TEST_EVENT {\"duration\": 27.472417, \"status\": \"passed\", \"test\": \"tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 18 tests in 27.761s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 18, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The installation health report check is labelled `sqlite` in the existing doctor label list and shows the version in use when passing.",
+      "The engine refusal applies to every operation except the identity report (`version`) and the installation health report (`doctor`); daemon API refusals reuse the existing result/error frame shapes without changing documented daemon API semantics.",
+      "The storage-library minimum is stated only in the installation requirements text (`docs/install.md`)."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 38,
+      "estimated_input_tokens": 3648744,
+      "provider_input_tokens": 4430943,
+      "provider_output_tokens": 43204,
+      "cache_hit_tokens": 4311424,
+      "cache_miss_tokens": 119519,
+      "estimated_tokens": 131445,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "8c91d526117b0acaab66acc1a1b161d22d899d73",
+      "head": "e7335a86819fb958dcd40f8dbcb0382772747dbe",
+      "commit": "e7335a86819fb958dcd40f8dbcb0382772747dbe",
+      "commits": [
+        "e7335a86819fb958dcd40f8dbcb0382772747dbe"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225151842_require-a-minimum-sqlite-version-at-engi.md"
+  }
+}
