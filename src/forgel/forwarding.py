@@ -40,6 +40,7 @@ from . import (
     daemon_api,
     daemon_http,
     event_stream,
+    remote_client,
 )
 from .i18n import t as _t
 from .language import detect as detect_language
@@ -115,7 +116,12 @@ class _Sender:
         with self.lock:
             try:
                 self.connection.send_frame(item)
-            except (OSError, ValueError, TimeoutError):
+            except (
+                OSError,
+                ValueError,
+                TimeoutError,
+                remote_client.RemoteConnectionError,
+            ):
                 pass
 
 
@@ -1527,17 +1533,144 @@ def _verify_daemon(
             pass
 
 
+def _redact_token(message: str, token: str) -> str:
+    if token:
+        return message.replace(token, "[redacted]")
+    return message
+
+
+def _daemon_error_envelope(payload: Any) -> tuple[str, str] | None:
+    """The code and message of one daemon error envelope, or None."""
+
+    if not isinstance(payload, dict):
+        return None
+    if payload.get("type") != "error" or payload.get("ok") is not False:
+        return None
+    version = payload.get("api_version")
+    if not isinstance(version, (int, float)) or isinstance(version, bool):
+        return None
+    error = payload.get("error")
+    if not isinstance(error, dict):
+        return None
+    return str(error.get("code") or ""), str(error.get("message") or "")
+
+
+def _remote_refusal_message(
+    endpoint: remote_client.RemoteEndpoint,
+    status: int,
+    code: str,
+    message: str,
+) -> str:
+    label = endpoint.label
+    detail = message or f"the request was refused with HTTP status {status}"
+    if status == 401:
+        return (
+            f"access refused by the remote daemon at {label}: {detail}; the "
+            "remote access token is missing, unknown, revoked or not "
+            f"accepted; check {remote_client.TOKEN_VARIABLE} or create a new "
+            "token on the daemon machine"
+        )
+    if code == "unprotected_channel":
+        return (
+            f"the remote daemon at {label} refused the request: a protected "
+            "channel is required, but the encrypted channel was not confirmed "
+            f"to the daemon ({detail})"
+        )
+    if code == "remote_access_disabled":
+        return (
+            f"access refused by the remote daemon at {label}: remote access "
+            f"is disabled on the daemon ({detail})"
+        )
+    return f"access refused by the remote daemon at {label}: {detail}"
+
+
+def _verify_remote_daemon(
+    endpoint: remote_client.RemoteEndpoint, timeout: float
+) -> None:
+    """Establish that the remote endpoint answers as a daemon, without token."""
+
+    started = time.monotonic()
+    connection = remote_client.connect(endpoint, timeout)
+    deadline = started + max(0.05, timeout)
+    try:
+        try:
+            remote_client.send_request(
+                connection,
+                endpoint,
+                "GET",
+                daemon_http.HANDSHAKE_PATH,
+                {daemon_http.VERSION_HEADER: str(daemon_api.API_VERSION)},
+            )
+            response = daemon_http.HttpResponseReader(connection, deadline)
+            body = response.read_body()
+        except TimeoutError as exc:
+            raise remote_client.RemoteConnectionError(
+                f"the remote daemon at {endpoint.label} did not answer as the "
+                f"daemon within {timeout:g} seconds; refusing to wait "
+                "indefinitely"
+            ) from exc
+        except (OSError, ValueError, ConnectionError) as exc:
+            raise remote_client.RemoteConnectionError(
+                f"the listener at {endpoint.label} does not answer as the "
+                "daemon; refusing to send the request"
+            ) from exc
+    finally:
+        try:
+            connection.close()
+        except OSError:
+            pass
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        payload = None
+    if response.status == 200:
+        if (
+            not isinstance(payload, dict)
+            or payload.get("type") != "daemon"
+            or payload.get("ok") is not True
+            or not isinstance(payload.get("instance"), str)
+            or not payload.get("instance")
+        ):
+            raise remote_client.RemoteConnectionError(
+                f"the listener at {endpoint.label} does not answer as the "
+                "daemon; refusing to send the request"
+            )
+        return
+    details = _daemon_error_envelope(payload)
+    if details is not None:
+        code, message = details
+        if response.status == 401 and code == "unauthorized":
+            # The daemon requires the access token for a remote request; the
+            # authenticated operation carries it over the verified channel.
+            return
+        if response.status == 403:
+            raise remote_client.RemoteConnectionError(
+                _remote_refusal_message(endpoint, 403, code, message)
+            )
+        raise remote_client.RemoteConnectionError(
+            f"the remote daemon at {endpoint.label} refused the request: "
+            f"{message or code or f'HTTP status {response.status}'}"
+        )
+    raise remote_client.RemoteConnectionError(
+        f"the listener at {endpoint.label} does not answer as the daemon; "
+        "refusing to send the request"
+    )
+
+
 class _OperationChannel:
     """Client side HTTP channel for one operation and its answer input."""
 
     def __init__(
-        self, endpoint: LocalEndpoint, deadline: float | None
+        self, endpoint: Any, deadline: float | None
     ) -> None:
         self.endpoint = endpoint
         self.deadline = deadline
         self.connection: socket.socket | None = None
         self.request_id = ""
         self.request_sent = False
+
+    def _remote(self) -> bool:
+        return isinstance(self.endpoint, remote_client.RemoteEndpoint)
 
     def _timeout(self, default: float) -> float:
         if self.deadline is None:
@@ -1546,6 +1679,43 @@ class _OperationChannel:
         if remaining <= 0:
             raise TimeoutError("timed out waiting for the daemon")
         return max(0.001, min(default, remaining))
+
+    def _connect_timeout(self) -> float:
+        if self._remote():
+            return remote_client.connect_timeout(CONNECT_SECONDS)
+        return CONNECT_SECONDS
+
+    def _connect(self, timeout: float) -> Any:
+        if self._remote():
+            return remote_client.connect(self.endpoint, timeout)
+        return daemon_http.connect_tcp(
+            self.endpoint.address,
+            self.endpoint.port,
+            timeout=timeout,
+        )
+
+    def _send_http(
+        self,
+        connection: socket.socket,
+        method: str,
+        target: str,
+        headers: Mapping[str, str],
+        body: bytes | None = None,
+    ) -> None:
+        if self._remote():
+            remote_client.send_request(
+                connection, self.endpoint, method, target, headers, body
+            )
+            return
+        daemon_http.send_http_request(
+            connection,
+            self.endpoint.address,
+            self.endpoint.port,
+            method,
+            target,
+            headers,
+            body,
+        )
 
     def send_frame(self, frame: Mapping[str, Any]) -> None:
         if not self.request_sent:
@@ -1565,11 +1735,7 @@ class _OperationChannel:
             body_object["request_id"] = frame.get("request_id")
         body = json.dumps(body_object, ensure_ascii=False).encode("utf-8")
         self.request_id = str(frame.get("request_id") or "")
-        connection = daemon_http.connect_tcp(
-            self.endpoint.address,
-            self.endpoint.port,
-            timeout=self._timeout(CONNECT_SECONDS),
-        )
+        connection = self._connect(self._timeout(self._connect_timeout()))
         if connection is None:
             raise ConnectionError(
                 "the daemon endpoint at "
@@ -1577,10 +1743,8 @@ class _OperationChannel:
                 "a connection"
             )
         self.connection = connection
-        daemon_http.send_http_request(
+        self._send_http(
             connection,
-            self.endpoint.address,
-            self.endpoint.port,
             "POST",
             daemon_http.operation_target(operation),
             {
@@ -1602,18 +1766,13 @@ class _OperationChannel:
         if kind == "stdin":
             body_object["data"] = str(frame.get("data") or "")
         body = json.dumps(body_object, ensure_ascii=False).encode("utf-8")
-        connection = daemon_http.connect_tcp(
-            self.endpoint.address,
-            self.endpoint.port,
-            timeout=self._timeout(CONNECT_SECONDS),
-        )
+        timeout = self._timeout(self._connect_timeout())
+        connection = self._connect(timeout)
         if connection is None:
             return
         try:
-            daemon_http.send_http_request(
+            self._send_http(
                 connection,
-                self.endpoint.address,
-                self.endpoint.port,
                 "POST",
                 daemon_http.input_target(self.request_id),
                 {
@@ -1624,11 +1783,17 @@ class _OperationChannel:
                 },
                 body,
             )
+            wait = timeout if self._remote() else CONNECT_SECONDS
             response = daemon_http.HttpResponseReader(
-                connection, time.monotonic() + CONNECT_SECONDS
+                connection, time.monotonic() + wait
             )
             response.read_body()
-        except (OSError, ValueError, TimeoutError):
+        except (
+            OSError,
+            ValueError,
+            TimeoutError,
+            remote_client.RemoteConnectionError,
+        ):
             pass
         finally:
             try:
@@ -1676,6 +1841,7 @@ def _result_outcome(
     request: Mapping[str, Any],
     frame: Mapping[str, Any],
     out_stream: Any,
+    token: str = "",
 ) -> int:
     """Relay the daemon's structured result; return the operation's status."""
 
@@ -1693,18 +1859,31 @@ def _result_outcome(
             and isinstance(result, dict)
             and "--json" in arguments
         ):
-            out_stream.write(json.dumps(result, ensure_ascii=False) + "\n")
+            out_stream.write(
+                _redact_token(
+                    json.dumps(result, ensure_ascii=False), token
+                )
+                + "\n"
+            )
             out_stream.flush()
         return exit_code
     if isinstance(result, dict) and operation != daemon_api.COMMAND_OPERATION:
         if "--json" in arguments:
-            out_stream.write(json.dumps(result, ensure_ascii=False) + "\n")
+            out_stream.write(
+                _redact_token(
+                    json.dumps(result, ensure_ascii=False), token
+                )
+                + "\n"
+            )
             out_stream.flush()
         return exit_code or 1
     code = str(error.get("code") or "")
     if code in _PROTOCOL_CODES:
         _failure_envelope(
-            arguments, str(error.get("message") or "the request failed")
+            arguments,
+            _redact_token(
+                str(error.get("message") or "the request failed"), token
+            ),
         )
     return exit_code or 1
 
@@ -1727,22 +1906,31 @@ def _is_text_progress_line(line: str) -> bool:
     )
 
 
-def _http_error_message(response: daemon_http.HttpResponseReader) -> str:
+def _http_error_details(
+    response: daemon_http.HttpResponseReader,
+) -> tuple[str, str]:
     try:
         body = response.read_body()
     except (OSError, TimeoutError, ValueError):
-        return ""
+        return "", ""
     try:
         payload = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        return ""
+        return "", ""
     if isinstance(payload, dict):
         error = payload.get("error")
-        if isinstance(error, dict) and error.get("message"):
-            return str(error["message"])
+        if isinstance(error, dict):
+            return (
+                str(error.get("code") or ""),
+                str(error.get("message") or ""),
+            )
         if isinstance(error, str) and error:
-            return error
-    return ""
+            return "", error
+    return "", ""
+
+
+def _http_error_message(response: daemon_http.HttpResponseReader) -> str:
+    return _http_error_details(response)[1]
 
 
 def forward(arguments: Sequence[str]) -> int:
@@ -1750,34 +1938,55 @@ def forward(arguments: Sequence[str]) -> int:
 
     _prepare_environment(arguments)
     try:
-        endpoint, home, recorded = _connect_or_start(arguments)
-    except DaemonUnavailable as exc:
+        remote = remote_client.settings_from_env()
+    except remote_client.RemoteConfigError as exc:
         _failure_envelope(arguments, str(exc))
         return 1
-    except Exception as exc:  # noqa: BLE001 - never crash without an answer
-        _failure_envelope(
-            arguments, f"the daemon could not be reached: {exc}"
-        )
-        return 1
-    handshake_timeout = REPLY_SECONDS if not recorded else CONNECT_SECONDS
+    token = remote.token if remote is not None else ""
     try:
-        _verify_daemon(
-            endpoint, handshake_timeout, daemon_http.home_instance(home)
-        )
-    except DaemonUnavailable as exc:
-        _failure_envelope(arguments, str(exc))
+        if remote is None:
+            endpoint, home, recorded = _connect_or_start(arguments)
+        else:
+            _verify_remote_daemon(
+                remote, remote_client.connect_timeout(CONNECT_SECONDS)
+            )
+            endpoint = remote
+            home = Path()
+            recorded = True
+    except (DaemonUnavailable, remote_client.RemoteConnectionError) as exc:
+        _failure_envelope(arguments, _redact_token(str(exc), token))
         return 1
     except Exception as exc:  # noqa: BLE001 - never crash without an answer
         _failure_envelope(
-            arguments, f"the daemon could not be reached: {exc}"
+            arguments,
+            _redact_token(f"the daemon could not be reached: {exc}", token),
         )
         return 1
+    if remote is None:
+        handshake_timeout = REPLY_SECONDS if not recorded else CONNECT_SECONDS
+        try:
+            _verify_daemon(
+                endpoint, handshake_timeout, daemon_http.home_instance(home)
+            )
+        except DaemonUnavailable as exc:
+            _failure_envelope(arguments, str(exc))
+            return 1
+        except Exception as exc:  # noqa: BLE001 - never crash without an answer
+            _failure_envelope(
+                arguments, f"the daemon could not be reached: {exc}"
+            )
+            return 1
 
     # A recorded live daemon is the one serving the operation: its work may
     # take as long as it takes and reports progress on its own connection.
     # Without one, an endpoint that answers is an unexpected listener, so the
-    # wait for its answer is bounded and trickled bytes never extend it.
-    reply_deadline = None if recorded else time.monotonic() + REPLY_SECONDS
+    # wait for its answer is bounded and trickled bytes never extend it. A
+    # remote daemon has accepted the operation once the verified channel is
+    # established, so its wait is never bounded.
+    if remote is None:
+        reply_deadline = None if recorded else time.monotonic() + REPLY_SECONDS
+    else:
+        reply_deadline = None
     channel = _OperationChannel(endpoint, reply_deadline)
     sender = _Sender(channel)
     stdin_thread: threading.Thread | None = None
@@ -1786,12 +1995,18 @@ def forward(arguments: Sequence[str]) -> int:
     pending_stdout = ""
     say_json = False
     response: daemon_http.HttpResponseReader | None = None
-    label = f"{endpoint.address}:{endpoint.port}"
+    if remote is None:
+        label = f"{endpoint.address}:{endpoint.port}"
+    else:
+        label = remote.label
     try:
+        environment = dict(os.environ)
+        if remote is not None:
+            environment.pop(remote_client.TOKEN_VARIABLE, None)
         request = daemon_api.request_from_argv(
             arguments,
             cwd=os.getcwd(),
-            env=dict(os.environ),
+            env=environment,
             surface="json" if "--json" in arguments else "text",
             stdin=_stdin_context(),
             request_id=_new_request_id(),
@@ -1817,20 +2032,30 @@ def forward(arguments: Sequence[str]) -> int:
             channel.connection, reply_deadline
         )
         if response.status == 401:
-            _failure_envelope(
-                arguments,
-                _http_error_message(response)
-                or "the daemon refused the request: no valid local access "
-                "credential",
-            )
+            if remote is None:
+                message = _http_error_message(response) or (
+                    "the daemon refused the request: no valid local access "
+                    "credential"
+                )
+            else:
+                code, detail = _http_error_details(response)
+                message = _remote_refusal_message(
+                    remote, response.status, code, detail
+                )
+            _failure_envelope(arguments, _redact_token(message, token))
             return 1
         if response.status != 200:
-            _failure_envelope(
-                arguments,
-                _http_error_message(response)
-                or f"the daemon refused the request with HTTP status "
-                f"{response.status}",
-            )
+            if remote is None:
+                message = _http_error_message(response) or (
+                    "the daemon refused the request with HTTP status "
+                    f"{response.status}"
+                )
+            else:
+                code, detail = _http_error_details(response)
+                message = _remote_refusal_message(
+                    remote, response.status, code, detail
+                )
+            _failure_envelope(arguments, _redact_token(message, token))
             return 1
         while True:
             try:
@@ -1838,16 +2063,22 @@ def forward(arguments: Sequence[str]) -> int:
             except TimeoutError:
                 _failure_envelope(
                     arguments,
-                    f"the daemon endpoint at {label} did not answer as the "
-                    f"daemon within {REPLY_SECONDS:g} seconds; refusing to "
-                    "wait indefinitely",
+                    _redact_token(
+                        f"the daemon endpoint at {label} did not answer as the "
+                        f"daemon within {REPLY_SECONDS:g} seconds; refusing to "
+                        "wait indefinitely",
+                        token,
+                    ),
                 )
                 return 1
             if line is None:
                 _failure_envelope(
                     arguments,
-                    "the daemon closed the connection before returning "
-                    "an outcome",
+                    _redact_token(
+                        "the daemon closed the connection before returning "
+                        "an outcome",
+                        token,
+                    ),
                 )
                 return 1
             if not line.strip():
@@ -1856,12 +2087,14 @@ def forward(arguments: Sequence[str]) -> int:
                 frame = json.loads(line.decode("utf-8"))
             except (UnicodeDecodeError, ValueError):
                 _failure_envelope(
-                    arguments, "the daemon sent an unreadable reply"
+                    arguments,
+                    _redact_token("the daemon sent an unreadable reply", token),
                 )
                 return 1
             if not isinstance(frame, dict):
                 _failure_envelope(
-                    arguments, "the daemon sent an unreadable reply"
+                    arguments,
+                    _redact_token("the daemon sent an unreadable reply", token),
                 )
                 return 1
             mismatch = daemon_api.daemon_version_mismatch(frame)
@@ -1882,7 +2115,7 @@ def forward(arguments: Sequence[str]) -> int:
                     sender.send({"type": "stdin_eof"})
                 continue
             if kind == "output":
-                data = str(frame.get("data") or "")
+                data = _redact_token(str(frame.get("data") or ""), token)
                 if frame.get("stream") == "stderr":
                     err_stream.write(data)
                     err_stream.flush()
@@ -1915,28 +2148,37 @@ def forward(arguments: Sequence[str]) -> int:
                     pending_stdout = ""
                     out_stream.flush()
                 return _result_outcome(
-                    arguments, request, frame, out_stream
+                    arguments, request, frame, out_stream, token
                 )
             _failure_envelope(
                 arguments,
-                f"the daemon sent an unknown reply '{kind}'",
+                _redact_token(f"the daemon sent an unknown reply '{kind}'", token),
             )
             return 1
+    except remote_client.RemoteConnectionError as exc:
+        _failure_envelope(arguments, _redact_token(str(exc), token))
+        return 1
     except TimeoutError:
         _failure_envelope(
             arguments,
-            f"the daemon endpoint at {label} did not answer as the daemon "
-            f"within {REPLY_SECONDS:g} seconds; refusing to wait indefinitely",
+            _redact_token(
+                f"the daemon endpoint at {label} did not answer as the daemon "
+                f"within {REPLY_SECONDS:g} seconds; refusing to wait "
+                "indefinitely",
+                token,
+            ),
         )
         return 1
     except OSError as exc:
         _failure_envelope(
-            arguments, f"the daemon connection failed: {exc}"
+            arguments,
+            _redact_token(f"the daemon connection failed: {exc}", token),
         )
         return 1
     except ValueError as exc:
         _failure_envelope(
-            arguments, f"the daemon sent an unreadable reply: {exc}"
+            arguments,
+            _redact_token(f"the daemon sent an unreadable reply: {exc}", token),
         )
         return 1
     finally:
@@ -1965,7 +2207,13 @@ def _forward_stdin(sender: _Sender) -> None:
             if not isinstance(line, str):
                 line = str(line)
             sender.send({"type": "stdin", "data": line})
-    except (OSError, ValueError, AttributeError, TimeoutError):
+    except (
+        OSError,
+        ValueError,
+        AttributeError,
+        TimeoutError,
+        remote_client.RemoteConnectionError,
+    ):
         pass
     finally:
         sender.send({"type": "stdin_eof"})
