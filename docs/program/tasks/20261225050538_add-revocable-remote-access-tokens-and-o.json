@@ -120,7 +120,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -132,6 +132,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-25T11:06:08+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-25T11:06:08+00:00"
     }
   ],
@@ -353,6 +357,366 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261225050538_add-revocable-remote-access-tokens-and-o.md"
+    "report": "docs/program/agent/20261225050538_add-revocable-remote-access-tokens-and-o.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225050538_add-revocable-remote-access-tokens-and-o.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_daemon_remote_access tests.test_command_forwarding tests.test_daemon_command_surface_gate",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_daemon_remote_access tests.test_command_forwarding tests.test_daemon_command_surface_gate",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds a self-contained named access-token store with once-only secrets, immediate revocation that survives restarts, bearer-token authentication of remote requests behind a confirmed protected channel, an explicit opt-in network-exposure setting read at daemon start and reported in the daemon status, and keeps trusted same-machine access untouched. The HTTP routing in forwarding.py refuses any remote request before dispatch with the contract's structured error shape (403 untrusted_peer / remote_access_disabled / unprotected_channel, 401 unauthorized), accepts forwarded origin and protocol only on loopback connections, blocks token administration from a remote origin with a forbidden error frame, and gives token-authenticated requests the exact local code path. The daemon still listens on 127.0.0.1 only, adds no third-party dependency and stays synchronous; no contract documentation or new API operation was added, matching the non-goals. Tests exercise the real daemon server over real sockets for default-off, protected-channel, revocation, restart persistence, parity with same-machine behaviour, the live event stream, owner questions and secret non-leakage; the command-surface fixture and the real-terminal e2e expectations were updated consistently for the new status text. Two non-blocking observations: the last-use update rewrites the token file (unlink+create via write_private_file) on every authenticated request, so a crash in that window would lose tokens, and the per-home lock does not span processes (harmless in practice because token administration is forwarded into the single daemon process).",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Creating a token shows its secret once; viewing the tokens afterwards lists only name, creation time and last use, and neither the stored state nor any operation can reproduce the secret.",
+          "verdict": "pass",
+          "note": "access_tokens.py stores a per-token salt and SHA-256 digest plus name/created_at/last_used_at; only create_token returns the secret; list_tokens returns only the three metadata fields; tests assert the store file (0600) and all files under home do not contain the secret."
+        },
+        {
+          "requirement": "**AC-2**: A newly created token is listed without a last use; once a request authenticates with it the last use is shown; after a daemon restart the same token still authenticates and its creation time and last use are unchanged.",
+          "verdict": "pass",
+          "note": "create_token writes last_used_at None; authenticate_token stamps and persists it; test_revocation_is_immediate_and_tokens_survive_restart asserts metadata equality and re-authentication across two daemon starts."
+        },
+        {
+          "requirement": "**AC-3**: After revocation a request presenting the revoked secret is refused while another active token keeps authenticating, with no daemon restart in between.",
+          "verdict": "pass",
+          "note": "revoke_token removes the entry and authenticate_token re-reads the store per request; the test revokes alpha and beta and verifies the revoked secret is refused while the other still authenticates, with no restart between."
+        },
+        {
+          "requirement": "**AC-4**: A token creation, token view or token revocation attempt arriving from another machine is refused with a structured error and leaves the token set unchanged, and creating a token named like an active token is refused while the active token keeps working.",
+          "verdict": "pass",
+          "note": "forwarding.DaemonRequestServer._token_administration blocks remote command requests whose argv[0] is 'token' with a forbidden error frame before any enqueue; create_token refuses an existing active name with AccessTokenError; tests cover all three actions from a remote origin and duplicate creation."
+        },
+        {
+          "requirement": "**AC-5**: A request from another machine with no token, with an unknown token and with a revoked token is each refused in the contract's structured error form, performs nothing of the requested operation, and receives no streamed output, question or event.",
+          "verdict": "pass",
+          "note": "_route_http refuses with daemon_http.error_body/remote_unauthorized_body (HTTP 401/403) and returns before _accept_operation/_accept_stream, so nothing is enqueued or streamed; tests check the refusal code, absence of the offered token in the payload, and an unchanged token set."
+        },
+        {
+          "requirement": "**AC-6**: Each of those refusals leaves the daemon serving valid requests and leaves work already in progress untouched.",
+          "verdict": "pass",
+          "note": "Refusals run inside the per-connection thread and never enter the daemon's request queue or main loop; tests confirm local and token-authenticated requests succeed after each refusal."
+        },
+        {
+          "requirement": "**AC-7**: A request carrying a valid token behaves exactly like a trusted same-machine request across the contract — version-mismatch reporting, structured errors, streamed output and progress, owner questions and answers, request interruption, step-level interruption of background work and the live work-event stream.",
+          "verdict": "pass",
+          "note": "After authentication the remote request follows the identical _route_http continuation; tests compare projects/status/version-mismatch/invalid-params/questions/interrupt/say/command outputs and open the subscribe stream with a token."
+        },
+        {
+          "requirement": "**AC-8**: Same-machine clients keep working with no token at all: before any token is created, while tokens exist, and after all tokens are revoked.",
+          "verdict": "pass",
+          "note": "The local branch still authenticates only the engine-generated per-user credential and never consults the token store; tests cover local access in all three states."
+        },
+        {
+          "requirement": "**AC-9**: With the default settings the daemon serves same-machine requests, its status report says network access is disabled, and no request from another machine reaches the API.",
+          "verdict": "pass",
+          "note": "daemon.network_access defaults to false; the listener binds 127.0.0.1; status text and JSON carry network_access false; a remote request is refused with remote_access_disabled."
+        },
+        {
+          "requirement": "**AC-10**: After the owner enables network access and the daemon starts, the status report says enabled, nothing is reachable from another machine, and a request from another machine without a confirmed protected channel is refused with a structured error and performs nothing, with or without a valid token.",
+          "verdict": "pass",
+          "note": "The setting is read at daemon start and recorded in the daemon lock row; the listener stays on loopback; requests lacking an https X-Forwarded-Proto/Forwarded confirmation are refused with unprotected_channel before any token check or dispatch; tests cover four combinations."
+        },
+        {
+          "requirement": "**AC-11**: With network access enabled, a request from another machine that arrives over the protected channel confirmed by the terminator of encrypted connections and carries a valid token is served with the same streaming, results, questions and interruption as a same-machine request.",
+          "verdict": "pass",
+          "note": "Tests exercise projects, say with a scripted model, questions/answer, interrupt, command output parity and the live event stream over the confirmed channel with a token."
+        },
+        {
+          "requirement": "**AC-12**: The daemon completes no encrypted connection of its own; disabling network access and restarting the daemon returns it to serving only same-machine requests, and the status report says disabled.",
+          "verdict": "pass",
+          "note": "DaemonRequestServer opens a plain AF_INET socket on 127.0.0.1 with no TLS code; the test restarts the daemon with the setting false and verifies status disabled and remote refusal."
+        },
+        {
+          "requirement": "**AC-13**: Local commands and the current Forgel Code client perform the same operations with the same results, errors and live event stream, with no token and no exposure setting.",
+          "verdict": "pass",
+          "note": "The local path is unchanged; the only visible difference is the exposure state in daemon status required by FR-12, and the command baseline fixture, gate test and real-terminal e2e expectations were updated to the new exact status text."
+        },
+        {
+          "requirement": "**AC-14**: Start, stop and status of the daemon remain direct engine operations, and a same-machine client operation still starts a missing daemon automatically, with tokens present or absent and with network access enabled or disabled.",
+          "verdict": "pass",
+          "note": "forwarding.DIRECT_COMMANDS still holds daemon; ensure_daemon is untouched; test_the_owner_manages_tokens_from_the_local_command_line shows a missing daemon being started by a forwarded local command."
+        },
+        {
+          "requirement": "**AC-15**: No log, report, event stream, stored record or refusal message produced while creating, using or revoking a token contains that token's secret; the secret appears only in the creation outcome.",
+          "verdict": "pass",
+          "note": "The store keeps only salt+digest; the secret travels only in the creation output; authenticate_token and the refusals never echo the offered value; the test scans the daemon log, home and work trees and refusal payloads."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261225050538_add-revocable-remote-access-tokens-and-o.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds a self-contained named access-token store with once-only secrets, immediate revocation that survives restarts, bearer-token authentication of remote requests behind a confirmed protected channel, an explicit opt-in network-exposure setting read at daemon start and reported in the daemon status, and keeps trusted same-machine access untouched. The HTTP routing in forwarding.py refuses any remote request before dispatch with the contract's structured error shape (403 untrusted_peer / remote_access_disabled / unprotected_channel, 401 unauthorized), accepts forwarded origin and protocol only on loopback connections, blocks token administration from a remote origin with a forbidden error frame, and gives token-authenticated requests the exact local code path. The daemon still listens on 127.0.0.1 only, adds no third-party dependency and stays synchronous; no contract documentation or new API operation was added, matching the non-goals. Tests exercise the real daemon server over real sockets for default-off, protected-channel, revocation, restart persistence, parity with same-machine behaviour, the live event stream, owner questions and secret non-leakage; the command-surface fixture and the real-terminal e2e expectations were updated consistently for the new status text. Two non-blocking observations: the last-use update rewrites the token file (unlink+create via write_private_file) on every authenticated request, so a crash in that window would lose tokens, and the per-home lock does not span processes (harmless in practice because token administration is forwarded into the single daemon process).",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Creating a token shows its secret once; viewing the tokens afterwards lists only name, creation time and last use, and neither the stored state nor any operation can reproduce the secret.",
+            "verdict": "pass",
+            "note": "access_tokens.py stores a per-token salt and SHA-256 digest plus name/created_at/last_used_at; only create_token returns the secret; list_tokens returns only the three metadata fields; tests assert the store file (0600) and all files under home do not contain the secret."
+          },
+          {
+            "requirement": "**AC-2**: A newly created token is listed without a last use; once a request authenticates with it the last use is shown; after a daemon restart the same token still authenticates and its creation time and last use are unchanged.",
+            "verdict": "pass",
+            "note": "create_token writes last_used_at None; authenticate_token stamps and persists it; test_revocation_is_immediate_and_tokens_survive_restart asserts metadata equality and re-authentication across two daemon starts."
+          },
+          {
+            "requirement": "**AC-3**: After revocation a request presenting the revoked secret is refused while another active token keeps authenticating, with no daemon restart in between.",
+            "verdict": "pass",
+            "note": "revoke_token removes the entry and authenticate_token re-reads the store per request; the test revokes alpha and beta and verifies the revoked secret is refused while the other still authenticates, with no restart between."
+          },
+          {
+            "requirement": "**AC-4**: A token creation, token view or token revocation attempt arriving from another machine is refused with a structured error and leaves the token set unchanged, and creating a token named like an active token is refused while the active token keeps working.",
+            "verdict": "pass",
+            "note": "forwarding.DaemonRequestServer._token_administration blocks remote command requests whose argv[0] is 'token' with a forbidden error frame before any enqueue; create_token refuses an existing active name with AccessTokenError; tests cover all three actions from a remote origin and duplicate creation."
+          },
+          {
+            "requirement": "**AC-5**: A request from another machine with no token, with an unknown token and with a revoked token is each refused in the contract's structured error form, performs nothing of the requested operation, and receives no streamed output, question or event.",
+            "verdict": "pass",
+            "note": "_route_http refuses with daemon_http.error_body/remote_unauthorized_body (HTTP 401/403) and returns before _accept_operation/_accept_stream, so nothing is enqueued or streamed; tests check the refusal code, absence of the offered token in the payload, and an unchanged token set."
+          },
+          {
+            "requirement": "**AC-6**: Each of those refusals leaves the daemon serving valid requests and leaves work already in progress untouched.",
+            "verdict": "pass",
+            "note": "Refusals run inside the per-connection thread and never enter the daemon's request queue or main loop; tests confirm local and token-authenticated requests succeed after each refusal."
+          },
+          {
+            "requirement": "**AC-7**: A request carrying a valid token behaves exactly like a trusted same-machine request across the contract — version-mismatch reporting, structured errors, streamed output and progress, owner questions and answers, request interruption, step-level interruption of background work and the live work-event stream.",
+            "verdict": "pass",
+            "note": "After authentication the remote request follows the identical _route_http continuation; tests compare projects/status/version-mismatch/invalid-params/questions/interrupt/say/command outputs and open the subscribe stream with a token."
+          },
+          {
+            "requirement": "**AC-8**: Same-machine clients keep working with no token at all: before any token is created, while tokens exist, and after all tokens are revoked.",
+            "verdict": "pass",
+            "note": "The local branch still authenticates only the engine-generated per-user credential and never consults the token store; tests cover local access in all three states."
+          },
+          {
+            "requirement": "**AC-9**: With the default settings the daemon serves same-machine requests, its status report says network access is disabled, and no request from another machine reaches the API.",
+            "verdict": "pass",
+            "note": "daemon.network_access defaults to false; the listener binds 127.0.0.1; status text and JSON carry network_access false; a remote request is refused with remote_access_disabled."
+          },
+          {
+            "requirement": "**AC-10**: After the owner enables network access and the daemon starts, the status report says enabled, nothing is reachable from another machine, and a request from another machine without a confirmed protected channel is refused with a structured error and performs nothing, with or without a valid token.",
+            "verdict": "pass",
+            "note": "The setting is read at daemon start and recorded in the daemon lock row; the listener stays on loopback; requests lacking an https X-Forwarded-Proto/Forwarded confirmation are refused with unprotected_channel before any token check or dispatch; tests cover four combinations."
+          },
+          {
+            "requirement": "**AC-11**: With network access enabled, a request from another machine that arrives over the protected channel confirmed by the terminator of encrypted connections and carries a valid token is served with the same streaming, results, questions and interruption as a same-machine request.",
+            "verdict": "pass",
+            "note": "Tests exercise projects, say with a scripted model, questions/answer, interrupt, command output parity and the live event stream over the confirmed channel with a token."
+          },
+          {
+            "requirement": "**AC-12**: The daemon completes no encrypted connection of its own; disabling network access and restarting the daemon returns it to serving only same-machine requests, and the status report says disabled.",
+            "verdict": "pass",
+            "note": "DaemonRequestServer opens a plain AF_INET socket on 127.0.0.1 with no TLS code; the test restarts the daemon with the setting false and verifies status disabled and remote refusal."
+          },
+          {
+            "requirement": "**AC-13**: Local commands and the current Forgel Code client perform the same operations with the same results, errors and live event stream, with no token and no exposure setting.",
+            "verdict": "pass",
+            "note": "The local path is unchanged; the only visible difference is the exposure state in daemon status required by FR-12, and the command baseline fixture, gate test and real-terminal e2e expectations were updated to the new exact status text."
+          },
+          {
+            "requirement": "**AC-14**: Start, stop and status of the daemon remain direct engine operations, and a same-machine client operation still starts a missing daemon automatically, with tokens present or absent and with network access enabled or disabled.",
+            "verdict": "pass",
+            "note": "forwarding.DIRECT_COMMANDS still holds daemon; ensure_daemon is untouched; test_the_owner_manages_tokens_from_the_local_command_line shows a missing daemon being started by a forwarded local command."
+          },
+          {
+            "requirement": "**AC-15**: No log, report, event stream, stored record or refusal message produced while creating, using or revoking a token contains that token's secret; the secret appears only in the creation outcome.",
+            "verdict": "pass",
+            "note": "The store keeps only salt+digest; the secret travels only in the creation output; authenticate_token and the refusals never echo the offered value; the test scans the daemon log, home and work trees and refusal payloads."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both recorded checks (environment e2e and the task test command) exited 0, and the attributed diff supports each AC-1 through AC-15 note (hashed one-time secrets, revocation, default-off loopback listener, status reporting of network_access, local path unchanged), with no blocking findings carried.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Creating a token shows its secret once; viewing the tokens afterwards lists only name, creation time and last use, and neither the stored state nor any operation can reproduce the secret.",
+            "**AC-2**: A newly created token is listed without a last use; once a request authenticates with it the last use is shown; after a daemon restart the same token still authenticates and its creation time and last use are unchanged.",
+            "**AC-3**: After revocation a request presenting the revoked secret is refused while another active token keeps authenticating, with no daemon restart in between.",
+            "**AC-4**: A token creation, token view or token revocation attempt arriving from another machine is refused with a structured error and leaves the token set unchanged, and creating a token named like an active token is refused while the active token keeps working.",
+            "**AC-5**: A request from another machine with no token, with an unknown token and with a revoked token is each refused in the contract's structured error form, performs nothing of the requested operation, and receives no streamed output, question or event.",
+            "**AC-6**: Each of those refusals leaves the daemon serving valid requests and leaves work already in progress untouched.",
+            "**AC-7**: A request carrying a valid token behaves exactly like a trusted same-machine request across the contract — version-mismatch reporting, structured errors, streamed output and progress, owner questions and answers, request interruption, step-level interruption of background work and the live work-event stream.",
+            "**AC-8**: Same-machine clients keep working with no token at all: before any token is created, while tokens exist, and after all tokens are revoked.",
+            "**AC-9**: With the default settings the daemon serves same-machine requests, its status report says network access is disabled, and no request from another machine reaches the API.",
+            "**AC-10**: After the owner enables network access and the daemon starts, the status report says enabled, nothing is reachable from another machine, and a request from another machine without a confirmed protected channel is refused with a structured error and performs nothing, with or without a valid token.",
+            "**AC-11**: With network access enabled, a request from another machine that arrives over the protected channel confirmed by the terminator of encrypted connections and carries a valid token is served with the same streaming, results, questions and interruption as a same-machine request.",
+            "**AC-12**: The daemon completes no encrypted connection of its own; disabling network access and restarting the daemon returns it to serving only same-machine requests, and the status report says disabled.",
+            "**AC-13**: Local commands and the current Forgel Code client perform the same operations with the same results, errors and live event stream, with no token and no exposure setting.",
+            "**AC-14**: Start, stop and status of the daemon remain direct engine operations, and a same-machine client operation still starts a missing daemon automatically, with tokens present or absent and with network access enabled or disabled.",
+            "**AC-15**: No log, report, event stream, stored record or refusal message produced while creating, using or revoking a token contains that token's secret; the secret appears only in the creation outcome."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_daemon_remote_access tests.test_command_forwarding tests.test_daemon_command_surface_gate",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Creating a token shows its secret once; viewing the tokens afterwards lists only name, creation time and last use, and neither the stored state nor any operation can reproduce the secret.'; '**AC-2**: A newly created token is listed without a last use; once a request authenticates with it the last use is shown; after a daemon restart the same token still authenticates and its creation time and last use are unchanged.'; '**AC-3**: After revocation a request presenting the revoked secret is refused while another active token keeps authenticating, with no daemon restart in between.'; '**AC-4**: A token creation, token view or token revocation attempt arriving from another machine is refused with a structured error and leaves the token set unchanged, and creating a token named like an active token is refused while the active token keeps working.'; \"**AC-5**: A request from another machine with no token, with an unknown token and with a revoked token is each refused in the contract's structured error form, performs nothing of the requested operation, and receives no streamed output, question or event.\"; '**AC-6**: Each of those refusals leaves the daemon serving valid requests and leaves work already in progress untouched.'; '**AC-7**: A request carrying a valid token behaves exactly like a trusted same-machine request across the contract — version-mismatch reporting, structured errors, streamed output and progress, owner questions and answers, request interruption, step-level interruption of background work and the live work-event stream.'; '**AC-8**: Same-machine clients keep working with no token at all: before any token is created, while tokens exist, and after all tokens are revoked.'; '**AC-9**: With the default settings the daemon serves same-machine requests, its status report says network access is disabled, and no request from another machine reaches the API.'; '**AC-10**: After the owner enables network access and the daemon starts, the status report says enabled, nothing is reachable from another machine, and a request from another machine without a confirmed protected channel is refused with a structured error and performs nothing, with or without a valid token.'; '**AC-11**: With network access enabled, a request from another machine that arrives over the protected channel confirmed by the terminator of encrypted connections and carries a valid token is served with the same streaming, results, questions and interruption as a same-machine request.'; '**AC-12**: The daemon completes no encrypted connection of its own; disabling network access and restarting the daemon returns it to serving only same-machine requests, and the status report says disabled.'; '**AC-13**: Local commands and the current Forgel Code client perform the same operations with the same results, errors and live event stream, with no token and no exposure setting.'; '**AC-14**: Start, stop and status of the daemon remain direct engine operations, and a same-machine client operation still starts a missing daemon automatically, with tokens present or absent and with network access enabled or disabled.'; \"**AC-15**: No log, report, event stream, stored record or refusal message produced while creating, using or revoking a token contains that token's secret; the secret appears only in the creation outcome.\""
+          ],
+          "at": "2026-12-25T11:12:25+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Creating a token shows its secret once; viewing the tokens afterwards lists only name, creation time and last use, and neither the stored state nor any operation can reproduce the secret.",
+              "**AC-2**: A newly created token is listed without a last use; once a request authenticates with it the last use is shown; after a daemon restart the same token still authenticates and its creation time and last use are unchanged.",
+              "**AC-3**: After revocation a request presenting the revoked secret is refused while another active token keeps authenticating, with no daemon restart in between.",
+              "**AC-4**: A token creation, token view or token revocation attempt arriving from another machine is refused with a structured error and leaves the token set unchanged, and creating a token named like an active token is refused while the active token keeps working.",
+              "**AC-5**: A request from another machine with no token, with an unknown token and with a revoked token is each refused in the contract's structured error form, performs nothing of the requested operation, and receives no streamed output, question or event.",
+              "**AC-6**: Each of those refusals leaves the daemon serving valid requests and leaves work already in progress untouched.",
+              "**AC-7**: A request carrying a valid token behaves exactly like a trusted same-machine request across the contract — version-mismatch reporting, structured errors, streamed output and progress, owner questions and answers, request interruption, step-level interruption of background work and the live work-event stream.",
+              "**AC-8**: Same-machine clients keep working with no token at all: before any token is created, while tokens exist, and after all tokens are revoked.",
+              "**AC-9**: With the default settings the daemon serves same-machine requests, its status report says network access is disabled, and no request from another machine reaches the API.",
+              "**AC-10**: After the owner enables network access and the daemon starts, the status report says enabled, nothing is reachable from another machine, and a request from another machine without a confirmed protected channel is refused with a structured error and performs nothing, with or without a valid token.",
+              "**AC-11**: With network access enabled, a request from another machine that arrives over the protected channel confirmed by the terminator of encrypted connections and carries a valid token is served with the same streaming, results, questions and interruption as a same-machine request.",
+              "**AC-12**: The daemon completes no encrypted connection of its own; disabling network access and restarting the daemon returns it to serving only same-machine requests, and the status report says disabled.",
+              "**AC-13**: Local commands and the current Forgel Code client perform the same operations with the same results, errors and live event stream, with no token and no exposure setting.",
+              "**AC-14**: Start, stop and status of the daemon remain direct engine operations, and a same-machine client operation still starts a missing daemon automatically, with tokens present or absent and with network access enabled or disabled.",
+              "**AC-15**: No log, report, event stream, stored record or refusal message produced while creating, using or revoking a token contains that token's secret; the secret appears only in the creation outcome."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_daemon_remote_access tests.test_command_forwarding tests.test_daemon_command_surface_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both recorded checks (environment e2e and the task test command) exited 0, and the attributed diff supports each AC-1 through AC-15 note (hashed one-time secrets, revocation, default-off loopback listener, status reporting of network_access, local path unchanged), with no blocking findings carried.",
+          "errors": [],
+          "at": "2026-12-25T11:12:36+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Creating a token shows its secret once; viewing the tokens afterwards lists only name, creation time and last use, and neither the stored state nor any operation can reproduce the secret.",
+              "**AC-2**: A newly created token is listed without a last use; once a request authenticates with it the last use is shown; after a daemon restart the same token still authenticates and its creation time and last use are unchanged.",
+              "**AC-3**: After revocation a request presenting the revoked secret is refused while another active token keeps authenticating, with no daemon restart in between.",
+              "**AC-4**: A token creation, token view or token revocation attempt arriving from another machine is refused with a structured error and leaves the token set unchanged, and creating a token named like an active token is refused while the active token keeps working.",
+              "**AC-5**: A request from another machine with no token, with an unknown token and with a revoked token is each refused in the contract's structured error form, performs nothing of the requested operation, and receives no streamed output, question or event.",
+              "**AC-6**: Each of those refusals leaves the daemon serving valid requests and leaves work already in progress untouched.",
+              "**AC-7**: A request carrying a valid token behaves exactly like a trusted same-machine request across the contract — version-mismatch reporting, structured errors, streamed output and progress, owner questions and answers, request interruption, step-level interruption of background work and the live work-event stream.",
+              "**AC-8**: Same-machine clients keep working with no token at all: before any token is created, while tokens exist, and after all tokens are revoked.",
+              "**AC-9**: With the default settings the daemon serves same-machine requests, its status report says network access is disabled, and no request from another machine reaches the API.",
+              "**AC-10**: After the owner enables network access and the daemon starts, the status report says enabled, nothing is reachable from another machine, and a request from another machine without a confirmed protected channel is refused with a structured error and performs nothing, with or without a valid token.",
+              "**AC-11**: With network access enabled, a request from another machine that arrives over the protected channel confirmed by the terminator of encrypted connections and carries a valid token is served with the same streaming, results, questions and interruption as a same-machine request.",
+              "**AC-12**: The daemon completes no encrypted connection of its own; disabling network access and restarting the daemon returns it to serving only same-machine requests, and the status report says disabled.",
+              "**AC-13**: Local commands and the current Forgel Code client perform the same operations with the same results, errors and live event stream, with no token and no exposure setting.",
+              "**AC-14**: Start, stop and status of the daemon remain direct engine operations, and a same-machine client operation still starts a missing daemon automatically, with tokens present or absent and with network access enabled or disabled.",
+              "**AC-15**: No log, report, event stream, stored record or refusal message produced while creating, using or revoking a token contains that token's secret; the secret appears only in the creation outcome."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=daemon_lifecycle,endpoint_rule,contract_errors,protocol_version python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_daemon_remote_access tests.test_command_forwarding tests.test_daemon_command_surface_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.19.0-alpha.3",
+      "tag": "v0.19.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.19.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
