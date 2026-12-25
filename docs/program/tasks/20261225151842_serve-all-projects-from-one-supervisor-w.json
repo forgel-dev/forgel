@@ -1,0 +1,317 @@
+{
+  "id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+  "title": "Serve all projects from one supervisor with routed operations, messages and events",
+  "spec": "docs/program/specs/20261225151842_serve-all-projects-from-one-supervisor-w.md",
+  "summary": "The daemon acts as a supervisor over the project threads: one API and one event stream serve all projects, client operations, owner messages and interruptions are routed to the thread of the project they address, global operations such as project list, status, project selection and sessions are served separately by the supervisor itself, which also keeps the daemon lock, and the live event stream attributes each event to its project, release, task and stage while work of several projects happens; every existing guarantee for events, versions and errors stays intact. Covered by unit tests for routing and isolation, and the change names the existing declared daemon end-to-end scenario whose routed operations, owner messages, interruptions and event stream it touches.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One API surface and one event stream for every project",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "A project's own work carries its own operations in its own order",
+      "requirements": [
+        3,
+        4,
+        17
+      ],
+      "acceptance": [
+        3,
+        4,
+        18
+      ]
+    },
+    {
+      "title": "Owner messages, answers and interruptions reach the addressed project",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Global operations answered by the supervising part",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "The daemon lock and refusals before any project work",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Existing contract guarantees stay intact",
+      "requirements": [
+        12,
+        18
+      ],
+      "acceptance": [
+        13,
+        19
+      ]
+    },
+    {
+      "title": "Event attribution and live delivery while projects run concurrently",
+      "requirements": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "acceptance": [
+        14,
+        15,
+        16,
+        17
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
+  "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "SQLite (embedded database library used by the daemon for its durable control state)",
+      "interface": "Python standard-library module `sqlite3`, linked into the interpreter itself (no third-party driver, no separate server). The daemon's durable control state is the ledger database at `Settings.db_path` inside the engine home: `Ledger(path)` calls `sqlite3.connect(path, timeout=30)` and applies `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON` (src/forgel/ledger.py:13, 50-69), and a read-only/immutable open path exists for reports (ledger.py:53-63). The tables the supervisor owns are `projects`, `events`, `checkpoints`, `approvals`, `sessions` and the single-row `daemon_lock` (id=1, pid/host/started_at/heartbeat_at/version/network_access) at ledger.py:124-132, so the daemon lock and the per-project routing state live in this same local library. Each working thread opens its own connection through its own `Ledger` on the same file (tests/test_daemon_lock.py:38, tests/test_dependencies.py:42); the daemon end-to-end run drives a real local daemon process with this real storage (tests/e2e/run_daemon_api_e2e.py:1-11), and no SQLite service is stubbed anywhere. Deterministic in tests: every unit test and every scenario uses a fresh temporary engine home (`tempfile.TemporaryDirectory` + `Settings(home=...)`, or the scenario's own fresh home), so the database file is created and discarded per test and no state carries between tests. The library version is not pinned by the repository; the module exposes the linked library version as `sqlite3.sqlite_version` / `sqlite3.sqlite_version_info`, which is the concrete way the code can establish whether the library in this environment contains the WAL-reset fix (3.51.3 or later). Because the environment image only pins the interpreter (python:3.12-slim), the change must read that value at daemon start and stay deterministic on a library that lacks the fix (keep the daemon's concurrent writers off the reset path, or refuse with a clear message naming the library version) instead of assuming the fix is present.",
+      "docs": "https://www.sqlite.org/wal.html#the_wal_reset_bug ; https://sqlite.org/releaselog/3_51_3.html ; https://docs.python.org/3/library/sqlite3.html (the `sqlite3` module interface, including `sqlite3.sqlite_version` and `sqlite3.sqlite_version_info`)",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile:1 — `FROM python:3.12-slim`; the image installs only git, ca-certificates, xvfb, xterm, xfonts-base, libx11-6 and libxtst6 (lines 8-11), so SQLite is the library linked into that interpreter and nothing else provides it. pyproject.toml:22 — `dependencies = []`, confirming no third-party database driver is installed. src/forgel/ledger.py:13 — `import sqlite3`; ledger.py:47-69 — `Ledger` opens `sqlite3.connect(str(self.path), timeout=30)`, sets `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`; ledger.py:53-63 — read-only open with `mode=ro` and `immutable=1` when no `-wal` file exists; ledger.py:124-132 — the `daemon_lock` table (`id INTEGER PRIMARY KEY CHECK (id = 1)`, pid, host, started_at, heartbeat_at, version, network_access) that the daemon lock uses. tests/test_daemon_lock.py:38-52 — a real `Ledger` on a temporary engine home proves the single live lock row. tests/test_dependencies.py:42 — `Ledger(self.settings.db_path)` as the suite's standard storage. tests/e2e/run_daemon_api_e2e.py:1-11 — \"The daemon runs as a real local process with its real storage and services; only the genuinely external model provider is answered by a deterministic file bridge\", i.e. the durable state is the real SQLite library, not a stub; environment.yaml:123,129 declares that same daemon scenario (`run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation`) and runs it with the same interpreter under `PYTHONPATH: src` (environment.yaml:131-132).",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "daemon_lifecycle",
+        "contract_errors",
+        "live_delivery",
+        "questions_and_answers",
+        "interrupt_in_flight"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:18:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T16:54:57+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-25T17:48:40+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T15:18:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "model call failed: the watchdog stopped the call: The guarded model call's transport has been idle for the entire 600s observation window (bytes_read 0, bytes_written frozen at 1043095, net deltas 0), with the worker thread parked in poll() on the established api.deepseek.com socket and the main thread blocked joining it, so no progress is possible without external intervention.",
+    "files_changed": [],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-R",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "c60ffba1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "d1cba4aa"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "4d456c7e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "d4c453b8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-60",
+          "--",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print('\\n'.join(sorted(os.listdir('docs/program/plans'))[-6:])); print('---'); print('\\n'.join(n for n in sorted(os.listdir('docs/program/specs')) if '20261225151842' in n))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "4d456c7e",
+          "--",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "4d456c7e",
+          "--",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "4d456c7e",
+          "--",
+          "src/forgel/daemon.py",
+          "src/forgel/runtime_ops.py",
+          "src/forgel/cli.py",
+          "src/forgel/preemption.py",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from forgel import cli; print(sorted(cli._operation_names(cli.build_parser())))"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 74,
+      "estimated_input_tokens": 11227867,
+      "provider_input_tokens": 12806275,
+      "provider_output_tokens": 49450,
+      "cache_hit_tokens": 12564864,
+      "cache_miss_tokens": 241411,
+      "estimated_tokens": 242232,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "c60ffba1ea9e6882d532d3e59e5e8769d2e8a19a",
+      "head": "c60ffba1ea9e6882d532d3e59e5e8769d2e8a19a",
+      "commit": "",
+      "commits": []
+    },
+    "report": "docs/program/agent/20261225151842_serve-all-projects-from-one-supervisor-w.md",
+    "last_failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: the watchdog stopped the call: The guarded model call's transport has been idle for the entire 600s observation window (bytes_read 0, bytes_written frozen at 1043095, net deltas 0), with the worker thread parked in poll() on the established api.deepseek.com socket and the main thread blocked joining it, so no progress is possible without external intervention."
+    }
+  }
+}
