@@ -106,7 +106,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_daemon_api_e2e"
+  ],
   "assumptions": [],
   "plan_id": "20261225005630_migrate-the-daemon-api-from-a-local-unix",
   "plan_goal": "Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.\n\n1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.\n2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.\n3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.\n4. Two access types:\n   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).\n   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.\n5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.\n\nNot in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration.",
@@ -144,18 +149,368 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-25T05:05:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T11:39:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T11:54:52+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-25T11:39:02+00:00",
+  "finished_at": "2026-12-25T11:54:52+00:00",
   "result": {
-    "summary": "plan note: the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
-    "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml"
+    "summary": "Added the declared end-to-end proof of the HTTP daemon API access behaviour to the existing daemon API gate.\n\nThe daemon API end-to-end driver (`tests/e2e/run_daemon_api_e2e.py`) gained four named, selectable scenarios, each with its own fresh engine home (own daemon, its own generated local credential and endpoint record, its own token store and project state) and each judged by fact functions that name the broken property when a single observation regresses:\n\n- `http_local_access` — a same-machine client with nothing configured performs the documented client operations over HTTP, its generated credential and endpoint stay private to the current user on the loopback interface and appear in no reply, command output or project record; an access with no credential, with a foreign credential, or through a non-private access file is refused and the daemon keeps serving; the same scenario exercises the real-time channel over HTTP (streamed reply text and live work events arriving while the operation is still in flight and before its result, an owner question with its options and the applied answer, the continuing work, an interruption of an in-flight request and the operation result) with no repeated client request.\n- `http_remote_token_access` — the owner creates a named token through the product's own token operation (secret shown only at creation and stored in no readable form), lists name/creation time/last use with no secret; a client from another machine reaches the daemon through a real TLS-terminating reverse proxy (a real TLS listener over the repository's end-to-end certificate material) while a direct TLS handshake against the daemon's own listener fails, and receives the same service in real time as a local client, which keeps being served.\n- `http_access_refusals` — the same token is served before revocation and refused afterwards with the documented structured error, before any work starts and disclosing no project, work or session information; a remote request with no token is refused the same way; a direct plaintext request claiming a non-local origin (and one reporting plaintext) is refused, serves nothing and produces no token; a daemon with its default configuration stays local-only and refuses remote access until the owner enables network access; the local client keeps being served after revocation.\n- `remote_target_validation` — a remote target with an address but no token, and one with a token but no address, each fail with the documented clear error naming what is missing, leak no supplied token, and start no daemon, no endpoint record and no process; the same invocation with nothing configured still uses the same-machine path.\n\nThe driver's HTTP client was extended minimally so a client of another machine can supply its own transport and handshake headers (adding a TLS-terminating proxy and a remote client built on the documented contract alone), and a response stream now stops safely before its connection is closed so a reader thread cannot misread a reused descriptor. `environment.yaml` declares the four new scenarios under the daemon API gate, and `tests/e2e/README.md` describes them. `tests/test_daemon_api_e2e.py` gained a test class that feeds each new judgement a passing observation and then a single regressed value (revoked or missing token served, secret in the store or listing, TLS terminated by the daemon, lost progress, events only after completion, lost interruption or answer, default daemon reachable, local daemon started for a remote target, reset state leaking) and confirms it turns red with the property named, plus a check that the four scenarios are declared under the daemon API gate.\n\nVerification: the four new scenarios were run individually and together (the gate replays the set in reverse order and checks the reset share, which came out at 0.05s against a 34.48s limit); the existing `live_delivery` and `interrupt_in_flight` scenarios were re-run to confirm the shared client change keeps them green; `python3 -m unittest tests.test_daemon_api_e2e` (29 tests) and `tests.test_e2e_policy`/`tests.test_e2e` pass.",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_daemon_api_e2e.py",
+      "tests/test_daemon_api_e2e.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_daemon_api_e2e.py",
+          "tests/test_daemon_api_e2e.py",
+          "environment.yaml",
+          "tests/e2e/README.md",
+          "src/forgel/daemon_http.py",
+          "src/forgel/remote_client.py",
+          "src/forgel/access_tokens.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/daemon-api.md",
+          "src/forgel/api_questions.py",
+          "src/forgel/questions.py",
+          "src/forgel/daemon_api.py",
+          "src/forgel/daemon_questions.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=remote_target_validation",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_local_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_access_refusals",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_access_refusals",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_remote_token_access",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e_policy",
+          "tests.test_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "FORGEL_MODEL_MODE=script",
+          "FORGEL_E2E_SCENARIOS=live_delivery,interrupt_in_flight",
+          "python3",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e",
+          "-q"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation (0.001s)\nrunning tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared\nFORGEL_TEST_EVENT {\"duration\": 0.000624, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared (0.108s)\nrunning tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.107907, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054903, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script\npassed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script (0.002s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out\nFORGEL_TEST_EVENT {\"duration\": 0.001582, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out (0.055s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.054751, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.055902, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression (0.051s)\nFORGEL_TEST_EVENT {\"duration\": 0.051217, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression (0.050s)\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.050431, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.051638, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression (0.050s)\nFORGEL_TEST_EVENT {\"duration\": 0.050131, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.0548, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression (0.050s)\nFORGEL_TEST_EVENT {\"duration\": 0.049594, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression (0.050s)\nFORGEL_TEST_EVENT {\"duration\": 0.050469, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression (0.049s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate\nFORGEL_TEST_EVENT {\"duration\": 0.048748, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.047539, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression (0.045s)\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression\nFORGEL_TEST_EVENT {\"duration\": 0.045391, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.047629, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression\npassed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression (0.046s)\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails\nFORGEL_TEST_EVENT {\"duration\": 0.046282, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails (0.050s)\nFORGEL_TEST_EVENT {\"duration\": 0.049637, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails (0.050s)\nFORGEL_TEST_EVENT {\"duration\": 0.049817, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds (0.045s)\nrunning tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails\nFORGEL_TEST_EVENT {\"duration\": 0.045139, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails (0.047s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed\nFORGEL_TEST_EVENT {\"duration\": 0.046555, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed (0.045s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.044888, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour (0.050s)\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.049601, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour (0.047s)\nFORGEL_TEST_EVENT {\"duration\": 0.046539, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out\npassed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out (0.051s)\nrunning tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for\nFORGEL_TEST_EVENT {\"duration\": 0.051044, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for\", \"type\": \"test_start\"}\npassed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.047934, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\npassed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused (0.049s)\nFORGEL_TEST_EVENT {\"duration\": 0.048826, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario\npassed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario (0.046s)\nFORGEL_TEST_EVENT {\"duration\": 0.046251, \"status\": \"passed\", \"test\": \"tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 29 tests in 1.398s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 29, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "A genuinely non-local peer cannot exist on one machine, so remote access is proved through a real TLS-terminating reverse proxy whose forwarded headers name a non-local origin, and the direct plaintext attempt sends the daemon a request claiming a non-local origin without the protected channel; both outcomes are the daemon's own observable behaviour over the real transport.",
+      "The TLS-terminating proxy in the run is a test-side real TLS listener that forwards to the daemon's recorded loopback interface, reusing the repository's existing end-to-end certificate fixture rather than generating certificates at run time.",
+      "The four scenarios are declared under the already existing daemon API end-to-end gate command, matching the names this task introduces.",
+      "Reset cost is measured as the fresh-state setup and teardown of each scenario's own engine home, the same measure the gate already uses for its other scenarios."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 141,
+      "estimated_input_tokens": 21144534,
+      "provider_input_tokens": 26328140,
+      "provider_output_tokens": 113670,
+      "cache_hit_tokens": 25948800,
+      "cache_miss_tokens": 379340,
+      "estimated_tokens": 224554,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "0a733020de367e009ee339ec20544efe4b579e19",
+      "head": "e442fa50ec33f25b28ef38c1a703dd6051f73d53",
+      "commit": "e442fa50ec33f25b28ef38c1a703dd6051f73d53",
+      "commits": [
+        "e442fa50ec33f25b28ef38c1a703dd6051f73d53"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225050538_prove-the-http-daemon-api-local-remote-a.md"
   }
 }
