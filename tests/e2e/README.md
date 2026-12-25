@@ -508,7 +508,8 @@ operations (`forgel daemon --ensure`, `--status`, `--stop`) and stops it the sam
 way. The real daemon keeps its real storage and services; only the external
 model provider is answered by a deterministic stand-in outside the product. A
 client built from the documented contract alone talks to the running daemon over
-its socket endpoint and exercises the documented client operations: the project
+its loopback HTTP REST interface using the automatic local credential and
+exercises the documented client operations: the project
 and session operations, reading task and release state, a message whose reply is
 streamed with live progress while it is written, the live work-event stream with
 its snapshot and ordered delivery, agent questions with options — a
@@ -518,16 +519,17 @@ continuing with the recorded answer, interruption of an in-flight request with
 the part already delivered recorded in the conversation, and the clear
 incompatibility statement for a protocol version the daemon does not support.
 
-The `endpoint_rule` scenario drives the product's own client surface across both
-documented listening configurations. With no daemon running, a forwarded client
+The `endpoint_rule` scenario drives the product's own client surface under the
+documented local access rule. With no daemon running, a forwarded client
 operation starts one daemon, completes within a bounded time and returns its
-documented result on the standard endpoint and on the fallback endpoint; a
-second operation is served by the same daemon and no second daemon appears. A
-live listener at the selected location that the client may not trust draws a
-clear refusal within a bounded time, receives no connection and no payload, and
-no daemon is started; a trusted listener that does not answer as the daemon
-fails clearly within a bounded time instead of hanging. A missing property names
-the broken behaviour in the failed check.
+documented result through the private loopback HTTP interface, with both the
+interface record and the local credential private to the current user; a second
+operation is served by the same daemon and no second daemon appears. A local
+interface whose access files the client may not trust draws a clear refusal
+within a bounded time, receives no connection and no payload, and no daemon is
+started; a private listener that does not answer as the daemon fails clearly
+within a bounded time instead of hanging. A missing property names the broken
+behaviour in the failed check.
 
 Every scenario is order-independent and starts from fully reset state of its own
 fresh engine home, so no scenario depends on state left by another: each gives

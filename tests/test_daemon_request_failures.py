@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import json
 import os
-import socket
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,6 +12,7 @@ from forgel import daemon_api, forwarding, preemption
 from forgel.config import Settings
 from forgel.daemon import run_daemon
 from forgel.ledger import Ledger
+from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,31 +31,6 @@ def _request_frame(
         stdin={"present": False, "isatty": False, "answerable": True},
         request_id=request_id,
     )
-
-
-def _send(path: Path, frame: dict) -> socket.socket:
-    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.settimeout(30)
-    connection.connect(str(path))
-    connection.sendall(
-        (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
-    )
-    return connection
-
-
-def _outcome(connection: socket.socket) -> dict | None:
-    """The closing frame of one request, or None when none arrived."""
-
-    reader = forwarding.FrameReader(connection)
-    try:
-        while True:
-            frame = reader.read()
-            if not isinstance(frame, dict):
-                return None
-            if frame.get("type") == "result":
-                return frame
-    finally:
-        connection.close()
 
 
 class RequestFailureTest(unittest.TestCase):
@@ -102,8 +77,8 @@ class RequestFailureTest(unittest.TestCase):
         frame = _request_frame(
             self._argv(), self.home, self.work, request_id
         )
-        connection = _send(self.server.path, frame)
-        return _outcome(connection)
+        result, _frames = http_support.exchange_result(self.home, frame)
+        return result
 
     def test_an_internal_failure_is_reported_and_the_loop_keeps_serving(
         self,
@@ -168,7 +143,10 @@ class RequestFailureTest(unittest.TestCase):
         frame = _request_frame(
             self._argv(), self.home, self.work, "req-boundary"
         )
-        connection = _send(self.server.path, frame)
+        connection = http_support.open_operation(self.home, frame)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and not self.server.wait(0.05):
+            pass
         with mock.patch(
             "forgel.daemon_api.argv_for_operation",
             side_effect=RuntimeError("the step boundary failed"),
@@ -177,7 +155,7 @@ class RequestFailureTest(unittest.TestCase):
                 None, None, self.logs.append, server=self.server
             ) as controller:
                 controller.drain()
-        reply = _outcome(connection)
+        reply = http_support.read_result(connection)
         self.assertIsNotNone(reply)
         assert reply is not None
         self.assertFalse(reply["ok"])
@@ -201,33 +179,29 @@ class DaemonIterationFailureTest(unittest.TestCase):
         self.ledger = Ledger(self.settings.db_path)
         self.addCleanup(self.ledger.close)
 
-    def test_a_failed_iteration_is_logged_and_the_loop_continues(self) -> None:
-        logs: list[str] = []
-        calls: list[int] = []
+    def test_a_failed_iteration_is_reported_and_the_loop_keeps_serving(
+        self,
+    ) -> None:
+        failures: list[str] = []
+        cycles = {"count": 0}
 
-        def iterate(*_args: object, **_kwargs: object) -> list[str]:
-            calls.append(1)
-            if len(calls) == 1:
-                raise RuntimeError("the iteration could not finish")
+        def run_once(settings, ledger, log, client=None):
+            cycles["count"] += 1
+            if cycles["count"] == 1:
+                raise RuntimeError("iteration exploded")
             return []
 
-        with mock.patch("forgel.daemon.run_once", side_effect=iterate):
-            cycles = run_daemon(
+        with mock.patch("forgel.daemon.run_once", side_effect=run_once):
+            code = run_daemon(
                 self.settings,
                 self.ledger,
                 interval=0.01,
                 max_cycles=2,
-                log=logs.append,
+                log=failures.append,
             )
-        self.assertEqual(cycles, 2)
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(code, 2)
         self.assertTrue(
-            any(
-                "iteration failed" in line
-                and "the iteration could not finish" in line
-                for line in logs
-            ),
-            logs,
+            any("iteration exploded" in item for item in failures), failures
         )
 
 

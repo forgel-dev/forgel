@@ -5,7 +5,7 @@ pending questions are listed in the caller's project scope with their full
 content, answers and declines are validated and delivered once to the asking
 agent, and a named request in flight is stopped at a step boundary while its
 partial answer and conversation context stay usable. Every exchange goes over
-the daemon's socket endpoint without the engine's command surface.
+the daemon's local HTTP interface without the engine's command surface.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ import contextlib
 import io
 import json
 import os
-import socket
 import tempfile
 import threading
 import time
@@ -29,6 +28,7 @@ from forgel import (
     approvals,
     daemon as daemon_module,
     daemon_api,
+    daemon_http,
     forwarding,
     product,
     project_resolution,
@@ -42,6 +42,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.projects import create_project
+from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,47 +90,12 @@ def _exchange(
     stdin_lines: list[str] | None = None,
     timeout: float = 60,
 ) -> tuple[dict[str, Any] | None, str]:
-    """Send one frame and collect the terminal result and the output text."""
+    """Send one operation and collect the terminal result and output text."""
 
-    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.settimeout(timeout)
-    connection.connect(str(path))
-    try:
-        line = (
-            frame
-            if isinstance(frame, str)
-            else json.dumps(frame, ensure_ascii=False)
-        )
-        connection.sendall((line + "\n").encode("utf-8"))
-        reader = forwarding.FrameReader(connection)
-        output: list[str] = []
-        result: dict[str, Any] | None = None
-        while True:
-            try:
-                reply = reader.read()
-            except ValueError:
-                break
-            if not isinstance(reply, dict):
-                break
-            kind = reply.get("type")
-            if kind == "output":
-                output.append(str(reply.get("data") or ""))
-            elif kind == "need_stdin":
-                for item in stdin_lines or []:
-                    connection.sendall(
-                        (
-                            json.dumps({"type": "stdin", "data": item}) + "\n"
-                        ).encode("utf-8")
-                    )
-                connection.sendall(
-                    (json.dumps({"type": "stdin_eof"}) + "\n").encode("utf-8")
-                )
-            elif kind == "result":
-                result = reply
-                break
-        return result, "".join(output)
-    finally:
-        connection.close()
+    result, output, _frames = http_support.exchange(
+        path, frame, stdin_lines, timeout=timeout
+    )
+    return result, "".join(data for _stream, data in output)
 
 
 def _exchange_async(
@@ -192,10 +158,10 @@ def _daemon(home: Path, client: Any = None) -> Iterator[Path]:
             target=loop, name="forgel-daemon-questions", daemon=True
         )
         thread.start()
-        path = forwarding.socket_path(home)
+        path = forwarding.endpoint_record_path(home)
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
-            path = forwarding.socket_path(home)
+            path = forwarding.endpoint_record_path(home)
             if path.exists():
                 break
             time.sleep(0.02)
@@ -214,13 +180,10 @@ class _SayConnection:
     """One say request kept open while its output and result arrive."""
 
     def __init__(self, path: Path, frame: dict[str, Any]) -> None:
-        self.connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.connection.settimeout(30)
-        self.connection.connect(str(path))
-        self.connection.sendall(
-            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
+        self.connection = http_support.open_operation(
+            path, frame, timeout=30
         )
-        self.reader = forwarding.FrameReader(self.connection)
+        self.reader = daemon_http.HttpResponseReader(self.connection)
         self.connection.settimeout(0.2)
         self.frames: list[dict[str, Any]] = []
         self.output: list[str] = []
@@ -234,9 +197,15 @@ class _SayConnection:
         try:
             while True:
                 try:
-                    frame = self.reader.read()
+                    line = self.reader.read_line()
                 except TimeoutError:
                     continue
+                if line is None:
+                    break
+                try:
+                    frame = json.loads(line.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    break
                 if not isinstance(frame, dict):
                     break
                 with self._lock:

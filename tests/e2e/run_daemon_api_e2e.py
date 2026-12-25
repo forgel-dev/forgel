@@ -2,12 +2,13 @@
 """Declared end-to-end verification of the daemon API contract and progress.
 
 The run starts, checks and stops a real local daemon only through the daemon's
-own direct life-cycle operations. Every client action is a newline-JSON frame
-on the documented socket endpoint, built from the documented contract alone:
-the client below imports nothing from the engine and never reads engine
-records. The daemon runs as a real local process with its real storage and
-services; only the genuinely external model provider is answered by a
-deterministic file bridge driven by this script.
+own direct life-cycle operations. Every client action is an HTTP request on the
+documented loopback REST interface, using the automatic local access credential,
+and is built from the documented contract alone: the client below imports
+nothing from the engine and never reads engine records. The daemon runs as a
+real local process with its real storage and services; only the genuinely
+external model provider is answered by a deterministic file bridge driven by
+this script.
 
 Every scenario starts from its own fresh engine home, so the order in which
 scenarios run cannot change any outcome, and every scenario reports structured
@@ -21,7 +22,6 @@ progress reporting does not hold.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -154,14 +154,157 @@ class Exchange:
         return str(self.error.get("code") or "")
 
 
+VERSION_HEADER = "X-Forgel-Api-Version"
+AUTH_HEADER = "Authorization"
+
+
+def _file_state(path: Path) -> tuple[str, str]:
+    """Whether the local daemon file at ``path`` is private to this user."""
+
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return "absent", ""
+    except OSError as exc:
+        return "refused", (
+            f"the local daemon file at {path} cannot be inspected: {exc}"
+        )
+    if not stat.S_ISREG(info.st_mode):
+        return "refused", f"the local daemon file at {path} is not a file"
+    uid = os.geteuid()
+    if info.st_uid == uid and (info.st_mode & 0o077) == 0:
+        return "trusted", ""
+    try:
+        parent = os.lstat(path.parent)
+    except OSError:
+        parent = None
+    if (
+        info.st_uid == uid
+        and parent is not None
+        and parent.st_uid == uid
+        and (parent.st_mode & 0o077) == 0
+    ):
+        return "trusted", ""
+    return "refused", (
+        f"the local daemon file at {path} is not private to the current "
+        "user; refusing to connect"
+    )
+
+
+def _loopback(address: str) -> bool:
+    import ipaddress
+
+    try:
+        return ipaddress.ip_address(address).is_loopback
+    except ValueError:
+        return False
+
+
+class _HttpStream:
+    """One HTTP response: its status, headers and newline-delimited frames."""
+
+    def __init__(self, connection: socket.socket) -> None:
+        self.connection = connection
+        self.buffer = bytearray()
+        while b"\r\n\r\n" not in self.buffer:
+            chunk = connection.recv(65536)
+            if not chunk:
+                raise ContractUnavailable(
+                    "the daemon closed the connection before answering"
+                )
+            self.buffer.extend(chunk)
+        index = self.buffer.find(b"\r\n\r\n")
+        head = bytes(self.buffer[:index])
+        del self.buffer[: index + 4]
+        lines = head.decode("iso-8859-1").split("\r\n")
+        parts = lines[0].split(" ", 2)
+        if len(parts) < 2 or not parts[0].startswith("HTTP/"):
+            raise ContractUnavailable("the listener did not answer as HTTP")
+        self.status = int(parts[1])
+        self.headers: dict[str, str] = {}
+        for line in lines[1:]:
+            if ":" not in line:
+                continue
+            name, value = line.split(":", 1)
+            self.headers[name.strip().lower()] = value.strip()
+        self._length = (
+            int(self.headers["content-length"])
+            if "content-length" in self.headers
+            else None
+        )
+
+    def read_line(self) -> bytes | None:
+        while True:
+            index = self.buffer.find(b"\n")
+            if index >= 0:
+                line = bytes(self.buffer[:index])
+                del self.buffer[: index + 1]
+                return line.rstrip(b"\r")
+            chunk = self.connection.recv(65536)
+            if not chunk:
+                return None
+            self.buffer.extend(chunk)
+
+    def read_body(self) -> bytes:
+        if self._length is not None:
+            while len(self.buffer) < self._length:
+                chunk = self.connection.recv(65536)
+                if not chunk:
+                    break
+                self.buffer.extend(chunk)
+            data = bytes(self.buffer[: self._length])
+            del self.buffer[: self._length]
+            return data
+        chunks = [bytes(self.buffer)]
+        self.buffer.clear()
+        while True:
+            chunk = self.connection.recv(65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks)
+
+    def close(self) -> None:
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            self.connection.close()
+        except OSError:
+            pass
+
+
+def _send_http(
+    connection: socket.socket,
+    address: str,
+    port: int,
+    method: str,
+    target: str,
+    headers: Mapping[str, str],
+    body: bytes | None,
+) -> None:
+    lines = [
+        f"{method} {target} HTTP/1.1",
+        f"Host: {address}:{port}",
+        "Connection: close",
+    ]
+    for name, value in headers.items():
+        lines.append(f"{name}: {value}")
+    if body is not None:
+        lines.append(f"Content-Length: {len(body)}")
+    head = ("\r\n".join(lines) + "\r\n\r\n").encode("iso-8859-1")
+    connection.sendall(head + (body or b""))
+
+
 class Connection:
-    """One contract connection: newline-delimited JSON frames, read in order."""
+    """One contract HTTP operation or stream response, read frame by frame."""
 
     def __init__(self, client: "ContractClient", label: str) -> None:
         self.client = client
         self.label = label
-        self.connection = client.connect()
-        self._buffer = bytearray()
+        self.connection: socket.socket | None = None
+        self.stream: _HttpStream | None = None
         self.frames: list[tuple[int, dict[str, Any]]] = []
         self.condition = threading.Condition()
         self.result_frame: dict[str, Any] | None = None
@@ -170,11 +313,73 @@ class Connection:
         self._reader: threading.Thread | None = None
 
     def send(self, frame: Mapping[str, Any]) -> None:
-        self.send_raw(json.dumps(dict(frame), ensure_ascii=False))
-
-    def send_raw(self, text: str) -> None:
+        operation = str(frame.get("operation") or "")
+        version = frame.get("api_version", API_VERSION)
         self.sent += 1
-        self.connection.sendall((text + "\n").encode("utf-8"))
+        headers: dict[str, str] = {}
+        if version is not None:
+            headers[VERSION_HEADER] = str(version)
+        if operation == "subscribe":
+            params = frame.get("params") or {}
+            target = "/v1/events"
+            project = str(params.get("project") or "")
+            if project:
+                from urllib.parse import quote
+
+                target += "?project=" + quote(project, safe="")
+        else:
+            body_object: dict[str, Any] = {}
+            if frame.get("params") is not None:
+                body_object["params"] = frame.get("params")
+            if frame.get("context") is not None:
+                body_object["context"] = frame.get("context")
+            if frame.get("request_id"):
+                body_object["request_id"] = frame.get("request_id")
+            body = json.dumps(body_object, ensure_ascii=False).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+            target = "/v1/operations/" + operation
+        address, port, token = self.client.establish()
+        connection = socket.create_connection(
+            (address, port), timeout=10.0
+        )
+        headers[AUTH_HEADER] = "Bearer " + token
+        if operation == "subscribe":
+            _send_http(
+                connection, address, port, "GET", target, headers, None
+            )
+        else:
+            _send_http(
+                connection, address, port, "POST", target, headers, body
+            )
+        self.connection = connection
+        self.stream = _HttpStream(connection)
+
+    def send_body(
+        self,
+        operation: str,
+        text: str,
+        api_version: int | None = API_VERSION,
+    ) -> None:
+        self.sent += 1
+        headers: dict[str, str] = {"Content-Type": "application/json"}
+        if api_version is not None:
+            headers[VERSION_HEADER] = str(api_version)
+        address, port, token = self.client.establish()
+        connection = socket.create_connection(
+            (address, port), timeout=10.0
+        )
+        headers[AUTH_HEADER] = "Bearer " + token
+        _send_http(
+            connection,
+            address,
+            port,
+            "POST",
+            "/v1/operations/" + operation,
+            headers,
+            text.encode("utf-8"),
+        )
+        self.connection = connection
+        self.stream = _HttpStream(connection)
 
     def start(self) -> None:
         if self._reader is None:
@@ -183,10 +388,30 @@ class Connection:
 
     def _read(self) -> None:
         try:
+            assert self.stream is not None
+            if self.stream.status != 200:
+                body = self.stream.read_body()
+                try:
+                    payload = json.loads(body.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    payload = None
+                if isinstance(payload, dict):
+                    seq = self.client.stamp(self.label, payload)
+                    with self.condition:
+                        self.frames.append((seq, payload))
+                        if payload.get("type") == "result":
+                            self.result_frame = payload
+                        self.condition.notify_all()
+                return
             while True:
-                frame = self._next_frame()
-                if frame is None:
+                line = self.stream.read_line()
+                if line is None:
                     break
+                if not line.strip():
+                    continue
+                frame = json.loads(line.decode("utf-8"))
+                if not isinstance(frame, dict):
+                    continue
                 seq = self.client.stamp(self.label, frame)
                 with self.condition:
                     self.frames.append((seq, frame))
@@ -202,20 +427,6 @@ class Connection:
             self.closed.set()
             with self.condition:
                 self.condition.notify_all()
-
-    def _next_frame(self) -> dict[str, Any] | None:
-        while True:
-            index = self._buffer.find(b"\n")
-            if index >= 0:
-                line = bytes(self._buffer[:index])
-                del self._buffer[: index + 1]
-                if not line.strip():
-                    continue
-                return json.loads(line.decode("utf-8"))
-            chunk = self.connection.recv(65536)
-            if not chunk:
-                return None
-            self._buffer.extend(chunk)
 
     def wait(
         self,
@@ -251,14 +462,13 @@ class Connection:
         )
 
     def close(self) -> None:
-        try:
-            self.connection.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-        try:
-            self.connection.close()
-        except OSError:
-            pass
+        if self.stream is not None:
+            self.stream.close()
+        elif self.connection is not None:
+            try:
+                self.connection.close()
+            except OSError:
+                pass
 
 
 class ContractClient:
@@ -270,96 +480,105 @@ class ContractClient:
         self.home = Path(home)
         self._condition = threading.Condition()
         self._seq = 0
+        self._verified: set[tuple[str, int]] = set()
         self.timeline: list[tuple[int, str, dict[str, Any]]] = []
 
-    def endpoints(self) -> list[Path]:
-        """The standard endpoint and the alternate one, in that order."""
-
-        root = self.home.expanduser().resolve()
-        standard = root / "daemon.sock"
-        digest = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:24]
-        alternate = Path(tempfile.gettempdir()) / f"forgel-{digest}.sock"
-        return [standard, alternate]
-
-    def _endpoint_state(self, path: Path) -> tuple[str, str]:
-        """Whether the endpoint at ``path`` is private to the current user."""
-
-        try:
-            info = os.lstat(path)
-        except FileNotFoundError:
-            return "absent", ""
-        except OSError as exc:
-            return "refused", (
-                f"the daemon endpoint at {path} cannot be inspected: {exc}"
-            )
-        if not stat.S_ISSOCK(info.st_mode):
-            return "absent", ""
-        uid = os.geteuid()
-        if info.st_uid == uid and (info.st_mode & 0o077) == 0:
-            return "trusted", ""
-        try:
-            parent = os.lstat(path.parent)
-        except OSError:
-            parent = None
-        if (
-            info.st_uid == uid
-            and parent is not None
-            and parent.st_uid == uid
-            and (parent.st_mode & 0o077) == 0
-        ):
-            return "trusted", ""
-        return "refused", (
-            f"the daemon endpoint at {path} is not private to the current "
-            "user; refusing to connect"
-        )
-
-    def _connect_path(
-        self, path: Path, timeout: float
-    ) -> socket.socket | None:
-        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        connection.settimeout(timeout)
-        try:
-            connection.connect(str(path))
-        except OSError:
-            connection.close()
-            return None
-        connection.settimeout(None)
-        return connection
-
-    def connect(self, timeout: float = 10.0) -> socket.socket:
-        """Connect to the endpoint the documented rule selects."""
-
-        standard, alternate = self.endpoints()
-        status, reason = self._endpoint_state(standard)
+    def _local_access(self) -> tuple[str, int, str]:
+        record_path = self.home.expanduser().resolve() / "daemon.endpoint"
+        token_path = self.home.expanduser().resolve() / "daemon.token"
+        status, reason = _file_state(record_path)
         if status == "refused":
             raise ContractUnavailable(reason)
-        if status == "trusted":
-            connection = self._connect_path(standard, timeout)
-            if connection is not None:
-                return connection
+        token_status, token_reason = _file_state(token_path)
+        if token_status == "refused":
+            raise ContractUnavailable(token_reason)
+        if status == "absent":
             raise ContractUnavailable(
-                "the standard daemon endpoint did not accept a connection"
+                "the daemon recorded no local HTTP endpoint"
             )
-        status, reason = self._endpoint_state(alternate)
-        if status == "refused":
-            raise ContractUnavailable(reason)
-        if status == "trusted":
-            connection = self._connect_path(alternate, timeout)
-            if connection is not None:
-                return connection
-        raise ContractUnavailable(
-            "neither daemon endpoint accepted a connection"
-        )
+        if token_status == "absent":
+            raise ContractUnavailable(
+                "the local access credential is missing"
+            )
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            address = str(record["address"])
+            port = int(record["port"])
+            token = token_path.read_text(encoding="utf-8").strip()
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise ContractUnavailable(
+                f"the local daemon access is unreadable: {exc}"
+            ) from exc
+        if not _loopback(address):
+            raise ContractUnavailable(
+                f"the recorded address {address!r} is not loopback"
+            )
+        if not token:
+            raise ContractUnavailable("the local access credential is empty")
+        return address, port, token
+
+    def establish(self) -> tuple[str, int, str]:
+        """Verify the loopback interface answers as the daemon."""
+
+        address, port, token = self._local_access()
+        key = (address, port)
+        if key in self._verified:
+            return address, port, token
+        try:
+            connection = socket.create_connection(
+                (address, port), timeout=10.0
+            )
+        except OSError as exc:
+            raise ContractUnavailable(
+                f"the daemon endpoint at {address}:{port} did not accept a "
+                f"connection: {exc}"
+            ) from exc
+        try:
+            _send_http(
+                connection,
+                address,
+                port,
+                "GET",
+                "/v1/handshake",
+                {VERSION_HEADER: str(API_VERSION)},
+                None,
+            )
+            stream = _HttpStream(connection)
+            body = stream.read_body()
+            payload = json.loads(body.decode("utf-8"))
+            import hashlib
+
+            instance = hashlib.sha256(
+                str(self.home.expanduser().resolve()).encode("utf-8")
+            ).hexdigest()[:24]
+            if (
+                stream.status != 200
+                or payload.get("type") != "daemon"
+                or str(payload.get("instance") or "") != instance
+            ):
+                raise ContractUnavailable(
+                    f"the listener at {address}:{port} does not answer as the "
+                    "daemon of this engine home"
+                )
+        except (OSError, ValueError) as exc:
+            raise ContractUnavailable(
+                f"the listener at {address}:{port} does not answer as the "
+                "daemon: {exc}"
+            ) from exc
+        finally:
+            try:
+                connection.close()
+            except OSError:
+                pass
+        self._verified.add(key)
+        return address, port, token
 
     def reachable(self) -> bool:
+        self._verified.clear()
         try:
-            connection = self.connect(timeout=1.0)
+            self.establish()
         except ContractUnavailable:
             return False
-        try:
-            connection.close()
-        except OSError:
-            pass
         return True
 
     def stamp(self, label: str, frame: dict[str, Any]) -> int:
@@ -416,10 +635,17 @@ class ContractClient:
         finally:
             connection.close()
 
-    def raw(self, text: str, timeout: float = 60.0) -> Exchange:
+    def raw(
+        self,
+        text: str,
+        timeout: float = 60.0,
+        *,
+        api_version: int | None = API_VERSION,
+        operation: str = "projects",
+    ) -> Exchange:
         connection = Connection(self, "raw")
         try:
-            connection.send_raw(text)
+            connection.send_body(operation, text, api_version=api_version)
             connection.start()
             connection.wait_result(timeout)
             return Exchange(
@@ -771,6 +997,10 @@ class ScenarioState:
                 + (outcome["stdout"] + outcome["stderr"]).strip()
             )
         self.pid = int(outcome["pid"])
+        record_path, _token_path = _local_access_paths(self.home)
+        deadline = time.monotonic() + 15.0
+        while time.monotonic() < deadline and not record_path.exists():
+            time.sleep(0.02)
         if paused:
             held = self.client.call("pause")
             if not (
@@ -1211,14 +1441,28 @@ def scenario_daemon_lifecycle() -> dict[str, Any]:
 # ---------------------------------------------------------- endpoint rule
 
 
-def _long_home(root: Path) -> Path:
-    """An engine home whose standard endpoint cannot be bound."""
+def _write_local_file(path: Path, text: str, mode: int = 0o600) -> None:
+    """Write one local daemon file with its documented permission mode."""
 
-    home = root
-    while len(str(home / "daemon.sock")) <= 160:
-        home = home / "engine-home-path-segment"
-    home.mkdir(parents=True, exist_ok=True)
-    return home
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(
+        str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            descriptor = -1
+            handle.write(text)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    os.chmod(path, mode)
+
+
+def _local_access_paths(home: Path) -> tuple[Path, Path]:
+    """The endpoint record and local credential files of ``home``."""
+
+    root = home.expanduser().resolve()
+    return root / "daemon.endpoint", root / "daemon.token"
 
 
 def _fresh_home(root: Path) -> Path:
@@ -1290,74 +1534,44 @@ def _client_operation(
     }
 
 
-def _endpoints_for(home: Path, tempdir: Path) -> tuple[Path, Path]:
-    """The standard and alternate endpoints of ``home`` from the contract."""
-
-    root = home.expanduser().resolve()
-    digest = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:24]
-    return root / "daemon.sock", Path(tempdir) / f"forgel-{digest}.sock"
-
-
 def endpoint_rule_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
-    standard = observed["standard"]
-    alternate = observed["alternate"]
-    unexpected = observed["unexpected"]
+    local = observed["local"]
+    untrusted = observed["untrusted"]
     silent = observed["silent"]
     return {
-        "the standard endpoint serves the client and stays private to the "
-        "current user": (
-            standard["stopped_before"]
-            and standard["operation_ok"]
-            and standard["bounded"]
-            and standard["daemon_running"]
-            and standard["standard_present"]
-            and standard["standard_trusted"]
-            and not standard["alternate_present"]
-            and standard["contract_call_ok"]
-            and standard["second_operation_ok"]
-            and standard["second_bounded"]
-            and standard["single_daemon"]
-            and standard["stopped_after"]
-            and standard["endpoint_removed"]
-        ),
-        "the alternate endpoint serves the client and is private to the "
-        "current user when the standard location is not usable": (
-            alternate["stopped_before"]
-            and alternate["operation_ok"]
-            and alternate["bounded"]
-            and alternate["daemon_running"]
-            and not alternate["standard_present"]
-            and alternate["alternate_present"]
-            and alternate["alternate_trusted"]
-            and alternate["contract_call_ok"]
-            and alternate["second_operation_ok"]
-            and alternate["second_bounded"]
-            and alternate["single_daemon"]
-            and alternate["stopped_after"]
-            and alternate["endpoint_removed"]
+        "the local HTTP endpoint serves the current user automatically and "
+        "keeps its interface and credential private to that user": (
+            local["stopped_before"]
+            and local["operation_ok"]
+            and local["bounded"]
+            and local["daemon_running"]
+            and local["endpoint_present"]
+            and local["endpoint_private"]
+            and local["credential_present"]
+            and local["credential_private"]
+            and local["contract_call_ok"]
+            and local["second_operation_ok"]
+            and local["second_bounded"]
+            and local["single_daemon"]
+            and local["stopped_after"]
+            and local["endpoint_removed"]
         ),
         "a forwarded client operation with no daemon running starts a daemon "
-        "and completes within a bounded time in both listening "
-        "configurations, and exactly one daemon serves it": (
-            standard["operation_ok"]
-            and standard["bounded"]
-            and standard["daemon_running"]
-            and standard["single_daemon"]
-            and alternate["operation_ok"]
-            and alternate["bounded"]
-            and alternate["daemon_running"]
-            and alternate["single_daemon"]
+        "and completes within a bounded time through exactly one daemon": (
+            local["operation_ok"]
+            and local["bounded"]
+            and local["daemon_running"]
+            and local["single_daemon"]
         ),
-        "an unexpected listener that the client may not trust is refused "
-        "clearly within a bounded time, receives nothing and starts no "
-        "daemon": (
-            unexpected["bounded"]
-            and unexpected["refused"]
-            and unexpected["message"]
-            and unexpected["received_nothing"]
-            and unexpected["no_daemon_started"]
+        "a local interface the client may not trust is refused clearly "
+        "within a bounded time, receives nothing and starts no daemon": (
+            untrusted["bounded"]
+            and untrusted["refused"]
+            and untrusted["message"]
+            and untrusted["received_nothing"]
+            and untrusted["no_daemon_started"]
         ),
-        "a trusted listener that does not answer as the daemon fails clearly "
+        "a private listener that does not answer as the daemon fails clearly "
         "within a bounded time instead of hanging": (
             silent["bounded"]
             and silent["failed"]
@@ -1381,7 +1595,7 @@ def _observe_forwarded_auto_start(
 ) -> dict[str, Any]:
     """A forwarded operation with no daemon running, then one through it."""
 
-    standard, alternate = client.endpoints()
+    record_path, token_path = _local_access_paths(home)
     before = lifecycle.status()
     first = _client_operation(home)
     after = lifecycle.status()
@@ -1411,14 +1625,10 @@ def _observe_forwarded_auto_start(
         "daemon_running": (
             bool(after["running"]) and pid > 0 and _alive(pid)
         ),
-        "standard_present": standard.exists(),
-        "standard_trusted": (
-            client._endpoint_state(standard)[0] == "trusted"
-        ),
-        "alternate_present": alternate.exists(),
-        "alternate_trusted": (
-            client._endpoint_state(alternate)[0] == "trusted"
-        ),
+        "endpoint_present": record_path.exists(),
+        "endpoint_private": _file_state(record_path)[0] == "trusted",
+        "credential_present": token_path.exists(),
+        "credential_private": _file_state(token_path)[0] == "trusted",
         "contract_call_ok": (
             call.ok and str(call.payload.get("kind") or "") == "projects"
         ),
@@ -1442,24 +1652,28 @@ def _observe_forwarded_auto_start(
     lifecycle.stop()
     observed["stopped_after"] = not lifecycle.status()["running"]
     observed["endpoint_removed"] = (
-        not standard.exists() and not alternate.exists()
+        not record_path.exists() and not token_path.exists()
     )
     return observed
 
 
-def _observe_untrusted_listener(
-    home: Path,
-    path: Path,
-    extra_env: Mapping[str, str] | None = None,
-) -> dict[str, Any]:
-    """A live listener the client may not trust, exercised by the real CLI."""
+def _observe_untrusted_listener(home: Path) -> dict[str, Any]:
+    """A local interface whose access files are not private to the user."""
 
-    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    record_path, token_path = _local_access_paths(home)
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        listener.bind(str(path))
-        os.chmod(path, 0o666)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
         listener.listen(8)
-        outcome = _client_operation(home, extra_env=extra_env)
+        port = int(listener.getsockname()[1])
+        _write_local_file(
+            record_path,
+            json.dumps({"address": "127.0.0.1", "port": port}) + "\n",
+            mode=0o666,
+        )
+        _write_local_file(token_path, "local-token\n", mode=0o666)
+        outcome = _client_operation(home)
         listener.settimeout(0.2)
         try:
             connection, _address = listener.accept()
@@ -1499,16 +1713,48 @@ def _observe_untrusted_listener(
     }
 
 
-def _observe_silent_listener(home: Path, path: Path) -> dict[str, Any]:
-    """A trusted listener that never answers the client."""
+def _observe_silent_listener(home: Path) -> dict[str, Any]:
+    """A private listener that never answers as the daemon."""
 
-    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    record_path, token_path = _local_access_paths(home)
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    stop = threading.Event()
+
+    def hold() -> None:
+        listener.settimeout(0.2)
+        held: list[socket.socket] = []
+        try:
+            while not stop.is_set():
+                try:
+                    connection, _address = listener.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                held.append(connection)
+        finally:
+            for connection in held:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+
+    thread = threading.Thread(target=hold, daemon=True)
     try:
-        listener.bind(str(path))
-        os.chmod(path, 0o600)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
         listener.listen(8)
+        port = int(listener.getsockname()[1])
+        _write_local_file(
+            record_path,
+            json.dumps({"address": "127.0.0.1", "port": port}) + "\n",
+        )
+        _write_local_file(token_path, "local-token\n")
+        thread.start()
         outcome = _client_operation(home)
     finally:
+        stop.set()
+        thread.join(2)
         try:
             listener.close()
         except OSError:
@@ -1552,72 +1798,20 @@ def scenario_endpoint_rule() -> dict[str, Any]:
         return root
 
     try:
-        standard_home = _fresh_home(fresh())
-        standard_lifecycle = Lifecycle(standard_home)
-        lifecycles.append(standard_lifecycle)
-        observed["standard"] = _observe_forwarded_auto_start(
-            standard_lifecycle,
-            ContractClient(standard_home),
-            standard_home,
+        local_home = _fresh_home(fresh())
+        local_lifecycle = Lifecycle(local_home)
+        lifecycles.append(local_lifecycle)
+        observed["local"] = _observe_forwarded_auto_start(
+            local_lifecycle,
+            ContractClient(local_home),
+            local_home,
         )
 
-        alternate_home = _long_home(fresh() / "long")
-        alternate_lifecycle = Lifecycle(alternate_home)
-        lifecycles.append(alternate_lifecycle)
-        observed["alternate"] = _observe_forwarded_auto_start(
-            alternate_lifecycle,
-            ContractClient(alternate_home),
-            alternate_home,
-        )
-
-        untrusted_standard_home = _fresh_home(fresh())
-        os.chmod(untrusted_standard_home, 0o755)
-        untrusted_standard, _unused_alternate = _endpoints_for(
-            untrusted_standard_home, Path(tempfile.gettempdir())
-        )
-        standard_refusal = _observe_untrusted_listener(
-            untrusted_standard_home, untrusted_standard
-        )
-
-        untrusted_alternate_home = _fresh_home(fresh())
-        moment = time.monotonic()
-        shared = Path(tempfile.mkdtemp(prefix="s"))
-        roots.append(shared)
-        os.chmod(shared, 0o755)
-        reset_seconds += time.monotonic() - moment
-        _unused_standard, untrusted_alternate = _endpoints_for(
-            untrusted_alternate_home, shared
-        )
-        alternate_refusal = _observe_untrusted_listener(
-            untrusted_alternate_home,
-            untrusted_alternate,
-            extra_env={"TMPDIR": str(shared)},
-        )
-        observed["unexpected"] = {
-            key: all(
-                bool(item.get(key))
-                for item in (standard_refusal, alternate_refusal)
-            )
-            for key in (
-                "bounded",
-                "refused",
-                "message",
-                "received_nothing",
-                "no_daemon_started",
-            )
-        }
-        observed["unexpected"]["errors"] = [
-            str(item.get("error") or "")
-            for item in (standard_refusal, alternate_refusal)
-        ]
+        untrusted_home = _fresh_home(fresh())
+        observed["untrusted"] = _observe_untrusted_listener(untrusted_home)
 
         silent_home = _fresh_home(fresh())
-        silent_standard, _silent_alternate = _endpoints_for(
-            silent_home, Path(tempfile.gettempdir())
-        )
-        observed["silent"] = _observe_silent_listener(
-            silent_home, silent_standard
-        )
+        observed["silent"] = _observe_silent_listener(silent_home)
 
         facts = endpoint_rule_facts(observed)
         missing = [name for name, held in facts.items() if not held]
@@ -1628,9 +1822,9 @@ def scenario_endpoint_rule() -> dict[str, Any]:
             )
         checks = [
             (
-                "the daemon endpoint rule holds for the standard and "
-                "alternate configurations, forwarded client auto-start, "
-                "an untrusted listener and a trusted silent listener",
+                "the local HTTP access rule holds for automatic private "
+                "local access, forwarded client auto-start, an untrusted "
+                "interface and a private silent listener",
                 all(facts.values()),
                 detail,
             )
@@ -1673,7 +1867,7 @@ def error_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             and observed["unknown_context"]["code"] == "invalid_params"
             and observed["unknown_context"]["message"]
         ),
-        "a malformed frame is rejected with the malformed-request error": (
+        "a malformed request is rejected with the malformed-request error": (
             observed["malformed_type"]["ok"] is False
             and observed["malformed_type"]["code"] == "malformed_request"
             and observed["malformed_type"]["message"]
@@ -1734,23 +1928,10 @@ def scenario_contract_errors() -> dict[str, Any]:
             )
         )
         observed["malformed_type"] = _error_summary(
-            client.raw(
-                json.dumps(
-                    {"api_version": API_VERSION, "type": "notice"}
-                )
-            )
+            client.raw(json.dumps(["not", "an", "object"]))
         )
         observed["malformed_params"] = _error_summary(
-            client.raw(
-                json.dumps(
-                    {
-                        "api_version": API_VERSION,
-                        "type": "request",
-                        "operation": "projects",
-                        "params": ["projects"],
-                    }
-                )
-            )
+            client.raw(json.dumps({"params": ["projects"]}))
         )
         unsupported = client.call("teleport")
         supported = unsupported.error.get("supported_operations")
@@ -2983,9 +3164,7 @@ def scenario_protocol_version() -> dict[str, Any]:
                 and "1" in message
             ),
         }
-        missing = client.raw(
-            json.dumps({"type": "request", "operation": "projects"})
-        )
+        missing = client.raw(json.dumps({}), api_version=None)
         missing_error = missing.error
         observed["missing"] = {
             "ok": missing.ok,

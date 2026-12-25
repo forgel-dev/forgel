@@ -10,86 +10,129 @@ The daemon's own life cycle — starting it, stopping it and asking its status �
 is not part of this contract. Those three operations stay direct engine
 operations (see [Daemon life cycle](#daemon-life-cycle)).
 
-## Endpoint
+## Local HTTP interface and access
 
-The daemon listens on one local stream socket endpoint. Two endpoints are
-defined for an engine home — the folder holding the engine's state. Both are
-derived from the engine home path, which is the absolute path of that folder
-with symbolic links resolved, encoded as UTF-8.
+The daemon exposes one HTTP REST interface on the loopback interface of the
+machine it runs on and opens no listener on any other interface. For an engine
+home — the folder holding the engine's state — the daemon records that
+interface and issues a local access credential for the current
+operating-system user.
 
-- **Standard endpoint**: the socket named `daemon.sock` directly inside the
-  engine home.
-- **Alternate endpoint**: the socket named `forgel-<digest>.sock` inside the
-  operating environment's temporary directory — the directory it designates for
-  temporary files — where `<digest>` is the first 24 lowercase hexadecimal
-  characters of the SHA-256 digest of the engine home path.
+Two files in the engine home carry the local access:
 
-An endpoint is **private to the current user** when the socket at it is owned
-by the current user and either the socket itself carries no permission for any
-other user, or the folder holding it is owned by the current user and carries
-no permission for any other user. The daemon makes the endpoint it binds
-private to the current user. When it cannot make the endpoint it bound
-private, it does not expose that endpoint and does not listen on it.
+- `daemon.endpoint`: one JSON object `{"address": "<loopback address>",
+  "port": <port>}` naming the loopback address and port the daemon for that
+  home listens on.
+- `daemon.token`: the local access credential, one line of text.
+
+A file is **private to the current user** when it is owned by the current user
+and carries no permission for any other user, or the folder holding it is owned
+by the current user and carries no permission for any other user. The daemon
+writes both files privately for the current user. When it cannot keep them
+private, it opens no interface for the engine home and reports that it could
+not do so.
 
 The rule is complete and deterministic:
 
-1. The daemon listens on the standard endpoint when it can bind that endpoint
-   and make it private to the current user, and on the alternate endpoint
-   otherwise. When it can make neither endpoint private, no daemon listens for
-   the engine home.
-2. A client inspects the standard endpoint first:
-   - When a socket exists at the standard endpoint and it is private to the
-     current user, the standard endpoint is the endpoint. The client connects
-     to it. When no daemon accepts the connection there, the client starts a
-     daemon and connects to the standard endpoint; the alternate endpoint is
-     never used merely because the standard endpoint did not answer.
-   - When a socket exists at the standard endpoint and it is not private to
-     the current user, the client never connects to it: that listener receives
-     no connection, no request and no request context, and the client reports a
+1. The daemon listens only on the loopback interface, records its address and
+   port in `daemon.endpoint` and issues its local credential in `daemon.token`.
+2. A client inspects `daemon.endpoint` and `daemon.token`:
+   - When either file exists and is not private to the current user, the client
+     never connects to the recorded interface: the listener there receives no
+     connection, no request and no request context, and the client reports a
      clear daemon-unavailable failure naming the refusal.
-   - When no socket exists at the standard endpoint, the client inspects the
-     alternate endpoint in the same way: a socket there that is private to the
-     current user is the endpoint, a socket there that is not private to the
-     current user is never connected to: it receives no connection, no request
-     and no request context, and the client reports a clear daemon-unavailable
-     failure naming the refusal; no socket there means no daemon is listening.
-3. When no endpoint accepts a connection, the client starts a daemon and then
-   connects to the endpoint that daemon listens on by applying the inspection
-   above: the standard endpoint first, and the alternate endpoint only when no
-   socket exists at the standard endpoint.
+   - When `daemon.endpoint` names an address that is not a loopback address,
+     the client never connects to it and reports a clear daemon-unavailable
+     failure naming the refusal.
+   - When both files exist and are private to the current user, the client
+     connects to the recorded loopback interface and first establishes that
+     the interface answers as the daemon with `GET /v1/handshake`. Only after
+     that does it send the credential, its request and its request context
+     (including its environment). When the listener there does not answer as
+     the daemon does, the client fails with a clear message within a bounded
+     time and starts no daemon in place of that listener. A client never waits
+     indefinitely when the listening location does not answer as the daemon.
+   - When no interface accepts a connection, no daemon is listening for the
+     home. The client starts a daemon and then applies this inspection again.
+3. A client sends a request, its credential and its context only to the
+   loopback interface it has established belongs to the daemon of its engine
+   home. An operation invoked while no daemon is running starts a daemon first
+   and completes through it. When a daemon is already running, that daemon
+   serves the operation and no second daemon is started. An operation that a
+   daemon serves is not cut short by the bounded wait: it may take as long as
+   its work takes and still delivers its streamed output, questions,
+   interruption and result unchanged.
 
-A client sends a request and its request context (including its environment)
-only after it has established a connection to an endpoint that is private to
-the current user; it never sends them to any other endpoint. No other endpoint
-is used. A client operation invoked while no daemon is running starts a daemon
-first and completes through it. When a daemon is already running, that daemon
-serves the operation and no second daemon is started.
+The daemon never terminates encrypted transport itself; this interface serves
+the same machine only.
 
-When a socket private to the current user exists at the selected endpoint but
-the listener there does not answer as the daemon does, the client fails with a
-clear message within a bounded time instead of waiting indefinitely, and it
-starts no daemon in place of that listener. A client never waits indefinitely
-when the listening location does not answer as the daemon. An operation that a
-daemon serves is not cut short by that bounded wait: it may take as long as its
-work takes and still delivers its streamed output, questions, interruption and
-result unchanged.
+## HTTP interface
 
-## Transport
+Every request is an HTTP/1.1 request to the recorded loopback address and port.
+Every request except the handshake carries:
 
-Both directions exchange newline-delimited JSON frames over the endpoint: one
-UTF-8 JSON object per line. A frame is independent of the frames around it.
+- `Authorization: Bearer <credential>`, where `<credential>` is the content of
+  `daemon.token`.
+- `X-Forgel-Api-Version: <version>`, naming the contract version the client
+  speaks.
+
+A request that carries no valid local credential, or a credential that is not
+the one issued for that engine home and user, is refused with HTTP status `401`
+and one JSON object as its body:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `api_version` | integer | The daemon's contract version. |
+| `type` | string | Always `"error"`. |
+| `ok` | boolean | Always `false`. |
+| `error` | object | `code` `unauthorized` and a human-readable `message`. |
+
+No operation is performed, the daemon stays available and the next valid
+request is served normally. The credential is never echoed in a reply or a
+message.
+
+| Request | Purpose |
+|---|---|
+| `GET /v1/handshake` | Establishes that the interface answers as the daemon of the client's engine home. It carries no credential and no request context. It replies `200` with one JSON object: `api_version` (the daemon's contract version), `type` `"daemon"`, `ok` `true` and `instance`, the engine home's identifier: the first 24 lowercase hexadecimal characters of the SHA-256 digest of the engine home path (absolute, symbolic links resolved, UTF-8). A listener that answers with another identifier is not the daemon of that engine home. |
+| `POST /v1/operations/{operation}` | Runs one client operation, where `{operation}` is one of the operations in [Operations](#operations). |
+| `GET /v1/events` | Opens the live work-event stream; the optional query parameter `project` names the one project to stream. |
+| `POST /v1/requests/{request_id}/input` | Delivers answer input to one running request. |
+
+### Request body
+
+A `POST /v1/operations/{operation}` request carries one JSON object body:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `params` | object | no | The operation's parameters; absent means an empty object. |
+| `context` | object | no | How the operation runs on the client's behalf; absent means the defaults below. |
+| `request_id` | string | no | A client-chosen identifier for this request; non-empty when present. |
+
+A `request_id` names the request while it is in flight so an `interrupt`
+operation can stop it, and the daemon echoes it in the request's result frame.
+An identifier already in flight is refused with `invalid_params` before any work
+starts. A request that names no identifier cannot be interrupted by name. An
+operation that reads the client's answer input names a `request_id`, so its
+input can be addressed to that request.
+
+A body that is not one JSON object, a `params` or `context` of the wrong shape,
+a wrongly typed field, an unknown parameter, an unknown context field or an
+unsupported operation is refused with the corresponding structured failure in
+one terminal result frame.
 
 ## Compatibility version
 
-Every request and every reply frame names the contract version in the integer
-field `api_version`. This daemon supports version `1`.
+Every request carries the contract version in the `X-Forgel-Api-Version` header
+and every reply frame names it in the integer field `api_version`. This daemon
+supports version `1`.
 
-- A request whose `api_version` is one this daemon supports is served.
-- A request whose `api_version` is missing or is not one this daemon supports is
-  rejected with the structured error `version_mismatch`. The error names the
-  version the request carried (`client_version`, `null` when it named none) and
-  the versions the daemon supports (`supported_versions`), and its message
-  states that the daemon and client API versions do not match.
+- A request whose header names a version this daemon supports is served.
+- A request whose header is missing or names a version this daemon does not
+  support is refused with the structured error `version_mismatch`. The error
+  names the version the request carried (`client_version`, `null` when the
+  header named none) and the versions the daemon supports
+  (`supported_versions`), and its message states that the daemon and client API
+  versions do not match.
 - A client that receives a reply which does not name a version it supports
   reports the same version mismatch to its caller and does not guess at the
   reply's meaning.
@@ -99,24 +142,6 @@ The live work-event stream described below is part of version `1`.
 A version is introduced or withdrawn by changing this document and the daemon
 together. After a version is published, a compatible extension uses a new
 version rather than adding fields to it.
-
-## Request frame
-
-One client operation is one request frame:
-
-| Field | Type | Required | Meaning |
-|---|---|---|---|
-| `api_version` | integer | yes | The contract version the client speaks. |
-| `type` | string | yes | Always `"request"`. |
-| `operation` | string | yes | One of the operations in [Operations](#operations). |
-| `params` | object | no | The operation's parameters; absent means an empty object. |
-| `context` | object | no | How the operation runs on the client's behalf; absent means the defaults below. |
-| `request_id` | string | no | A client-chosen identifier for this request; non-empty when present. |
-
-A `request_id` names the request while it is in flight so an `interrupt`
-operation can stop it, and the daemon echoes it in the request's result frame.
-An identifier already in flight is refused with `invalid_params` before any work
-starts. A request that names no identifier cannot be interrupted by name.
 
 ### Request context
 
@@ -133,27 +158,40 @@ or an unknown context field is rejected with the structured error
 
 ## Reply frames
 
+An accepted operation or stream subscription is answered with HTTP status
+`200` and `Content-Type: application/x-ndjson`. The response body is
+newline-delimited JSON: one UTF-8 JSON object per line, each line independent
+of the lines around it, written as the frames are produced so output, progress
+and events reach the client without the client asking again. The response ends
+when the daemon closes it: after an operation's terminal result frame, or when
+the client closes the stream.
+
 While the operation runs the daemon may send output frames and at most one
-input request frame; the operation ends with exactly one terminal result frame.
+input request; the operation ends with exactly one terminal result frame.
 
 | `type` | Meaning |
 |---|---|
 | `output` | A piece of the operation's output or a progress event. Fields: `stream` (`"stdout"` or `"stderr"`) and `data` (string). The client relays or renders it in the order received. |
-| `need_stdin` | The operation reads the client's answer input. The client answers with input frames or states that it has no input. |
-| `subscribed` | Acknowledges an accepted `subscribe` request: it carries the `operation` and the selected `project` (empty when every project is streamed). |
+| `need_stdin` | The operation reads the client's answer input. The client delivers the input for the request and states when it has no more input. |
+| `subscribed` | Acknowledges an accepted event-stream subscription: it carries the `operation` and the selected `project` (empty when every project is streamed). |
 | `event` | One event of the live work-event stream; see [Live work-event stream](#live-work-event-stream). |
 | `result` | The terminal frame of the operation: its successful result or its structured failure. |
 
 Every reply frame carries `api_version` of the daemon that produced it.
 
-### Input frames
+### Answer input
 
-In reply to `need_stdin` the client sends:
+In reply to `need_stdin` the client sends one `POST` to
+`/v1/requests/{request_id}/input` for the running request's identifier. The
+body is one JSON object naming the input kind:
 
 | `type` | Fields | Meaning |
 |---|---|---|
 | `stdin` | `data` (string) | A piece of answer input. |
 | `stdin_eof` | — | No more answer input follows. |
+
+Each accepted input request is answered `200` with one JSON object
+`{"api_version": <daemon version>, "type": "input", "ok": true}`.
 
 ### Result frame
 
@@ -194,7 +232,7 @@ carry further fields as listed.
 | `code` | Meaning |
 |---|---|
 | `version_mismatch` | The request's contract version is missing or not supported. Carries `client_version` and `supported_versions`. |
-| `malformed_request` | The frame is not one JSON object, is not of type `"request"`, names no operation, or carries a non-object `params`. |
+| `malformed_request` | The request is not a valid request of this interface: its body is not one JSON object, its `params` or `context` is not an object, or its target or method is not part of the interface. |
 | `unsupported_operation` | The named operation is not part of this contract. Carries `supported_operations`. |
 | `invalid_params` | A parameter or context field is unknown or wrongly typed. |
 | `operation_failed` | The operation ran and did not succeed. The message states the failure; when the operation produced its own failure result, that object is the frame's `result`. |
@@ -240,7 +278,7 @@ proposal with its `proposal` identifier and `decision`: `accept`, `reject` or
 While the message is handled, the output stream carries the existing progress
 updates in the order they happen. When the client's answer input is answerable,
 a proposed change is reported on the output stream before any file is written
-and its decision is read from the client's input frames; a request whose input
+and its decision is read from the client's answer input; a request whose input
 carries no decision changes no file.
 
 A `say` request that names a `request_id` can be interrupted while it is in
@@ -579,22 +617,24 @@ stage, task status changes and release stage changes — without asking for
 status and without reading command output.
 
 The stream is part of the versioned contract. A subscriber that names an
-incompatible `api_version` receives the structured `version_mismatch` result
-frame described under [Compatibility version](#compatibility-version), and the
-daemon and its running work continue unaffected.
+incompatible contract version receives the structured `version_mismatch` result
+frame described under [Compatibility version](#compatibility-version) and the
+response ends, and the daemon and its running work continue unaffected.
 
 ### Subscribing
 
-A client opens the stream with one `subscribe` request frame on a connection:
+A client opens the stream with `GET /v1/events`, optionally with the query
+parameter `project`:
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `project` | string | absent | Stream only this project. Absent streams every project's work. A parameter naming an unknown project is rejected with `operation_failed`. |
 
-The request carries `api_version` and `type` `"request"` like every other
-request. On acceptance the daemon sends one `subscribed` frame and then sends
-`event` frames on the same connection, in the order the work happens, until the
-client closes the connection. A subscription has no terminal result frame.
+The request carries the contract version header and the local credential like
+every other request. On acceptance the daemon replies `200` with
+`Content-Type: application/x-ndjson`, sends one `subscribed` frame and then
+sends `event` frames in the order the work happens, until the client closes the
+response. A subscription has no terminal result frame.
 
 Every event frame carries `api_version` and `type` `"event"`. It always carries
 these attribution fields:
@@ -641,8 +681,8 @@ a client never has to parse it.
 - Events a client fell behind on are not replayed to it: the next event it
   receives is the newest one, so any stretch it missed appears as a gap
   between the last event it read and the next event it receives.
-- A client joins again after a disconnect or a gap by opening a new connection
-  and sending a new `subscribe` request. It first receives the `snapshot` of
+- A client joins again after a disconnect or a gap by opening a new
+  subscription with a new `GET /v1/events` request. It first receives the `snapshot` of
   the current state and then the events that follow, so it recovers from that
   state and continues without a separate history request.
 - Work that the daemon carries out inside its single main loop, including owner

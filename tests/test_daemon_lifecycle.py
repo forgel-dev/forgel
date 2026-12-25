@@ -533,8 +533,8 @@ class DaemonLifecycleTest(unittest.TestCase):
         other_home = self.root / "endpoint-other"
         other = self._start_worker(home=other_home)
         worker = self._start_worker()
-        own_endpoint = forwarding.socket_path(self.home)
-        other_endpoint = forwarding.socket_path(other_home)
+        own_endpoint = forwarding.endpoint_record_path(self.home)
+        other_endpoint = forwarding.endpoint_record_path(other_home)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
             if own_endpoint.exists() and other_endpoint.exists():

@@ -1,26 +1,30 @@
 """Serve client operations through the versioned daemon API contract.
 
-The invoking process only hands a structured request to the running daemon and
-relays the outcome or the failure unchanged. The daemon takes the request up
-between loop iterations on its main thread, executes the operation there and
-answers with the contract's structured result. Daemon lifecycle operations
-(start, state and stop) never pass through this module; they control the loop
-rather than being served by it.
+The invoking process only hands a structured request to the running daemon over
+its loopback HTTP interface and relays the outcome or the failure unchanged.
+The daemon takes the request up between loop iterations on its main thread,
+executes the operation there and answers with the contract's structured result.
+Daemon lifecycle operations (start, state and stop) never pass through this
+module; they control the loop rather than being served by it.
+
+Trusted access from the same machine needs no owner configuration: the daemon
+for an engine home records its loopback interface and issues a local access
+credential, both kept private to the current operating-system user, and a client
+running as that user picks them up automatically.
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
-import hashlib
 import io
 import json
 import os
+import secrets
 import select
 import socket
 import stat
 import sys
-import tempfile
 import threading
 import time
 import traceback
@@ -29,7 +33,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from . import api_questions, api_requests, daemon_api, event_stream
+from . import api_questions, api_requests, daemon_api, daemon_http, event_stream
 from .i18n import t as _t
 from .language import detect as detect_language
 
@@ -71,145 +75,44 @@ REQUEST_SECONDS = 30.0
 REPLY_SECONDS = 5.0
 
 
-def standard_socket_path(home: Path | str) -> Path:
-    """The standard endpoint the daemon for ``home`` listens on."""
+def endpoint_record_path(home: Path | str) -> Path:
+    """The loopback endpoint record of the daemon for ``home``."""
 
-    return Path(home).expanduser().resolve() / "daemon.sock"
-
-
-def alternate_socket_path(home: Path | str) -> Path:
-    """The endpoint used when the standard one is not directly usable."""
-
-    root = Path(home).expanduser().resolve()
-    digest = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:24]
-    return Path(tempfile.gettempdir()) / f"forgel-{digest}.sock"
+    return daemon_http.endpoint_path(home)
 
 
-def socket_paths(home: Path | str) -> tuple[Path, Path]:
-    """The standard and the alternate endpoint for ``home``, in that order."""
+def credential_path(home: Path | str) -> Path:
+    """The local access credential for ``home``."""
 
-    return standard_socket_path(home), alternate_socket_path(home)
-
-
-def socket_path(home: Path | str) -> Path:
-    """The endpoint the daemon for ``home`` is listening on."""
-
-    standard, alternate = socket_paths(home)
-    if standard.exists() or not alternate.exists():
-        return standard
-    return alternate
+    return daemon_http.credential_path(home)
 
 
-def _current_uid() -> int:
-    """The effective user id of this process."""
+class LocalEndpoint:
+    """The loopback HTTP interface of one daemon and its local credential."""
 
-    return os.geteuid()
+    def __init__(self, address: str, port: int, credential: str) -> None:
+        self.address = address
+        self.port = int(port)
+        self.credential = credential
 
-
-def endpoint_trust(path: Path) -> tuple[str, str]:
-    """Whether a client may talk to the endpoint at ``path``.
-
-    Returns ``("trusted", "")`` when a socket owned by the current user and
-    private to that user exists there, ``("absent", "")`` when no socket is
-    there, and ``("refused", reason)`` when a socket is there that does not
-    belong to the current user or is not private to it.
-    """
-
-    try:
-        info = os.lstat(path)
-    except FileNotFoundError:
-        return "absent", ""
-    except OSError as exc:
-        return "refused", (
-            f"the daemon endpoint at {path} cannot be inspected: {exc}"
-        )
-    if not stat.S_ISSOCK(info.st_mode):
-        return "absent", ""
-    uid = _current_uid()
-    if info.st_uid == uid and (info.st_mode & 0o077) == 0:
-        return "trusted", ""
-    try:
-        parent = os.lstat(path.parent)
-    except OSError:
-        parent = None
-    if (
-        info.st_uid == uid
-        and parent is not None
-        and parent.st_uid == uid
-        and (parent.st_mode & 0o077) == 0
-    ):
-        return "trusted", ""
-    return "refused", (
-        f"the daemon endpoint at {path} is not owned by the current user "
-        "and private to it; refusing to connect"
-    )
-
-
-def _read_frame(
-    reader: "FrameReader", deadline: float | None = None
-) -> dict[str, Any] | None:
-    item = reader.read(deadline=deadline)
-    if item is None:
-        return None
-    if not isinstance(item, dict):
-        raise ValueError("the frame is not a JSON object")
-    return item
-
-
-class FrameReader:
-    """Newline-delimited JSON frames over one blocking socket."""
-
-    def __init__(self, connection: socket.socket) -> None:
-        self.connection = connection
-        self.buffer = bytearray()
-
-    def read(self, deadline: float | None = None) -> Any | None:
-        """Read one frame; fail at ``deadline`` regardless of trickled bytes.
-
-        ``deadline`` is an absolute moment on the monotonic clock. When it is
-        set, a listener that sends bytes without completing a frame cannot
-        extend the wait.
-        """
-
-        while True:
-            index = self.buffer.find(b"\n")
-            if index >= 0:
-                line = bytes(self.buffer[:index])
-                del self.buffer[: index + 1]
-                if not line.strip():
-                    continue
-                try:
-                    return json.loads(line.decode("utf-8"))
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise ValueError("the frame is not valid JSON") from exc
-            if deadline is not None:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise TimeoutError("timed out waiting for the daemon")
-                self.connection.settimeout(remaining)
-            chunk = self.connection.recv(65536)
-            if not chunk:
-                return None
-            self.buffer.extend(chunk)
+    def __repr__(self) -> str:
+        return f"LocalEndpoint({self.address!r}, {self.port})"
 
 
 class _Sender:
-    def __init__(self, connection: socket.socket) -> None:
+    def __init__(self, connection: Any) -> None:
         self.connection = connection
         self.lock = threading.Lock()
 
     def send(self, item: dict[str, Any]) -> None:
-        payload = (
-            json.dumps(item, ensure_ascii=False) + "\n"
-        ).encode("utf-8")
         with self.lock:
             try:
-                self.connection.sendall(payload)
-            except OSError:
+                self.connection.send_frame(item)
+            except (OSError, ValueError, TimeoutError):
                 pass
 
 
-class _SocketOutput(io.TextIOBase):
+class _ReplyOutput(io.TextIOBase):
     """A text stream whose writes are relayed to the invoking process."""
 
     def __init__(self, sender: _Sender, name: str) -> None:
@@ -248,12 +151,12 @@ class _SocketOutput(io.TextIOBase):
         raise io.UnsupportedOperation("fileno")
 
 
-class _SocketInput(io.TextIOBase):
-    """A text stream fed by the invoking process over the same connection."""
+class _ReplyInput(io.TextIOBase):
+    """A text stream fed by the invoking process for one running request."""
 
     def __init__(
         self,
-        reader: FrameReader,
+        reader: Any,
         sender: _Sender,
         isatty: bool,
         present: bool = True,
@@ -295,8 +198,8 @@ class _SocketInput(io.TextIOBase):
             )
         while True:
             try:
-                frame = _read_frame(self._reader)
-            except ValueError:
+                frame = self._reader.read()
+            except (OSError, ValueError, TimeoutError):
                 self._eof = True
                 return
             if frame is None:
@@ -352,105 +255,515 @@ class _SocketInput(io.TextIOBase):
 
 
 class DaemonRequestServer:
-    """Accept forwarded operations and run them on the daemon's main thread."""
+    """Accept HTTP operations and run them on the daemon's main thread."""
 
     def __init__(self, home: Path | str, log: Callable[[str], None]) -> None:
         self.home = Path(home)
         self.log = log
-        chosen: tuple[Path, socket.socket] | None = None
-        failure: OSError | None = None
-        for path in socket_paths(home):
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.endpoint_path = daemon_http.endpoint_path(home)
+        self.credential_path = daemon_http.credential_path(home)
+        self._credential = secrets.token_urlsafe(32)
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", 0))
+            self.address, self.port = listener.getsockname()[:2]
+            self._write_access_files()
+            listener.listen(128)
+            listener.settimeout(0.5)
+        except OSError:
             try:
-                chosen = self._bind(path)
-                break
-            except OSError as exc:
-                failure = exc
-        if chosen is None:
-            raise failure or OSError("no daemon endpoint is usable")
-        self.path, self.socket = chosen
+                listener.close()
+            except OSError:
+                pass
+            self._remove_access_files(force=True)
+            raise
+        self._listener = listener
         self.stream = event_stream.DaemonEventStream(home, log)
         self._requests = api_requests.Registry()
         # Requests accepted while a message is handled wait here, so a message
         # already accepted after the running one starts in its order.
         self._deferred: deque[
-            tuple[socket.socket, FrameReader, dict[str, Any]]
+            tuple[Any, Any, dict[str, Any]]
         ] = deque()
         self._deferred_lock = threading.Lock()
+        self._incoming: deque[tuple[Any, Any, dict[str, Any]]] = deque()
+        self._incoming_condition = threading.Condition()
+        self._input_lock = threading.Lock()
+        self._inputs: dict[str, daemon_http.RequestInput] = {}
+        self._inflight_lock = threading.Lock()
+        self._inflight: dict[socket.socket, float] = {}
+        self._closed = threading.Event()
+        self._accept_thread = threading.Thread(
+            target=self._accept_loop,
+            name="forgel-daemon-http",
+            daemon=True,
+        )
+        self._accept_thread.start()
 
-    @staticmethod
-    def _bind(path: Path) -> tuple[Path, socket.socket]:
-        path.parent.mkdir(parents=True, exist_ok=True)
+    def _write_access_files(self) -> None:
+        self._credential_text = self._credential + "\n"
+        self._endpoint_text = (
+            json.dumps(
+                {"address": self.address, "port": self.port},
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
         try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
+            daemon_http.write_private_file(
+                self.credential_path, self._credential_text
+            )
+            daemon_http.write_private_file(
+                self.endpoint_path, self._endpoint_text
+            )
+            for path, label in (
+                (self.credential_path, "local access credential"),
+                (self.endpoint_path, "local daemon endpoint record"),
+            ):
+                state, reason = daemon_http.private_state(path, label)
+                if state != "trusted":
+                    raise OSError(
+                        reason
+                        or f"the {label} at {path} could not be kept private "
+                        "to the current user"
+                    )
         except OSError:
-            pass
-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            listener.bind(str(path))
-        except OSError:
-            listener.close()
+            self._remove_access_files(force=True)
             raise
+
+    def _remove_access_files(self, force: bool = False) -> None:
+        for path, expected in (
+            (self.credential_path, getattr(self, "_credential_text", "")),
+            (self.endpoint_path, getattr(self, "_endpoint_text", "")),
+        ):
+            try:
+                current = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if force or current == expected:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+
+    # ------------------------------------------------------------- listener
+
+    def _accept_loop(self) -> None:
+        while not self._closed.is_set():
+            try:
+                connection, _address = self._listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            with self._inflight_lock:
+                self._inflight[connection] = time.monotonic()
+            threading.Thread(
+                target=self._serve_and_track,
+                args=(connection,),
+                name="forgel-daemon-http-request",
+                daemon=True,
+            ).start()
+
+    def _serve_and_track(self, connection: socket.socket) -> None:
         try:
-            os.chmod(path, 0o600)
-            info = os.lstat(path)
-            if info.st_uid != os.geteuid() or (info.st_mode & 0o077) != 0:
-                raise OSError(
-                    f"the daemon endpoint at {path} could not be made private"
+            self._serve_http(connection)
+        finally:
+            with self._inflight_lock:
+                self._inflight.pop(connection, None)
+
+    def _serve_http(self, connection: socket.socket) -> None:
+        owned = False
+        try:
+            try:
+                request = daemon_http.read_http_request(
+                    connection, REQUEST_SECONDS
                 )
-            listener.listen(128)
-            listener.setblocking(False)
-        except OSError:
-            # An endpoint that cannot be made private is never exposed.
-            try:
-                listener.close()
+            except daemon_http.HttpProtocolError as exc:
+                try:
+                    daemon_http.send_frames(connection, [exc.frame()])
+                except OSError:
+                    pass
+                return
             except OSError:
-                pass
-            try:
-                path.unlink()
-            except OSError:
-                pass
-            raise
-        return path, listener
+                return
+            owned = self._route_http(connection, request)
+        finally:
+            if not owned:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
 
-    def fileno(self) -> int:
-        return self.socket.fileno()
+    def _route_http(
+        self, connection: socket.socket, request: daemon_http.HttpRequest
+    ) -> bool:
+        if request.method == "GET" and request.path == daemon_http.HANDSHAKE_PATH:
+            try:
+                daemon_http.send_json(
+                    connection,
+                    200,
+                    {
+                        "api_version": daemon_api.API_VERSION,
+                        "type": "daemon",
+                        "ok": True,
+                        "instance": daemon_http.home_instance(self.home),
+                    },
+                )
+            except OSError:
+                pass
+            return False
+        if not daemon_http.authorized(request.headers, self._credential):
+            try:
+                daemon_http.send_json(
+                    connection, 401, daemon_http.unauthorized_body()
+                )
+            except OSError:
+                pass
+            return False
+        if request.method == "POST":
+            operation = daemon_http.parse_operation_target(request.path)
+            if operation is not None:
+                return self._accept_operation(connection, request, operation)
+        if request.method == "GET" and request.path == daemon_http.EVENTS_PATH:
+            return self._accept_stream(connection, request)
+        if request.method == "POST":
+            request_id = daemon_http.parse_input_target(request.path)
+            if request_id is not None:
+                self._route_input(connection, request, request_id)
+                return False
+        known = (
+            daemon_http.parse_operation_target(request.path) is not None
+            or request.path
+            in {daemon_http.EVENTS_PATH, daemon_http.HANDSHAKE_PATH}
+            or daemon_http.parse_input_target(request.path) is not None
+        )
+        status = 405 if known else 404
+        message = (
+            "the HTTP method is not allowed for this resource"
+            if known
+            else "the request target is not part of the daemon API"
+        )
+        try:
+            daemon_http.send_json(
+                connection,
+                status,
+                daemon_api.error_frame(
+                    daemon_api.ApiError(
+                        daemon_api.MALFORMED_REQUEST, message
+                    )
+                ),
+            )
+        except OSError:
+            pass
+        return False
+
+    def _operation_frame(
+        self,
+        request: daemon_http.HttpRequest,
+        operation: str,
+    ) -> dict[str, Any] | daemon_api.ApiError:
+        body = request.body
+        if not body.strip():
+            data: Any = {}
+        else:
+            try:
+                data = json.loads(body.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return daemon_api.ApiError(
+                    daemon_api.MALFORMED_REQUEST,
+                    "the request body is not valid JSON",
+                )
+        if not isinstance(data, dict):
+            return daemon_api.ApiError(
+                daemon_api.MALFORMED_REQUEST,
+                "a request body must be one JSON object",
+            )
+        return {
+            "api_version": request.version(),
+            "type": "request",
+            "operation": operation,
+            "params": data.get("params"),
+            "context": data.get("context"),
+            "request_id": data.get("request_id"),
+        }
+
+    def _accept_operation(
+        self,
+        connection: socket.socket,
+        request: daemon_http.HttpRequest,
+        operation: str,
+    ) -> bool:
+        raw = self._operation_frame(request, operation)
+        if isinstance(raw, daemon_api.ApiError):
+            try:
+                daemon_http.send_frames(
+                    connection, [daemon_api.error_frame(raw)]
+                )
+            except OSError:
+                pass
+            return False
+        try:
+            validated = daemon_api.validate_request(raw)
+        except daemon_api.ApiError as exc:
+            try:
+                daemon_http.send_frames(
+                    connection, [daemon_api.error_frame(exc)]
+                )
+            except OSError:
+                pass
+            return False
+        input_channel = daemon_http.RequestInput()
+        reply = daemon_http.HttpReply(connection)
+        reply.on_finish = input_channel.close
+        self._enqueue((reply, input_channel, validated))
+        return True
+
+    def _accept_stream(
+        self,
+        connection: socket.socket,
+        request: daemon_http.HttpRequest,
+    ) -> bool:
+        params: dict[str, Any] = {}
+        project = str(request.query.get("project") or "").strip()
+        if project:
+            params["project"] = project
+        raw = {
+            "api_version": request.version(),
+            "type": "request",
+            "operation": daemon_api.STREAM_OPERATION,
+            "params": params,
+            "context": {},
+        }
+        try:
+            validated = daemon_api.validate_request(raw)
+        except daemon_api.ApiError as exc:
+            try:
+                daemon_http.send_frames(
+                    connection, [daemon_api.error_frame(exc)]
+                )
+            except OSError:
+                pass
+            return False
+        reply = daemon_http.HttpReply(connection)
+        self._enqueue((reply, daemon_http.RequestInput(), validated))
+        return True
+
+    def _route_input(
+        self,
+        connection: socket.socket,
+        request: daemon_http.HttpRequest,
+        request_id: str,
+    ) -> None:
+        try:
+            daemon_api.validate_version(request.version())
+        except daemon_api.ApiError as exc:
+            try:
+                daemon_http.send_frames(
+                    connection, [daemon_api.error_frame(exc)]
+                )
+            except OSError:
+                pass
+            return
+        body = request.body
+        try:
+            data = json.loads(body.decode("utf-8")) if body.strip() else {}
+        except (UnicodeDecodeError, ValueError):
+            data = None
+        if not isinstance(data, dict) or data.get("type") not in {
+            "stdin",
+            "stdin_eof",
+        }:
+            try:
+                daemon_http.send_frames(
+                    connection,
+                    [
+                        daemon_api.error_frame(
+                            daemon_api.ApiError(
+                                daemon_api.MALFORMED_REQUEST,
+                                "an input frame is one stdin or stdin_eof "
+                                "JSON object",
+                            )
+                        )
+                    ],
+                )
+            except OSError:
+                pass
+            return
+        if data.get("type") == "stdin":
+            frame: dict[str, Any] = {
+                "type": "stdin",
+                "data": str(data.get("data") or ""),
+            }
+        else:
+            frame = {"type": "stdin_eof"}
+        with self._input_lock:
+            channel = self._inputs.get(request_id)
+        if channel is not None:
+            channel.push(frame)
+        try:
+            daemon_http.send_json(
+                connection,
+                200,
+                {
+                    "api_version": daemon_api.API_VERSION,
+                    "type": "input",
+                    "ok": True,
+                },
+            )
+        except OSError:
+            pass
+
+    # ------------------------------------------------------------- dispatch
+
+    def _enqueue(self, item: tuple[Any, Any, dict[str, Any]]) -> None:
+        with self._incoming_condition:
+            self._incoming.append(item)
+            self._incoming_condition.notify_all()
 
     def wait(self, timeout: float) -> bool:
         if timeout <= 0:
             return False
+        deadline = time.monotonic() + timeout
+        with self._incoming_condition:
+            while True:
+                if self._incoming:
+                    return True
+                with self._deferred_lock:
+                    if self._deferred:
+                        return True
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._incoming_condition.wait(remaining)
+
+    def take_deferred(
+        self,
+    ) -> tuple[Any, Any, dict[str, Any]] | None:
+        """The next request kept while another message was handled."""
+
+        with self._deferred_lock:
+            if not self._deferred:
+                return None
+            return self._deferred.popleft()
+
+    def defer_request(
+        self,
+        connection: Any,
+        reader: Any,
+        request: dict[str, Any],
+    ) -> None:
+        """Keep an accepted request for after the running message ends."""
+
+        with self._deferred_lock:
+            self._deferred.append((connection, reader, request))
+        with self._incoming_condition:
+            self._incoming_condition.notify_all()
+
+    def _recent_connection(self) -> bool:
+        now = time.monotonic()
+        with self._inflight_lock:
+            if any(now - started <= 0.5 for started in self._inflight.values()):
+                return True
         try:
-            ready, _write, _error = select.select(
-                [self.socket], [], [], timeout
-            )
+            ready, _write, _error = select.select([self._listener], [], [], 0)
         except (OSError, ValueError):
             return False
         return bool(ready)
 
-    def _read_request(
-        self, connection: socket.socket
-    ) -> tuple[FrameReader, dict[str, Any] | None, daemon_api.ApiError | None]:
-        reader = FrameReader(connection)
+    def take_pending_request(
+        self,
+    ) -> tuple[Any, Any, dict[str, Any]] | None:
+        """Accept the next waiting operation.
+
+        A connection that has just arrived is awaited briefly, so a request
+        already on the wire when a step boundary is reached is taken up there.
+        """
+
+        with self._incoming_condition:
+            if self._incoming:
+                return self._incoming.popleft()
+        deadline = time.monotonic() + 0.05
+        while True:
+            with self._incoming_condition:
+                if self._incoming:
+                    return self._incoming.popleft()
+            if (
+                not self._recent_connection()
+                or time.monotonic() >= deadline
+            ):
+                return None
+            time.sleep(0.002)
+
+    def _serve_connection(
+        self,
+        connection: Any,
+        reader: Any,
+        request: dict[str, Any],
+    ) -> None:
+        keep_open = False
         try:
-            raw = reader.read()
-        except ValueError as exc:
-            return reader, None, daemon_api.ApiError(
-                daemon_api.MALFORMED_REQUEST, str(exc)
-            )
-        if raw is None:
-            return reader, None, daemon_api.ApiError(
-                daemon_api.MALFORMED_REQUEST,
-                "the daemon received no request",
-            )
-        try:
-            return reader, daemon_api.validate_request(raw), None
-        except daemon_api.ApiError as exc:
-            return reader, None, exc
+            keep_open = self._execute_request(connection, reader, request)
+        except OSError:
+            pass
+        finally:
+            if not keep_open:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+
+    def serve_pending(self) -> None:
+        """Carry out every operation waiting at this loop boundary."""
+
+        while True:
+            # A request deferred while another message was handled was
+            # accepted before anything still waiting, so it is served first to
+            # keep acceptance order.
+            held = self.take_deferred()
+            if held is not None:
+                self._serve_connection(*held)
+                continue
+            item = self.take_pending_request()
+            if item is None:
+                return
+            connection, reader, request = item
+            keep_open = False
+            try:
+                keep_open = self._execute_request(connection, reader, request)
+            except OSError as exc:
+                # A failure while the operation ran still owes the caller an
+                # outcome; a connection already gone ignores the reply.
+                self.answer_failure(connection, request, exc)
+            except Exception as exc:  # noqa: BLE001 - one request never kills the daemon
+                try:
+                    self.log(
+                        "[daemon] request failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                except Exception:  # noqa: BLE001 - reporting never stops the loop
+                    pass
+                self.answer_failure(connection, request, exc)
+            finally:
+                if not keep_open:
+                    try:
+                        connection.close()
+                    except OSError:
+                        pass
+
+    def execute_request(
+        self,
+        connection: Any,
+        reader: Any,
+        request: dict[str, Any],
+    ) -> bool:
+        return self._execute_request(connection, reader, request)
 
     def _send_request_error(
         self,
-        connection: socket.socket,
+        connection: Any,
         error: daemon_api.ApiError,
         operation: str = "",
         request_id: str = "",
@@ -461,7 +774,7 @@ class DaemonRequestServer:
 
     def answer_failure(
         self,
-        connection: socket.socket,
+        connection: Any,
         request: Mapping[str, Any] | None,
         exc: BaseException,
     ) -> None:
@@ -484,146 +797,7 @@ class DaemonRequestServer:
         except OSError:
             pass
 
-    def _reject_invalid(
-        self,
-        connection: socket.socket,
-        error: daemon_api.ApiError,
-        operation: str = "",
-    ) -> None:
-        try:
-            self._send_request_error(connection, error, operation)
-        except OSError:
-            pass
-        finally:
-            try:
-                connection.close()
-            except OSError:
-                pass
-
-    def defer_request(
-        self,
-        connection: socket.socket,
-        reader: FrameReader,
-        request: dict[str, Any],
-    ) -> None:
-        """Keep an accepted request for after the running message ends."""
-
-        with self._deferred_lock:
-            self._deferred.append((connection, reader, request))
-
-    def take_deferred(
-        self,
-    ) -> tuple[socket.socket, FrameReader, dict[str, Any]] | None:
-        """The next request kept while another message was handled."""
-
-        with self._deferred_lock:
-            if not self._deferred:
-                return None
-            return self._deferred.popleft()
-
-    def _serve_connection(
-        self,
-        connection: socket.socket,
-        reader: FrameReader,
-        request: dict[str, Any],
-    ) -> None:
-        keep_open = False
-        try:
-            keep_open = self._execute_request(connection, reader, request)
-        except OSError:
-            pass
-        finally:
-            if not keep_open:
-                try:
-                    connection.close()
-                except OSError:
-                    pass
-
-    def serve_pending(self) -> None:
-        """Carry out every operation waiting at this loop boundary."""
-
-        while True:
-            # A request deferred while another message was handled was
-            # accepted before anything still waiting in the socket queue, so
-            # it is served first to keep acceptance order.
-            held = self.take_deferred()
-            if held is not None:
-                self._serve_connection(*held)
-                continue
-            try:
-                connection, _address = self.socket.accept()
-            except BlockingIOError:
-                return
-            except OSError:
-                return
-            keep_open = False
-            request: dict[str, Any] | None = None
-            try:
-                connection.setblocking(True)
-                connection.settimeout(REQUEST_SECONDS)
-                reader, request, error = self._read_request(connection)
-                if request is None:
-                    assert error is not None
-                    self._send_request_error(connection, error)
-                else:
-                    keep_open = self._execute_request(
-                        connection, reader, request
-                    )
-            except OSError as exc:
-                # A failure while the operation ran still owes the caller an
-                # outcome; a connection already gone ignores the reply.
-                self.answer_failure(connection, request, exc)
-            except Exception as exc:  # noqa: BLE001 - one request never kills the daemon
-                try:
-                    self.log(
-                        "[daemon] request failed: "
-                        f"{type(exc).__name__}: {exc}"
-                    )
-                except Exception:  # noqa: BLE001 - reporting never stops the loop
-                    pass
-                self.answer_failure(connection, request, exc)
-            finally:
-                if not keep_open:
-                    try:
-                        connection.close()
-                    except OSError:
-                        pass
-
-    def take_pending_request(
-        self,
-    ) -> tuple[socket.socket, FrameReader, dict[str, Any]] | None:
-        """Accept the next waiting operation, reporting a malformed one."""
-
-        while True:
-            try:
-                connection, _address = self.socket.accept()
-            except BlockingIOError:
-                return None
-            except OSError:
-                return None
-            try:
-                connection.setblocking(True)
-                connection.settimeout(REQUEST_SECONDS)
-                reader, request, error = self._read_request(connection)
-            except OSError:
-                try:
-                    connection.close()
-                except OSError:
-                    pass
-                continue
-            if request is None:
-                assert error is not None
-                self._reject_invalid(connection, error)
-                continue
-            return connection, reader, request
-
-    def execute_request(
-        self,
-        connection: socket.socket,
-        reader: FrameReader,
-        request: dict[str, Any],
-    ) -> bool:
-        return self._execute_request(connection, reader, request)
+    # ------------------------------------------------------------ execution
 
     def _request_project(
         self, operation: str, params: Mapping[str, Any]
@@ -705,8 +879,8 @@ class DaemonRequestServer:
 
     def _execute_request(
         self,
-        connection: socket.socket,
-        reader: FrameReader,
+        connection: Any,
+        reader: Any,
         request: dict[str, Any],
     ) -> bool:
         from . import client_cli, entry, preemption
@@ -716,7 +890,6 @@ class DaemonRequestServer:
         params = request.get("params") or {}
         context = request.get("context") or {}
         if operation == daemon_api.STREAM_OPERATION:
-            connection.settimeout(None)
             try:
                 return self.stream.subscribe(connection, request)
             except Exception as exc:  # noqa: BLE001 - keep the daemon up
@@ -732,7 +905,6 @@ class DaemonRequestServer:
                 except OSError:
                     pass
                 return False
-        connection.settimeout(None)
         request_id = str(request.get("request_id") or "")
         handled = operation in api_questions.HANDLED_OPERATIONS
         arguments = (
@@ -763,6 +935,8 @@ class DaemonRequestServer:
                     connection, exc, operation, request_id
                 )
                 return False
+            with self._input_lock:
+                self._inputs[request_id] = reader
 
         old_cwd = os.getcwd()
         old_env = dict(os.environ)
@@ -799,14 +973,14 @@ class DaemonRequestServer:
                                 }
                             )
                         sys.stdin = (
-                            _SocketInput(
+                            _ReplyInput(
                                 reader, sender, isatty, present, answerable
                             )
                             if present
                             else None
                         )
-                        sys.stdout = _SocketOutput(sender, "stdout")
-                        sys.stderr = _SocketOutput(sender, "stderr")
+                        sys.stdout = _ReplyOutput(sender, "stdout")
+                        sys.stderr = _ReplyOutput(sender, "stderr")
                         try:
                             if handled:
                                 result = api_questions.execute(
@@ -883,6 +1057,10 @@ class DaemonRequestServer:
             )
             if handle is not None:
                 self._requests.finish(handle)
+            if request_id:
+                with self._input_lock:
+                    if self._inputs.get(request_id) is reader:
+                        del self._inputs[request_id]
         event_stream.finish_operation(operation_handle, code, failure)
         if api_error is not None:
             sender.send(
@@ -903,24 +1081,29 @@ class DaemonRequestServer:
         return False
 
     def close(self) -> None:
+        self._closed.set()
+        self._remove_access_files()
+        try:
+            self._listener.close()
+        except OSError:
+            pass
         self.stream.close()
         with self._deferred_lock:
             queued = list(self._deferred)
             self._deferred.clear()
+        with self._incoming_condition:
+            queued.extend(self._incoming)
+            self._incoming.clear()
+            self._incoming_condition.notify_all()
         for connection, _reader, _request in queued:
+            abort = getattr(connection, "abort", None)
             try:
-                connection.close()
+                if callable(abort):
+                    abort()
+                else:
+                    connection.close()
             except OSError:
                 pass
-        try:
-            self.socket.close()
-        except OSError:
-            pass
-        try:
-            if self.path.exists():
-                self.path.unlink()
-        except OSError:
-            pass
 
 
 class DaemonUnavailable(RuntimeError):
@@ -1029,63 +1212,6 @@ def _failure_envelope(arguments: Sequence[str], message: str) -> None:
     print(json.dumps(data, ensure_ascii=False))
 
 
-def _connect(path: Path, timeout: float = 1.0) -> socket.socket | None:
-    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.settimeout(timeout)
-    try:
-        connection.connect(str(path))
-    except OSError:
-        connection.close()
-        return None
-    connection.settimeout(None)
-    return connection
-
-
-def _connect_endpoint(
-    home: Path,
-) -> tuple[socket.socket, Path] | None:
-    """Connect to the endpoint the documented rule selects for ``home``.
-
-    The standard endpoint is the endpoint whenever a socket private to the
-    current user exists there; the alternate endpoint is only considered when
-    no socket exists at the standard endpoint. A socket that does not belong
-    to the current user or is not private to it is never connected to.
-    """
-
-    standard, alternate = socket_paths(home)
-    status, reason = endpoint_trust(standard)
-    if status == "refused":
-        raise DaemonUnavailable(reason)
-    if status == "trusted":
-        connection = _connect(standard)
-        if connection is not None:
-            return connection, standard
-        # The standard location is directly usable; the alternate endpoint is
-        # never a stand-in for a daemon that is not answering there.
-        return None
-    status, reason = endpoint_trust(alternate)
-    if status == "refused":
-        raise DaemonUnavailable(reason)
-    if status == "trusted":
-        connection = _connect(alternate)
-        if connection is not None:
-            return connection, alternate
-    return None
-
-
-def _wait_connect_endpoint(
-    home: Path, seconds: float
-) -> tuple[socket.socket, Path] | None:
-    deadline = time.monotonic() + seconds
-    while True:
-        found = _connect_endpoint(home)
-        if found is not None:
-            return found
-        if time.monotonic() >= deadline:
-            return None
-        time.sleep(0.05)
-
-
 def _start_daemon(
     settings: Any, ledger: Any, log: Callable[[str], None]
 ) -> dict[str, Any]:
@@ -1118,40 +1244,64 @@ def _recorded_daemon(settings: Any) -> bool:
             pass
 
 
+def _wait_local_endpoint(home: Path, seconds: float) -> LocalEndpoint | None:
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            found = daemon_http.read_local_access(home)
+        except daemon_http.AccessRefused:
+            found = None
+        if found is not None:
+            address, port, credential = found
+            probe = daemon_http.connect_tcp(address, port, timeout=0.5)
+            if probe is not None:
+                probe.close()
+                return LocalEndpoint(address, port, credential)
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(0.05)
+
+
 def _connect_or_start(
     arguments: Sequence[str],
-) -> tuple[socket.socket, Path, Path, bool]:
-    """Return the connection, its endpoint, the home and whether a daemon runs.
+) -> tuple[LocalEndpoint, Path, bool]:
+    """Return the local endpoint, the home and whether a daemon runs.
 
     The last value says whether a live daemon is recorded for this home. An
-    endpoint already open while none is recorded is an unexpected listener,
-    so its answer is awaited only for a bounded time.
+    endpoint already open while none is recorded is an unexpected listener, so
+    its answer is awaited only for a bounded time.
     """
 
     from .config import Settings
     from .ledger import Ledger
 
     settings = Settings.from_env(_explicit_home(arguments))
-    found = _connect_endpoint(settings.home)
+    try:
+        found = daemon_http.read_local_access(settings.home)
+    except daemon_http.AccessRefused as exc:
+        raise DaemonUnavailable(str(exc)) from exc
     if found is not None:
-        connection, path = found
-        return connection, path, settings.home, _recorded_daemon(settings)
+        address, port, credential = found
+        probe = daemon_http.connect_tcp(address, port, timeout=0.5)
+        if probe is not None:
+            probe.close()
+            return (
+                LocalEndpoint(address, port, credential),
+                settings.home,
+                _recorded_daemon(settings),
+            )
     from .daemon import _live_daemon_owner
 
     ledger = Ledger(settings.db_path)
     try:
         owner = _live_daemon_owner(ledger)
         if owner is not None:
-            waited = _wait_connect_endpoint(settings.home, 2.0)
+            waited = _wait_local_endpoint(settings.home, 2.0)
             if waited is not None:
-                connection, path = waited
-                return connection, path, settings.home, True
-            endpoints = ", ".join(
-                str(item) for item in socket_paths(settings.home)
-            )
+                return waited, settings.home, True
             raise DaemonUnavailable(
-                "the recorded background worker is not answering on either "
-                f"daemon endpoint ({endpoints})"
+                "the recorded background worker is not answering on its "
+                "local daemon HTTP endpoint"
             )
         try:
             info = _start_daemon(settings, ledger, lambda _message: None)
@@ -1171,19 +1321,188 @@ def _connect_or_start(
         os.environ.get("FORGEL_DAEMON_CONNECT", CONNECT_SECONDS)
         or CONNECT_SECONDS
     )
-    waited = _wait_connect_endpoint(settings.home, max(0.1, budget))
+    waited = _wait_local_endpoint(settings.home, max(0.1, budget))
     if waited is None:
         log_path = str(info.get("log") or "")
         detail = f"; see {log_path}" if log_path else ""
-        endpoints = ", ".join(
-            str(item) for item in socket_paths(settings.home)
-        )
         raise DaemonUnavailable(
-            f"the daemon did not accept requests on either daemon endpoint "
-            f"({endpoints})" + detail
+            "the daemon did not open its local HTTP endpoint" + detail
         )
-    connection, path = waited
-    return connection, path, settings.home, True
+    return waited, settings.home, True
+
+
+def _verify_daemon(
+    endpoint: LocalEndpoint, timeout: float, instance: str
+) -> None:
+    """Establish that the listener at ``endpoint`` is this home's daemon."""
+
+    label = f"{endpoint.address}:{endpoint.port}"
+    deadline = time.monotonic() + max(0.05, timeout)
+    connection = daemon_http.connect_tcp(
+        endpoint.address,
+        endpoint.port,
+        timeout=max(0.001, deadline - time.monotonic()),
+    )
+    if connection is None:
+        raise DaemonUnavailable(
+            f"the daemon endpoint at {label} did not accept a connection"
+        )
+    try:
+        daemon_http.send_http_request(
+            connection,
+            endpoint.address,
+            endpoint.port,
+            "GET",
+            daemon_http.HANDSHAKE_PATH,
+            {daemon_http.VERSION_HEADER: str(daemon_api.API_VERSION)},
+        )
+        try:
+            response = daemon_http.HttpResponseReader(connection, deadline)
+            body = response.read_body()
+        except TimeoutError as exc:
+            raise DaemonUnavailable(
+                f"the daemon endpoint at {label} did not answer as the daemon "
+                f"within {timeout:g} seconds; refusing to wait indefinitely"
+            ) from exc
+        except (OSError, ValueError, ConnectionError) as exc:
+            raise DaemonUnavailable(
+                f"the listener at {label} does not answer as the daemon; "
+                "refusing to send the request"
+            ) from exc
+        if response.status != 200:
+            raise DaemonUnavailable(
+                f"the listener at {label} does not answer as the daemon; "
+                "refusing to send the request"
+            )
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            payload = None
+        if (
+            not isinstance(payload, dict)
+            or payload.get("type") != "daemon"
+            or payload.get("ok") is not True
+            or str(payload.get("instance") or "") != instance
+        ):
+            raise DaemonUnavailable(
+                f"the listener at {label} does not answer as the daemon; "
+                "refusing to send the request"
+            )
+    finally:
+        try:
+            connection.close()
+        except OSError:
+            pass
+
+
+class _OperationChannel:
+    """Client side HTTP channel for one operation and its answer input."""
+
+    def __init__(
+        self, endpoint: LocalEndpoint, deadline: float | None
+    ) -> None:
+        self.endpoint = endpoint
+        self.deadline = deadline
+        self.connection: socket.socket | None = None
+        self.request_id = ""
+        self.request_sent = False
+
+    def _timeout(self, default: float) -> float:
+        if self.deadline is None:
+            return default
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("timed out waiting for the daemon")
+        return max(0.001, min(default, remaining))
+
+    def send_frame(self, frame: Mapping[str, Any]) -> None:
+        if not self.request_sent:
+            self._send_request(frame)
+        else:
+            self._send_input(frame)
+
+    def _send_request(self, frame: Mapping[str, Any]) -> None:
+        operation = str(frame.get("operation") or "")
+        version = frame.get("api_version", daemon_api.API_VERSION)
+        body_object: dict[str, Any] = {}
+        if frame.get("params") is not None:
+            body_object["params"] = frame.get("params")
+        if frame.get("context") is not None:
+            body_object["context"] = frame.get("context")
+        if frame.get("request_id"):
+            body_object["request_id"] = frame.get("request_id")
+        body = json.dumps(body_object, ensure_ascii=False).encode("utf-8")
+        self.request_id = str(frame.get("request_id") or "")
+        connection = daemon_http.connect_tcp(
+            self.endpoint.address,
+            self.endpoint.port,
+            timeout=self._timeout(CONNECT_SECONDS),
+        )
+        if connection is None:
+            raise ConnectionError(
+                "the daemon endpoint at "
+                f"{self.endpoint.address}:{self.endpoint.port} did not accept "
+                "a connection"
+            )
+        self.connection = connection
+        daemon_http.send_http_request(
+            connection,
+            self.endpoint.address,
+            self.endpoint.port,
+            "POST",
+            daemon_http.operation_target(operation),
+            {
+                daemon_http.AUTH_HEADER: "Bearer " + self.endpoint.credential,
+                daemon_http.VERSION_HEADER: str(version),
+                "Content-Type": "application/json",
+            },
+            body,
+        )
+        self.request_sent = True
+
+    def _send_input(self, frame: Mapping[str, Any]) -> None:
+        if not self.request_id:
+            return
+        kind = str(frame.get("type") or "")
+        if kind not in {"stdin", "stdin_eof"}:
+            return
+        body_object: dict[str, Any] = {"type": kind}
+        if kind == "stdin":
+            body_object["data"] = str(frame.get("data") or "")
+        body = json.dumps(body_object, ensure_ascii=False).encode("utf-8")
+        connection = daemon_http.connect_tcp(
+            self.endpoint.address,
+            self.endpoint.port,
+            timeout=self._timeout(CONNECT_SECONDS),
+        )
+        if connection is None:
+            return
+        try:
+            daemon_http.send_http_request(
+                connection,
+                self.endpoint.address,
+                self.endpoint.port,
+                "POST",
+                daemon_http.input_target(self.request_id),
+                {
+                    daemon_http.AUTH_HEADER: "Bearer "
+                    + self.endpoint.credential,
+                    daemon_http.VERSION_HEADER: str(daemon_api.API_VERSION),
+                    "Content-Type": "application/json",
+                },
+                body,
+            )
+            response = daemon_http.HttpResponseReader(
+                connection, time.monotonic() + CONNECT_SECONDS
+            )
+            response.read_body()
+        except (OSError, ValueError, TimeoutError):
+            pass
+        finally:
+            try:
+                connection.close()
+            except OSError:
+                pass
 
 
 def _stdin_context() -> dict[str, bool]:
@@ -1276,12 +1595,43 @@ def _is_text_progress_line(line: str) -> bool:
     )
 
 
+def _http_error_message(response: daemon_http.HttpResponseReader) -> str:
+    try:
+        body = response.read_body()
+    except (OSError, TimeoutError, ValueError):
+        return ""
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return ""
+    if isinstance(payload, dict):
+        error = payload.get("error")
+        if isinstance(error, dict) and error.get("message"):
+            return str(error["message"])
+        if isinstance(error, str) and error:
+            return error
+    return ""
+
+
 def forward(arguments: Sequence[str]) -> int:
     """Send one operation to the daemon through the contract and relay it."""
 
     _prepare_environment(arguments)
     try:
-        connection, path, _home, recorded = _connect_or_start(arguments)
+        endpoint, home, recorded = _connect_or_start(arguments)
+    except DaemonUnavailable as exc:
+        _failure_envelope(arguments, str(exc))
+        return 1
+    except Exception as exc:  # noqa: BLE001 - never crash without an answer
+        _failure_envelope(
+            arguments, f"the daemon could not be reached: {exc}"
+        )
+        return 1
+    handshake_timeout = REPLY_SECONDS if not recorded else CONNECT_SECONDS
+    try:
+        _verify_daemon(
+            endpoint, handshake_timeout, daemon_http.home_instance(home)
+        )
     except DaemonUnavailable as exc:
         _failure_envelope(arguments, str(exc))
         return 1
@@ -1293,18 +1643,18 @@ def forward(arguments: Sequence[str]) -> int:
 
     # A recorded live daemon is the one serving the operation: its work may
     # take as long as it takes and reports progress on its own connection.
-    # Without one, a trusted socket is an unexpected listener, so the wait for
-    # its answer is bounded and trickled bytes never extend it.
-    reply_deadline = (
-        None if recorded else time.monotonic() + REPLY_SECONDS
-    )
-    sender = _Sender(connection)
-    reader = FrameReader(connection)
+    # Without one, an endpoint that answers is an unexpected listener, so the
+    # wait for its answer is bounded and trickled bytes never extend it.
+    reply_deadline = None if recorded else time.monotonic() + REPLY_SECONDS
+    channel = _OperationChannel(endpoint, reply_deadline)
+    sender = _Sender(channel)
     stdin_thread: threading.Thread | None = None
     out_stream = sys.stdout
     err_stream = sys.stderr
     pending_stdout = ""
     say_json = False
+    response: daemon_http.HttpResponseReader | None = None
+    label = f"{endpoint.address}:{endpoint.port}"
     try:
         request = daemon_api.request_from_argv(
             arguments,
@@ -1324,32 +1674,62 @@ def forward(arguments: Sequence[str]) -> int:
             request.get("operation") == "say"
             and "--json" in arguments
         )
+        sender.send(request)
+        if channel.connection is None:
+            raise ConnectionError("the request was not sent")
         if reply_deadline is not None:
-            connection.settimeout(
+            channel.connection.settimeout(
                 max(0.001, reply_deadline - time.monotonic())
             )
-        sender.send(request)
+        response = daemon_http.HttpResponseReader(
+            channel.connection, reply_deadline
+        )
+        if response.status == 401:
+            _failure_envelope(
+                arguments,
+                _http_error_message(response)
+                or "the daemon refused the request: no valid local access "
+                "credential",
+            )
+            return 1
+        if response.status != 200:
+            _failure_envelope(
+                arguments,
+                _http_error_message(response)
+                or f"the daemon refused the request with HTTP status "
+                f"{response.status}",
+            )
+            return 1
         while True:
             try:
-                frame = _read_frame(reader, deadline=reply_deadline)
+                line = response.read_line()
             except TimeoutError:
                 _failure_envelope(
                     arguments,
-                    f"the daemon endpoint at {path} did not answer as the "
+                    f"the daemon endpoint at {label} did not answer as the "
                     f"daemon within {REPLY_SECONDS:g} seconds; refusing to "
                     "wait indefinitely",
                 )
                 return 1
-            except ValueError:
-                _failure_envelope(
-                    arguments, "the daemon sent an unreadable reply"
-                )
-                return 1
-            if frame is None:
+            if line is None:
                 _failure_envelope(
                     arguments,
                     "the daemon closed the connection before returning "
                     "an outcome",
+                )
+                return 1
+            if not line.strip():
+                continue
+            try:
+                frame = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                _failure_envelope(
+                    arguments, "the daemon sent an unreadable reply"
+                )
+                return 1
+            if not isinstance(frame, dict):
+                _failure_envelope(
+                    arguments, "the daemon sent an unreadable reply"
                 )
                 return 1
             mismatch = daemon_api.daemon_version_mismatch(frame)
@@ -1382,10 +1762,12 @@ def forward(arguments: Sequence[str]) -> int:
                     # the daemon API delivers to direct contract clients.
                     pending_stdout += data
                     while "\n" in pending_stdout:
-                        line, pending_stdout = pending_stdout.split("\n", 1)
-                        if _is_text_progress_line(line):
+                        line_text, pending_stdout = pending_stdout.split(
+                            "\n", 1
+                        )
+                        if _is_text_progress_line(line_text):
                             continue
-                        out_stream.write(line + "\n")
+                        out_stream.write(line_text + "\n")
                     out_stream.flush()
                     continue
                 out_stream.write(data)
@@ -1408,23 +1790,34 @@ def forward(arguments: Sequence[str]) -> int:
                 f"the daemon sent an unknown reply '{kind}'",
             )
             return 1
+    except TimeoutError:
+        _failure_envelope(
+            arguments,
+            f"the daemon endpoint at {label} did not answer as the daemon "
+            f"within {REPLY_SECONDS:g} seconds; refusing to wait indefinitely",
+        )
+        return 1
     except OSError as exc:
         _failure_envelope(
             arguments, f"the daemon connection failed: {exc}"
+        )
+        return 1
+    except ValueError as exc:
+        _failure_envelope(
+            arguments, f"the daemon sent an unreadable reply: {exc}"
         )
         return 1
     finally:
         if pending_stdout:
             out_stream.write(pending_stdout)
             out_stream.flush()
-        if stdin_thread is not None:
-            # The forwarding thread is a daemon thread; closing the socket
-            # ends it when the operation is complete.
-            pass
-        try:
-            connection.close()
-        except OSError:
-            pass
+        if response is not None:
+            response.close()
+        if channel.connection is not None:
+            try:
+                channel.connection.close()
+            except OSError:
+                pass
 
 
 def _forward_stdin(sender: _Sender) -> None:
@@ -1440,7 +1833,7 @@ def _forward_stdin(sender: _Sender) -> None:
             if not isinstance(line, str):
                 line = str(line)
             sender.send({"type": "stdin", "data": line})
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, TimeoutError):
         pass
     finally:
         sender.send({"type": "stdin_eof"})

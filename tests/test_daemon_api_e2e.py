@@ -320,44 +320,30 @@ def _version() -> dict[str, Any]:
 
 
 def _endpoint() -> dict[str, Any]:
-    def served() -> dict[str, Any]:
-        return {
+    return {
+        "local": {
             "stopped_before": True,
             "operation_ok": True,
             "bounded": True,
             "daemon_running": True,
-            "standard_present": True,
-            "standard_trusted": True,
-            "alternate_present": False,
-            "alternate_trusted": False,
+            "endpoint_present": True,
+            "endpoint_private": True,
+            "credential_present": True,
+            "credential_private": True,
             "contract_call_ok": True,
             "second_operation_ok": True,
             "second_bounded": True,
             "single_daemon": True,
             "stopped_after": True,
             "endpoint_removed": True,
-        }
-
-    standard = served()
-    alternate = served()
-    alternate.update(
-        {
-            "standard_present": False,
-            "standard_trusted": False,
-            "alternate_present": True,
-            "alternate_trusted": True,
-        }
-    )
-    return {
-        "standard": standard,
-        "alternate": alternate,
-        "unexpected": {
+        },
+        "untrusted": {
             "bounded": True,
             "refused": True,
             "message": True,
             "received_nothing": True,
             "no_daemon_started": True,
-            "errors": ["", ""],
+            "error": "the local daemon file is not private; refusing to connect",
         },
         "silent": {
             "bounded": True,
@@ -615,78 +601,67 @@ class FactRegressionTest(unittest.TestCase):
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
-            lambda o: o["standard"].update({"bounded": False}),
+            lambda o: o["local"].update({"bounded": False}),
             "a forwarded client operation with no daemon running starts a "
-            "daemon and completes within a bounded time in both listening "
-            "configurations, and exactly one daemon serves it",
-        )
-        self._assert_fact_turns_red(
-            self.driver.endpoint_rule_facts,
-            _endpoint(),
-            lambda o: o["standard"].update({"single_daemon": False}),
-            "a forwarded client operation with no daemon running starts a "
-            "daemon and completes within a bounded time in both listening "
-            "configurations, and exactly one daemon serves it",
-        )
-        self._assert_fact_turns_red(
-            self.driver.endpoint_rule_facts,
-            _endpoint(),
-            lambda o: o["alternate"].update({"bounded": False}),
-            "a forwarded client operation with no daemon running starts a "
-            "daemon and completes within a bounded time in both listening "
-            "configurations, and exactly one daemon serves it",
-        )
-        self._assert_fact_turns_red(
-            self.driver.endpoint_rule_facts,
-            _endpoint(),
-            lambda o: o["unexpected"].update({"message": False}),
-            "an unexpected listener that the client may not trust is refused "
-            "clearly within a bounded time, receives nothing and starts no "
+            "daemon and completes within a bounded time through exactly one "
             "daemon",
         )
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
-            lambda o: o["unexpected"].update({"received_nothing": False}),
-            "an unexpected listener that the client may not trust is refused "
-            "clearly within a bounded time, receives nothing and starts no "
+            lambda o: o["local"].update({"single_daemon": False}),
+            "a forwarded client operation with no daemon running starts a "
+            "daemon and completes within a bounded time through exactly one "
             "daemon",
         )
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
-            lambda o: o["unexpected"].update({"no_daemon_started": False}),
-            "an unexpected listener that the client may not trust is refused "
-            "clearly within a bounded time, receives nothing and starts no "
-            "daemon",
+            lambda o: o["untrusted"].update({"message": False}),
+            "a local interface the client may not trust is refused clearly "
+            "within a bounded time, receives nothing and starts no daemon",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["untrusted"].update({"received_nothing": False}),
+            "a local interface the client may not trust is refused clearly "
+            "within a bounded time, receives nothing and starts no daemon",
+        )
+        self._assert_fact_turns_red(
+            self.driver.endpoint_rule_facts,
+            _endpoint(),
+            lambda o: o["untrusted"].update({"no_daemon_started": False}),
+            "a local interface the client may not trust is refused clearly "
+            "within a bounded time, receives nothing and starts no daemon",
         )
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
             lambda o: o["silent"].update({"bounded": False}),
-            "a trusted listener that does not answer as the daemon fails "
+            "a private listener that does not answer as the daemon fails "
             "clearly within a bounded time instead of hanging",
         )
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
             lambda o: o["silent"].update({"message": False}),
-            "a trusted listener that does not answer as the daemon fails "
+            "a private listener that does not answer as the daemon fails "
             "clearly within a bounded time instead of hanging",
         )
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
-            lambda o: o["standard"].update({"alternate_present": True}),
-            "the standard endpoint serves the client and stays private to "
-            "the current user",
+            lambda o: o["local"].update({"credential_private": False}),
+            "the local HTTP endpoint serves the current user automatically "
+            "and keeps its interface and credential private to that user",
         )
         self._assert_fact_turns_red(
             self.driver.endpoint_rule_facts,
             _endpoint(),
-            lambda o: o["alternate"].update({"stopped_after": False}),
-            "the alternate endpoint serves the client and is private to the "
-            "current user when the standard location is not usable",
+            lambda o: o["local"].update({"stopped_after": False}),
+            "the local HTTP endpoint serves the current user automatically "
+            "and keeps its interface and credential private to that user",
         )
 
     def test_a_hanging_client_operation_is_reported_as_timed_out(self) -> None:

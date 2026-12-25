@@ -37,6 +37,7 @@ from forgel import (
     client,
     daemon as daemon_module,
     daemon_api,
+    daemon_http,
     entry,
     forwarding,
 )
@@ -45,6 +46,7 @@ from forgel.daemon import run_daemon
 from forgel.forwarding import DaemonRequestServer
 from forgel.ledger import Ledger
 from forgel.projects import create_project
+from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
@@ -485,29 +487,32 @@ def _request_frame(
 
 
 def _open_request(
-    path: Path,
+    location: Path,
     argv: list[str],
     env: dict[str, str],
     cwd: Path,
 ) -> socket.socket:
-    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.settimeout(30)
-    connection.connect(str(path))
     frame = _request_frame(argv, env, cwd)
-    connection.sendall(
-        (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
-    )
-    return connection
+    return http_support.open_operation(location, frame, timeout=30)
 
 
 def _read_reply(connection: socket.socket) -> tuple[int, str, str]:
-    reader = forwarding.FrameReader(connection)
     out: list[str] = []
     err: list[str] = []
     code: int | None = None
+    connection.settimeout(30)
     try:
+        reader = daemon_http.HttpResponseReader(connection)
+        if reader.status != 200:
+            reader.read_body()
+            return (1, "", "")
         while True:
-            frame = reader.read()
+            line = reader.read_line()
+            if line is None:
+                break
+            if not line.strip():
+                continue
+            frame = json.loads(line.decode("utf-8"))
             if not isinstance(frame, dict):
                 break
             if frame.get("type") == "output":
@@ -661,14 +666,14 @@ class ForwardingProtocolTest(unittest.TestCase):
         env = dict(os.environ)
         with mock.patch("forgel.entry.execute", side_effect=execute):
             first = _open_request(
-                server.path,
+                self.home,
                 ["projects", "--json", "--home", str(self.home)],
                 env,
                 self.work,
             )
             self.assertTrue(started.wait(10))
             second = _open_request(
-                server.path,
+                self.home,
                 ["active", "--json", "--home", str(self.home)],
                 env,
                 self.work,
@@ -698,7 +703,7 @@ class ForwardingProtocolTest(unittest.TestCase):
         env = dict(os.environ)
         opened = [
             _open_request(
-                server.path,
+                self.home,
                 [name, "--json", "--home", str(self.home)],
                 env,
                 self.work,
@@ -707,11 +712,17 @@ class ForwardingProtocolTest(unittest.TestCase):
         ]
         for connection in opened:
             self.addCleanup(connection.close)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            with server._incoming_condition:
+                if len(server._incoming) >= len(opened):
+                    break
+            time.sleep(0.02)
         served: list[str] = []
 
         def execute(
-            _connection: socket.socket,
-            _reader: forwarding.FrameReader,
+            _connection: Any,
+            _reader: Any,
             request: dict[str, Any],
         ) -> bool:
             operation = str(request.get("operation") or "")
@@ -732,22 +743,28 @@ class ForwardingProtocolTest(unittest.TestCase):
         self,
     ) -> None:
         server = DaemonRequestServer(self.home, lambda _message: None)
-        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.addCleanup(client.close)
-        client.settimeout(10)
-        client.connect(str(server.path))
-        connection, _address = server.socket.accept()
-        server.defer_request(
-            connection,
-            forwarding.FrameReader(connection),
-            {"operation": "projects"},
+        frame = _request_frame(
+            ["projects", "--json", "--home", str(self.home)],
+            dict(os.environ),
+            self.work,
         )
+        client = http_support.open_operation(self.home, frame, timeout=10)
+        self.addCleanup(client.close)
+        deadline = time.monotonic() + 10
+        item: Any = None
+        while time.monotonic() < deadline:
+            item = server.take_pending_request()
+            if item is not None:
+                break
+            time.sleep(0.02)
+        self.assertIsNotNone(item)
+        server.defer_request(*item)
         server.close()
         try:
-            data = client.recv(1)
-        except OSError:
-            data = b""
-        self.assertEqual(data, b"")
+            reader = daemon_http.HttpResponseReader(client)
+            self.assertIsNone(reader.read_line())
+        except (OSError, TimeoutError, ConnectionError, ValueError):
+            pass
 
     def test_concurrent_take_deferred_returns_each_request_once(self) -> None:
         server = DaemonRequestServer(self.home, lambda _message: None)
@@ -955,14 +972,14 @@ class ForwardingProtocolTest(unittest.TestCase):
                     deadline = time.monotonic() + 15
                     while time.monotonic() < deadline:
                         if (
-                            forwarding.socket_path(self.home).exists()
+                            forwarding.endpoint_record_path(self.home).exists()
                             and state["cycles"] >= 1
                         ):
                             break
                         time.sleep(0.02)
                     self.assertGreaterEqual(state["cycles"], 1)
                     first = _open_request(
-                        forwarding.socket_path(self.home),
+                        forwarding.endpoint_record_path(self.home),
                         ["projects", "--json", "--home", str(self.home)],
                         env,
                         self.work,
@@ -970,7 +987,7 @@ class ForwardingProtocolTest(unittest.TestCase):
                     self.assertTrue(started.wait(10))
                     cycles_while_serving = state["cycles"]
                     second = _open_request(
-                        forwarding.socket_path(self.home),
+                        forwarding.endpoint_record_path(self.home),
                         ["active", "--json", "--home", str(self.home)],
                         env,
                         self.work,
@@ -1140,7 +1157,7 @@ class ForwardingProtocolTest(unittest.TestCase):
                 second: socket.socket | None = None
                 try:
                     self.assertTrue(background_started.wait(15))
-                    path = forwarding.socket_path(self.home)
+                    path = forwarding.endpoint_record_path(self.home)
                     deadline = time.monotonic() + 10
                     while not path.exists() and time.monotonic() < deadline:
                         time.sleep(0.02)
@@ -1295,6 +1312,7 @@ class ForwardingProtocolTest(unittest.TestCase):
             self.assertIsNone(ledger.daemon_lock_owner())
         finally:
             ledger.close()
+        self.assertFalse(forwarding.endpoint_record_path(self.home).exists())
         self.assertFalse((self.home / "daemon.sock").exists())
         self.assertFalse((self.home / "daemon.log").exists())
 
@@ -1340,7 +1358,7 @@ class ForwardingEntryTest(unittest.TestCase):
         self.assertTrue(status["running"], status)
         pid = int(status["pid"])
         self.assertGreater(pid, 0)
-        self.assertTrue(forwarding.socket_path(home).exists())
+        self.assertTrue(forwarding.endpoint_record_path(home).exists())
 
         # The operation is served by the running daemon: freezing it holds the
         # next invocation until it is resumed.
@@ -1461,7 +1479,7 @@ class ForwardingEntryTest(unittest.TestCase):
         )
         self.assertEqual(_tree_state(empty_home), before)
         self.assertEqual(before, {})
-        self.assertFalse(forwarding.socket_path(empty_home).exists())
+        self.assertFalse(forwarding.endpoint_record_path(empty_home).exists())
         self.assertFalse((empty_home / "daemon.log").exists())
 
     def test_the_read_only_report_stays_direct_and_leaves_state_unchanged(
@@ -1480,7 +1498,7 @@ class ForwardingEntryTest(unittest.TestCase):
         self.assertEqual(completed.stderr, "")
         self.assertEqual(_tree_state(home), before_home)
         self.assertEqual(_tree_state(work), before_work)
-        self.assertFalse(forwarding.socket_path(home).exists())
+        self.assertFalse(forwarding.endpoint_record_path(home).exists())
         self.assertFalse((home / "daemon.log").exists())
         ledger = Ledger(home / "ledger.sqlite3")
         try:
@@ -1562,7 +1580,7 @@ class ForwardingEntryTest(unittest.TestCase):
         finally:
             ledger.close()
         self.assertFalse((home / "daemon.log").exists())
-        self.assertFalse(forwarding.socket_path(home).exists())
+        self.assertFalse(forwarding.endpoint_record_path(home).exists())
 
     def test_unreachable_or_unstartable_daemon_reports_a_stated_failure(
         self,

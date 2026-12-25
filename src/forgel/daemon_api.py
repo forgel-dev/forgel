@@ -247,12 +247,9 @@ def _is_supported_version(version: Any) -> bool:
     )
 
 
-def validate_request(raw: Any) -> dict[str, Any]:
-    """Return the normalized request, or raise :class:`ApiError`."""
+def validate_version(version: Any) -> None:
+    """Reject a contract version this daemon does not support."""
 
-    if not isinstance(raw, dict):
-        raise ApiError(MALFORMED_REQUEST, "a request must be one JSON object")
-    version = raw.get("api_version")
     if not _is_supported_version(version):
         raise ApiError(
             VERSION_MISMATCH,
@@ -260,6 +257,15 @@ def validate_request(raw: Any) -> dict[str, Any]:
             client_version=version,
             supported_versions=list(SUPPORTED_VERSIONS),
         )
+
+
+def validate_request(raw: Any) -> dict[str, Any]:
+    """Return the normalized request, or raise :class:`ApiError`."""
+
+    if not isinstance(raw, dict):
+        raise ApiError(MALFORMED_REQUEST, "a request must be one JSON object")
+    version = raw.get("api_version")
+    validate_version(version)
     if raw.get("type") != "request":
         raise ApiError(MALFORMED_REQUEST, "the frame type must be 'request'")
     operation = raw.get("operation")

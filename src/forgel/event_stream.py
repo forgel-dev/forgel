@@ -21,10 +21,7 @@ the work.
 
 from __future__ import annotations
 
-import json
 import queue
-import select
-import socket
 import threading
 import time
 from datetime import datetime, timezone
@@ -387,7 +384,7 @@ class _Subscriber:
     def __init__(
         self,
         hub: "DaemonEventStream",
-        connection: socket.socket,
+        connection: Any,
         project: str,
         watch: Any,
     ) -> None:
@@ -424,11 +421,8 @@ class _Subscriber:
                 pass
 
     def send(self, frame: Mapping[str, Any]) -> None:
-        payload = (
-            json.dumps(dict(frame), ensure_ascii=False) + "\n"
-        ).encode("utf-8")
         with self._send_lock:
-            self.connection.sendall(payload)
+            self.connection.send_frame(dict(frame))
 
     def start(self) -> None:
         self._sender.start()
@@ -453,12 +447,7 @@ class _Subscriber:
 
     def _peer_gone(self) -> bool:
         try:
-            ready, _write, _error = select.select(
-                [self.connection], [], [], 0
-            )
-            if not ready:
-                return False
-            return self.connection.recv(1, socket.MSG_PEEK) == b""
+            return bool(self.connection.peer_gone())
         except (OSError, ValueError):
             return True
 
@@ -491,7 +480,7 @@ class DaemonEventStream:
 
     def subscribe(
         self,
-        connection: socket.socket,
+        connection: Any,
         request: Mapping[str, Any],
     ) -> bool:
         """Open the event stream on one connection.
@@ -601,7 +590,7 @@ class DaemonEventStream:
 
     def _reject(
         self,
-        connection: socket.socket,
+        connection: Any,
         operation: str,
         code: str,
         message: str,
@@ -609,10 +598,7 @@ class DaemonEventStream:
         error = daemon_api.ApiError(code, message)
         frame = daemon_api.error_frame(error, operation)
         try:
-            payload = (
-                json.dumps(frame, ensure_ascii=False) + "\n"
-            ).encode("utf-8")
-            connection.sendall(payload)
+            connection.send_frame(frame)
         except OSError:
             pass
 

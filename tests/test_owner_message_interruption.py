@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from forgel import daemon_api, forwarding
+from forgel import daemon_api, daemon_http, forwarding
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.daemon import run_daemon
@@ -26,7 +26,7 @@ from forgel.tasks import (
     next_pending_task,
     update_task,
 )
-from tests import pin_peak_always
+from tests import http_support, pin_peak_always
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -217,10 +217,6 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         self.repo = self.layout.repo_path("main")
 
     def _open_say(self, text: str) -> socket.socket:
-        path = forwarding.socket_path(self.home)
-        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        connection.settimeout(30)
-        connection.connect(str(path))
         frame = daemon_api.request_from_argv(
             [
                 "say",
@@ -239,18 +235,24 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             surface="json",
             stdin={"present": False, "isatty": False, "answerable": True},
         )
-        connection.sendall(
-            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
-        )
-        return connection
+        return http_support.open_operation(self.home, frame, timeout=30)
 
     def _read_say(self, connection: socket.socket) -> dict:
-        reader = forwarding.FrameReader(connection)
         output: list[str] = []
         result: dict | None = None
+        connection.settimeout(30)
         try:
+            reader = daemon_http.HttpResponseReader(connection)
             while True:
-                reply = reader.read()
+                line = reader.read_line()
+                if line is None:
+                    break
+                if not line.strip():
+                    continue
+                try:
+                    reply = json.loads(line.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    break
                 if not isinstance(reply, dict):
                     break
                 if reply.get("type") == "output":
@@ -276,10 +278,6 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         return self._read_say(self._open_say(text))
 
     def _open_plan(self, goal: str) -> socket.socket:
-        path = forwarding.socket_path(self.home)
-        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        connection.settimeout(30)
-        connection.connect(str(path))
         frame = daemon_api.request_from_argv(
             [
                 "plan",
@@ -297,10 +295,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             surface="json",
             stdin={"present": False, "isatty": False, "answerable": True},
         )
-        connection.sendall(
-            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
-        )
-        return connection
+        return http_support.open_operation(self.home, frame, timeout=30)
 
     def _start_daemon(self, client, logs: list[str], log=None):
         errors: list[BaseException] = []
@@ -326,7 +321,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         thread.start()
         deadline = __import__("time").monotonic() + 10
         while __import__("time").monotonic() < deadline:
-            if forwarding.socket_path(self.home).exists():
+            if forwarding.endpoint_record_path(self.home).exists():
                 break
             __import__("time").sleep(0.01)
         return thread, errors
@@ -1011,7 +1006,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             thread.start()
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
-                if forwarding.socket_path(self.home).exists():
+                if forwarding.endpoint_record_path(self.home).exists():
                     break
                 time.sleep(0.02)
             try:
@@ -1324,12 +1319,16 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
         reply_box: dict = {}
+        asked = threading.Event()
 
         def ask() -> None:
-            reply_box["reply"] = self._send_say("cancel this task")
+            connection = self._open_say("cancel this task")
+            asked.set()
+            reply_box["reply"] = self._read_say(connection)
 
         ask_thread = threading.Thread(target=ask, daemon=True)
         ask_thread.start()
+        self.assertTrue(asked.wait(10))
         client.message_sent.set()
         ask_thread.join(20)
         thread.join(30)
@@ -1338,7 +1337,11 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "cancelled", stored)
-        self.assertEqual(client.calls.count("coding"), 1)
+        self.assertEqual(
+            client.calls.count("coding"),
+            1,
+            (client.calls, self._transcript(task), logs),
+        )
         self.assertEqual(self._transcript(task), [])
 
     def test_messages_are_handled_one_at_a_time_in_arrival_order(

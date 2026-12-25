@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import select
 import socket
 import tempfile
 import threading
@@ -18,6 +19,7 @@ from forgel import (
     activity,
     daemon as daemon_module,
     daemon_api,
+    daemon_http,
     forwarding,
     preemption,
     release_train,
@@ -29,6 +31,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
@@ -61,8 +64,79 @@ def _base_env(home: Path, userhome: Path) -> dict[str, str]:
     }
 
 
+class _HttpStreamReader:
+    """One newline-delimited JSON line reader over an HTTP stream response."""
+
+    def __init__(self, connection: socket.socket) -> None:
+        self.response = daemon_http.HttpResponseReader(connection)
+
+    def read(self) -> Any | None:
+        while True:
+            line = self.response.read_line()
+            if line is None:
+                return None
+            if not line.strip():
+                continue
+            return json.loads(line.decode("utf-8"))
+
+
+class _SocketConnection:
+    """A frame connection over a raw socket for the stream hub unit tests."""
+
+    def __init__(self, connection: socket.socket) -> None:
+        self.connection = connection
+
+    def send_frame(self, frame: dict[str, Any]) -> None:
+        payload = (
+            json.dumps(dict(frame), ensure_ascii=False) + "\n"
+        ).encode("utf-8")
+        self.connection.sendall(payload)
+
+    def peer_gone(self) -> bool:
+        try:
+            ready, _write, _error = select.select(
+                [self.connection], [], [], 0
+            )
+            if not ready:
+                return False
+            return self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
+
+    def close(self) -> None:
+        try:
+            self.connection.close()
+        except OSError:
+            pass
+
+    def settimeout(self, timeout: float | None) -> None:
+        self.connection.settimeout(timeout)
+
+
+class _LineReader:
+    """A newline-delimited JSON reader over a raw socket in the unit tests."""
+
+    def __init__(self, connection: socket.socket) -> None:
+        self.connection = connection
+        self.buffer = bytearray()
+
+    def read(self) -> Any | None:
+        while True:
+            index = self.buffer.find(b"\n")
+            if index >= 0:
+                line = bytes(self.buffer[:index])
+                del self.buffer[: index + 1]
+                if not line.strip():
+                    continue
+                return json.loads(line.decode("utf-8"))
+            chunk = self.connection.recv(65536)
+            if not chunk:
+                return None
+            self.buffer.extend(chunk)
+
+
 class _StreamClient:
-    """One real socket subscriber reading event frames."""
+    """One real HTTP subscriber reading event frames."""
 
     def __init__(
         self,
@@ -70,21 +144,11 @@ class _StreamClient:
         project: str = "",
         api_version: int = daemon_api.API_VERSION,
     ) -> None:
-        self.connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.connection.settimeout(10)
-        self.connection.connect(str(path))
-        frame: dict[str, Any] = {
-            "api_version": api_version,
-            "type": "request",
-            "operation": "subscribe",
-            "params": {},
-        }
-        if project:
-            frame["params"]["project"] = project
-        self.connection.sendall(
-            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
+        self.connection = http_support.open_stream(
+            path, project, api_version=api_version, timeout=10
         )
-        self.reader = forwarding.FrameReader(self.connection)
+        self.connection.settimeout(10)
+        self.reader = _HttpStreamReader(self.connection)
         self.frames: list[dict[str, Any]] = []
         self.connection.settimeout(0.2)
 
@@ -337,10 +401,10 @@ class _EventStreamTest(unittest.TestCase):
                 target=loop, name="forgel-stream-daemon", daemon=True
             )
             thread.start()
-            path = forwarding.socket_path(self.home)
+            path = forwarding.endpoint_record_path(self.home)
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
-                path = forwarding.socket_path(self.home)
+                path = forwarding.endpoint_record_path(self.home)
                 if path.exists():
                     break
                 time.sleep(0.02)
@@ -1192,7 +1256,7 @@ class BoundedDeliveryTest(unittest.TestCase):
 
             with mock.patch.object(event_stream, "QUEUED_EVENTS", 4):
                 subscriber = event_stream._Subscriber(
-                    hub, server, "", _QuietWatch()
+                    hub, _SocketConnection(server), "", _QuietWatch()
                 )
                 for index in range(20):
                     subscriber.enqueue(
@@ -1204,7 +1268,7 @@ class BoundedDeliveryTest(unittest.TestCase):
                     )
                 self.assertEqual(subscriber._events.qsize(), 4)
                 subscriber.start()
-                reader = forwarding.FrameReader(client)
+                reader = _LineReader(client)
                 client.settimeout(5)
                 received = [reader.read() for _ in range(4)]
                 subscriber.close()
@@ -1244,7 +1308,7 @@ class ClosedHubTest(_EventStreamTest):
         def subscribe() -> None:
             try:
                 result["owned"] = hub.subscribe(
-                    server, self._subscribe_frame()
+                    _SocketConnection(server), self._subscribe_frame()
                 )
             except BaseException as exc:  # noqa: BLE001 - surfaced by test
                 result["error"] = exc
@@ -1264,7 +1328,7 @@ class ClosedHubTest(_EventStreamTest):
 
         # The refused subscriber's connection is closed, never left open.
         client.settimeout(5)
-        reader = forwarding.FrameReader(client)
+        reader = _LineReader(client)
         while True:
             try:
                 frame = reader.read()
@@ -1293,7 +1357,10 @@ class ClosedHubTest(_EventStreamTest):
         def subscribe(index: int, server: socket.socket) -> None:
             try:
                 results.append(
-                    hub.subscribe(server, self._subscribe_frame())
+                    hub.subscribe(
+                        _SocketConnection(server),
+                        self._subscribe_frame(),
+                    )
                 )
             except BaseException as exc:  # noqa: BLE001 - surfaced by test
                 results.append(exc)
@@ -1616,30 +1683,8 @@ def _request_once(
     path: Path,
     frame: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, list[tuple[str, str]]]:
-    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.settimeout(60)
-    connection.connect(str(path))
-    try:
-        connection.sendall(
-            (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
-        )
-        reader = forwarding.FrameReader(connection)
-        output: list[tuple[str, str]] = []
-        while True:
-            reply = reader.read()
-            if not isinstance(reply, dict):
-                return None, output
-            if reply.get("type") == "output":
-                output.append(
-                    (
-                        str(reply.get("stream") or ""),
-                        str(reply.get("data") or ""),
-                    )
-                )
-            elif reply.get("type") == "result":
-                return reply, output
-    finally:
-        connection.close()
+    result, output, _frames = http_support.exchange(path, frame)
+    return result, output
 
 
 if __name__ == "__main__":

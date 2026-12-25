@@ -4852,7 +4852,7 @@ class OwnerMessageRun:
         self.daemons.append(process)
         self.log_paths[process] = log_path
         _wait_for(
-            lambda: forwarding.socket_path(self.home).exists()
+            lambda: forwarding.endpoint_record_path(self.home).exists()
             or process.poll() is not None,
             30.0,
             interval=0.02,
@@ -5630,7 +5630,7 @@ def scenario_owner_message_new_request() -> dict[str, Any]:
         before = recorded(run.layout)
         process = run.start_daemon(once=False)
         _wait_for(
-            lambda: forwarding.socket_path(run.home).exists()
+            lambda: forwarding.endpoint_record_path(run.home).exists()
             or process.poll() is not None,
             30.0,
             interval=0.02,
@@ -5755,7 +5755,7 @@ def _owner_message_while_held(
     set_paused(run.home, True)
     process = run.start_daemon(once=False)
     _wait_for(
-        lambda: forwarding.socket_path(run.home).exists()
+        lambda: forwarding.endpoint_record_path(run.home).exists()
         or process.poll() is not None,
         30.0,
         interval=0.02,

@@ -2169,10 +2169,10 @@ def stop_daemon(
             "engine's own daemon and is not stopped"
         )
         return result
-    from .forwarding import socket_paths as command_socket_paths
+    from .daemon_http import local_access_paths
 
     endpoints: dict[Path, int] = {}
-    for endpoint in command_socket_paths(settings.home):
+    for endpoint in local_access_paths(settings.home):
         try:
             endpoints[endpoint] = endpoint.stat().st_ino
         except OSError:
@@ -2479,7 +2479,7 @@ def run_daemon(
         try:
             server = DaemonRequestServer(settings.home, log)
         except OSError as exc:  # noqa: BLE001 - background work still runs
-            log(f"[daemon] could not listen for commands: {exc}")
+            log(f"[daemon] could not open the local HTTP interface: {exc}")
         with preemption.daemon_scope(
             settings, ledger, log, server=server, client=client
         ):

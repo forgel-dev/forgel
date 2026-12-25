@@ -14,7 +14,6 @@ preserved through the contract.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import io
 import json
 import os
@@ -34,6 +33,7 @@ from forgel import (
     client,
     daemon as daemon_module,
     daemon_api,
+    daemon_http,
     entry,
     forwarding,
 )
@@ -43,6 +43,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
@@ -210,14 +211,14 @@ def _running_daemon(home: Path, client: Any = None) -> Iterator[Path]:
         )
         thread.start()
         deadline = time.monotonic() + 15
-        path = forwarding.socket_path(home)
+        path = forwarding.endpoint_record_path(home)
         while time.monotonic() < deadline:
-            path = forwarding.socket_path(home)
+            path = forwarding.endpoint_record_path(home)
             if path.exists():
                 break
             time.sleep(0.02)
         try:
-            path = forwarding.socket_path(home)
+            path = forwarding.endpoint_record_path(home)
             if not path.exists():
                 raise AssertionError("the daemon did not open its endpoint")
             yield path
@@ -250,50 +251,12 @@ def _exchange(
     frame: dict[str, Any] | str,
     stdin_lines: list[str] | None = None,
 ) -> tuple[dict[str, Any] | None, list[tuple[str, str]]]:
-    """Send one frame and collect the output frames and terminal result."""
+    """Send one operation and collect the output frames and terminal result."""
 
-    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.settimeout(60)
-    connection.connect(str(path))
-    try:
-        line = (
-            frame
-            if isinstance(frame, str)
-            else json.dumps(frame, ensure_ascii=False)
-        )
-        connection.sendall((line + "\n").encode("utf-8"))
-        reader = forwarding.FrameReader(connection)
-        output: list[tuple[str, str]] = []
-        result: dict[str, Any] | None = None
-        while True:
-            try:
-                reply = reader.read()
-            except ValueError:
-                break
-            if not isinstance(reply, dict):
-                break
-            kind = reply.get("type")
-            if kind == "output":
-                output.append(
-                    (str(reply.get("stream") or ""), str(reply.get("data") or ""))
-                )
-            elif kind == "need_stdin":
-                for item in stdin_lines or []:
-                    connection.sendall(
-                        (
-                            json.dumps({"type": "stdin", "data": item})
-                            + "\n"
-                        ).encode("utf-8")
-                    )
-                connection.sendall(
-                    (json.dumps({"type": "stdin_eof"}) + "\n").encode("utf-8")
-                )
-            elif kind == "result":
-                result = reply
-                break
-        return result, output
-    finally:
-        connection.close()
+    result, output, _frames = http_support.exchange(
+        path, frame, stdin_lines
+    )
+    return result, output
 
 
 def _cli_process(
@@ -504,81 +467,54 @@ class ContractRejectionTest(unittest.TestCase):
         assert result is not None
         self.assertTrue(result["ok"], result)
 
+    def _single_result(self, connection: socket.socket) -> dict[str, Any]:
+        try:
+            reader = daemon_http.HttpResponseReader(connection)
+            body = reader.read_body()
+        finally:
+            connection.close()
+        lines = [line for line in body.decode("utf-8").splitlines() if line.strip()]
+        self.assertTrue(lines, body)
+        return json.loads(lines[0])
+
     def test_an_unsupported_or_malformed_request_is_structured(
         self,
     ) -> None:
         with _running_daemon(self.home) as path:
             cases = [
-                ("{not json\n", "malformed_request"),
-                ("[1, 2]\n", "malformed_request"),
+                ("projects", b"{not json", "malformed_request"),
+                ("projects", b"[1, 2]", "malformed_request"),
+                ("projects", b'{"params": ["blue"]}', "malformed_request"),
+                ("launch-rockets", b"{}", "unsupported_operation"),
                 (
+                    "projects",
                     json.dumps(
-                        {"api_version": 1, "type": "request", "params": {}}
-                    )
-                    + "\n",
-                    "malformed_request",
-                ),
-                (
-                    json.dumps(
-                        {
-                            "api_version": 1,
-                            "type": "response",
-                            "operation": "projects",
-                        }
-                    )
-                    + "\n",
-                    "malformed_request",
-                ),
-                (
-                    json.dumps(
-                        {
-                            "api_version": 1,
-                            "type": "request",
-                            "operation": "projects",
-                            "params": ["blue"],
-                        }
-                    )
-                    + "\n",
-                    "malformed_request",
-                ),
-                (
-                    json.dumps(
-                        {
-                            "api_version": 1,
-                            "type": "request",
-                            "operation": "launch-rockets",
-                            "params": {},
-                        }
-                    )
-                    + "\n",
-                    "unsupported_operation",
-                ),
-                (
-                    json.dumps(
-                        _request("projects", {"colour": "blue"})
-                    )
-                    + "\n",
+                        {"params": {"colour": "blue"}}
+                    ).encode("utf-8"),
                     "invalid_params",
                 ),
                 (
-                    json.dumps(_request("projects", {"session": 7})) + "\n",
+                    "projects",
+                    json.dumps({"params": {"session": 7}}).encode("utf-8"),
                     "invalid_params",
                 ),
                 (
+                    "projects",
                     json.dumps(
-                        _request(
-                            "projects", {}, {"unknown_context": True}
-                        )
-                    )
-                    + "\n",
+                        {"context": {"unknown_context": True}}
+                    ).encode("utf-8"),
                     "invalid_params",
                 ),
             ]
-            for line, code in cases:
-                with self.subTest(code=code, line=line.strip()[:40]):
-                    result, _output = _exchange(path, line)
-                    self.assertIsNotNone(result, line)
-                    assert result is not None
+            for operation, body, code in cases:
+                with self.subTest(code=code, operation=operation):
+                    connection = http_support.open_operation(
+                        path,
+                        {},
+                        operation=operation,
+                        raw_body=body,
+                    )
+                    result = self._single_result(connection)
                     self.assertEqual(result["api_version"], 1)
                     self.assertEqual(result["type"], "result")
                     self.assertFalse(result["ok"])
@@ -605,10 +541,14 @@ class ContractRejectionTest(unittest.TestCase):
                 "daemon API version mismatch", result["error"]["message"]
             )
 
-            absent = _request("projects", {}, {"cwd": str(self.work)})
-            del absent["api_version"]
-            result, _output = _exchange(path, absent)
-            assert result is not None
+            connection = http_support.request_socket(
+                path,
+                "POST",
+                daemon_http.operation_target("projects"),
+                body=b"{}",
+                version=None,
+            )
+            result = self._single_result(connection)
             self.assertFalse(result["ok"])
             self.assertEqual(result["error"]["code"], "version_mismatch")
             self.assertIsNone(result["error"]["client_version"])
@@ -671,115 +611,60 @@ class ContractRejectionTest(unittest.TestCase):
     def test_a_daemon_that_names_no_version_is_reported_as_a_mismatch(
         self,
     ) -> None:
-        path = forwarding.socket_path(self.home)
-        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        server.bind(str(path))
-        os.chmod(path, 0o600)
-        server.listen(1)
-
-        def legacy() -> None:
-            connection, _address = server.accept()
-            try:
-                forwarding.FrameReader(connection).read()
-                connection.sendall(
-                    (
-                        json.dumps(
-                            {
-                                "type": "done",
-                                "code": 0,
-                                "system_exit": False,
-                                "error": "",
-                            }
-                        )
-                        + "\n"
-                    ).encode("utf-8")
-                )
-            finally:
-                connection.close()
-
-        thread = threading.Thread(target=legacy, daemon=True)
-        thread.start()
-        try:
+        frames = [
+            {
+                "type": "done",
+                "code": 0,
+                "system_exit": False,
+                "error": "",
+            }
+        ]
+        with _fake_http_daemon(self.home, frames):
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 code = forwarding.forward(
                     ["projects", "--json", "--home", str(self.home)]
                 )
-            self.assertNotEqual(code, 0)
-            payload = json.loads(out.getvalue().strip())
-            self.assertFalse(payload["ok"], payload)
-            self.assertIn("daemon API version mismatch", payload["error"])
-            self.assertIn("daemon API version mismatch", err.getvalue())
-        finally:
-            thread.join(5)
-            server.close()
-            try:
-                path.unlink()
-            except OSError:
-                pass
+        self.assertNotEqual(code, 0)
+        payload = json.loads(out.getvalue().strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("daemon API version mismatch", payload["error"])
+        self.assertIn("daemon API version mismatch", err.getvalue())
 
     def test_a_reply_naming_an_unsupported_version_is_not_used(self) -> None:
-        path = forwarding.socket_path(self.home)
-        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        server.bind(str(path))
-        os.chmod(path, 0o600)
-        server.listen(1)
-
-        def wrong_version() -> None:
-            connection, _address = server.accept()
-            try:
-                forwarding.FrameReader(connection).read()
-                reply = {
-                    "api_version": 2,
-                    "type": "output",
-                    "stream": "stdout",
-                    "data": "hidden\n",
-                }
-                connection.sendall(
-                    (json.dumps(reply) + "\n").encode("utf-8")
-                )
-                reply = {
-                    "api_version": 2,
-                    "type": "result",
-                    "operation": "projects",
+        frames = [
+            {
+                "api_version": 2,
+                "type": "output",
+                "stream": "stdout",
+                "data": "hidden\n",
+            },
+            {
+                "api_version": 2,
+                "type": "result",
+                "operation": "projects",
+                "ok": True,
+                "exit_code": 0,
+                "result": {
                     "ok": True,
-                    "exit_code": 0,
-                    "result": {
-                        "ok": True,
-                        "kind": "projects",
-                        "text": "hidden",
-                        "error": "",
-                    },
-                }
-                connection.sendall(
-                    (json.dumps(reply) + "\n").encode("utf-8")
-                )
-            except OSError:
-                pass
-            finally:
-                connection.close()
-
-        thread = threading.Thread(target=wrong_version, daemon=True)
-        thread.start()
-        try:
+                    "kind": "projects",
+                    "text": "hidden",
+                    "error": "",
+                },
+            },
+        ]
+        with _fake_http_daemon(self.home, frames):
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 code = forwarding.forward(
                     ["projects", "--json", "--home", str(self.home)]
                 )
-            self.assertNotEqual(code, 0)
-            payload = json.loads(out.getvalue().strip())
-            self.assertFalse(payload["ok"], payload)
-            self.assertIn("daemon API version mismatch", payload["error"])
-            self.assertNotIn("hidden", out.getvalue())
-            self.assertNotIn("hidden", err.getvalue())
-        finally:
-            thread.join(5)
-            server.close()
-            try:
-                path.unlink()
-            except OSError:
-                pass
+        self.assertNotEqual(code, 0)
+        payload = json.loads(out.getvalue().strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("daemon API version mismatch", payload["error"])
+        self.assertNotIn("hidden", out.getvalue())
+        self.assertNotIn("hidden", err.getvalue())
 
 
 class DaemonLifecycleContractTest(unittest.TestCase):
@@ -823,7 +708,7 @@ class DaemonLifecycleContractTest(unittest.TestCase):
         self.assertTrue(payload["ok"], payload)
         self.assertFalse(payload["running"])
         self.assertFalse((self.home / "daemon.log").exists())
-        self.assertFalse(forwarding.socket_path(self.home).exists())
+        self.assertFalse(forwarding.endpoint_record_path(self.home).exists())
 
     def test_a_client_operation_starts_a_daemon_and_reuses_it(self) -> None:
         self.addCleanup(self._stop)
@@ -972,6 +857,7 @@ class ContractBehaviourTest(unittest.TestCase):
                     },
                 },
             )
+            frame["request_id"] = "say-proposal"
             result, output = _exchange(path, frame)
             assert result is not None
             self.assertTrue(result["ok"], result)
@@ -1352,26 +1238,92 @@ class DaemonServedSayOutputTest(unittest.TestCase):
         self.assertNotIn("The rest.", out)
 
 
+@contextlib.contextmanager
+def _fake_http_daemon(home: Path, frames: list[dict[str, Any]]):
+    """A loopback listener recorded as the home's daemon interface."""
+
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(8)
+    listener.settimeout(0.2)
+    host, port = listener.getsockname()[:2]
+    stop = threading.Event()
+
+    def handle(connection: socket.socket) -> None:
+        try:
+            connection.settimeout(5)
+            request = daemon_http.read_http_request(connection, 5)
+            if request.path == daemon_http.HANDSHAKE_PATH:
+                daemon_http.send_json(
+                    connection,
+                    200,
+                    {
+                        "api_version": daemon_api.API_VERSION,
+                        "type": "daemon",
+                        "ok": True,
+                        "instance": daemon_http.home_instance(home),
+                    },
+                )
+            else:
+                daemon_http.send_frames(connection, frames)
+        except Exception:  # noqa: BLE001 - a test listener stays simple
+            pass
+        finally:
+            try:
+                connection.close()
+            except OSError:
+                pass
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                connection, _address = listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            threading.Thread(
+                target=handle, args=(connection,), daemon=True
+            ).start()
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    daemon_http.write_private_file(
+        daemon_http.credential_path(home), "local-token\n"
+    )
+    daemon_http.write_private_file(
+        daemon_http.endpoint_path(home),
+        json.dumps({"address": host, "port": port}) + "\n",
+    )
+    try:
+        yield (host, port)
+    finally:
+        stop.set()
+        try:
+            listener.close()
+        except OSError:
+            pass
+        thread.join(2)
+        for path in daemon_http.local_access_paths(home):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+
 def _long_home(root: Path) -> Path:
-    """An engine home whose standard endpoint cannot be bound."""
+    """A fresh engine home with a long path."""
 
     home = root
-    while len(str(home / "daemon.sock")) <= 160:
+    while len(str(home / "daemon.endpoint")) <= 160:
         home = home / "engine-home-path-segment"
     home.mkdir(parents=True, exist_ok=True)
     return home
 
 
-def _documented_alternate(home: Path) -> Path:
-    """The alternate endpoint exactly as the contract derives it."""
-
-    resolved = home.resolve()
-    digest = hashlib.sha256(str(resolved).encode("utf-8")).hexdigest()[:24]
-    return Path(tempfile.gettempdir()) / f"forgel-{digest}.sock"
-
-
 class EndpointRuleTest(unittest.TestCase):
-    """A client locates the daemon endpoint from the documented rule alone."""
+    """A client locates and trusts the local HTTP interface from the rule alone."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -1390,17 +1342,20 @@ class EndpointRuleTest(unittest.TestCase):
         except (OSError, subprocess.SubprocessError):
             pass
 
-    def test_the_standard_endpoint_is_used_when_it_is_directly_usable(
-        self,
-    ) -> None:
+    def test_the_local_http_endpoint_is_used_and_stays_private(self) -> None:
         home, _work, _userhome = _fixture(self.root / "standard")
-        standard, alternate = forwarding.socket_paths(home)
-        self.assertEqual(standard, home.resolve() / "daemon.sock")
-        self.assertEqual(alternate, _documented_alternate(home))
         with _running_daemon(home) as path:
-            self.assertEqual(path, standard)
-            self.assertTrue(standard.exists())
-            self.assertFalse(alternate.exists())
+            record = forwarding.endpoint_record_path(home)
+            self.assertEqual(path, record)
+            self.assertTrue(record.exists())
+            self.assertFalse((home / "daemon.sock").exists())
+            access = http_support.local_access(home)
+            self.assertEqual(access[0], "127.0.0.1")
+            self.assertTrue(0 < access[1] < 65536)
+            for item in daemon_http.local_access_paths(home):
+                info = os.lstat(item)
+                self.assertEqual(info.st_uid, os.geteuid())
+                self.assertEqual(info.st_mode & 0o077, 0)
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 code = forwarding.forward(
@@ -1408,15 +1363,15 @@ class EndpointRuleTest(unittest.TestCase):
                 )
             self.assertEqual(code, 0, err.getvalue())
             self.assertTrue(json.loads(out.getvalue().strip())["ok"])
-            self.assertTrue(standard.exists())
-            self.assertFalse(alternate.exists())
+            self.assertTrue(record.exists())
+            self.assertFalse((home / "daemon.sock").exists())
 
-    def test_the_alternate_endpoint_is_used_when_the_standard_is_not_usable(
+    def test_a_client_operation_starts_a_daemon_through_the_http_endpoint(
         self,
     ) -> None:
-        home = _long_home(self.root / "alternate")
-        work = self.root / "alternate-work"
-        userhome = self.root / "alternate-userhome"
+        home = _long_home(self.root / "long-path")
+        work = self.root / "long-path-work"
+        userhome = self.root / "long-path-userhome"
         for folder in (work, userhome):
             folder.mkdir(parents=True, exist_ok=True)
         settings = _settings(home)
@@ -1425,36 +1380,6 @@ class EndpointRuleTest(unittest.TestCase):
             create_project(settings, ledger, "demo", "A demo project.")
         finally:
             ledger.close()
-        standard, alternate = forwarding.socket_paths(home)
-        self.assertEqual(alternate, _documented_alternate(home))
-        with _running_daemon(home) as path:
-            self.assertEqual(path, alternate)
-            self.assertFalse(standard.exists())
-            self.assertTrue(alternate.exists())
-            out, err = io.StringIO(), io.StringIO()
-            with redirect_stdout(out), redirect_stderr(err):
-                code = forwarding.forward(
-                    ["projects", "--json", "--home", str(home)]
-                )
-            self.assertEqual(code, 0, err.getvalue())
-            self.assertTrue(json.loads(out.getvalue().strip())["ok"])
-
-    def test_a_client_operation_starts_a_daemon_on_the_alternate_endpoint(
-        self,
-    ) -> None:
-        home = _long_home(self.root / "alternate-auto")
-        work = self.root / "alternate-auto-work"
-        userhome = self.root / "alternate-auto-userhome"
-        for folder in (work, userhome):
-            folder.mkdir(parents=True, exist_ok=True)
-        settings = _settings(home)
-        ledger = Ledger(settings.db_path)
-        try:
-            create_project(settings, ledger, "demo", "A demo project.")
-        finally:
-            ledger.close()
-        standard, alternate = forwarding.socket_paths(home)
-        self.assertEqual(alternate, _documented_alternate(home))
         self.addCleanup(self._stop, home, work, userhome)
         started = time.monotonic()
         completed = _cli_process(
@@ -1466,8 +1391,8 @@ class EndpointRuleTest(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 20.0)
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertTrue(json.loads(completed.stdout.strip())["ok"])
-        self.assertFalse(standard.exists())
-        self.assertTrue(alternate.exists())
+        self.assertTrue(forwarding.endpoint_record_path(home).exists())
+        self.assertFalse((home / "daemon.sock").exists())
         status = _cli_process(
             home,
             userhome,
@@ -1497,21 +1422,26 @@ class EndpointRuleTest(unittest.TestCase):
             int(first["pid"]),
         )
         self._stop(home, work, userhome)
-        self.assertFalse(alternate.exists())
+        self.assertFalse(forwarding.endpoint_record_path(home).exists())
+        self.assertFalse(forwarding.credential_path(home).exists())
 
-    def _listener(self, path: Path, mode: int) -> socket.socket:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            listener.bind(str(path))
-        except OSError:
-            listener.close()
-            raise
-        os.chmod(path, mode)
+    def _listener(self, home: Path, mode: int) -> tuple[socket.socket, int]:
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
         listener.listen(8)
+        port = int(listener.getsockname()[1])
         self.addCleanup(listener.close)
-        self.addCleanup(lambda: path.unlink(missing_ok=True))
-        return listener
+        record = json.dumps({"address": "127.0.0.1", "port": port}) + "\n"
+        daemon_http.write_private_file(
+            daemon_http.credential_path(home), "local-token\n"
+        )
+        daemon_http.write_private_file(
+            daemon_http.endpoint_path(home), record
+        )
+        os.chmod(daemon_http.endpoint_path(home), mode)
+        os.chmod(daemon_http.credential_path(home), mode)
+        return listener, port
 
     def _received_nothing(self, listener: socket.socket) -> None:
         self.addCleanup(listener.settimeout, None)
@@ -1519,81 +1449,75 @@ class EndpointRuleTest(unittest.TestCase):
         with self.assertRaises(OSError):
             listener.accept()
 
-    def test_a_socket_not_private_to_the_user_is_refused_and_receives_nothing(
+    def test_an_endpoint_record_not_private_to_the_user_is_refused_and_receives_nothing(
         self,
     ) -> None:
-        home = self.root / "shared-alt" / "home"
+        home = self.root / "shared" / "home"
         home.mkdir(parents=True)
-        shared = self.root / "shared-alt" / "shared"
-        shared.mkdir(mode=0o755)
-        os.chmod(shared, 0o755)
-        alternate = shared / "alt.sock"
-        listener = self._listener(alternate, 0o666)
-        with mock.patch(
-            "forgel.forwarding.alternate_socket_path",
-            return_value=alternate,
-        ):
-            with self.assertRaises(forwarding.DaemonUnavailable) as caught:
-                forwarding._connect_endpoint(home)
-            self.assertIn("refusing to connect", str(caught.exception))
-            out, err = io.StringIO(), io.StringIO()
-            old_cwd = os.getcwd()
-            os.chdir(self.root)
-            try:
-                with redirect_stdout(out), redirect_stderr(err):
-                    code = forwarding.forward(
-                        ["projects", "--json", "--home", str(home)]
-                    )
-            finally:
-                os.chdir(old_cwd)
-            self.assertEqual(code, 1)
-            payload = json.loads(out.getvalue().strip())
-            self.assertFalse(payload["ok"])
-            self.assertIn("refusing to connect", payload["error"])
-            self.assertIn("refusing to connect", err.getvalue())
+        listener, _port = self._listener(home, 0o666)
+        with self.assertRaises(forwarding.DaemonUnavailable) as caught:
+            forwarding._connect_or_start(["projects", "--home", str(home)])
+        self.assertIn("refusing to connect", str(caught.exception))
+        out, err = io.StringIO(), io.StringIO()
+        old_cwd = os.getcwd()
+        os.chdir(self.root)
+        try:
+            with redirect_stdout(out), redirect_stderr(err):
+                code = forwarding.forward(
+                    ["projects", "--json", "--home", str(home)]
+                )
+        finally:
+            os.chdir(old_cwd)
+        self.assertEqual(code, 1)
+        payload = json.loads(out.getvalue().strip())
+        self.assertFalse(payload["ok"])
+        self.assertIn("refusing to connect", payload["error"])
+        self.assertIn("refusing to connect", err.getvalue())
         self._received_nothing(listener)
         self.assertFalse((home / "daemon.log").exists())
 
-    def test_a_socket_owned_by_another_user_is_refused(self) -> None:
+    def test_an_endpoint_record_owned_by_another_user_is_refused(self) -> None:
         home = self.root / "foreign-owner" / "home"
         home.mkdir(parents=True)
-        standard, _alternate = forwarding.socket_paths(home)
-        listener = self._listener(standard, 0o600)
+        listener, _port = self._listener(home, 0o600)
         with mock.patch(
-            "forgel.forwarding._current_uid",
+            "forgel.daemon_http._current_uid",
             return_value=os.geteuid() + 1,
         ):
             with self.assertRaises(forwarding.DaemonUnavailable) as caught:
-                forwarding._connect_endpoint(home)
+                forwarding._connect_or_start(["projects", "--home", str(home)])
         self.assertIn("not owned by the current user", str(caught.exception))
         self._received_nothing(listener)
 
-    def test_a_stale_standard_endpoint_never_falls_back_to_the_alternate(
-        self,
-    ) -> None:
-        home = self.root / "stale-standard" / "home"
-        home.mkdir(parents=True)
-        standard, _alternate = forwarding.socket_paths(home)
-        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        stale.bind(str(standard))
-        os.chmod(standard, 0o600)
+    def test_a_stale_endpoint_record_starts_a_fresh_daemon(self) -> None:
+        home, work, userhome = _fixture(self.root / "stale-record")
+        stale = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        stale.bind(("127.0.0.1", 0))
+        stale.listen(1)
+        stale_port = int(stale.getsockname()[1])
         stale.close()
-        self.assertTrue(standard.exists())
-        alternate = self.root / "stale-standard" / "alt" / "alt.sock"
-        listener = self._listener(alternate, 0o600)
-        with mock.patch(
-            "forgel.forwarding.alternate_socket_path",
-            return_value=alternate,
-        ):
-            self.assertIsNone(forwarding._connect_endpoint(home))
-        self._received_nothing(listener)
+        daemon_http.write_private_file(
+            daemon_http.credential_path(home), "old-token\n"
+        )
+        daemon_http.write_private_file(
+            daemon_http.endpoint_path(home),
+            json.dumps({"address": "127.0.0.1", "port": stale_port}) + "\n",
+        )
+        self.addCleanup(self._stop, home, work, userhome)
+        code, out, err, _elapsed = self._run_forward(
+            home, ["projects", "--json", "--home", str(home)]
+        )
+        self.assertEqual(code, 0, out + err)
+        self.assertTrue(json.loads(out.strip())["ok"])
+        access = http_support.local_access(home)
+        self.assertNotEqual(access[2], "old-token")
 
     def _silent_listener(
-        self, path: Path, mode: int
+        self, home: Path, mode: int
     ) -> tuple[socket.socket, threading.Event]:
-        """A trusted listener that accepts and never answers."""
+        """A private listener that accepts and never answers as the daemon."""
 
-        listener = self._listener(path, mode)
+        listener, _port = self._listener(home, mode)
         accepted = threading.Event()
         stop = threading.Event()
 
@@ -1623,13 +1547,8 @@ class EndpointRuleTest(unittest.TestCase):
     ) -> tuple[int, str, str, float]:
         out, err = io.StringIO(), io.StringIO()
         started = time.monotonic()
-        old_cwd = os.getcwd()
-        os.chdir(self.root)
-        try:
-            with redirect_stdout(out), redirect_stderr(err):
-                code = forwarding.forward(argv)
-        finally:
-            os.chdir(old_cwd)
+        with redirect_stdout(out), redirect_stderr(err):
+            code = forwarding.forward(argv)
         return code, out.getvalue(), err.getvalue(), time.monotonic() - started
 
     def test_a_trusted_listener_that_never_answers_fails_in_bounded_time(
@@ -1637,8 +1556,7 @@ class EndpointRuleTest(unittest.TestCase):
     ) -> None:
         home = self.root / "silent" / "home"
         home.mkdir(parents=True)
-        standard, _alternate = forwarding.socket_paths(home)
-        listener, accepted = self._silent_listener(standard, 0o600)
+        listener, accepted = self._silent_listener(home, 0o600)
         with mock.patch.object(forwarding, "REPLY_SECONDS", 0.5):
             code, out, err, elapsed = self._run_forward(
                 home, ["projects", "--json", "--home", str(home)]
@@ -1651,7 +1569,7 @@ class EndpointRuleTest(unittest.TestCase):
         self.assertIn("did not answer", payload["error"])
         self.assertIn("refusing", payload["error"])
         self.assertIn("did not answer", err)
-        self.assertTrue(standard.exists())
+        self.assertTrue(forwarding.endpoint_record_path(home).exists())
         self.assertFalse((home / "daemon.log").exists())
         settings = _settings(home)
         ledger = Ledger(settings.db_path)
@@ -1666,8 +1584,7 @@ class EndpointRuleTest(unittest.TestCase):
     def test_trickled_bytes_do_not_extend_the_bounded_wait(self) -> None:
         home = self.root / "trickle" / "home"
         home.mkdir(parents=True)
-        standard, _alternate = forwarding.socket_paths(home)
-        listener = self._listener(standard, 0o600)
+        listener, _port = self._listener(home, 0o600)
         stop = threading.Event()
         accepted = threading.Event()
 
@@ -1717,8 +1634,7 @@ class EndpointRuleTest(unittest.TestCase):
         home = self.root / "untrusted" / "home"
         home.mkdir(parents=True)
         os.chmod(home, 0o755)
-        standard, _alternate = forwarding.socket_paths(home)
-        listener = self._listener(standard, 0o666)
+        listener, _port = self._listener(home, 0o666)
         code, out, err, elapsed = self._run_forward(
             home, ["projects", "--json", "--home", str(home)]
         )
@@ -1738,6 +1654,97 @@ class EndpointRuleTest(unittest.TestCase):
             )
         finally:
             ledger.close()
+
+    def test_a_credential_not_private_to_the_user_is_refused(self) -> None:
+        home = self.root / "shared-credential" / "home"
+        home.mkdir(parents=True)
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(8)
+        self.addCleanup(listener.close)
+        port = int(listener.getsockname()[1])
+        daemon_http.write_private_file(
+            daemon_http.endpoint_path(home),
+            json.dumps({"address": "127.0.0.1", "port": port}) + "\n",
+        )
+        daemon_http.write_private_file(
+            daemon_http.credential_path(home), "local-token\n"
+        )
+        os.chmod(daemon_http.credential_path(home), 0o644)
+        code, out, err, elapsed = self._run_forward(
+            home, ["projects", "--json", "--home", str(home)]
+        )
+        self.assertNotEqual(code, 0)
+        self.assertLess(elapsed, 5.0)
+        payload = json.loads(out.strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("refusing to connect", payload["error"])
+        self.assertIn("refusing to connect", err)
+        self._received_nothing(listener)
+
+    def test_a_listener_that_is_not_the_daemon_is_refused_without_a_start(
+        self,
+    ) -> None:
+        home = self.root / "not-daemon" / "home"
+        home.mkdir(parents=True)
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(8)
+        self.addCleanup(listener.close)
+        port = int(listener.getsockname()[1])
+        daemon_http.write_private_file(
+            daemon_http.credential_path(home), "local-token\n"
+        )
+        daemon_http.write_private_file(
+            daemon_http.endpoint_path(home),
+            json.dumps({"address": "127.0.0.1", "port": port}) + "\n",
+        )
+
+        stop = threading.Event()
+        self.addCleanup(listener.settimeout, 0.2)
+
+        def not_daemon() -> None:
+            listener.settimeout(0.2)
+
+            def handle(connection: socket.socket) -> None:
+                try:
+                    connection.settimeout(5)
+                    daemon_http.read_http_request(connection, 5)
+                    daemon_http.send_json(
+                        connection, 200, {"hello": "world"}
+                    )
+                except Exception:  # noqa: BLE001 - a test listener stays simple
+                    pass
+                finally:
+                    connection.close()
+
+            while not stop.is_set():
+                try:
+                    connection, _address = listener.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    return
+                threading.Thread(
+                    target=handle, args=(connection,), daemon=True
+                ).start()
+
+        thread = threading.Thread(target=not_daemon, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(stop.set)
+        code, out, err, elapsed = self._run_forward(
+            home, ["projects", "--json", "--home", str(home)]
+        )
+        self.assertNotEqual(code, 0)
+        self.assertLess(elapsed, 5.0)
+        payload = json.loads(out.strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("does not answer as the daemon", payload["error"])
+        self.assertIn("does not answer as the daemon", err)
+        self.assertFalse((home / "daemon.log").exists())
 
     def test_a_long_operation_of_a_real_daemon_is_not_cut_short(self) -> None:
         home, work, userhome = _fixture(self.root / "long-operation")
@@ -1764,44 +1771,306 @@ class EndpointRuleTest(unittest.TestCase):
         self.assertTrue(payload["ok"], payload)
         self.assertEqual(payload["kind"], "projects")
 
-    def test_an_endpoint_that_cannot_be_made_private_is_not_exposed(
+    def test_a_server_that_cannot_keep_its_credential_private_is_not_exposed(
         self,
     ) -> None:
         home = self.root / "chmod" / "home"
         home.mkdir(parents=True)
-        standard, alternate = forwarding.socket_paths(home)
-        real_chmod = os.chmod
 
-        def refuse_standard(path: Any, mode: int) -> None:
-            if Path(path) == standard:
-                raise PermissionError("chmod refused")
-            real_chmod(path, mode)
+        def refuse_chmod(_path: Any, _mode: int) -> None:
+            raise PermissionError("chmod refused")
 
         with mock.patch(
-            "forgel.forwarding.os.chmod", side_effect=refuse_standard
+            "forgel.daemon_http.os.chmod", side_effect=refuse_chmod
         ):
-            server = forwarding.DaemonRequestServer(
-                home, lambda _message: None
-            )
-            try:
-                self.assertEqual(server.path, alternate)
-                self.assertFalse(standard.exists())
-                self.assertTrue(alternate.exists())
-            finally:
-                server.close()
-        self.assertFalse(standard.exists())
-        self.assertFalse(alternate.exists())
-
-        with mock.patch(
-            "forgel.forwarding.os.chmod",
-            side_effect=PermissionError("chmod refused"),
-        ):
-            with self.assertRaises(OSError):
+            with self.assertRaises(OSError) as caught:
                 forwarding.DaemonRequestServer(
                     home, lambda _message: None
                 )
-        self.assertFalse(standard.exists())
-        self.assertFalse(alternate.exists())
+        self.assertIn("could not be kept private", str(caught.exception))
+        self.assertFalse(forwarding.endpoint_record_path(home).exists())
+        self.assertFalse(forwarding.credential_path(home).exists())
+
+
+class HttpLocalAccessTest(unittest.TestCase):
+    """Automatic per-user local access over the loopback HTTP interface."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+        self.project = _project_id(self.home)
+
+    def _add_frame(self, title: str) -> dict[str, Any]:
+        return _request(
+            "task",
+            {
+                "project": self.project,
+                "action": "add",
+                "title": title,
+                "requirements": ["The task exists"],
+                "acceptance": ["The task is listed"],
+                "actor": "owner",
+            },
+            {"cwd": str(self.work)},
+        )
+
+    def test_a_request_without_a_valid_credential_is_refused_and_changes_nothing(
+        self,
+    ) -> None:
+        other_home = self.root / "other-home"
+        other_home.mkdir()
+        daemon_http.write_private_file(
+            daemon_http.credential_path(other_home),
+            "credential-of-another-home\n",
+        )
+        foreign_token = "credential-of-another-home"
+        with _running_daemon(self.home) as path:
+            frame = self._add_frame("refused-task")
+            wrong = "not-the-issued-credential"
+            for label, token, headers in (
+                (
+                    "no credential",
+                    None,
+                    {daemon_http.VERSION_HEADER: str(daemon_api.API_VERSION)},
+                ),
+                ("wrong credential", wrong, None),
+                ("foreign credential", foreign_token, None),
+            ):
+                with self.subTest(label=label):
+                    connection = http_support.open_operation(
+                        path,
+                        frame,
+                        token=token,
+                        headers=headers,
+                    )
+                    status, payload = http_support.response_json(connection)
+                    self.assertEqual(status, 401, payload)
+                    self.assertEqual(payload["type"], "error")
+                    self.assertFalse(payload["ok"])
+                    self.assertEqual(payload["error"]["code"], "unauthorized")
+                    self.assertTrue(payload["error"]["message"])
+                    for secret in (wrong, foreign_token):
+                        self.assertNotIn(secret, json.dumps(payload))
+            tasks_result, _task_frames = http_support.exchange_result(
+                path, _request("tasks", {"project": self.project})
+            )
+            assert tasks_result is not None
+            self.assertTrue(tasks_result["ok"], tasks_result)
+            titles = [
+                str(item.get("title") or "")
+                for item in tasks_result["result"]["tasks"]
+            ]
+            self.assertNotIn("refused-task", titles)
+
+            accepted, _frames = http_support.exchange_result(
+                path, self._add_frame("accepted-task")
+            )
+            assert accepted is not None
+            self.assertTrue(accepted["ok"], accepted)
+            after, _frames = http_support.exchange_result(
+                path, _request("tasks", {"project": self.project})
+            )
+            assert after is not None
+            titles = [
+                str(item.get("title") or "")
+                for item in after["result"]["tasks"]
+            ]
+            self.assertIn("accepted-task", titles)
+
+    def test_a_non_loopback_recorded_address_is_refused(self) -> None:
+        daemon_http.write_private_file(
+            daemon_http.credential_path(self.home), "local-token\n"
+        )
+        daemon_http.write_private_file(
+            daemon_http.endpoint_path(self.home),
+            json.dumps({"address": "192.0.2.1", "port": 8080}) + "\n",
+        )
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = forwarding.forward(
+                ["projects", "--json", "--home", str(self.home)]
+            )
+        self.assertNotEqual(code, 0)
+        payload = json.loads(out.getvalue().strip())
+        self.assertFalse(payload["ok"])
+        self.assertIn("non-loopback", payload["error"])
+        self.assertIn("refusing to connect", payload["error"])
+        self.assertFalse((self.home / "daemon.log").exists())
+
+    def test_a_daemon_of_another_engine_home_is_not_mistaken_for_this_one(
+        self,
+    ) -> None:
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(8)
+        self.addCleanup(listener.close)
+        port = int(listener.getsockname()[1])
+        daemon_http.write_private_file(
+            daemon_http.credential_path(self.home), "local-token\n"
+        )
+        daemon_http.write_private_file(
+            daemon_http.endpoint_path(self.home),
+            json.dumps({"address": "127.0.0.1", "port": port}) + "\n",
+        )
+        stop = threading.Event()
+        seen: list[daemon_http.HttpRequest] = []
+        seen_lock = threading.Lock()
+
+        def serve() -> None:
+            listener.settimeout(0.2)
+
+            def handle(connection: socket.socket) -> None:
+                try:
+                    connection.settimeout(5)
+                    request = daemon_http.read_http_request(connection, 5)
+                    with seen_lock:
+                        seen.append(request)
+                    daemon_http.send_json(
+                        connection,
+                        200,
+                        {
+                            "api_version": daemon_api.API_VERSION,
+                            "type": "daemon",
+                            "ok": True,
+                            "instance": "another-engine-home",
+                        },
+                    )
+                except Exception:  # noqa: BLE001 - a test listener stays simple
+                    pass
+                finally:
+                    connection.close()
+
+            while not stop.is_set():
+                try:
+                    connection, _address = listener.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    return
+                threading.Thread(
+                    target=handle, args=(connection,), daemon=True
+                ).start()
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(stop.set)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = forwarding.forward(
+                ["projects", "--json", "--home", str(self.home)]
+            )
+        self.assertNotEqual(code, 0)
+        payload = json.loads(out.getvalue().strip())
+        self.assertFalse(payload["ok"], payload)
+        self.assertIn("does not answer as the daemon", payload["error"])
+        with seen_lock:
+            self.assertTrue(seen)
+            self.assertEqual(
+                [request.path for request in seen],
+                [daemon_http.HANDSHAKE_PATH],
+            )
+            self.assertTrue(
+                all(
+                    request.header(daemon_http.AUTH_HEADER) is None
+                    for request in seen
+                )
+            )
+
+    def test_the_daemon_listens_only_on_the_loopback_interface(self) -> None:
+        server = forwarding.DaemonRequestServer(
+            self.home, lambda _message: None
+        )
+        self.addCleanup(server.close)
+        self.assertIn(server.address, {"127.0.0.1", "::1"})
+        self.assertEqual(server._listener.getsockname()[0], "127.0.0.1")
+        record = json.loads(
+            forwarding.endpoint_record_path(self.home).read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(record["address"], "127.0.0.1")
+        self.assertEqual(int(record["port"]), server.port)
+        self.assertFalse((self.home / "daemon.sock").exists())
+
+    def test_the_daemon_serves_with_no_third_party_runtime_library(self) -> None:
+        script = (
+            "import json, sys, threading\n"
+            "from pathlib import Path\n"
+            "from forgel import daemon_api, forwarding\n"
+            "from forgel.config import Settings\n"
+            "from forgel.ledger import Ledger\n"
+            "from forgel.projects import create_project\n"
+            "from tests import http_support\n"
+            "home = Path(sys.argv[1])\n"
+            "settings = Settings(\n"
+            "    home=home,\n"
+            "    registry_path=Path(sys.argv[2]),\n"
+            "    templates_path=Path(sys.argv[3]),\n"
+            "    jurisdiction_path=Path(sys.argv[4]),\n"
+            ")\n"
+            "ledger = Ledger(settings.db_path)\n"
+            "create_project(settings, ledger, 'demo', 'A demo project.')\n"
+            "server = forwarding.DaemonRequestServer(home, lambda m: None)\n"
+            "stop = threading.Event()\n"
+            "def loop():\n"
+            "    while not stop.is_set():\n"
+            "        server.serve_pending()\n"
+            "        server.wait(0.02)\n"
+            "thread = threading.Thread(target=loop, daemon=True)\n"
+            "thread.start()\n"
+            "result, frames = http_support.exchange_result(\n"
+            "    home,\n"
+            "    {\n"
+            "        'api_version': daemon_api.API_VERSION,\n"
+            "        'operation': 'projects',\n"
+            "        'params': {},\n"
+            "        'context': {'cwd': str(home)},\n"
+            "    },\n"
+            ")\n"
+            "print(json.dumps({\n"
+            "    'ok': bool(result and result.get('ok')),\n"
+            "    'kind': str(((result or {}).get('result') or {}).get('kind') or ''),\n"
+            "}))\n"
+            "stop.set()\n"
+            "thread.join(5)\n"
+            "server.close()\n"
+            "ledger.close()\n"
+        )
+        environment = {
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                [str(REPO_ROOT), str(SRC_ROOT)]
+            ),
+        }
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-S",
+                "-c",
+                script,
+                str(self.home),
+                str(REPO_ROOT / "registry" / "recipes.json"),
+                str(SRC_ROOT / "forgel" / "templates"),
+                str(REPO_ROOT / "jurisdiction"),
+            ],
+            cwd=str(REPO_ROOT),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(
+            completed.returncode,
+            0,
+            completed.stdout + completed.stderr,
+        )
+        payload = json.loads(completed.stdout.strip().splitlines()[-1])
+        self.assertTrue(payload["ok"], payload)
+        self.assertEqual(payload["kind"], "projects")
 
 
 class ContractSchemaTest(unittest.TestCase):
