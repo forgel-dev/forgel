@@ -422,6 +422,7 @@
   "cli_doctor_registry": "реестр",
   "cli_doctor_jurisdictions": "юрисдикции",
   "cli_doctor_templates": "шаблоны",
+  "cli_doctor_sqlite": "SQLite",
   "cli_doctor_ledger": "журнал",
   "cli_doctor_projects": "{path} (проектов: {count})",
   "cli_doctor_control": "управление",

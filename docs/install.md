@@ -157,6 +157,16 @@ the machine builds the installation's dependency environment, and after
 installation the installed product starts only from the runtime and
 dependencies of that environment.
 
+The minimum supported SQLite library version is 3.51.3. The engine checks the
+SQLite library version in use when it starts work and refuses to run on an
+older one, naming the version found, the required minimum and the next action,
+before any database is created, opened or modified and before the background
+service starts. The installation health report shows the storage-library check
+together with the version in use and fails on an older library with the same
+message, without touching a database. On a machine below the minimum, install
+or upgrade the SQLite library used by the engine's Python runtime to 3.51.3 or
+newer and run the installation health report again.
+
 Platforms other than Linux and macOS are reported as unsupported rather than
 partially supported.
 

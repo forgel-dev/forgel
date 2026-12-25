@@ -20,8 +20,17 @@ from typing import Sequence
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
-    from . import forwarding
+    from . import forwarding, sqlite_requirement
 
+    if not sqlite_requirement.is_supported():
+        command = str(arguments[0]) if arguments else ""
+        if (
+            command
+            and command not in sqlite_requirement.EXEMPT_COMMANDS
+            and not command.startswith("-")
+        ):
+            return sqlite_requirement.refuse(arguments)
+        return execute(arguments)
     if forwarding.should_forward(arguments):
         return forwarding.forward(arguments)
     return execute(arguments)
@@ -30,9 +39,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 def execute(arguments: Sequence[str]) -> int:
     """Carry out one operation in this process; used by the daemon loop."""
 
+    from . import sqlite_requirement
     from .model import ModelUnavailable
 
     try:
+        if arguments and not sqlite_requirement.is_supported():
+            command = str(arguments[0])
+            if command not in sqlite_requirement.EXEMPT_COMMANDS:
+                return sqlite_requirement.refuse(arguments)
         return _dispatch(arguments)
     except ModelUnavailable as exc:
         print(f"forgel: {exc}", file=sys.stderr)

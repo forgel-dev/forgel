@@ -2361,6 +2361,9 @@ def ensure_daemon(
     still leave exactly one daemon: the loser sees a live lock and exits.
     """
 
+    from . import sqlite_requirement
+
+    sqlite_requirement.require_supported()
     stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
     owner = ledger.daemon_lock_owner(stale)
     if owner is not None:
@@ -2449,6 +2452,9 @@ def run_daemon(
 ) -> int:
     """Run the control-plane loop. Returns the number of cycles executed."""
 
+    from . import sqlite_requirement
+
+    sqlite_requirement.require_supported()
     if log is print:
         daemon_stream = sys.stdout
 

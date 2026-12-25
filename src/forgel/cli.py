@@ -114,6 +114,7 @@ _DOCTOR_LABELS = {
     "registry": "cli_doctor_registry",
     "jurisdictions": "cli_doctor_jurisdictions",
     "templates": "cli_doctor_templates",
+    "sqlite": "cli_doctor_sqlite",
     "ledger": "cli_doctor_ledger",
     "control": "cli_doctor_control",
     "context window": "cli_doctor_context_window",
@@ -812,6 +813,14 @@ def _cmd_daemon_stop(settings: Settings, ledger: Ledger) -> int:
 
 
 def cmd_daemon(args: argparse.Namespace) -> int:
+    from . import sqlite_requirement
+
+    if not sqlite_requirement.is_supported():
+        print(
+            _say("cli_error", error=sqlite_requirement.refusal_message()),
+            file=sys.stderr,
+        )
+        return 1
     settings = _settings(args)
     ledger = _ledger(settings)
     ran_loop = False
@@ -1593,22 +1602,27 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         settings.templates_path.exists(),
     )
 
-    try:
-        ledger = Ledger(settings.db_path)
+    from . import sqlite_requirement
+
+    sqlite_ok, sqlite_value = sqlite_requirement.version_report()
+    report("sqlite", sqlite_value, sqlite_ok)
+    if sqlite_ok:
         try:
-            count = len(ledger.list_projects())
-        finally:
-            ledger.close()
-        report(
-            "ledger",
-            _say(
-                "cli_doctor_projects",
-                path=settings.db_path,
-                count=count,
-            ),
-        )
-    except Exception as exc:  # noqa: BLE001 - doctor reports, never crashes
-        report("ledger", str(exc), False)
+            ledger = Ledger(settings.db_path)
+            try:
+                count = len(ledger.list_projects())
+            finally:
+                ledger.close()
+            report(
+                "ledger",
+                _say(
+                    "cli_doctor_projects",
+                    path=settings.db_path,
+                    count=count,
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - doctor reports, never crashes
+            report("ledger", str(exc), False)
 
     report(
         "control",

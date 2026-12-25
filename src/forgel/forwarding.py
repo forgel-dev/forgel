@@ -1021,12 +1021,39 @@ class DaemonRequestServer:
         reader: Any,
         request: dict[str, Any],
     ) -> bool:
-        from . import client_cli, entry, preemption
+        from . import client_cli, entry, preemption, sqlite_requirement
 
         sender = _Sender(connection)
         operation = str(request.get("operation") or "")
         params = request.get("params") or {}
         context = request.get("context") or {}
+        if not sqlite_requirement.is_supported():
+            message = sqlite_requirement.refusal_message()
+            request_id = str(request.get("request_id") or "")
+            if operation == daemon_api.STREAM_OPERATION:
+                sender.send(
+                    daemon_api.error_frame(
+                        daemon_api.ApiError(
+                            daemon_api.OPERATION_FAILED, message
+                        ),
+                        operation,
+                        request_id,
+                    )
+                )
+            else:
+                sender.send(
+                    daemon_api.terminal_frame(
+                        operation,
+                        result=None,
+                        code=1,
+                        failure=message,
+                        client_operation=(
+                            operation != daemon_api.COMMAND_OPERATION
+                        ),
+                        request_id=request_id,
+                    )
+                )
+            return False
         if operation == daemon_api.STREAM_OPERATION:
             try:
                 return self.stream.subscribe(connection, request)
@@ -1937,6 +1964,16 @@ def forward(arguments: Sequence[str]) -> int:
     """Send one operation to the daemon through the contract and relay it."""
 
     _prepare_environment(arguments)
+    from . import sqlite_requirement
+
+    if not sqlite_requirement.is_supported():
+        command = str(arguments[0]) if arguments else ""
+        if command in sqlite_requirement.EXEMPT_COMMANDS:
+            from . import entry
+
+            return int(entry.execute(arguments))
+        _failure_envelope(arguments, sqlite_requirement.refusal_message())
+        return 1
     try:
         remote = remote_client.settings_from_env()
     except remote_client.RemoteConfigError as exc:

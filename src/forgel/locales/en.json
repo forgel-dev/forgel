@@ -422,6 +422,7 @@
   "cli_doctor_registry": "registry",
   "cli_doctor_jurisdictions": "jurisdictions",
   "cli_doctor_templates": "templates",
+  "cli_doctor_sqlite": "sqlite",
   "cli_doctor_ledger": "ledger",
   "cli_doctor_projects": "{path} ({count} projects)",
   "cli_doctor_control": "control",

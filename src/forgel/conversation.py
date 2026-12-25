@@ -58,6 +58,9 @@ def _now() -> str:
 
 
 def _connect(layout: ProjectLayout) -> sqlite3.Connection:
+    from . import sqlite_requirement
+
+    sqlite_requirement.require_supported()
     path = db_path(layout)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=15)

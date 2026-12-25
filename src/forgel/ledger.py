@@ -48,6 +48,9 @@ class Ledger:
     """SQLite-backed project, event and checkpoint storage."""
 
     def __init__(self, path: Path, read_only: bool = False) -> None:
+        from . import sqlite_requirement
+
+        sqlite_requirement.require_supported()
         self.path = Path(path)
         self.read_only = read_only
         if read_only:
