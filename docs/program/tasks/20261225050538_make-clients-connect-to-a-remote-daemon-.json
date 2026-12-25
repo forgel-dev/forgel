@@ -101,7 +101,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -113,6 +113,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-25T11:28:35+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-25T11:28:35+00:00"
     }
   ],
@@ -413,6 +417,392 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261225050538_make-clients-connect-to-a-remote-daemon-.md"
+    "report": "docs/program/agent/20261225050538_make-clients-connect-to-a-remote-daemon-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261225050538_make-clients-connect-to-a-remote-daemon-.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=endpoint_rule python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_client_remote_access",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=endpoint_rule python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_client_remote_access",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds a self-contained client-side remote addressing module (`remote_client.py`) and wires it into the single client entry point (`forwarding.forward`). Remote settings are read per invocation from environment variables, validated strictly (empty/whitespace counts as unset; a missing address or token, malformed address, non-https scheme, embedded credentials, path/query, bad port and unusable token characters each produce an immediate, distinct, actionable message naming the variable and revealing no token value), and never persisted, so a later invocation without them takes the unchanged local path. For a network address the client verifies the endpoint answers as a daemon over a TLS channel that keeps the default trust-store verification and host-name checking intact (never disabled), keeps a bounded wait for resolution, TCP connect, TLS handshake and the verification exchange only, and leaves the accepted operation unbounded so streaming output and its result arrive intact. When an address is supplied the local connect/auto-start path is never entered, so no local daemon is started and nothing reaches the local daemon; the token is sent only as a bearer credential on the verified remote connection, is stripped from the environment handed to the request, never appears in a URL, and is redacted from every output frame, result envelope, failure envelope and error message. Daemon refusals map to clear access-failure wording (401 wrong/revoked token, 403 unprotected channel, remote access disabled), and unknown-host, refused-connection and silent endpoints fail inside the bounded wait naming the address and cause. Only standard-library modules are used (os, socket, ssl, threading, time, urllib.parse) and the daemon core stays synchronous. Existing same-machine code paths and constants are behaviourally unchanged. The tests drive a real daemon behind a real TLS reverse proxy, a real trust-store identity failure, spying listeners proving no local traffic and no local start, a streaming operation longer than the connect wait, and an owner question/answer round trip; no existing test was removed or weakened, no documentation-reading test was added, and no unrelated, temporary or generated file is in the change. No blocking defect was found.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Invoked with a network address and a valid token, a client operation completes against a daemon on another machine and returns the same kind of result and the same real-time output as the same operation against the local daemon; invoked with neither setting, a same-machine operation still needs no token.",
+          "verdict": "pass",
+          "note": "test_remote_operation_uses_only_the_addressed_daemon runs the real client against a daemon in a different engine home behind a TLS-terminating reverse proxy and receives the remote daemon's projects envelope; test_remote_operation_streams_past_the_connect_wait observes streamed output chunks before the final result. The local path is untouched and still needs no token."
+        },
+        {
+          "requirement": "**AC-2**: With no network address supplied, every existing same-machine behaviour keeps its current outcome: an operation with no local daemon starts one and completes through it, an operation with a local daemon already running is served by it without a second daemon appearing, and the local refusal and bounded-wait outcomes are unchanged.",
+          "verdict": "pass",
+          "note": "_connect_or_start and _verify_daemon are unchanged and are reached only when settings_from_env() returns None; the local daemon already running is served directly, and a missing one is still started. Only a generic exception guard was added around the local handshake, which does not change any existing outcome."
+        },
+        {
+          "requirement": "**AC-3**: The supplied token appears in no request sent to the local daemon and in no output, message or structured failure the client produces.",
+          "verdict": "pass",
+          "note": "With an address supplied the local path is skipped entirely: the spying local listener stays silent, no daemon.log and no endpoint record appear. The token is removed from the environment passed to request_from_argv and is redacted from every output frame, result envelope, refusal message and failure envelope."
+        },
+        {
+          "requirement": "**AC-4**: After an operation performed with remote settings, a later operation with no remote settings reaches the local daemon and behaves exactly as before, needing no token.",
+          "verdict": "pass",
+          "note": "Remote settings are read per invocation from the environment only and nothing is written to disk; test_remote_settings_do_not_change_a_later_local_operation proves the follow-up operation auto-starts the local daemon and serves the local home."
+        },
+        {
+          "requirement": "**AC-5**: An operation given a network address and no token fails at once with a message naming the missing token, sends nothing to the local daemon, starts no daemon and ends in a failure outcome.",
+          "verdict": "pass",
+          "note": "settings_from_env raises RemoteConfigError before any I/O and forward() reports it as a failure envelope; the test asserts a non-zero exit within 3 seconds, a message naming the token variable, no daemon.log, no endpoint record and an unchanged home tree."
+        },
+        {
+          "requirement": "**AC-6**: An operation given a token and no network address fails at once with a message naming the missing address, contacts no daemon, starts none and does not fall back to the local daemon.",
+          "verdict": "pass",
+          "note": "settings_from_env reports the missing or empty address variable at parse time; the test asserts the address is named, the exit is non-zero, and the home tree and daemon state are untouched."
+        },
+        {
+          "requirement": "**AC-7**: An operation given an empty, whitespace-only or malformed network address fails at once with a message about the address, sends no request and starts no daemon.",
+          "verdict": "pass",
+          "note": "_parse_address rejects empty and whitespace input, a missing host, a bad port, embedded userinfo, a path, a query, a fragment and out-of-range ports; unit and end-to-end cases cover each shape and confirm the token is not quoted back and nothing is contacted."
+        },
+        {
+          "requirement": "**AC-8**: A network address whose channel would not protect the token is refused before any request or token leaves the client, with a message stating that a protected channel is required.",
+          "verdict": "pass",
+          "note": "Only the https scheme is accepted; http is refused at parse time with a message naming the protected channel and https, and the spying listener proves no connection was made and no token left the client."
+        },
+        {
+          "requirement": "**AC-9**: A remote peer whose identity cannot be verified is refused with a clear message and no token is sent.",
+          "verdict": "pass",
+          "note": "The TLS context is create_default_context with check_hostname and CERT_REQUIRED, never weakened; a SSLCertVerificationError becomes RemoteIdentityError naming the identity check, and the test asserts the proxy recorded zero requests."
+        },
+        {
+          "requirement": "**AC-10**: A remote daemon's refusal of a missing, wrong or revoked token is reported as a clear access failure naming the refusal, within a bounded time, with no fallback to the local daemon and no local daemon started.",
+          "verdict": "pass",
+          "note": "A 401 is mapped by _remote_refusal_message to an 'access refused by the remote daemon' message naming the token; wrong and revoked tokens are both exercised against the real daemon, with no local daemon.log and no retry loop."
+        },
+        {
+          "requirement": "**AC-11**: The token value appears in no output, message, structured failure or record the client leaves behind, both when authentication succeeds and when it fails.",
+          "verdict": "pass",
+          "note": "_redact_token is applied to output frames, result envelopes, refusal messages and every failure path, and RemoteEndpoint.__repr__ shows only the address; tests assert the token is absent from stdout and stderr on success, on refusal and on every configuration failure."
+        },
+        {
+          "requirement": "**AC-12**: For a network address where no daemon answers, no daemon process is started on the local machine and no local daemon is used; the client reports the unreachable address clearly within a bounded time.",
+          "verdict": "pass",
+          "note": "Resolution, connect, TLS handshake and the verification exchange share one deadline set by connect_timeout; a closed port and a silent listener both fail inside the budget naming the address and the cause, with no daemon.log and no endpoint record created."
+        },
+        {
+          "requirement": "**AC-13**: With a local daemon already running and a network address supplied, the operation completes only against the remote address; the local daemon receives no request and no token.",
+          "verdict": "pass",
+          "note": "The test writes a local endpoint record and credential pointing at a spying listener; the operation completes against the remote daemon and the spying listener receives nothing."
+        },
+        {
+          "requirement": "**AC-14**: For a remote daemon accepting an operation that takes longer than the connection wait, the client keeps receiving the real-time output and receives the final result intact.",
+          "verdict": "pass",
+          "note": "For a remote endpoint reply_deadline is None so the accepted operation is never cut short; with a 0.2 second connect budget the test reads the first chunk promptly and then the complete closing result."
+        },
+        {
+          "requirement": "**AC-15**: Every existing same-machine client behaviour produces the same outcome as before, with no existing expectation removed or weakened.",
+          "verdict": "pass",
+          "note": "No test was deleted or relaxed by this change; the local connection, verification, bounded reply wait and refusal paths are unchanged, and the pre-existing forwarding and daemon API suites still pass."
+        },
+        {
+          "requirement": "**AC-16**: The engine keeps using only its language's standard library, with no third-party runtime dependency added, and the daemon core remains synchronous.",
+          "verdict": "pass",
+          "note": "remote_client.py imports os, socket, ssl, threading, time, typing and urllib.parse only; no asynchronous model and no new runtime dependency were introduced."
+        },
+        {
+          "requirement": "**AC-17**: A correctly configured remote daemon and a same-machine daemon yield the same outcome for the same client operation, while each missing, unusable, unprotected, unverifiable, refused or unreachable case yields its own distinct, clearly worded failure outcome.",
+          "verdict": "pass",
+          "note": "A successful remote operation returns the same envelope kinds as locally; missing token, missing address, malformed address, unprotected scheme, unverified peer identity, refused token, unreachable host and silent endpoint each produce distinct wording naming the address and the cause, with no silent fallback."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261225050538_make-clients-connect-to-a-remote-daemon-.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds a self-contained client-side remote addressing module (`remote_client.py`) and wires it into the single client entry point (`forwarding.forward`). Remote settings are read per invocation from environment variables, validated strictly (empty/whitespace counts as unset; a missing address or token, malformed address, non-https scheme, embedded credentials, path/query, bad port and unusable token characters each produce an immediate, distinct, actionable message naming the variable and revealing no token value), and never persisted, so a later invocation without them takes the unchanged local path. For a network address the client verifies the endpoint answers as a daemon over a TLS channel that keeps the default trust-store verification and host-name checking intact (never disabled), keeps a bounded wait for resolution, TCP connect, TLS handshake and the verification exchange only, and leaves the accepted operation unbounded so streaming output and its result arrive intact. When an address is supplied the local connect/auto-start path is never entered, so no local daemon is started and nothing reaches the local daemon; the token is sent only as a bearer credential on the verified remote connection, is stripped from the environment handed to the request, never appears in a URL, and is redacted from every output frame, result envelope, failure envelope and error message. Daemon refusals map to clear access-failure wording (401 wrong/revoked token, 403 unprotected channel, remote access disabled), and unknown-host, refused-connection and silent endpoints fail inside the bounded wait naming the address and cause. Only standard-library modules are used (os, socket, ssl, threading, time, urllib.parse) and the daemon core stays synchronous. Existing same-machine code paths and constants are behaviourally unchanged. The tests drive a real daemon behind a real TLS reverse proxy, a real trust-store identity failure, spying listeners proving no local traffic and no local start, a streaming operation longer than the connect wait, and an owner question/answer round trip; no existing test was removed or weakened, no documentation-reading test was added, and no unrelated, temporary or generated file is in the change. No blocking defect was found.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Invoked with a network address and a valid token, a client operation completes against a daemon on another machine and returns the same kind of result and the same real-time output as the same operation against the local daemon; invoked with neither setting, a same-machine operation still needs no token.",
+            "verdict": "pass",
+            "note": "test_remote_operation_uses_only_the_addressed_daemon runs the real client against a daemon in a different engine home behind a TLS-terminating reverse proxy and receives the remote daemon's projects envelope; test_remote_operation_streams_past_the_connect_wait observes streamed output chunks before the final result. The local path is untouched and still needs no token."
+          },
+          {
+            "requirement": "**AC-2**: With no network address supplied, every existing same-machine behaviour keeps its current outcome: an operation with no local daemon starts one and completes through it, an operation with a local daemon already running is served by it without a second daemon appearing, and the local refusal and bounded-wait outcomes are unchanged.",
+            "verdict": "pass",
+            "note": "_connect_or_start and _verify_daemon are unchanged and are reached only when settings_from_env() returns None; the local daemon already running is served directly, and a missing one is still started. Only a generic exception guard was added around the local handshake, which does not change any existing outcome."
+          },
+          {
+            "requirement": "**AC-3**: The supplied token appears in no request sent to the local daemon and in no output, message or structured failure the client produces.",
+            "verdict": "pass",
+            "note": "With an address supplied the local path is skipped entirely: the spying local listener stays silent, no daemon.log and no endpoint record appear. The token is removed from the environment passed to request_from_argv and is redacted from every output frame, result envelope, refusal message and failure envelope."
+          },
+          {
+            "requirement": "**AC-4**: After an operation performed with remote settings, a later operation with no remote settings reaches the local daemon and behaves exactly as before, needing no token.",
+            "verdict": "pass",
+            "note": "Remote settings are read per invocation from the environment only and nothing is written to disk; test_remote_settings_do_not_change_a_later_local_operation proves the follow-up operation auto-starts the local daemon and serves the local home."
+          },
+          {
+            "requirement": "**AC-5**: An operation given a network address and no token fails at once with a message naming the missing token, sends nothing to the local daemon, starts no daemon and ends in a failure outcome.",
+            "verdict": "pass",
+            "note": "settings_from_env raises RemoteConfigError before any I/O and forward() reports it as a failure envelope; the test asserts a non-zero exit within 3 seconds, a message naming the token variable, no daemon.log, no endpoint record and an unchanged home tree."
+          },
+          {
+            "requirement": "**AC-6**: An operation given a token and no network address fails at once with a message naming the missing address, contacts no daemon, starts none and does not fall back to the local daemon.",
+            "verdict": "pass",
+            "note": "settings_from_env reports the missing or empty address variable at parse time; the test asserts the address is named, the exit is non-zero, and the home tree and daemon state are untouched."
+          },
+          {
+            "requirement": "**AC-7**: An operation given an empty, whitespace-only or malformed network address fails at once with a message about the address, sends no request and starts no daemon.",
+            "verdict": "pass",
+            "note": "_parse_address rejects empty and whitespace input, a missing host, a bad port, embedded userinfo, a path, a query, a fragment and out-of-range ports; unit and end-to-end cases cover each shape and confirm the token is not quoted back and nothing is contacted."
+          },
+          {
+            "requirement": "**AC-8**: A network address whose channel would not protect the token is refused before any request or token leaves the client, with a message stating that a protected channel is required.",
+            "verdict": "pass",
+            "note": "Only the https scheme is accepted; http is refused at parse time with a message naming the protected channel and https, and the spying listener proves no connection was made and no token left the client."
+          },
+          {
+            "requirement": "**AC-9**: A remote peer whose identity cannot be verified is refused with a clear message and no token is sent.",
+            "verdict": "pass",
+            "note": "The TLS context is create_default_context with check_hostname and CERT_REQUIRED, never weakened; a SSLCertVerificationError becomes RemoteIdentityError naming the identity check, and the test asserts the proxy recorded zero requests."
+          },
+          {
+            "requirement": "**AC-10**: A remote daemon's refusal of a missing, wrong or revoked token is reported as a clear access failure naming the refusal, within a bounded time, with no fallback to the local daemon and no local daemon started.",
+            "verdict": "pass",
+            "note": "A 401 is mapped by _remote_refusal_message to an 'access refused by the remote daemon' message naming the token; wrong and revoked tokens are both exercised against the real daemon, with no local daemon.log and no retry loop."
+          },
+          {
+            "requirement": "**AC-11**: The token value appears in no output, message, structured failure or record the client leaves behind, both when authentication succeeds and when it fails.",
+            "verdict": "pass",
+            "note": "_redact_token is applied to output frames, result envelopes, refusal messages and every failure path, and RemoteEndpoint.__repr__ shows only the address; tests assert the token is absent from stdout and stderr on success, on refusal and on every configuration failure."
+          },
+          {
+            "requirement": "**AC-12**: For a network address where no daemon answers, no daemon process is started on the local machine and no local daemon is used; the client reports the unreachable address clearly within a bounded time.",
+            "verdict": "pass",
+            "note": "Resolution, connect, TLS handshake and the verification exchange share one deadline set by connect_timeout; a closed port and a silent listener both fail inside the budget naming the address and the cause, with no daemon.log and no endpoint record created."
+          },
+          {
+            "requirement": "**AC-13**: With a local daemon already running and a network address supplied, the operation completes only against the remote address; the local daemon receives no request and no token.",
+            "verdict": "pass",
+            "note": "The test writes a local endpoint record and credential pointing at a spying listener; the operation completes against the remote daemon and the spying listener receives nothing."
+          },
+          {
+            "requirement": "**AC-14**: For a remote daemon accepting an operation that takes longer than the connection wait, the client keeps receiving the real-time output and receives the final result intact.",
+            "verdict": "pass",
+            "note": "For a remote endpoint reply_deadline is None so the accepted operation is never cut short; with a 0.2 second connect budget the test reads the first chunk promptly and then the complete closing result."
+          },
+          {
+            "requirement": "**AC-15**: Every existing same-machine client behaviour produces the same outcome as before, with no existing expectation removed or weakened.",
+            "verdict": "pass",
+            "note": "No test was deleted or relaxed by this change; the local connection, verification, bounded reply wait and refusal paths are unchanged, and the pre-existing forwarding and daemon API suites still pass."
+          },
+          {
+            "requirement": "**AC-16**: The engine keeps using only its language's standard library, with no third-party runtime dependency added, and the daemon core remains synchronous.",
+            "verdict": "pass",
+            "note": "remote_client.py imports os, socket, ssl, threading, time, typing and urllib.parse only; no asynchronous model and no new runtime dependency were introduced."
+          },
+          {
+            "requirement": "**AC-17**: A correctly configured remote daemon and a same-machine daemon yield the same outcome for the same client operation, while each missing, unusable, unprotected, unverifiable, refused or unreachable case yields its own distinct, clearly worded failure outcome.",
+            "verdict": "pass",
+            "note": "A successful remote operation returns the same envelope kinds as locally; missing token, missing address, malformed address, unprotected scheme, unverified peer identity, refused token, unreachable host and silent endpoint each produce distinct wording naming the address and the cause, with no silent fallback."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA status is pass, both recorded acceptance checks (environment e2e and tests.test_client_remote_access) exited 0, every acceptance criterion is marked passed with notes matching the described change, and the verdict carries no blocking findings to assess.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Invoked with a network address and a valid token, a client operation completes against a daemon on another machine and returns the same kind of result and the same real-time output as the same operation against the local daemon; invoked with neither setting, a same-machine operation still needs no token.",
+            "**AC-2**: With no network address supplied, every existing same-machine behaviour keeps its current outcome: an operation with no local daemon starts one and completes through it, an operation with a local daemon already running is served by it without a second daemon appearing, and the local refusal and bounded-wait outcomes are unchanged.",
+            "**AC-3**: The supplied token appears in no request sent to the local daemon and in no output, message or structured failure the client produces.",
+            "**AC-4**: After an operation performed with remote settings, a later operation with no remote settings reaches the local daemon and behaves exactly as before, needing no token.",
+            "**AC-5**: An operation given a network address and no token fails at once with a message naming the missing token, sends nothing to the local daemon, starts no daemon and ends in a failure outcome.",
+            "**AC-6**: An operation given a token and no network address fails at once with a message naming the missing address, contacts no daemon, starts none and does not fall back to the local daemon.",
+            "**AC-7**: An operation given an empty, whitespace-only or malformed network address fails at once with a message about the address, sends no request and starts no daemon.",
+            "**AC-8**: A network address whose channel would not protect the token is refused before any request or token leaves the client, with a message stating that a protected channel is required.",
+            "**AC-9**: A remote peer whose identity cannot be verified is refused with a clear message and no token is sent.",
+            "**AC-10**: A remote daemon's refusal of a missing, wrong or revoked token is reported as a clear access failure naming the refusal, within a bounded time, with no fallback to the local daemon and no local daemon started.",
+            "**AC-11**: The token value appears in no output, message, structured failure or record the client leaves behind, both when authentication succeeds and when it fails.",
+            "**AC-12**: For a network address where no daemon answers, no daemon process is started on the local machine and no local daemon is used; the client reports the unreachable address clearly within a bounded time.",
+            "**AC-13**: With a local daemon already running and a network address supplied, the operation completes only against the remote address; the local daemon receives no request and no token.",
+            "**AC-14**: For a remote daemon accepting an operation that takes longer than the connection wait, the client keeps receiving the real-time output and receives the final result intact.",
+            "**AC-15**: Every existing same-machine client behaviour produces the same outcome as before, with no existing expectation removed or weakened.",
+            "**AC-16**: The engine keeps using only its language's standard library, with no third-party runtime dependency added, and the daemon core remains synchronous.",
+            "**AC-17**: A correctly configured remote daemon and a same-machine daemon yield the same outcome for the same client operation, while each missing, unusable, unprotected, unverifiable, refused or unreachable case yields its own distinct, clearly worded failure outcome."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=endpoint_rule python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_client_remote_access",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Invoked with a network address and a valid token, a client operation completes against a daemon on another machine and returns the same kind of result and the same real-time output as the same operation against the local daemon; invoked with neither setting, a same-machine operation still needs no token.'; '**AC-2**: With no network address supplied, every existing same-machine behaviour keeps its current outcome: an operation with no local daemon starts one and completes through it, an operation with a local daemon already running is served by it without a second daemon appearing, and the local refusal and bounded-wait outcomes are unchanged.'; '**AC-3**: The supplied token appears in no request sent to the local daemon and in no output, message or structured failure the client produces.'; '**AC-4**: After an operation performed with remote settings, a later operation with no remote settings reaches the local daemon and behaves exactly as before, needing no token.'; '**AC-5**: An operation given a network address and no token fails at once with a message naming the missing token, sends nothing to the local daemon, starts no daemon and ends in a failure outcome.'; '**AC-6**: An operation given a token and no network address fails at once with a message naming the missing address, contacts no daemon, starts none and does not fall back to the local daemon.'; '**AC-7**: An operation given an empty, whitespace-only or malformed network address fails at once with a message about the address, sends no request and starts no daemon.'; '**AC-8**: A network address whose channel would not protect the token is refused before any request or token leaves the client, with a message stating that a protected channel is required.'; '**AC-9**: A remote peer whose identity cannot be verified is refused with a clear message and no token is sent.'; \"**AC-10**: A remote daemon's refusal of a missing, wrong or revoked token is reported as a clear access failure naming the refusal, within a bounded time, with no fallback to the local daemon and no local daemon started.\"; '**AC-11**: The token value appears in no output, message, structured failure or record the client leaves behind, both when authentication succeeds and when it fails.'; '**AC-12**: For a network address where no daemon answers, no daemon process is started on the local machine and no local daemon is used; the client reports the unreachable address clearly within a bounded time.'; '**AC-13**: With a local daemon already running and a network address supplied, the operation completes only against the remote address; the local daemon receives no request and no token.'; '**AC-14**: For a remote daemon accepting an operation that takes longer than the connection wait, the client keeps receiving the real-time output and receives the final result intact.'; '**AC-15**: Every existing same-machine client behaviour produces the same outcome as before, with no existing expectation removed or weakened.'; \"**AC-16**: The engine keeps using only its language's standard library, with no third-party runtime dependency added, and the daemon core remains synchronous.\"; '**AC-17**: A correctly configured remote daemon and a same-machine daemon yield the same outcome for the same client operation, while each missing, unusable, unprotected, unverifiable, refused or unreachable case yields its own distinct, clearly worded failure outcome.'"
+          ],
+          "at": "2026-12-25T11:31:23+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Invoked with a network address and a valid token, a client operation completes against a daemon on another machine and returns the same kind of result and the same real-time output as the same operation against the local daemon; invoked with neither setting, a same-machine operation still needs no token.",
+              "**AC-2**: With no network address supplied, every existing same-machine behaviour keeps its current outcome: an operation with no local daemon starts one and completes through it, an operation with a local daemon already running is served by it without a second daemon appearing, and the local refusal and bounded-wait outcomes are unchanged.",
+              "**AC-3**: The supplied token appears in no request sent to the local daemon and in no output, message or structured failure the client produces.",
+              "**AC-4**: After an operation performed with remote settings, a later operation with no remote settings reaches the local daemon and behaves exactly as before, needing no token.",
+              "**AC-5**: An operation given a network address and no token fails at once with a message naming the missing token, sends nothing to the local daemon, starts no daemon and ends in a failure outcome.",
+              "**AC-6**: An operation given a token and no network address fails at once with a message naming the missing address, contacts no daemon, starts none and does not fall back to the local daemon.",
+              "**AC-7**: An operation given an empty, whitespace-only or malformed network address fails at once with a message about the address, sends no request and starts no daemon.",
+              "**AC-8**: A network address whose channel would not protect the token is refused before any request or token leaves the client, with a message stating that a protected channel is required.",
+              "**AC-9**: A remote peer whose identity cannot be verified is refused with a clear message and no token is sent.",
+              "**AC-10**: A remote daemon's refusal of a missing, wrong or revoked token is reported as a clear access failure naming the refusal, within a bounded time, with no fallback to the local daemon and no local daemon started.",
+              "**AC-11**: The token value appears in no output, message, structured failure or record the client leaves behind, both when authentication succeeds and when it fails.",
+              "**AC-12**: For a network address where no daemon answers, no daemon process is started on the local machine and no local daemon is used; the client reports the unreachable address clearly within a bounded time.",
+              "**AC-13**: With a local daemon already running and a network address supplied, the operation completes only against the remote address; the local daemon receives no request and no token.",
+              "**AC-14**: For a remote daemon accepting an operation that takes longer than the connection wait, the client keeps receiving the real-time output and receives the final result intact.",
+              "**AC-15**: Every existing same-machine client behaviour produces the same outcome as before, with no existing expectation removed or weakened.",
+              "**AC-16**: The engine keeps using only its language's standard library, with no third-party runtime dependency added, and the daemon core remains synchronous.",
+              "**AC-17**: A correctly configured remote daemon and a same-machine daemon yield the same outcome for the same client operation, while each missing, unusable, unprotected, unverifiable, refused or unreachable case yields its own distinct, clearly worded failure outcome."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=endpoint_rule python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_client_remote_access",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA status is pass, both recorded acceptance checks (environment e2e and tests.test_client_remote_access) exited 0, every acceptance criterion is marked passed with notes matching the described change, and the verdict carries no blocking findings to assess.",
+          "errors": [],
+          "at": "2026-12-25T11:31:34+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Invoked with a network address and a valid token, a client operation completes against a daemon on another machine and returns the same kind of result and the same real-time output as the same operation against the local daemon; invoked with neither setting, a same-machine operation still needs no token.",
+              "**AC-2**: With no network address supplied, every existing same-machine behaviour keeps its current outcome: an operation with no local daemon starts one and completes through it, an operation with a local daemon already running is served by it without a second daemon appearing, and the local refusal and bounded-wait outcomes are unchanged.",
+              "**AC-3**: The supplied token appears in no request sent to the local daemon and in no output, message or structured failure the client produces.",
+              "**AC-4**: After an operation performed with remote settings, a later operation with no remote settings reaches the local daemon and behaves exactly as before, needing no token.",
+              "**AC-5**: An operation given a network address and no token fails at once with a message naming the missing token, sends nothing to the local daemon, starts no daemon and ends in a failure outcome.",
+              "**AC-6**: An operation given a token and no network address fails at once with a message naming the missing address, contacts no daemon, starts none and does not fall back to the local daemon.",
+              "**AC-7**: An operation given an empty, whitespace-only or malformed network address fails at once with a message about the address, sends no request and starts no daemon.",
+              "**AC-8**: A network address whose channel would not protect the token is refused before any request or token leaves the client, with a message stating that a protected channel is required.",
+              "**AC-9**: A remote peer whose identity cannot be verified is refused with a clear message and no token is sent.",
+              "**AC-10**: A remote daemon's refusal of a missing, wrong or revoked token is reported as a clear access failure naming the refusal, within a bounded time, with no fallback to the local daemon and no local daemon started.",
+              "**AC-11**: The token value appears in no output, message, structured failure or record the client leaves behind, both when authentication succeeds and when it fails.",
+              "**AC-12**: For a network address where no daemon answers, no daemon process is started on the local machine and no local daemon is used; the client reports the unreachable address clearly within a bounded time.",
+              "**AC-13**: With a local daemon already running and a network address supplied, the operation completes only against the remote address; the local daemon receives no request and no token.",
+              "**AC-14**: For a remote daemon accepting an operation that takes longer than the connection wait, the client keeps receiving the real-time output and receives the final result intact.",
+              "**AC-15**: Every existing same-machine client behaviour produces the same outcome as before, with no existing expectation removed or weakened.",
+              "**AC-16**: The engine keeps using only its language's standard library, with no third-party runtime dependency added, and the daemon core remains synchronous.",
+              "**AC-17**: A correctly configured remote daemon and a same-machine daemon yield the same outcome for the same client operation, while each missing, unusable, unprotected, unverifiable, refused or unreachable case yields its own distinct, clearly worded failure outcome."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=endpoint_rule python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_client_remote_access",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.19.0-alpha.4",
+      "tag": "v0.19.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.19.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
