@@ -95,7 +95,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +132,15 @@
     {
       "status": "running",
       "at": "2026-12-25T16:51:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T16:54:51+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T16:26:09+00:00",
-  "finished_at": "2026-12-25T16:51:23+00:00",
+  "finished_at": "2026-12-25T16:54:51+00:00",
   "result": {
     "summary": "Reworked the per-project worker change from the previous attempt so a daemon request served at a project worker's step checkpoint is safe beside the other workers, and made the limit proof deterministic.\n\nChanges in this attempt:\n- Added `src/forgel/process_state.py`: a per-thread view of the process state for a served request (working directory via `os.getcwd`/`os.chdir`, environment via a routing `os.environ` mapping, output streams via thread-routing `sys.stdout`/`sys.stderr`, and `subprocess.Popen` defaulting the request thread's cwd/env). Other threads keep the daemon's state, so a concurrent project step no longer writes into a reply stream, inherits the client's environment or resolves paths from the client's cwd.\n- `src/forgel/forwarding.py`: `_execute_request` now carries out a request inside `process_state.request_view(...)` and `preemption.request_execution()` instead of replacing `os.environ`, `os.chdir` and `sys.stdout/stderr` process-wide; `sys.stdin` handling is unchanged.\n- `src/forgel/preemption.py`: added `request_execution()` / `serving_request()` so runtime work can see it runs inside a served request.\n- `src/forgel/daemon.py`: registered active project workers (`project_work_running`, `project_worker_elsewhere`); a nested `run_once` from a request served during a cycle no longer spawns a second cycle or duplicate worker for any project; worker `ReleaseConflict` is propagated to the caller again (so `run_daemon`'s reload handler is reachable); fixed the waiting-states docstring.\n- `src/forgel/runtime_ops.py`: `drive` and the `task_restart` run of `_rewrite_specification` do not start project work from a served request while daemon workers own the projects (the task stays queued); pipeline operations (task QA/review/process/finalize, release audit/finalize/replan) are refused with a clear message when another thread's worker is working on that project.\n- `src/forgel/cli.py` and `src/forgel/adopt.py`: relative path arguments of forwarded commands (deploy file/output, control extract path, scenario/fixture/root, local adopt folder) resolve against the request's working directory instead of the daemon's, without changing direct command behaviour.\n- `tests/test_parallel_projects.py`: replaced the order-dependent limit-of-one proof with one that uses the first started project observed in its hook; added proofs that a request served while another project steps stays isolated (reply output, cwd, environment, child process, relative path resolution, other project keeps stepping), that a `drive` request served in a cycle neither duplicates workers nor recovers/runs a running task, that a restart from a served request leaves the task queued, and that a served request never runs another project's pipeline work.\n\nVerification: `python3 -m unittest tests.test_parallel_projects` (18 tests) passes; `tests.test_daemon`, `test_owner_message_interruption`, `test_pending_messages`, `test_daemon_questions_interrupt`, `test_daemon_api`, `test_daemon_request_failures`, `test_command_forwarding`, `test_runtime_ops`, `test_chat_router`, `test_config_store`, `test_daemon_event_stream`, `test_daemon_lock`, `test_daemon_lifecycle`, `test_daemon_remote_access`, `test_client_remote_access`, `test_release_train`, `test_task_review`, `test_cli_entry`, `test_project_resolution`, `test_adopt`, `test_interactive_channel`, `test_next_release_selection`, `test_escalation_routing`, `test_pipeline_settle`, `test_free_text_spec`, `test_chat_runtime` pass; `python3 -m compileall -q -x templates src tests` passes; the declared daemon end-to-end scenario `owner_message_step_boundary` (via the test wrapper) passes.",
     "files_changed": [
@@ -1133,6 +1137,15 @@
         "tag": "v0.20.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
