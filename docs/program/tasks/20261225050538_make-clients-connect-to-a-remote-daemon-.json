@@ -1,0 +1,418 @@
+{
+  "id": "20261225050538_make-clients-connect-to-a-remote-daemon-",
+  "title": "Make clients connect to a remote daemon with an explicit address and token and fail clearly when one is missing",
+  "spec": "docs/program/specs/20261225050538_make-clients-connect-to-a-remote-daemon-.md",
+  "summary": "Extend how a client addresses the daemon so a remote address and an access token can be given explicitly and used to reach a daemon over the network, while local use on the same machine stays unchanged with automatic local access and local auto-start. Local auto-start applies only to the same machine: for a remote address the client never starts a daemon, and when the remote address or the token is not set it reports a clear, actionable error instead of silently falling back or hanging. Existing local callers see no change in behaviour.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Explicit remote address and access token",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Incomplete or unusable remote settings fail clearly",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Protected channel and credential handling",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Remote addresses never auto-start and never fall back",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Unchanged same-machine behaviour and dependency freedom",
+      "requirements": [
+        14,
+        15,
+        16
+      ],
+      "acceptance": [
+        14,
+        15,
+        16
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_remote_access"
+  ],
+  "assumptions": [],
+  "plan_id": "20261225005630_migrate-the-daemon-api-from-a-local-unix",
+  "plan_goal": "Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.\n\n1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.\n2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.\n3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.\n4. Two access types:\n   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).\n   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.\n5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.\n\nNot in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration.",
+  "release_id": "20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "endpoint_rule"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T05:05:38+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T11:12:54+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T11:28:35+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T05:05:38+00:00",
+  "started_at": "2026-12-25T11:12:54+00:00",
+  "finished_at": "2026-12-25T11:28:35+00:00",
+  "result": {
+    "summary": "Implemented client-side remote daemon addressing over a verified TLS protected channel. A client invocation can now be configured with explicit one-invocation remote settings through the environment (FORGEL_DAEMON_ADDRESS and FORGEL_DAEMON_TOKEN, including via the existing local FORGEL_* env-file loading); with neither supplied the same-machine path is unchanged.\n\nChanges:\n- Added src/forgel/remote_client.py: validates the supplied address and token, requires an https address (the daemon never terminates encryption), parses host/port, resolves with a bounded wait, opens TLS connections with default certificate and host-name verification, sends HTTP requests with the token only over that verified connection, and classifies identity, channel, unreachable and refused-access failures.\n- Updated src/forgel/forwarding.py: routes remote invocations through the verified remote channel for operations and answer input, verifies the remote daemon before sending the token, never starts or contacts a local daemon for a remote address, applies the existing connect-wait setting only to connection establishment, reports remote refusals clearly, strips the token from the request context, and redacts it from relayed output, structured results and failure messages. Same-machine behaviour and messages are preserved.\n- Added tests/test_client_remote_access.py and tests/fixtures/remote_tls.json covering: incomplete/malformed/unprotected settings failing without contact or local start; remote operation against a real daemon behind a real TLS proxy with no local daemon contact; real-time streaming and long operations past the connect wait; wrong and revoked token access failures without token leakage; unverified peer identity refusing before any HTTP request; unreachable, refused, silent and unknown-host failures bounded without local start; preserved later local invocation; remote protocol version mismatch; and a remote owner-question answer round trip.\n\nVerification run: new test module passes (13 tests). Also ran the existing command-forwarding, daemon API, daemon remote-access, CLI-entry, client and daemon question/interrupt suites; all passed.",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
+    "files_changed": [
+      "src/forgel/forwarding.py",
+      "src/forgel/remote_client.py",
+      "tests/fixtures/remote_tls.json",
+      "tests/test_client_remote_access.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "FORGEL_DAEMON|daemon-address|daemon-token|remote address",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "address|token|remote client|environment",
+          "docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "FORGEL_DAEMON|daemon_address|daemon_token|--daemon|remote_address|remote_token",
+          "tests",
+          "docs",
+          "src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util; print(importlib.util.find_spec('cryptography') is not None)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import ssl; print(ssl.OPENSSL_VERSION)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from cryptography import x509; from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID; from cryptography.hazmat.primitives import hashes, serialization; from cryptography.hazmat.primitives.asymmetric import rsa; import datetime, ipaddress; key = rsa.generate_private_key(public_exponent=65537, key_size=2048); name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'localhost')]); now = datetime.datetime.now(datetime.timezone.utc); cert = x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=36500)).add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True).add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=True, data_encipherment=False, key_agreement=False, key_cert_sign=True, crl_sign=True, encipher_only=False, decipher_only=False), critical=True).add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False).add_extension(x509.SubjectAlternativeName([x509.DNSName('localhost'), x509.IPAddress(ipaddress.IPv4Address('127.0.0.1')), x509.IPAddress(ipaddress.IPv6Address('::1'))]), critical=False).sign(key, hashes.SHA256()); print(cert.public_bytes(serialization.Encoding.PEM).decode()); print(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil; print(shutil.which('openssl'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0, 'src'); import forgel.remote_client as r, forgel.forwarding as f; print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "print('hello')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from cryptography import x509; from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID; from cryptography.hazmat.primitives import hashes, serialization; from cryptography.hazmat.primitives.asymmetric import rsa; import datetime, ipaddress, base64; key = rsa.generate_private_key(public_exponent=65537, key_size=2048); name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'localhost')]); now = datetime.datetime.now(datetime.timezone.utc); cert = x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=36500)).add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True).add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=True, data_encipherment=False, key_agreement=False, key_cert_sign=True, crl_sign=True, encipher_only=False, decipher_only=False), critical=True).add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False).add_extension(x509.SubjectAlternativeName([x509.DNSName('localhost'), x509.IPAddress(ipaddress.IPv4Address('127.0.0.1')), x509.IPAddress(ipaddress.IPv6Address('::1'))]), critical=False).sign(key, hashes.SHA256()); c = cert.public_bytes(serialization.Encoding.PEM); k = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()); print('CERT64=' + base64.b64encode(c).decode()); print('KEY64=' + base64.b64encode(k).decode())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access.RemoteClientTest.test_remote_question_answer_round_trip"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_remote_access",
+          "tests.test_cli_entry"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access.RemoteSettingsTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "from cryptography import x509; from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID; from cryptography.hazmat.primitives import hashes, serialization; from cryptography.hazmat.primitives.asymmetric import rsa; import datetime, ipaddress, base64; key=rsa.generate_private_key(public_exponent=65537,key_size=2048); name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'localhost')]); cert=x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(datetime.datetime(2000,1,1,tzinfo=datetime.timezone.utc)).not_valid_after(datetime.datetime(2100,1,1,tzinfo=datetime.timezone.utc)).add_extension(x509.BasicConstraints(ca=True,path_length=None),critical=True).add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),critical=False).add_extension(x509.SubjectAlternativeName([x509.DNSName('localhost'),x509.IPAddress(ipaddress.IPv4Address('127.0.0.1')),x509.IPAddress(ipaddress.IPv6Address('::1'))]),critical=False).sign(key,hashes.SHA256()); c=cert.public_bytes(serialization.Encoding.PEM); k=key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.TraditionalOpenSSL,serialization.NoEncryption()); print(base64.b64encode(c).decode()); print(base64.b64encode(k).decode())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access.RemoteClientTest.test_remote_operation_uses_only_the_addressed_daemon",
+          "tests.test_client_remote_access.RemoteClientTest.test_unverified_peer_identity_is_refused_without_a_token"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_remote_access"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_client_remote_access.RemoteClientTest.test_a_silent_remote_endpoint_fails_within_the_bounded_wait\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_a_silent_remote_endpoint_fails_within_the_bounded_wait\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteClientTest.test_a_silent_remote_endpoint_fails_within_the_bounded_wait (0.673s)\nFORGEL_TEST_EVENT {\"duration\": 0.672626, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_a_silent_remote_endpoint_fails_within_the_bounded_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_incompatible_version_is_reported_clearly\", \"type\": \"test_start\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_remote_incompatible_version_is_reported_clearly\npassed tests.test_client_remote_access.RemoteClientTest.test_remote_incompatible_version_is_reported_clearly (0.495s)\nFORGEL_TEST_EVENT {\"duration\": 0.495161, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_incompatible_version_is_reported_clearly\", \"type\": \"test_finish\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_remote_operation_streams_past_the_connect_wait\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_operation_streams_past_the_connect_wait\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteClientTest.test_remote_operation_streams_past_the_connect_wait (1.754s)\nFORGEL_TEST_EVENT {\"duration\": 1.75395, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_operation_streams_past_the_connect_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_operation_uses_only_the_addressed_daemon\", \"type\": \"test_start\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_remote_operation_uses_only_the_addressed_daemon\npassed tests.test_client_remote_access.RemoteClientTest.test_remote_operation_uses_only_the_addressed_daemon (0.727s)\nFORGEL_TEST_EVENT {\"duration\": 0.727447, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_operation_uses_only_the_addressed_daemon\", \"type\": \"test_finish\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_remote_question_answer_round_trip\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_question_answer_round_trip\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteClientTest.test_remote_question_answer_round_trip (0.774s)\nFORGEL_TEST_EVENT {\"duration\": 0.774452, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_question_answer_round_trip\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_refusals_are_access_failures_without_token_leak\", \"type\": \"test_start\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_remote_refusals_are_access_failures_without_token_leak\npassed tests.test_client_remote_access.RemoteClientTest.test_remote_refusals_are_access_failures_without_token_leak (0.799s)\nFORGEL_TEST_EVENT {\"duration\": 0.799252, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_refusals_are_access_failures_without_token_leak\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_settings_do_not_change_a_later_local_operation\", \"type\": \"test_start\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_remote_settings_do_not_change_a_later_local_operation\npassed tests.test_client_remote_access.RemoteClientTest.test_remote_settings_do_not_change_a_later_local_operation (3.539s)\nFORGEL_TEST_EVENT {\"duration\": 3.538921, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_remote_settings_do_not_change_a_later_local_operation\", \"type\": \"test_finish\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_unreachable_remote_address_fails_bounded_without_local_start\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_unreachable_remote_address_fails_bounded_without_local_start\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteClientTest.test_unreachable_remote_address_fails_bounded_without_local_start (0.458s)\nFORGEL_TEST_EVENT {\"duration\": 0.457562, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_unreachable_remote_address_fails_bounded_without_local_start\", \"type\": \"test_finish\"}\nrunning tests.test_client_remote_access.RemoteClientTest.test_unverified_peer_identity_is_refused_without_a_token\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_unverified_peer_identity_is_refused_without_a_token\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteClientTest.test_unverified_peer_identity_is_refused_without_a_token (0.489s)\nFORGEL_TEST_EVENT {\"duration\": 0.488671, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteClientTest.test_unverified_peer_identity_is_refused_without_a_token\", \"type\": \"test_finish\"}\nrunning tests.test_client_remote_access.RemoteSettingsTest.test_an_unknown_remote_host_fails_within_the_bounded_wait\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_an_unknown_remote_host_fails_within_the_bounded_wait\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteSettingsTest.test_an_unknown_remote_host_fails_within_the_bounded_wait (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.010429, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_an_unknown_remote_host_fails_within_the_bounded_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_an_unprotected_address_is_refused_before_connecting\", \"type\": \"test_start\"}\nrunning tests.test_client_remote_access.RemoteSettingsTest.test_an_unprotected_address_is_refused_before_connecting\npassed tests.test_client_remote_access.RemoteSettingsTest.test_an_unprotected_address_is_refused_before_connecting (0.211s)\nFORGEL_TEST_EVENT {\"duration\": 0.210784, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_an_unprotected_address_is_refused_before_connecting\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_incomplete_or_malformed_remote_settings_fail_without_contact\", \"type\": \"test_start\"}\nrunning tests.test_client_remote_access.RemoteSettingsTest.test_incomplete_or_malformed_remote_settings_fail_without_contact\npassed tests.test_client_remote_access.RemoteSettingsTest.test_incomplete_or_malformed_remote_settings_fail_without_contact (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.013686, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_incomplete_or_malformed_remote_settings_fail_without_contact\", \"type\": \"test_finish\"}\nrunning tests.test_client_remote_access.RemoteSettingsTest.test_remote_settings_validation_and_address_shape\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_remote_settings_validation_and_address_shape\", \"type\": \"test_start\"}\npassed tests.test_client_remote_access.RemoteSettingsTest.test_remote_settings_validation_and_address_shape (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000571, \"status\": \"passed\", \"test\": \"tests.test_client_remote_access.RemoteSettingsTest.test_remote_settings_validation_and_address_shape\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 13 tests in 9.945s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 13, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Remote settings are supplied for one invocation through FORGEL_DAEMON_ADDRESS and FORGEL_DAEMON_TOKEN, also loadable from the client's existing local FORGEL_* environment files, and are never persisted into daemon or project state.",
+      "Empty or whitespace-only remote values count as not set; a non-empty address without a token and a non-empty token without an address each fail immediately with an actionable message.",
+      "The protected channel is a TLS-terminating reverse proxy addressed by an https URL; the client verifies the peer with the standard trust store and never disables certificate or host-name verification.",
+      "tests/fixtures/remote_tls.json holds a throwaway self-signed localhost certificate and key used only by the new tests; the client trusts it in tests through the standard SSL_CERT_FILE trust-store setting, not by weakening verification."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 100,
+      "estimated_input_tokens": 16160351,
+      "provider_input_tokens": 21426940,
+      "provider_output_tokens": 128888,
+      "cache_hit_tokens": 21199360,
+      "cache_miss_tokens": 227580,
+      "estimated_tokens": 253115,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "368344709c1bd458c7a69bbe039dbde9d0233ffa",
+      "head": "dba46f097bb07dab915c0dcf1699e3489c2c31a2",
+      "commit": "dba46f097bb07dab915c0dcf1699e3489c2c31a2",
+      "commits": [
+        "dba46f097bb07dab915c0dcf1699e3489c2c31a2"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225050538_make-clients-connect-to-a-remote-daemon-.md"
+  }
+}
