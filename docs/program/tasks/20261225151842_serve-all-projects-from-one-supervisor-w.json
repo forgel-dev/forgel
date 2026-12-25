@@ -133,7 +133,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -170,11 +170,15 @@
     {
       "status": "running",
       "at": "2026-12-25T18:16:15+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T18:21:42+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T18:12:42+00:00",
-  "finished_at": "2026-12-25T18:16:15+00:00",
+  "finished_at": "2026-12-25T18:21:42+00:00",
   "result": {
     "summary": "Fixed the flaky supervisor routing failure by making JSON artifact writes atomic, then proved the suite passes on repeated consecutive runs.\n\n- `write_json` in `src/forgel/artifacts.py` now writes the payload to a uniquely named temporary file in the target directory and replaces the target with `os.replace`, cleaning up the temporary file on failure. A concurrent reader (for example the routing tests polling a task record while a project worker updates it) therefore always sees a complete record instead of a partially written file, and `get_task` no longer returns None mid-write. This keeps the daemon's state reads consistent while several projects work at once.\n- Added `SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers` in `tests/test_supervisor_routing.py`: one thread updates a task record repeatedly while another reads it in a loop; the test asserts every read returns a complete record with a status and that each write replaced the file rather than overwriting it in place.\n- Verification: `python3 -m unittest tests.test_supervisor_routing` passed 5 consecutive runs before the new test was added and 4 consecutive runs after; `tests.test_tasks` passed; the affected daemon and artifact suites (`test_command_forwarding`, `test_parallel_projects`, `test_daemon_request_failures`, `test_daemon_questions_interrupt`, `test_daemon_event_stream`, `test_daemon_api`, `test_owner_message_interruption`, `test_questions`, `test_pending_messages`, `test_daemon_lock`, `test_daemon_lifecycle`, `test_daemon`) passed; `compileall` and `git diff --check` passed.",
     "files_changed": [
@@ -1404,6 +1408,15 @@
         "tag": "v0.20.0-alpha.5"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
