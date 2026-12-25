@@ -1,0 +1,347 @@
+{
+  "id": "20261225151842_give-every-project-worker-its-own-sqlite",
+  "title": "Give every project worker its own SQLite connection with short transactions and a single checkpointer",
+  "spec": "docs/program/specs/20261225151842_give-every-project-worker-its-own-sqlite.md",
+  "summary": "Storage stops sharing any connection between threads: each project worker thread owns its connection, writes are short transactions with a busy timeout, schema migrations run before any worker thread starts, the daemon lock stays with the supervising layer, and concurrent write and checkpoint activity from different connections is minimized by a single checkpointer, so opening several projects at once cannot reintroduce the corruption the version floor exists to prevent. Covered by unit tests of the connection discipline and of migration ordering.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "One storage session per thread",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Short writes and a bounded wait",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Upgrade before any worker starts",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "One maintainer for the store's write log",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Single-daemon claim stays with the supervising layer",
+      "requirements": [
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "Existing storage guarantees preserved",
+      "requirements": [
+        16,
+        17
+      ],
+      "acceptance": [
+        15,
+        16
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_storage_sessions"
+  ],
+  "assumptions": [],
+  "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
+  "plan_goal": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+  "release_id": "20261225142259498236_parallel-work-on-several-projects-in-one-daemon-",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-25T15:18:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-25T15:40:06+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T15:57:42+00:00"
+    }
+  ],
+  "created_at": "2026-12-25T15:18:42+00:00",
+  "started_at": "2026-12-25T15:40:06+00:00",
+  "finished_at": "2026-12-25T15:57:42+00:00",
+  "result": {
+    "summary": "Implemented per-thread SQLite storage sessions with short transactions, bounded waits, one-time upgrade, a single write-log maintainer and a supervising daemon claim.\n\n- Added `src/forgel/storage.py`: thread-private `StoreSessions` connections (one connection per thread, never shared), bounded-wait write transactions using `BEGIN IMMEDIATE` that commit before returning and roll back fully, `StorageError`/`StorageBusyError` reporting for lock timeouts, read-only connections that leave clean stores untouched, and a single `forgel-write-log` maintainer thread that consolidates store write logs with `PRAGMA wal_checkpoint(TRUNCATE)` while worker connections have auto-checkpoint disabled.\n- Added `src/forgel/daemon_claim.py`: the single-daemon claim owns its own thread-private connections; the daemon lock table is never touched by project store sessions.\n- Reworked `src/forgel/ledger.py` and `src/forgel/conversation.py` onto per-thread sessions and short explicit transactions. Schema upgrades run once under a serialized transaction and record a schema version via `PRAGMA user_version`; worker connections do no DDL or migration. Existing public APIs, event idempotency, generation scoping, checkpoints, decision logging, session mapping and read-only reporting behavior are preserved.\n- Added `tests/test_storage_sessions.py` covering all six work packages: session ownership, concurrent reads/writes and integrity, read-only cleanliness, short writes across long steps, blocked writers and bounded-wait errors, upgrade ordering and concurrent starts, single-maintainer consolidation with concurrent writes and WAL reduction, claim ownership and existing guarantee checks under concurrency.\n\nVerification:\n- `python3 -m unittest tests.test_storage_sessions` — 21 tests passed.\n- Existing focused suites passed unchanged: ledger, conversation, daemon lock, costs, sqlite requirement, daemon/daemon API/lifecycle/questions/event stream, agent, approvals, command forwarding and install.\n- `python3 -m compileall -q -x templates src tests` passed.",
+    "files_changed": [
+      "src/forgel/conversation.py",
+      "src/forgel/daemon_claim.py",
+      "src/forgel/ledger.py",
+      "src/forgel/storage.py",
+      "tests/test_storage_sessions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3,sys,threading,tempfile,os; print(sys.version); print(sqlite3.sqlite_version); p=tempfile.mktemp(); c=sqlite3.connect(p); c.execute('create table t(x)'); c.commit(); print('ok')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3,tempfile,threading,time,os\np=tempfile.mktemp()\na=sqlite3.connect(p, isolation_level=None, timeout=5); a.execute('pragma journal_mode=WAL'); a.execute('create table t(x)'); a.execute('begin immediate'); a.execute('insert into t values (1)')\nb=sqlite3.connect(p, isolation_level=None, timeout=0.3); b.execute('pragma busy_timeout=300')\nt=time.monotonic()\ntry:\n b.execute('begin immediate')\nexcept sqlite3.OperationalError as e:\n print('err', e, round(time.monotonic()-t,2))\nprint('in_txn', b.in_transaction)\ntry:\n b.execute('rollback')\nexcept Exception as e:\n print('rollback err', type(e).__name__, e)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3,tempfile,os; p=tempfile.mktemp(); c=sqlite3.connect(p,isolation_level=None); c.execute('pragma journal_mode=WAL'); c.execute('pragma wal_autocheckpoint=0'); c.execute('create table t(x)'); c.execute('begin immediate'); c.execute('insert into t values (1)'); c.execute('commit'); print('wal', os.path.getsize(p+'-wal')); c2=sqlite3.connect(p,isolation_level=None,timeout=5); print(c2.execute('pragma wal_checkpoint(TRUNCATE)').fetchall()); print('wal after', os.path.exists(p+'-wal') and os.path.getsize(p+'-wal'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sqlite3,tempfile,os; p=tempfile.mktemp(); c=sqlite3.connect(p,isolation_level=None); c.execute('pragma journal_mode=WAL'); c.execute('pragma wal_autocheckpoint=0'); c.execute('create table t(x)'); c.execute('begin immediate'); c.execute('insert into t values (1)'); c.execute('commit'); print('wal', os.path.getsize(p+'-wal')); m=sqlite3.connect(p,isolation_level=None,timeout=5); m.execute('pragma wal_autocheckpoint=0'); print('rows', m.execute('select * from t').fetchall()); print('ck', m.execute('pragma wal_checkpoint(TRUNCATE)').fetchall()); print('wal after', os.path.exists(p+'-wal') and os.path.getsize(p+'-wal')); print('rows2', c.execute('select * from t').fetchall())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_ledger",
+          "tests.test_conversation",
+          "tests.test_daemon_lock",
+          "tests.test_costs",
+          "tests.test_sqlite_requirement",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_storage_sessions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_storage_sessions",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_storage_sessions",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_daemon_api",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_agent",
+          "tests.test_approvals",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/storage.py",
+          "src/forgel/daemon_claim.py",
+          "src/forgel/ledger.py",
+          "src/forgel/conversation.py",
+          "tests/test_storage_sessions.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "unittest",
+          "--",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_install"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_storage_sessions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_storage_sessions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_storage_sessions.DaemonClaimOwnershipTest.test_project_work_never_touches_the_single_daemon_claim\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.DaemonClaimOwnershipTest.test_project_work_never_touches_the_single_daemon_claim\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.DaemonClaimOwnershipTest.test_project_work_never_touches_the_single_daemon_claim (0.028s)\nFORGEL_TEST_EVENT {\"duration\": 0.028401, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.DaemonClaimOwnershipTest.test_project_work_never_touches_the_single_daemon_claim\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.DaemonClaimOwnershipTest.test_several_project_stores_keep_one_supervising_claim\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.DaemonClaimOwnershipTest.test_several_project_stores_keep_one_supervising_claim\npassed tests.test_storage_sessions.DaemonClaimOwnershipTest.test_several_project_stores_keep_one_supervising_claim (0.027s)\nrunning tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_event_idempotency_is_safe_under_a_real_transaction\nFORGEL_TEST_EVENT {\"duration\": 0.026859, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.DaemonClaimOwnershipTest.test_several_project_stores_keep_one_supervising_claim\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_event_idempotency_is_safe_under_a_real_transaction\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_event_idempotency_is_safe_under_a_real_transaction (0.005s)\nFORGEL_TEST_EVENT {\"duration\": 0.005399, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_event_idempotency_is_safe_under_a_real_transaction\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_idempotency_generation_checkpoint_decisions_and_sessions\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_idempotency_generation_checkpoint_decisions_and_sessions\npassed tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_idempotency_generation_checkpoint_decisions_and_sessions (0.057s)\nrunning tests.test_storage_sessions.ThreadSessionTest.test_concurrent_ledger_work_keeps_every_record_intact\nFORGEL_TEST_EVENT {\"duration\": 0.056701, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ExistingGuaranteesConcurrentTest.test_idempotency_generation_checkpoint_decisions_and_sessions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_concurrent_ledger_work_keeps_every_record_intact\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.ThreadSessionTest.test_concurrent_ledger_work_keeps_every_record_intact (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.051882, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_concurrent_ledger_work_keeps_every_record_intact\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_conversation_work_from_several_threads_is_complete\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.ThreadSessionTest.test_conversation_work_from_several_threads_is_complete\npassed tests.test_storage_sessions.ThreadSessionTest.test_conversation_work_from_several_threads_is_complete (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052741, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_conversation_work_from_several_threads_is_complete\", \"type\": \"test_finish\"}\nrunning tests.test_storage_sessions.ThreadSessionTest.test_every_thread_uses_only_its_own_session\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_every_thread_uses_only_its_own_session\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.046468, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_every_thread_uses_only_its_own_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_read_only_access_from_several_threads_leaves_a_clean_store_unchanged\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.ThreadSessionTest.test_every_thread_uses_only_its_own_session (0.046s)\nrunning tests.test_storage_sessions.ThreadSessionTest.test_read_only_access_from_several_threads_leaves_a_clean_store_unchanged\npassed tests.test_storage_sessions.ThreadSessionTest.test_read_only_access_from_several_threads_leaves_a_clean_store_unchanged (0.011s)\nFORGEL_TEST_EVENT {\"duration\": 0.010865, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_read_only_access_from_several_threads_leaves_a_clean_store_unchanged\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_several_stores_opened_together_all_stay_consistent\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.ThreadSessionTest.test_several_stores_opened_together_all_stay_consistent\npassed tests.test_storage_sessions.ThreadSessionTest.test_several_stores_opened_together_all_stay_consistent (0.031s)\nFORGEL_TEST_EVENT {\"duration\": 0.03087, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.ThreadSessionTest.test_several_stores_opened_together_all_stay_consistent\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_conversation_upgrade_runs_before_workers_and_workers_never_upgrade\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.UpgradeOrderingTest.test_conversation_upgrade_runs_before_workers_and_workers_never_upgrade\npassed tests.test_storage_sessions.UpgradeOrderingTest.test_conversation_upgrade_runs_before_workers_and_workers_never_upgrade (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.016299, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_conversation_upgrade_runs_before_workers_and_workers_never_upgrade\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_ledger_upgrade_runs_before_workers_and_workers_never_upgrade\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.UpgradeOrderingTest.test_ledger_upgrade_runs_before_workers_and_workers_never_upgrade\npassed tests.test_storage_sessions.UpgradeOrderingTest.test_ledger_upgrade_runs_before_workers_and_workers_never_upgrade (0.034s)\nFORGEL_TEST_EVENT {\"duration\": 0.033884, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_ledger_upgrade_runs_before_workers_and_workers_never_upgrade\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_two_conversation_starts_at_once_upgrade_once_and_persist\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.UpgradeOrderingTest.test_two_conversation_starts_at_once_upgrade_once_and_persist\npassed tests.test_storage_sessions.UpgradeOrderingTest.test_two_conversation_starts_at_once_upgrade_once_and_persist (0.010s)\nrunning tests.test_storage_sessions.UpgradeOrderingTest.test_two_ledger_starts_at_once_upgrade_once_and_persist\nFORGEL_TEST_EVENT {\"duration\": 0.009742, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_two_conversation_starts_at_once_upgrade_once_and_persist\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_two_ledger_starts_at_once_upgrade_once_and_persist\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.UpgradeOrderingTest.test_two_ledger_starts_at_once_upgrade_once_and_persist (0.017s)\nrunning tests.test_storage_sessions.WriteDisciplineTest.test_a_blocked_writer_completes_after_the_write_ends\nFORGEL_TEST_EVENT {\"duration\": 0.016627, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.UpgradeOrderingTest.test_two_ledger_starts_at_once_upgrade_once_and_persist\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_a_blocked_writer_completes_after_the_write_ends\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.WriteDisciplineTest.test_a_blocked_writer_completes_after_the_write_ends (0.208s)\nrunning tests.test_storage_sessions.WriteDisciplineTest.test_a_write_beyond_the_bounded_wait_reports_a_clear_error\nFORGEL_TEST_EVENT {\"duration\": 0.2085, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_a_blocked_writer_completes_after_the_write_ends\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_a_write_beyond_the_bounded_wait_reports_a_clear_error\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.WriteDisciplineTest.test_a_write_beyond_the_bounded_wait_reports_a_clear_error (0.287s)\nrunning tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_beyond_the_bounded_wait_reports_a_clear_error\nFORGEL_TEST_EVENT {\"duration\": 0.287427, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_a_write_beyond_the_bounded_wait_reports_a_clear_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_beyond_the_bounded_wait_reports_a_clear_error\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_beyond_the_bounded_wait_reports_a_clear_error (0.281s)\nrunning tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_does_not_wait_for_a_long_running_step\nFORGEL_TEST_EVENT {\"duration\": 0.281346, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_beyond_the_bounded_wait_reports_a_clear_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_does_not_wait_for_a_long_running_step\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_does_not_wait_for_a_long_running_step (0.010s)\nFORGEL_TEST_EVENT {\"duration\": 0.010416, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_conversation_write_does_not_wait_for_a_long_running_step\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_no_write_stays_open_across_a_long_step\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.WriteDisciplineTest.test_no_write_stays_open_across_a_long_step\npassed tests.test_storage_sessions.WriteDisciplineTest.test_no_write_stays_open_across_a_long_step (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.009329, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteDisciplineTest.test_no_write_stays_open_across_a_long_step\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteLogMaintainerTest.test_consolidation_runs_while_sessions_stay_open_and_reduces_the_log\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.WriteLogMaintainerTest.test_consolidation_runs_while_sessions_stay_open_and_reduces_the_log\npassed tests.test_storage_sessions.WriteLogMaintainerTest.test_consolidation_runs_while_sessions_stay_open_and_reduces_the_log (0.049s)\nFORGEL_TEST_EVENT {\"duration\": 0.049192, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteLogMaintainerTest.test_consolidation_runs_while_sessions_stay_open_and_reduces_the_log\", \"type\": \"test_finish\"}\nrunning tests.test_storage_sessions.WriteLogMaintainerTest.test_workers_never_consolidate_and_one_maintainer_runs_at_a_time\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteLogMaintainerTest.test_workers_never_consolidate_and_one_maintainer_runs_at_a_time\", \"type\": \"test_start\"}\npassed tests.test_storage_sessions.WriteLogMaintainerTest.test_workers_never_consolidate_and_one_maintainer_runs_at_a_time (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.058759, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteLogMaintainerTest.test_workers_never_consolidate_and_one_maintainer_runs_at_a_time\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_storage_sessions.WriteLogMaintainerTest.test_writes_complete_while_a_consolidation_runs_and_store_stays_intact\", \"type\": \"test_start\"}\nrunning tests.test_storage_sessions.WriteLogMaintainerTest.test_writes_complete_while_a_consolidation_runs_and_store_stays_intact\npassed tests.test_storage_sessions.WriteLogMaintainerTest.test_writes_complete_while_a_consolidation_runs_and_store_stays_intact (0.168s)\nFORGEL_TEST_EVENT {\"duration\": 0.167903, \"status\": \"passed\", \"test\": \"tests.test_storage_sessions.WriteLogMaintainerTest.test_writes_complete_while_a_consolidation_runs_and_store_stays_intact\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 21 tests in 1.461s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 21, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The bounded writer wait defaults to 5 seconds and can be overridden through the store timeout argument.",
+      "The write-log maintainer consolidates whenever a store's write log is non-empty, with a 0.5-second fallback cadence; stores can override interval and threshold.",
+      "Schema upgrades are tracked with SQLite user_version so an already-upgraded store skips DDL and migration work on later starts.",
+      "The conversation store exposes prepare(layout) for upgrade-before-workers ordering while existing module callers still prepare on first use for backward compatibility.",
+      "No documented contract text was changed, as required by the task scope."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 52,
+      "estimated_input_tokens": 5306590,
+      "provider_input_tokens": 7381839,
+      "provider_output_tokens": 108719,
+      "cache_hit_tokens": 7252480,
+      "cache_miss_tokens": 129359,
+      "estimated_tokens": 162568,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "47c1192fd64e73b1c3598c8518e51990a4b3a3cf",
+      "head": "76ba61b5b7d346f28231311a093a84c0196fe448",
+      "commit": "76ba61b5b7d346f28231311a093a84c0196fe448",
+      "commits": [
+        "76ba61b5b7d346f28231311a093a84c0196fe448"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261225151842_give-every-project-worker-its-own-sqlite.md"
+  }
+}
