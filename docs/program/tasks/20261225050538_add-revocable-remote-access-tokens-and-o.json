@@ -120,7 +120,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -137,11 +137,15 @@
     {
       "status": "running",
       "at": "2026-12-25T11:06:08+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T11:12:46+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
   "started_at": "2026-12-25T10:46:56+00:00",
-  "finished_at": "2026-12-25T11:06:08+00:00",
+  "finished_at": "2026-12-25T11:12:46+00:00",
   "result": {
     "summary": "Added revocable named remote access tokens and opt-in network exposure for the daemon HTTP API.\n\n- Added a private persistent token store (`access_tokens.py`): token creation returns the secret once, stores only a salted SHA-256 digest with name/creation time/last use, lists metadata without secrets, revokes immediately, and records last use across restarts. Names are unique among active tokens and become available after revocation.\n- Added owner-facing `forgel token create|list|revoke` commands (with `--json` structured outcomes) that run on the daemon's trusted same-machine path; duplicate names are refused and existing tokens keep working.\n- Added refusal of remote token administration attempts with the contract's structured `forbidden` error, leaving the token set unchanged.\n- Added the `daemon.network_access` boolean setting (default off, applied at daemon start) and recorded the in-force exposure in the daemon lock; the daemon status report (text and JSON) states whether network access is enabled or disabled.\n- Extended the HTTP server to classify forwarded origins and protocol confirmations from standard proxy headers (`X-Forwarded-For`/`Forwarded`/`X-Forwarded-Proto`), trust them only on loopback connections, require network access, a confirmed HTTPS protected channel and an active token for remote requests, and refuse missing/unknown/revoked tokens or unprotected/disabled remote requests with structured errors before any operation runs. Same-machine access still needs no token, and token-authenticated requests use the same operation, streaming, question/answer, interruption and event-stream paths.\n- Kept the daemon loopback-only, synchronous and dependency-free (standard library only); no TLS termination was added.\n- Added `tests/test_daemon_remote_access.py` covering token lifecycle/persistence/revocation, secret secrecy, default-off and opt-in exposure, protected channel and token refusals, remote admin refusal, parity with local requests, live event stream, owner questions/answers and the local CLI workflow. Updated command-surface baseline and status expectations for the new token command and exposure status fields.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
@@ -717,6 +721,15 @@
         "tag": "v0.19.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
