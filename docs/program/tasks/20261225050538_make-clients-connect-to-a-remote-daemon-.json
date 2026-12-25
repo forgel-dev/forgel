@@ -101,7 +101,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -118,11 +118,15 @@
     {
       "status": "running",
       "at": "2026-12-25T11:28:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T11:31:41+00:00"
     }
   ],
   "created_at": "2026-12-25T05:05:38+00:00",
   "started_at": "2026-12-25T11:12:54+00:00",
-  "finished_at": "2026-12-25T11:28:35+00:00",
+  "finished_at": "2026-12-25T11:31:41+00:00",
   "result": {
     "summary": "Implemented client-side remote daemon addressing over a verified TLS protected channel. A client invocation can now be configured with explicit one-invocation remote settings through the environment (FORGEL_DAEMON_ADDRESS and FORGEL_DAEMON_TOKEN, including via the existing local FORGEL_* env-file loading); with neither supplied the same-machine path is unchanged.\n\nChanges:\n- Added src/forgel/remote_client.py: validates the supplied address and token, requires an https address (the daemon never terminates encryption), parses host/port, resolves with a bounded wait, opens TLS connections with default certificate and host-name verification, sends HTTP requests with the token only over that verified connection, and classifies identity, channel, unreachable and refused-access failures.\n- Updated src/forgel/forwarding.py: routes remote invocations through the verified remote channel for operations and answer input, verifies the remote daemon before sending the token, never starts or contacts a local daemon for a remote address, applies the existing connect-wait setting only to connection establishment, reports remote refusals clearly, strips the token from the request context, and redacts it from relayed output, structured results and failure messages. Same-machine behaviour and messages are preserved.\n- Added tests/test_client_remote_access.py and tests/fixtures/remote_tls.json covering: incomplete/malformed/unprotected settings failing without contact or local start; remote operation against a real daemon behind a real TLS proxy with no local daemon contact; real-time streaming and long operations past the connect wait; wrong and revoked token access failures without token leakage; unverified peer identity refusing before any HTTP request; unreachable, refused, silent and unknown-host failures bounded without local start; preserved later local invocation; remote protocol version mismatch; and a remote owner-question answer round trip.\n\nVerification run: new test module passes (13 tests). Also ran the existing command-forwarding, daemon API, daemon remote-access, CLI-entry, client and daemon question/interrupt suites; all passed.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 100: model request failed after 1 attempt(s): HTTP 400; research: search_files:tests, search_files:, read_file:environment/Dockerfile, read_file:environment.yaml",
@@ -803,6 +807,15 @@
         "tag": "v0.19.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
