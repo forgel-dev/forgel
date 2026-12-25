@@ -1,0 +1,48 @@
+{
+  "id": "20261225050539261684_daemon-api-migration-from-a-local-unix-socket-to",
+  "at": "2026-12-25T05:05:39+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "queue order",
+  "reason": "No dependency or direct continuation is recorded for either candidate and importance is not decidable between them, so the earlier-recorded entry (queue position 1) comes first.",
+  "chosen": {
+    "title": "Daemon API migration from a local Unix socket to a public HTTP REST API",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.\n\n1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.\n2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.\n3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.\n4. Two access types:\n   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).\n   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.\n5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.\n\nNot in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration.",
+    "request_digest": "",
+    "id": "roadmap:1:daemon-api-migration-from-a-local-unix-socket-to",
+    "kind": "roadmap_entry",
+    "release_id": "20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Daemon API migration from a local Unix socket to a public HTTP REST API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Migrate the daemon API from a local Unix socket to a public HTTP REST API so clients — Forgel Code, future Telegram bot, web interface, SDK and third-party clients — can work with the daemon from another machine over the network, not only on the same machine.\n\n1. Public HTTP REST API of the daemon instead of the Unix socket. The same set of operations and the same contract behaviour is preserved: API versioning, structured errors, ordering of operations, request interruption, owner questions and answers, step-level interruption of background work, and the live work-event stream. Existing local commands and the current Forgel Code work through them must not break.\n2. Streaming as a real-time channel: output and progress of a running operation, input requests, the operation result and the daemon's work-event stream are delivered to the client in real time as they appear, without polling.\n3. No external dependencies: the engine keeps using only the Python standard library, with no third-party runtime libraries; external frameworks such as FastAPI are not used. The daemon core stays synchronous — no rewrite of the engine to an asynchronous model.\n4. Two access types:\n   - Trusted access from the same machine works without the user configuring a token: local clients get access automatically, on the same trust boundary as the current local socket (only the current OS user).\n   - External remote access works through revocable access tokens the owner explicitly creates (create, view, revoke); by default the daemon listens only on the local interface, network access is enabled explicitly, and token transfer over the network happens only over a protected channel (encrypted transport or through a reverse proxy), never exposed in the clear.\n5. Local auto-start of the daemon works as before only for the same machine; for a remote address the client reports a clear error when the address or token is not set.\n\nNot in this release: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are later releases after the migration.",
+      "request_digest": "",
+      "id": "roadmap:1:daemon-api-migration-from-a-local-unix-socket-to",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "Parallel work on several projects inside one daemon",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
+      "request_digest": "",
+      "id": "roadmap:2:parallel-work-on-several-projects-inside-one-dae",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-"
+}
