@@ -6,7 +6,7 @@
 - Release train: `20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.19.0
 
 ## Tasks
 
