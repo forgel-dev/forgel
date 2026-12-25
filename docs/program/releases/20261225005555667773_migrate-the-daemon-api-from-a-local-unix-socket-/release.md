@@ -1,0 +1,48 @@
+# Release 20261225005555667773_migrate-the-daemon-api-from-a-local-unix-socket-
+
+- Project: `forgel-1d2bf685`
+- Request: Daemon API migration from a local Unix socket to a public HTTP REST API
+- Class: minor
+- Status: released
+- Finalized: 2026-12-25T14:22:50+00:00
+
+## Repositories
+
+| Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
+|---|---|---|---|---|---|---|---|
+| `main` | python | 0.18.0 | 0.19.0 | v0.19.0 | d90339210b10ddf3b1d5fdb6fb64ecb72d80194a | https://github.com/forgel-dev/forgel/releases/tag/v0.19.0 | — |
+
+## Release audit
+
+- Verdict: pass
+- Summary: Audited the release "Daemon API migration from a local Unix socket to a public HTTP REST API" (main, 0.19.0 internal alpha) as a whole against the owner's request, the recorded owner questions and answers, the release record (tasks 0-6) and the delivered change set (38 files).
+
+Delivered and verified: the daemon client API is an HTTP REST interface on the loopback listener with handshake, documented operations, ndjson streaming of running operations, the live work-event stream, owner questions/answers, in-flight interruption, versioning and structured errors; trusted same-machine access needs no owner-configured token, through a per-user credential only the current OS user can read (owner's answered choice q-136e7a969092); remote access is an explicit owner decision with named revocable tokens whose secret is shown once and afterwards only name, creation time and last use are listed (q-a22cce43658b), network access off by default, and token transfer only behind a TLS-terminating reverse proxy while the daemon terminates no TLS and refuses direct remote or unprotected requests (q-054640e167b9); local auto-start applies only to the same machine and a remote target missing its address or token fails clearly without starting anything; lifecycle operations stay direct (q-8399274988fb). No third-party dependency is added (pyproject.toml changes only the internal alpha version), the daemon core stays synchronous, and nothing outside the engine is rewritten (Forgel Code, SDK, Telegram bot and web interface are recorded later releases; planned_releases is empty).
+
+Task 6 ("Repository unit test gate green without external network access") owns the changes the HTTP migration touched in the shared code path: adoption and control extraction now complete as local work and state plainly why no remote repository was created when the hosting service is not configured, its credentials are unusable, the owner cannot be resolved or the service refuses, and the unit suite is isolated from host hosting credentials with no outgoing reach; the success path is kept. Its evidence is the repository unit gate (output:unit:1, 2519 tests OK, exit 0) and the declared control-extraction scenario (output:e2e:4, control_extraction passed), with QA pass and review pass recorded on the task.
+
+Verification evidence for the release: main unit run 2519 tests OK (exit 0); client repository unit run 1159 tests OK (exit 0); all eight declared e2e gates green, including run_daemon_api_e2e.py with the four new HTTP access scenarios (24 passed), run_client_terminal_e2e.py (46 real-terminal scenarios, engine 0.19.0-alpha.7) and run_release_session_e2e.py (51 passed). Every recorded owner question about this release's scope is answered and the delivered behaviour matches each answer; no unattributed owner decision was found. No requirement gap, security defect or data-loss risk was found.
+
+The remaining findings are minor and non-blocking: two sub-assertions inside the new HTTP-access e2e scenarios are vacuous, while the properties they name stay proven by neighbouring observations and the unit suite. The coverage matrix is corrected: task 5 is listed as the primary transport deliverer, task 6 now carries its own row with its acceptance and evidence, the audited unit run is recorded as green (the round-1 note about failures in the control-extraction/adoption tests is resolved by task 6), and the engine version observed by the real-terminal client gate is corrected to 0.19.0-alpha.7.
+- Findings:
+- [minor] [code_defect] main: The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression. — Derive the 'accepted while running' property from evidence comparable across connections (for example an observation taken when the interrupt is sent), or drop this redundant sub-check and rely on the in-flight observation that already precedes it.
+- [minor] [code_defect] main: The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started. — Start a recording model bridge for the default-configured daemon as is already done for the enabled one, so that 'no work started' is measured instead of assumed.
+- Gate decision: agree
+- Gate reason: The pass verdict matches the recorded evidence: every required unit and e2e run exited 0, every task is done with review pass, task 6's six acceptance criteria are each evidenced, and the two findings are minor, non-blocking and supported by the delivered diff.
+- Gate retained findings:
+  - [1] The e2e observation 'accepted_while_running' in the new HTTP access scenarios compares frame sequence numbers taken from two different HTTP connections and is therefore always satisfied, so this sub-check cannot turn red on a regression. — The delivered code does compare frame sequence numbers taken from two independent connections, so the 'accepted_while_running' clause cannot establish the interrupt was accepted while the request was still running; the property stays proven by the separate in_flight observation recorded before the interrupt is sent and by the interrupt/terminal result fields, and the finding is minor with action 'none'.
+  - [2] The 'remote_no_work' sub-check for the default-configured daemon in the new refusal scenario is vacuous because that daemon never gets a model bridge, so it can never record that work started. — The default-configured daemon in the refusal scenario is never given a model bridge, so the 'remote_no_work' clause reads an empty prompt list and is trivially true; the refusal itself is independently observed through the 403 'remote_access_disabled' structured error and the loopback/network-disabled status, and the finding is minor with action 'none'.
+- Gate rejected findings:
+- none
+- Gate errors named on a re-ask:
+- Return 1 (returned pass): The pass verdict fits the recorded green checks, but finding 1 and the coverage matrix contradict the release record, which holds a reviewed, QA-passed release task (index 6) delivering exactly the change the result calls unattributed and leaves unjudged.
+  - Finding 1 (process_defect, action new_task) is contradicted by the recorded release record: the adoption and test-isolation change is listed and reviewed by release task index 6, '20261225125904_repository-unit-test-gate-green-without-' ('Repository unit test gate green without external network access'), status done, qa pass, review pass. Its files_changed are README.md, src/forgel/adopt.py, src/forgel/chat.py, src/forgel/locales/en.json, src/forgel/locales/ru.json, tests/github_support.py, tests/test_adopt.py, tests/test_chat_router.py, tests/test_coding_agent.py, tests/test_e2e.py, tests/test_e2e_layout.py, tests/test_free_text_spec.py, tests/test_owner_message_interruption.py, tests/test_planner.py and tests/test_repo_create.py — i.e. the very files the finding asserts no release task lists. The finding's own sentence 'None of tasks 0-5 lists adopt.py ...' shows the audit inspected only tasks 0-5 and omitted task index 6; the review summary of that task describes the same behaviour ('no remote repository was created: ...', the shared credential/urllib isolation helper) and it is the task that owns this change.
+  - The 'new_task' action of finding 1 must not stand: it would create and review work that already exists as a completed release task (index 6) with its own requirements, acceptance criteria, QA and review. Drop the finding or restate it against the record without proposing a new task.
+  - The coverage matrix omits task index 6 entirely, so acceptance criteria the result was asked to judge have no evidence in the result: adoption with credentials and an unusable service completes locally with the reason stated; control extraction completes locally under the same conditions; the success path is kept and covered; the unit gate passes on a credentialed offline machine; the affected flows make no external reach; the declared control-extraction scenario passes offline. None of these appears in any coverage row. Cover them with the recorded evidence (output:unit:1 2519 tests OK, exit 0; output:e2e:4 control-extraction scenario green; task index 6 qa pass and review pass) or state a supported reason why a criterion is not met.
+  - The summary's statement that the earlier reference to the control-extraction/adoption tests was a 'stale reference' to be removed is wrong: those checks are the acceptance evidence of release task index 6 (its requirements and acceptance are judged by the repository unit gate and by review of the declared control-extraction scenario), so removing the reference leaves that task's acceptance unaudited rather than cleaning the matrix.
+
+## Final versioning
+
+- Versions finalized: True
+- Internal alpha versions replaced by the final version:
+- `main:pyproject.toml`: 0.19.0-alpha.7 -> 0.19.0

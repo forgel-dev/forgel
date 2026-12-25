@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Daemon API migration from a local Unix socket to a public HTTP REST API
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-25T05:05:38+00:00
 - Plan: `20261225005630_migrate-the-daemon-api-from-a-local-unix`
 
@@ -27,7 +27,7 @@ Not in this release: rewriting Forgel Code, the SDK, the Telegram bot and the we
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.18.0, releases 0.19.0
+- `main` — released, preset python, base 0.18.0, releases 0.19.0
 
 ## Tasks
 
