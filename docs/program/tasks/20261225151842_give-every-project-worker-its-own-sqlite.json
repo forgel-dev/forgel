@@ -102,7 +102,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -119,11 +119,15 @@
     {
       "status": "running",
       "at": "2026-12-25T15:57:42+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-25T15:59:59+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-25T15:40:06+00:00",
-  "finished_at": "2026-12-25T15:57:42+00:00",
+  "finished_at": "2026-12-25T15:59:59+00:00",
   "result": {
     "summary": "Implemented per-thread SQLite storage sessions with short transactions, bounded waits, one-time upgrade, a single write-log maintainer and a supervising daemon claim.\n\n- Added `src/forgel/storage.py`: thread-private `StoreSessions` connections (one connection per thread, never shared), bounded-wait write transactions using `BEGIN IMMEDIATE` that commit before returning and roll back fully, `StorageError`/`StorageBusyError` reporting for lock timeouts, read-only connections that leave clean stores untouched, and a single `forgel-write-log` maintainer thread that consolidates store write logs with `PRAGMA wal_checkpoint(TRUNCATE)` while worker connections have auto-checkpoint disabled.\n- Added `src/forgel/daemon_claim.py`: the single-daemon claim owns its own thread-private connections; the daemon lock table is never touched by project store sessions.\n- Reworked `src/forgel/ledger.py` and `src/forgel/conversation.py` onto per-thread sessions and short explicit transactions. Schema upgrades run once under a serialized transaction and record a schema version via `PRAGMA user_version`; worker connections do no DDL or migration. Existing public APIs, event idempotency, generation scoping, checkpoints, decision logging, session mapping and read-only reporting behavior are preserved.\n- Added `tests/test_storage_sessions.py` covering all six work packages: session ownership, concurrent reads/writes and integrity, read-only cleanliness, short writes across long steps, blocked writers and bounded-wait errors, upgrade ordering and concurrent starts, single-maintainer consolidation with concurrent writes and WAL reduction, claim ownership and existing guarantee checks under concurrency.\n\nVerification:\n- `python3 -m unittest tests.test_storage_sessions` — 21 tests passed.\n- Existing focused suites passed unchanged: ledger, conversation, daemon lock, costs, sqlite requirement, daemon/daemon API/lifecycle/questions/event stream, agent, approvals, command forwarding and install.\n- `python3 -m compileall -q -x templates src tests` passed.",
     "files_changed": [
@@ -738,6 +742,15 @@
         "tag": "v0.20.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
