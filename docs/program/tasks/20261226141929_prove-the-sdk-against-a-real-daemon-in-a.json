@@ -1,0 +1,120 @@
+{
+  "id": "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
+  "title": "Prove the SDK against a real daemon in a declared end-to-end scenario",
+  "spec": "docs/program/specs/20261226141929_prove-the-sdk-against-a-real-daemon-in-a.md",
+  "summary": "A declared end-to-end scenario in the engine repository's end-to-end set drives a real daemon — including a real TLS-terminating reverse proxy for remote access — through the SDK from a process in which the SDK is the only engine-facing client. It proves automatic same-machine access with no owner-configured token, remote access by address and token together with the refusal of a missing or wrong one, every base client operation returning a structured result and structured errors, real-time partial output of a running operation, the live work-event feed with a reconnect that opens a fresh subscription and delivers a fresh snapshot, owner questions and answers, request interruption, and a clear incompatibility error for an unsupported protocol version. The scenario starts from fully reset state and fails on any regression.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A declared real-daemon scenario driven through the SDK",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Same-machine access with nothing configured, every client operation with structured results, and the incompatibility statement",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Real-time partial output and the live work-event feed with a fresh snapshot on rejoining",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Owner questions and answers and interruption of an in-flight request",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Remote access through the encrypted-transport proxy and the refusals of a missing or wrong token",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Declaration in the declared end-to-end set and fail-on-regression evidence",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
+  "plan_goal": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "git",
+      "interface": "The installed `git` executable, invoked through subprocess.run([\"git\", *args], cwd=repo, capture_output=True, text=True, check=False) with local-only identity flags (`-c user.name=... -c user.email=...`), to initialise fixture project repositories (`git init -q -b main`), stage and commit fixture content (`git add -A`, `git commit -q -m ...`), create bare local publication repositories (`git init --bare -q -b main <path>`) and add them as a local remote (`git remote add origin <path>`). No network provider, credential or remote host is involved.",
+      "docs": "environment.yaml (header lines 4-6: the suite creates git repositories, so the image carries git); environment/Dockerfile lines 16-24 (git installed in the test runtime image); docs/scenarios.md lines 9-14 (Scenario Sandbox: repository creation/addition is a local git repository, publication simulated with a bare git repository under the sandbox root, nothing leaves the machine); tests/e2e/README.md lines 36-37 and 59-80 (offline self-hosting gate adopts a tiny git repository made in a temporary directory; no network, Docker or provider model).",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 16-24: '# The test suite creates and inspects real git repositories...' and apt-get install includes 'git ca-certificates xvfb xterm ...'. environment.yaml lines 4-6: 'Tests import the package from `src`, and the suite creates git repositories, so the image carries git.' src/forgel/git_ops.py lines 24-45: product code runs the local executable via subprocess.run([\"git\", *args], cwd=str(repo), capture_output=True, text=True, ..., check=False) with GIT_TERMINAL_PROMPT=0, and tests/e2e/run_self_hosting_e2e.py lines 182-238: `_git(repo, *args)` wrapping subprocess.run([\"git\", *args], ...) and `_make_fixture` calling `git init -q -b main`, `git add -A`, `git -c user.name=Fixture -c user.email=fixture@example.com commit -q -m initial`, `git init --bare -q -b main <origin>`, `git remote add origin <origin>`. docs/scenarios.md lines 9-14: 'A local clone of a fixture repository with **no remote**' and 'Repository creation and repository addition are local: a git repository in the sandbox workspace, never a provider repository.' and 'Repository publication is simulated with a bare git repository under the sandbox root; nothing leaves the machine.' tests/e2e/README.md lines 36-47: the self-hosting gate adopts 'a tiny git repository made in a temporary directory' and 'never touches the network, Docker or cloud resources'. The dependency is the locally installed executable declared by the environment contract and the environment image, so it is directly available and no stub is needed.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "sdk_against_real_daemon"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T14:19:29+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T14:19:29+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
