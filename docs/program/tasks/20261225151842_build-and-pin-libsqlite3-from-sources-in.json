@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -130,11 +130,15 @@
     {
       "status": "running",
       "at": "2026-12-26T12:12:53+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T12:15:26+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-26T12:05:01+00:00",
-  "finished_at": "2026-12-26T12:12:53+00:00",
+  "finished_at": "2026-12-26T12:15:26+00:00",
   "result": {
     "summary": "Addressed the review feedback by recording fixed SHA-256 digests for both SQLite source archives and failing the builds before extraction when a download does not match.\n\nChanges in this retry:\n- environment/sqlite_version.py: recorded PINNED_SHA256 (3.55.0 archive) and OLD_SHA256 (3.46.1 archive), added file hashing, a digest decision that names the found and expected digests, a file verifier, and the commands archive-sha256, old-archive-sha256, verify-archive PATH and old-verify-archive PATH.\n- environment/build_sqlite.sh: after downloading the archive and before extracting or compiling it, runs the recorded-digest verifier for the selected variant (verify-archive for the compliant pin, old-verify-archive for the older release built into the end-to-end stack); a mismatch stops the build with a non-zero exit and a message naming the found and expected digests.\n- tests/test_image_sqlite.py: added tests for the recorded digests, the digest accept/reject decision, the CLI digest rejection for both archives, the order of verify-before-extract in the shared build script, and an execution test that runs build_sqlite.sh with a tampering download stub for both the pinned and old variants and confirms the build fails without creating the install prefix.\n\nThe previously completed image definitions (Dockerfile, environment/Dockerfile), the deploy build context (src/forgel/deploy.py) and the shared pin/version decision remain in place unchanged.\n\nTests: python3 -m unittest tests.test_image_sqlite (32 tests, pass); python3 -m unittest tests.test_image_sqlite tests.test_environment tests.test_deploy (93 tests, pass); sh -n environment/build_sqlite.sh passes.",
     "files_changed": [
@@ -581,7 +585,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
