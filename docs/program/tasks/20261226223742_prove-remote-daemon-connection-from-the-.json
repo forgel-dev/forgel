@@ -1,0 +1,120 @@
+{
+  "id": "20261226223742_prove-remote-daemon-connection-from-the-",
+  "title": "Prove remote-daemon connection from the real terminal client end-to-end",
+  "spec": "docs/program/specs/20261226223742_prove-remote-daemon-connection-from-the-.md",
+  "summary": "A declared real-terminal end-to-end scenario starts the installed client with an explicit remote address and access token, connects through the owner's TLS-terminating reverse proxy to a real daemon, and proves in the real terminal that the same work is performed there. The same scenario proves that a remote target missing its address or its token fails clearly naming the missing piece without starting anything locally, and that a wrong or revoked token is refused clearly. Each scenario starts from freshly reset state and has a deterministic, verifiable outcome.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Declared real-terminal scenario with fresh reset, determinism and reported progress",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Remote session over the protected channel performs the work, shows its startup identity, and nothing local serves it",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Incomplete remote target fails clearly and performs nothing",
+      "requirements": [
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Wrong and revoked tokens are refused clearly with no work performed",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "The real-terminal run documentation describes the new scenario",
+      "requirements": [
+        13
+      ],
+      "acceptance": [
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
+  "plan_goal": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+  "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Xvfb and xterm",
+      "interface": "Real local executables, not a stub. They are installed into this project's declared stack build (environment.yaml `build: environment` -> environment/Dockerfile), so they exist at test time. The scenario drives them through the existing terminal driver, exactly as the already-declared terminal scenarios do: `terminal_driver.Terminal(command, cwd, env, display, columns, rows)` calls `x_libraries()` and then checks `shutil.which(\"Xvfb\")` and `shutil.which(\"xterm\")`, raising `GateError` naming the missing program/library before anything is driven; it then starts its own private Xvfb display and a real xterm on it, and delivers real key/pointer/wheel/resize events through libX11 + libXtst loaded with ctypes (XTestFakeKeyEvent, XTestFakeButtonEvent, XTestFakeMotionEvent, XResizeWindow) and reads the screen and clipboard back through the terminal's own X selections and painted pixels (XConvertSelection / XGetImage). The new remote-daemon scenario reuses this same Terminal (the remote address and token are passed to the client in the launched command's environment) and reuses the same per-scenario display/session teardown; no fake terminal, fake screen or recorded transcript is introduced.",
+      "docs": "tests/e2e/README.md 'Client terminal gate' section, lines 493-499 (\"The run needs Xvfb, xterm and the machine's X11 client library with its input extension, and the environment contract's image provides all of them ... A capability the environment cannot supply is reported as a failure of the run and named, because a terminal run that cannot be made is not a pass.\"); environment.yaml lines 150-151 (`build: environment`, `mounts: [code, sdk]`) and lines 8-30 + 62-66 (the sixth declared gate drives the installed client on a real interactive terminal); environment/Dockerfile lines 16-24; tests/e2e/terminal_driver.py module docstring lines 1-13.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile line 21-24: `RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6`, with the comment at lines 16-20 that the image provides 'a private X display, a terminal emulator, its fonts and the X11 client library its driver loads to press keys, drag the pointer and read the terminal's selections, with the input extension that delivers those events'. environment.yaml line 150: `build: environment`, so the image is the project's declared stack build, and line 158: `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` is the declared gate; line 163 is the declared scenario list of that gate (`forgel-e2e`). tests/e2e/terminal_driver.py lines 555-560: `for program in (\"Xvfb\", \"xterm\"): if shutil.which(program) is None: raise GateError(f\"{program} is not installed, so no real terminal can be driven\")`; lines 1250-1284 `x_libraries()` loads X11 and Xtst from one installation and raises `GateError(\"the X11 client library (X11 and Xtst) is not installed, so no real terminal can be driven\")`; lines 1421-1505 fake keys (XTestFakeKeyEvent), wheel (XTestFakeButtonEvent), window resize (XResizeWindow) and pointer drag; lines 1675-1713 read a selection via XConvertSelection and the painted pixels via the pixmap image that precedes it (lines ~1650-1673). tests/e2e/run_client_terminal_e2e.py lines 2-15: 'a private X display with a real terminal emulator (``Xvfb`` + ``xterm``) ... Nothing on the terminal is simulated.'",
+      "stub": ""
+    },
+    {
+      "name": "External model service",
+      "interface": "Genuinely external (the paid model provider is outside the product), so its answers come from outside the stack through the engine's own documented file bridge rather than from the network. The engine side is `forgel.model.BridgeModelClient(directory)`: each call writes `<id>.request.json` (fields `id`, `model`, `messages` as [{role, content}], optional `stream: true`, `created_at`) into the bridge directory and waits for `<id>.response.txt` (raw text), `<id>.response.json` (`{\"content\": \"...\"}`), or `<id>.error.json` (`{\"error\": \"...\"}`), retrying an unusable answer up to BRIDGE_ATTEMPTS. The test side is `terminal_driver.Bridge`, a thread that watches the same directory, matches the owner's message carried in the request (marker `New message:\\n`), answers the message-classification request whose system prompt contains `You classify the owner's message` with a fixed payload `{\"kind\": \"question\"}`, and otherwise answers with the fixed per-message payload from REPLIES/SEQUENCES, writing atomically through a temporary file and `os.replace`. The new remote-daemon scenario uses this same Bridge with freshly `reset()` state per scenario, so the fixed answers are the only thing supplied from outside the stack; the daemon, the client, the reverse proxy and the terminal stay real.",
+      "docs": "tests/e2e/README.md lines 784-794: 'The bridge protocol is files: `<id>.request.json` in `$FORGEL_HOME/model-bridge`, answered with `<id>.response.json` (`{\"content\": \"...\"}`), a raw `<id>.response.txt`, or `<id>.error.json`. A request that asks for a streamed answer carries `\"stream\": true`; the driver may append the answer to `<id>.response.txt` while it produces it and finish it with `<id>.response.json`.'; docs/engine-behaviour.md section 3 'Model communication', lines 453-473 ('A local run can be served by a driver outside the engine that supplies the answer, so a local run spends no paid model budget while the engine still makes the request and works from the reply' plus the retry/give-up rule); docs/scenarios.md lines 21-23 ('The model endpoint is the only external service a scenario may call. Use a scripted model client or `FORGEL_MODEL_MODE=script` when the run must be fully offline.').",
+      "mode": "stub",
+      "evidence": "Engine contract in source: src/forgel/model.py lines 654-660 (`class BridgeModelClient` - 'Each call writes a request file and waits for a response file. The driver is outside Forgel; it can be an external subagent, another agent or a human. This keeps a local run from spending provider budget.'), lines 740-797 `_complete_once` writing `<id>.request.json` and accepting `<id>.response.txt` / `<id>.response.json` / `<id>.error.json`, lines 801-869 `stream`/`_stream_once` for the `\"stream\": true` request form, and line 36 `LOCAL_ANSWER_MODES = frozenset({\"script\", \"bridge\", \"subagent\"})`. Test-side driver already in the repository: tests/e2e/terminal_driver.py lines 397-536 (`class Bridge(threading.Thread)` - 'Answer the engine's model requests from outside the local stack. The engine owns everything else: the project, the conversation, the file proposals and the decisions. Nothing here touches the terminal.'), with `CLASSIFY = \"You classify the owner's message\"` / `CLASSIFY_ANSWER = {\"kind\": \"question\"}` at lines 404-405, `matches()` at 461-469, `_reply()` at 499-530 and atomic `_write()` at 532-536; `reset()` at 443-459 gives each scenario the same fresh external model service. Alternate driver and protocol confirmation: tests/e2e/subagent_driver.py lines 1-12 and 54-92 (watches `*.request.json`, answers with `{\"content\": ...}` or `{\"error\": ...}`). Scope statement of the terminal gate itself: tests/e2e/run_client_terminal_e2e.py lines 13-15 ('Only the answer of the external model service the engine depends on is supplied from outside the stack, through the engine's documented file bridge') and tests/e2e/terminal_driver.py lines 10-12. Note: the specification also cites tests/e2e/README.md lines 1318-1323 for this statement, but that file has 874 lines in this repository; the same statement is present in run_client_terminal_e2e.py lines 13-15 and tests/e2e/README.md lines 784-794, which are cited above.",
+      "stub": "The dependency is genuinely external, so it is answered deterministically from outside the stack by the existing repo-owned bridge driver (tests/e2e/terminal_driver.py, class `Bridge`, lines 397-536), already used by the declared terminal gate. The complete stub implementation to reuse, unchanged, in the new remote-daemon scenario is:\n\n```python\nimport json, os, threading, time\nfrom pathlib import Path\n\n\nclass Bridge(threading.Thread):\n    \"\"\"Answer the engine's model requests from outside the local stack.\n\n    The engine owns everything else: the project, the conversation, the file\n    proposals and the decisions. Nothing here touches the terminal.\n    \"\"\"\n\n    CLASSIFY = \"You classify the owner's message\"\n    CLASSIFY_ANSWER = {\"kind\": \"question\"}\n    MARKER = \"New message:\\n\"\n    OBSERVATIONS = \"Observations:\"\n\n    def __init__(self, directory: Path, answers: dict, sequences: dict) -> None:\n        super().__init__(daemon=True)\n        self.directory = Path(directory)\n        self.base_answers = dict(answers)\n        self.base_sequences = {k: list(v) for k, v in sequences.items()}\n        self.answers = dict(self.base_answers)\n        self.sequences = {k: list(v) for k, v in self.base_sequences.items()}\n        self.contains: dict = {}\n        self.delays: dict = {}\n        self.prompts: list = []\n        self.requests = 0\n        self._taken: dict = {}\n        self._answered: set = set()\n        self._stop = threading.Event()\n\n    def run(self) -> None:\n        self.directory.mkdir(parents=True, exist_ok=True)\n        while not self._stop.is_set():\n            for path in sorted(self.directory.glob(\"*.request.json\")):\n                name = path.name[: -len(\".request.json\")]\n                if name in self._answered:\n                    continue\n                try:\n                    request = json.loads(path.read_text(encoding=\"utf-8\"))\n                except (OSError, json.JSONDecodeError):\n                    continue\n                self._answered.add(name)\n                self.requests += 1\n                self._reply(name, request)\n            time.sleep(0.01)\n\n    def stop(self) -> None:\n        self._stop.set()\n\n    def reset(self) -> None:\n        \"\"\"Forget the requests and answers of an earlier scenario.\"\"\"\n        self.answers = dict(self.base_answers)\n        self.sequences = {k: list(v) for k, v in self.base_sequences.items()}\n        self.contains = {}\n        self.delays = {}\n        self.prompts = []\n        self.requests = 0\n        self._taken = {}\n\n    def matches(self, prompt: str) -> str:\n        found = \"\"\n        for text in self.answers:\n            if self.MARKER + text in prompt or prompt.rstrip().endswith(text):\n                if len(text) > len(found):\n                    found = text\n        return found\n\n    def said(self, text: str) -> list:\n        return [prompt for prompt in self.prompts if self.matches(prompt) == text]\n\n    def carried(self, text: str) -> bool:\n        return any(self.MARKER + text in prompt for prompt in self.prompts)\n\n    def _round_message(self, messages: list) -> str:\n        whole = \"\\n\\n\".join(str(item.get(\"content\", \"\")) for item in messages)\n        found = \"\"\n        at = -1\n        for text in self.answers:\n            position = whole.rfind(self.MARKER + text)\n            if position > at:\n                found = text\n                at = position\n        return found\n\n    def _reply(self, name: str, request: dict) -> None:\n        messages = request.get(\"messages\") or []\n        system = str(messages[0].get(\"content\", \"\")) if messages else \"\"\n        if self.CLASSIFY in system:\n            self._write(name, json.dumps(self.CLASSIFY_ANSWER))\n            return\n        prompt = str(messages[-1].get(\"content\", \"\")) if messages else \"\"\n        self.prompts.append(prompt)\n        carried = self.matches(prompt)\n        if not carried:\n            carried = self._round_message(messages)\n        if not carried:\n            for marker, reply in self.contains.items():\n                if any(\n                    marker in str(item.get(\"content\", \"\"))\n                    for item in messages\n                ):\n                    self._write(name, json.dumps(reply))\n                    return\n            self._write(name, json.dumps({\"kind\": \"answer\", \"reply\": \"\"}))\n            return\n        sequence = self.sequences.get(carried)\n        if sequence:\n            index = self._taken.get(carried, 0)\n            self._taken[carried] = index + 1\n            reply = sequence[min(index, len(sequence) - 1)]\n        else:\n            reply = self.answers[carried]\n        delay = self.delays.get(carried, 0.0)\n        if delay:\n            self._stop.wait(delay)\n        self._write(name, json.dumps(reply))\n\n    def _write(self, name: str, text: str) -> None:\n        path = self.directory / f\"{name}.response.txt\"\n        temporary = self.directory / f\"{name}.tmp\"\n        temporary.write_text(text, encoding=\"utf-8\")\n        os.replace(temporary, path)\n```\n\nIn the repository the same class is instantiated with the run's fixed reply table (`REPLIES` / `SEQUENCES` in terminal_driver.py) and is pointed at the same model-bridge directory the engine uses, so the remote-daemon scenario only needs its own fixed replies for the messages it sends; no network call to the model service is made and no answer depends on run order once `reset()` is called."
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "remote_daemon"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T22:37:42+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T22:37:42+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
