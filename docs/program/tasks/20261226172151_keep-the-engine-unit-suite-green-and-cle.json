@@ -1,0 +1,90 @@
+{
+  "id": "20261226172151_keep-the-engine-unit-suite-green-and-cle",
+  "title": "Keep the engine unit suite green and cleanly exiting",
+  "spec": "docs/program/specs/20261226172151_keep-the-engine-unit-suite-green-and-cle.md",
+  "summary": "The engine repository's full unit test suite must run to completion in green and the test process must exit by itself once the last test finishes: the run must not exhaust the process's open-file resources no matter how many tests it executes, no test may fail because a command or file could not be started or opened for that reason, and no background work started during the run may keep the interpreter from shutting down.",
+  "requirements": [
+    "When the repository's full unit suite is executed to completion, every test in it runs and the run reports an overall successful result with no failures and no errors.",
+    "No test fails, and no command, file, connection or other resource fails to be opened or started, because the test process has used up the number of files and connections it may hold open at once.",
+    "The number of files and connections the test process holds open at any moment stays bounded for the whole run: it does not grow with the number of tests already executed, it returns to its earlier level once the work that opened them has ended, and it does not depend on how many tests the suite holds or will hold.",
+    "The suite becomes green with no loss of coverage: every test that existed before still runs and asserts the same behaviour, and none is removed, skipped, weakened or made conditional to avoid the failure.",
+    "After the last test finishes, the run ends on its own and returns control to whoever started it, reporting the successful overall result, within the time the runtime already allows for the repository's unit gate and without being ended from outside.",
+    "No background work started during the run outlives the test that started it or holds the process after the last test: when a test ends, the work it started has ended and the resources that work held are released.",
+    "The run ends because its work ends: no forced termination from outside and no abandoned still-running work makes the process disappear, and no attempt or retry cap that interrupts the development loop is introduced to shorten the run.",
+    "The repository's own automated checks demonstrate both properties and fail when either regresses: one shows the count of open files and connections staying bounded over a long sequence of tests rather than growing with their number, and one shows a full run ending on its own after the last test with no background work surviving it."
+  ],
+  "acceptance": [
+    "A full execution of the repository's unit suite ends with every test run, no failures, no errors, and an overall successful result.",
+    "Across that full run the count of files and connections held open by the test process stays bounded with no growth as tests execute, and no failure in the run comes from a resource that could not be opened or a command that could not be started for that reason.",
+    "Every test present before the change is still present afterwards and asserts the same behaviour, with nothing removed, skipped or weakened.",
+    "After the last test completes, the run returns control by itself within the time budget of the repository's unit gate and reports success, with no termination from outside and no need to interrupt it.",
+    "No background work started by the run survives its end or holds the process after the last test, and the run's own records show the work it started finished with its resources released.",
+    "The repository's checks fail when the count of open files is made to grow with the number of tests, and fail when the process does not exit after the last test, so neither regression passes silently."
+  ],
+  "work_packages": [
+    {
+      "title": "A complete green run with bounded open files",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The run returns control by itself",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Checks that catch the regression",
+      "requirements": [
+        7
+      ],
+      "acceptance": [
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Python SDK for the HTTP REST daemon API in its own new public repository",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T17:21:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T17:30:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T17:21:51+00:00",
+  "started_at": "2026-12-26T17:30:41+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
