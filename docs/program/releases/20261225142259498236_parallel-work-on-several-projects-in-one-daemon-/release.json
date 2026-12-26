@@ -571,7 +571,7 @@
   "control_push": {},
   "finalized_at": "2026-12-26T13:33:30+00:00",
   "detail": "",
-  "revision": 24,
+  "revision": 25,
   "state_history": [
     {
       "status": "planned",
@@ -613,5 +613,6 @@
       "to": "0.20.0"
     }
   ],
-  "versions_finalized": true
+  "versions_finalized": true,
+  "provider_retry_at": ""
 }
