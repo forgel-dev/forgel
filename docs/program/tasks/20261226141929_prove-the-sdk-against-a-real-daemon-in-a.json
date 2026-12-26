@@ -112,7 +112,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -129,11 +129,15 @@
     {
       "status": "running",
       "at": "2026-12-26T16:10:12+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T16:22:06+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T15:41:39+00:00",
-  "finished_at": "2026-12-26T16:10:12+00:00",
+  "finished_at": "2026-12-26T16:22:06+00:00",
   "result": {
     "summary": "Added the declared `sdk_real_daemon` end-to-end scenario to the daemon API gate and made the project's separate SDK repository available to the end-to-end run.\n\nWhat changed:\n- `tests/e2e/run_daemon_api_e2e.py` gains the `sdk_real_daemon` scenario, its observation facts, regression-checked evidence, and a deterministic model responder. The scenario starts a fresh daemon home with two fresh adopted fixture repositories, runs a separate client program whose only path to the daemon is the SDK, and proves: same-machine SDK access with nothing configured; all 16 base client operations returning structured results plus the structured command passthrough result and a structured refusal; a caller-stated unsupported protocol version refused by the real daemon with the carried/supported versions named while held work and later requests keep being served; partial output received while a held operation is still in flight; live work events with a rejoin that starts with a fresh snapshot before further events; option-choice and free-text owner answers continuing work to a result; interruption of an in-flight request with the delivered part recorded and the daemon still serving; remote access through the real TLS-terminating proxy with an owner-created token and no local daemon started; refusal of a missing and wrong token without secret leakage; and refusal of plaintext/unverified remote channels before the token is sent. Every fact is a named check carrying a JSON evidence summary.\n- `tests/e2e/sdk_probe_client.py` is the new separate driving client program. It imports only the SDK and the Python standard library, never the engine, and performs local, remote and refusal probes through the real SDK.\n- `environment.yaml` declares `mounts: [code, sdk]` and names `sdk_real_daemon` in the daemon API `e2e_scenarios` list; the declaration comment describes the new scenario.\n- `tests/e2e/README.md` documents the new scenario and the `FORGEL_REPO_SDK`/sibling `sdk` repository location.\n- `tests/test_daemon_api_e2e.py` adds unit tests for the declaration, the SDK repository and missing real components ending red naming what is missing, the separate client only importing stdlib+sdk, the client environment excluding engine sources, a passing full observation, and red-on-regression for every proved property.\n- `tests/test_environment.py` updates the repository environment expectation to `mounts: (\"code\", \"sdk\")`.\n\nVerification:\n- Unit tests: `python3 -m unittest tests.test_daemon_api_e2e tests.test_environment` (94 tests passed).\n- Declared scenario narrowed to `sdk_real_daemon` ran green.\n- Scenario repeated after `daemon_lifecycle` and in reverse order ran green with matching signatures and a 0.01s fresh-state reset.\n\nAssumptions:\n- \"Every base client operation\" means the 16 operations the published contract declares as base client operations (`CLIENT_OPERATIONS`); the command passthrough is also invoked and its documented structured command result is checked.\n- The fresh scenario is named `sdk_real_daemon` and joins the existing daemon API gate's declared scenario list.\n- The SDK repository is located through `FORGEL_REPO_SDK` (from the `sdk` mount) or the sibling `sdk` repository, matching the existing `code` repository convention.\n- The remote proxy uses the repository's existing TLS end-to-end certificate fixture over `https://localhost:<proxy port>`, with `SSL_CERT_FILE` trusted only for the valid remote probes; the untrusted-peer probe runs without trusting it.",
     "files_changed": [
@@ -962,6 +966,15 @@
         "tag": "v0.21.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
