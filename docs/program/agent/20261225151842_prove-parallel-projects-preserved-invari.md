@@ -3,8 +3,8 @@
 - Task: `20261225151842_prove-parallel-projects-preserved-invari`
 - Status: `done`
 - Repository: `main`
-- Steps: 201
-- Finished: 2026-12-25T21:07:28+00:00
+- Steps: 254
+- Finished: 2026-12-26T10:49:33+00:00
 
 ## Requirements
 
@@ -20,9 +20,9 @@
 
 ## Assumptions
 
-- The previous attempt's commit already contains the full implementation; this retry verified it and its tests rather than rewriting finished work, because the recorded stop was a reviewer infrastructure timeout with no reported defect.
-- The pinned older SQLite release is 3.46.1, built from its official source archive into the end-to-end stack image only, while the compliant pin is 3.55.0.
-- Outside the built stack image the SQLite refusal scenario is expected to be red naming the missing genuinely older library, as the specification requires; it is green only inside the declared stack where that library exists.
+- In this runtime the declared daemon API e2e command executes on the local host, not inside the built environment image, so the declared end-to-end stack build is performed by the gate before any scenario runs: it compiles the pinned older SQLite release from its official source with the same build script the image uses into a gitignored local stack directory once, and later runs reuse that built library without network or build. The image path `/opt/forgel-e2e/sqlite-old/lib` remains the first choice when present.
+- The one-time local stack build fetches the pinned SQLite source archive from sqlite.org only when the stack does not already carry the built older library; the scenarios themselves touch no network, and no version value is supplied to the check.
+- The time a local stack build takes to compile the older library runs before the first scenario report; the scenario timings and reset accounting remain unchanged because the stack directory is environment state, not scenario state.
 
 ## Test Removals
 
@@ -33,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 201
-- Estimated input tokens (all calls): 54779007
-- Provider input/output tokens: 73143066 / 244149
-- Provider cache hit/miss tokens: 72684416 / 458650
-- Estimated prompt at the end: 66416 tokens
+- Model calls: 254
+- Estimated input tokens (all calls): 60261378
+- Provider input/output tokens: 80102534 / 297459
+- Provider cache hit/miss tokens: 79510400 / 592134
+- Estimated prompt at the end: 149979 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261225151842_prove-parallel-projects-preserved-invari.md`)
@@ -258,15 +258,22 @@ The owner starts one daemon and works on two projects at once: a long test run i
 
 ## Summary
 
-The task's end-to-end proof was implemented and committed in the previous attempt; this retry confirmed the state and the task's unit tests pass (59 tests, exit 0). The earlier attempt stopped only because the reviewer's model call stalled on a dead transport, with no defect reported, so no further code change was needed.
+Made the declared daemon API end-to-end gate green in the environment it actually runs in by having the declared stack build carry the genuinely older pinned SQLite library (3.46.1) for the local host as it already does for the environment image.
 
-Delivered work:
-- Added three named scenarios to the declared daemon API end-to-end gate: `parallel_projects` (two adopted projects working concurrently under shipped defaults with a real long command held in one project until the scenario releases it, the other completing and answering, global operations answered while held, one event stream with per-project attribution and order, serial per-project ordering, structured invalid-request error and protocol-version incompatibility statement), `parallel_invariants` (single-select, multi-select and ordered-list owner questions answered with continuation, in-flight interruption with the delivered part recorded, and an owner message preempting background work after one completed step, each of three independently reset cases leaving the other project's work undisturbed), and `sqlite_version_refusal` (stack presence check plus real load of the genuinely older pinned SQLite library by the unmodified engine start and installation diagnostic, refusal naming the actually loaded version, the minimum and instructions with clean state, no supplied version, compliant-library start, diagnostic pass and subsequent successful start).
-- Declared `parallel_projects`, `parallel_invariants` and `sqlite_version_refusal` in `environment.yaml` under the daemon gate so the declaration matches the scenarios the gate offers, and described them in `tests/e2e/README.md`.
-- Extended `environment/sqlite_version.py`, `environment/build_sqlite.sh` and `environment/Dockerfile` so the end-to-end stack compiles the pinned older SQLite release (3.46.1) beside the compliant one (3.55.0), verifies both loaded versions at image build time, and never installs the older library as the runtime library; the product image keeps only the compliant library.
-- Added unit tests for the declarations, the new fact sets and the SQLite stack contract and pins.
+What changed and why:
+- The gate previously looked only at the image path `/opt/forgel-e2e/sqlite-old/lib`, which does not exist when the declared command runs on a local host, so `sqlite_version_refusal` ended red naming the missing library. The driver now resolves the older library from the declared image stack or, when the image is not in use, from a local stack directory under the repository (`tmp/forgel-e2e/sqlite-old/lib`, gitignored).
+- Before any scenario runs, `main()` prepares the declared stack when `sqlite_version_refusal` is selected: if the image or local stack already really loads the pinned older release it is reused without any network or build; otherwise the same `environment/build_sqlite.sh` the image uses compiles the pinned older SQLite from its official source once and records a build log. If preparation fails the library stays absent and the scenario remains red naming the missing capability — never skipped, passed or substituted.
+- Library discovery now recognises both Linux (`libsqlite3.so*`) and macOS (`libsqlite3*.dylib`) names, and the refusing runtime receives the resolved directory so the unmodified engine start and the unmodified installation diagnostic actually load the older library and refuse with the version they read, the minimum and instructions.
+- Fixed the diagnostic line lookup that matched an earlier `OK home writable ...` line because the scenario's temporary home path contains "sqlite": it now identifies the line by its check name (`sqlite`).
+- `environment/build_sqlite.sh` accepts the gate's interpreter (`PYTHON`) and computes the job count portably so the same script builds the local stack on hosts without `nproc`.
+- Updated the gate documentation in `tests/e2e/README.md` and the contract comment in `environment.yaml` to describe the stack build on the image and on a local host.
+- Added unit coverage for the local stack location, library name patterns, stack directory resolution, one-time preparation via the shared build script, reuse of a ready stack, preparation before scenarios, and the diagnostic line lookup.
 
-Verification: `python3 -m unittest tests.test_daemon_api_e2e tests.test_image_sqlite` passes (59 tests). The parallel scenarios passed on the real daemon in the prior attempt in both orders; the SQLite scenario's present-library path is covered by unit fact tests and its missing-library path is red naming the missing capability outside the built stack image.
+Verification:
+- Full declared daemon API end-to-end gate run through `forgel.test_wrapper`: exit 0, all 30 scenario runs passed (15 scenarios forward and reverse order, including `sqlite_version_refusal` with the same deterministic facts both times, and the whole set passed from a freshly cleared local stack after the build ran once).
+- `python3 -m unittest tests.test_daemon_api_e2e tests.test_image_sqlite`: 64 tests passed.
+- `python3 -m compileall -q -x templates src tests`: passed.
+- Related contract checks (`tests.test_e2e.DeclaredE2ETest`, `tests.test_e2e_policy`, `tests.test_sqlite_requirement`): 26 tests passed.
 
 ## Files Changed
 
@@ -324,6 +331,53 @@ This task's own work only; work another task recorded is not part of it.
 - `["git", "diff", "--", "docs/program/tasks/20261225151842_prove-parallel-projects-preserved-invari.json"]` → exit 0
 - `["git", "show", "d4223396", "--", "tests/e2e/README.md", "environment.yaml"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_daemon_api_e2e", "tests.test_image_sqlite"]` → exit 0
+- `["git", "log", "--oneline", "-6"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["uname", "-a"]` → exit 0
+- `["ls", "-la", "docs/program/command-output"]` → exit 0
+- `["git", "show", "--name-only", "--format=", "HEAD"]` → exit 0
+- `["git", "log", "--oneline", "-15"]` → exit 0
+- `["ls", "-la", "docs/program/agent"]` → exit 0
+- `["git", "show", "--stat", "1bd32961"]` → exit 0
+- `["git", "show", "--stat", "9e7f2ac6"]` → exit 0
+- `["ls", "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.qa.md", "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md"]` → exit 0
+- `["head", "-50", "docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md"]` → exit 0
+- `["git", "show", "--stat", "5cdc2bb2"]` → exit 0
+- `["python3", "-c", "import sqlite3, sys; print(sys.executable); print(sys.version); print(sqlite3.sqlite_version)"]` → exit 0
+- `["python3", "-c", "import sqlite3; print(sqlite3.__file__)"]` → exit 0
+- `["ls", "-la", "/usr/lib/libsqlite3.dylib"]` → exit 1
+- `["python3", "-c", "import ctypes, subprocess; print(subprocess.run(['otool','-L','/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/_sqlite3.cpython-314-darwin.so'],capture_output=True,text=True).stdout)"]` → exit 0
+- `["/usr/bin/python3", "-c", "import sqlite3, sys; print(sys.version); print(sqlite3.sqlite_version)"]` → exit 0
+- `["ls", "-la", "/usr/local/opt/sqlite/lib"]` → exit 0
+- `["git", "show", "20261225151842_prove-parallel-projects-preserved-invari", "--stat"]` → exit 128
+- `["cat", ".gitignore"]` → exit 0
+- `["cat", ".dockerignore"]` → exit 0
+- `["tail", "-40", ".gitignore"]` → exit 0
+- `["find", "/usr/local", "/opt", "/Users/okalistratov/.local", "-name", "libsqlite3*.dylib", "-maxdepth", "8"]` → exit 0
+- `["ls", "-la", "/usr/local/Cellar/sqlite"]` → exit 0
+- `["python3", "-c", "import subprocess, sys; print(subprocess.run(['readlink', sys.executable], capture_output=True, text=True).stdout)"]` → exit 0
+- `["which", "nproc"]` → exit 0
+- `["sh", "environment/build_sqlite.sh", "old", "/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old"]` → exit 0
+- `["env", "DYLD_LIBRARY_PATH=/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old/lib", "python3", "-c", "import sqlite3; print(sqlite3.sqlite_version)"]` → exit 0
+- `["env", "LD_LIBRARY_PATH=/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old/lib", "python3", "-c", "import sqlite3; print(sqlite3.sqlite_version)"]` → exit 0
+- `["ls", "-la", "tmp/forgel-e2e/sqlite-old/lib"]` → exit 0
+- `["git", "show", "--stat", "4b0ded5f"]` → exit 0
+- `["env", "PYTHONPATH=src", "FORGEL_E2E_SCENARIOS=sqlite_version_refusal", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 1
+- `["env", "PYTHONPATH=src", "DYLD_LIBRARY_PATH=/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old/lib", "python3", "-m", "forgel", "doctor", "--home", "/tmp/forgel-doctor-probe"]` → exit 1
+- `["env", "PYTHONPATH=src", "FORGEL_E2E_SCENARIOS=sqlite_version_refusal", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 0
+- `["rm", "-rf", "tmp/forgel-e2e"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=sqlite_version_refusal", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python", "tests/e2e/run_daemon_api_e2e.py"]` → exit 127
+- `["env", "FORGEL_E2E_SCENARIOS=sqlite_version_refusal", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 0
+- `["ls", "-la", "tmp/forgel-e2e/sqlite-old"]` → exit 0
+- `["ls", "-la", "tmp/forgel-e2e/sqlite-old/lib"]` → exit 0
+- `["head", "-5", "tmp/forgel-e2e/sqlite-old/build.log"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api_e2e", "tests.test_image_sqlite"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest", "tests.test_image_sqlite"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_daemon_api_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api_e2e", "tests.test_image_sqlite"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_e2e.DeclaredE2ETest", "tests.test_e2e_policy", "tests.test_sqlite_requirement"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon_api_e2e", "tests.test_image_sqlite"]` → exit 0
 
 ## Final Test Output
 
@@ -331,270 +385,389 @@ This task's own work only; work another task recorded is not part of it.
 running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation", "type": "test_start"}
 passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation (0.001s)
-running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared
-FORGEL_TEST_EVENT {"duration": 0.000676, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00075, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared", "type": "test_start"}
-passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared (0.080s)
-running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour
-FORGEL_TEST_EVENT {"duration": 0.080338, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared", "type": "test_finish"}
+running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared
+passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared (0.084s)
+FORGEL_TEST_EVENT {"duration": 0.084191, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_and_its_scenarios_are_declared", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour", "type": "test_start"}
-passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002472, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script", "type": "test_start"}
+running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour
+passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour (0.003s)
 running tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script
-passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002743, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_entry_relies_on_no_telegram_behaviour", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script", "type": "test_start"}
+passed tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script (0.001s)
 running tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out
-FORGEL_TEST_EVENT {"duration": 0.00156, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001488, "status": "passed", "test": "tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_the_repository_suite_declares_the_script", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out", "type": "test_start"}
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out (0.004s)
 running tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.00392, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00372, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_a_hanging_client_operation_is_reported_as_timed_out", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression", "type": "test_start"}
-passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression (0.003s)
-running tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.00304, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression", "type": "test_finish"}
+passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002208, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_endpoint_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression", "type": "test_start"}
+running tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression (0.002s)
-running tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.001991, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002204, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_error_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression", "type": "test_start"}
+running tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression (0.002s)
 running tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002087, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002367, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_interrupt_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression", "type": "test_start"}
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002033, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002213, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_lifecycle_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression", "type": "test_start"}
 running tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression (0.002s)
 running tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002144, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002087, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_live_delivery_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.002188, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression", "type": "test_start"}
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression (0.002s)
 running tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002079, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_progress_facts_fail_on_a_regression", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression", "type": "test_start"}
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression (0.002s)
-running tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002003, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002279, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_question_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression", "type": "test_start"}
+running tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression
 passed tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression (0.002s)
-running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002003, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002312, "status": "passed", "test": "tests.test_daemon_api_e2e.FactRegressionTest.test_the_version_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression", "type": "test_start"}
+running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression
 passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression (0.002s)
 running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate
-FORGEL_TEST_EVENT {"duration": 0.002136, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002461, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_local_access_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate", "type": "test_start"}
-passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.002988, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression", "type": "test_start"}
+passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate (0.004s)
 running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression
+FORGEL_TEST_EVENT {"duration": 0.003657, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_new_scenarios_are_declared_under_the_daemon_api_gate", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression", "type": "test_start"}
 passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression (0.002s)
 running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002026, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002153, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_refusal_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression", "type": "test_start"}
-passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression (0.002s)
-running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression
-FORGEL_TEST_EVENT {"duration": 0.002294, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression", "type": "test_finish"}
+passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression (0.009s)
+FORGEL_TEST_EVENT {"duration": 0.008835, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_access_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression", "type": "test_start"}
-passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression (0.009s)
-FORGEL_TEST_EVENT {"duration": 0.008816, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression", "type": "test_finish"}
+running tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression
+passed tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001926, "status": "passed", "test": "tests.test_daemon_api_e2e.HttpAccessFactTest.test_the_remote_target_facts_fail_on_a_regression", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions", "type": "test_start"}
 running tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions
 passed tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions (0.002s)
-running tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions
-FORGEL_TEST_EVENT {"duration": 0.001862, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002057, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_invariant_facts_fail_on_regressions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions", "type": "test_start"}
+running tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions
 passed tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions (0.002s)
-running tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions
-FORGEL_TEST_EVENT {"duration": 0.001817, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002012, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_parallel_projects_facts_fail_on_regressions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions", "type": "test_start"}
+running tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions
 passed tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions (0.002s)
-running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered
-FORGEL_TEST_EVENT {"duration": 0.001774, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions", "type": "test_finish"}
+running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_a_ready_stack_is_reused_without_building
+FORGEL_TEST_EVENT {"duration": 0.0019, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelAndSqliteFactTest.test_the_sqlite_refusal_facts_fail_on_regressions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_a_ready_stack_is_reused_without_building", "type": "test_start"}
+passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_a_ready_stack_is_reused_without_building (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002288, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_a_ready_stack_is_reused_without_building", "type": "test_finish"}
+running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_declared_stack_is_prepared_before_scenarios_run
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_declared_stack_is_prepared_before_scenarios_run", "type": "test_start"}
+passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_declared_stack_is_prepared_before_scenarios_run (0.002s)
+=== DAEMON API E2E ===
+PASS ok
+PASS daemon api e2e is green
+FORGEL_TEST_EVENT {"duration": 0.002286, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_declared_stack_is_prepared_before_scenarios_run", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered", "type": "test_start"}
+running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered
 passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered (0.003s)
 running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract
-FORGEL_TEST_EVENT {"duration": 0.00262, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002969, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_parallel_and_sqlite_scenarios_are_declared_and_offered", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract", "type": "test_start"}
-passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract (0.046s)
-FORGEL_TEST_EVENT {"duration": 0.046121, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract", "type": "test_finish"}
-running tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails
+passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.051722, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_sqlite_scenario_declares_the_older_library_stack_contract", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_directory_prefers_a_present_stack", "type": "test_start"}
+running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_directory_prefers_a_present_stack
+passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_directory_prefers_a_present_stack (0.004s)
+running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_is_found_for_both_host_library_names
+FORGEL_TEST_EVENT {"duration": 0.004319, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_directory_prefers_a_present_stack", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_is_found_for_both_host_library_names", "type": "test_start"}
+passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_is_found_for_both_host_library_names (0.004s)
+running tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_preparation_builds_the_pinned_older_release
+FORGEL_TEST_EVENT {"duration": 0.003528, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_library_is_found_for_both_host_library_names", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_preparation_builds_the_pinned_older_release", "type": "test_start"}
+passed tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_preparation_builds_the_pinned_older_release (0.005s)
+FORGEL_TEST_EVENT {"duration": 0.004822, "status": "passed", "test": "tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest.test_the_stack_preparation_builds_the_pinned_older_release", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails", "type": "test_start"}
+running tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails
 passed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails (0.003s)
 running tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails
-FORGEL_TEST_EVENT {"duration": 0.002883, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.003204, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_run_without_structured_progress_events_fails", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails", "type": "test_start"}
-passed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails (0.002s)
+passed tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails (0.007s)
 running tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds
-FORGEL_TEST_EVENT {"duration": 0.002196, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.007465, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_a_scenario_that_never_reported_fails", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds", "type": "test_start"}
 passed tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds (0.002s)
 running tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails
-FORGEL_TEST_EVENT {"duration": 0.002063, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002269, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_every_scenario_reporting_its_start_and_finish_holds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails", "type": "test_start"}
-passed tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails (0.006s)
-running tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed
-FORGEL_TEST_EVENT {"duration": 0.006455, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails", "type": "test_finish"}
+passed tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002219, "status": "passed", "test": "tests.test_daemon_api_e2e.ProgressCoverageTest.test_losing_a_report_during_the_run_fails", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed", "type": "test_start"}
+running tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed
 passed tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed (0.002s)
 running tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour
-FORGEL_TEST_EVENT {"duration": 0.002031, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002298, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_green_when_every_check_passed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour", "type": "test_start"}
 passed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour (0.002s)
 running tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour
-FORGEL_TEST_EVENT {"duration": 0.001839, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002198, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_and_names_the_missing_behaviour", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour", "type": "test_start"}
-passed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour (0.003s)
-running tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out
-FORGEL_TEST_EVENT {"duration": 0.003499, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour", "type": "test_finish"}
+passed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002032, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_it_judged_no_behaviour", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out", "type": "test_start"}
-passed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out (0.006s)
+running tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out
+passed tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002181, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out", "type": "test_finish"}
 running tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for
-FORGEL_TEST_EVENT {"duration": 0.00627, "status": "passed", "test": "tests.test_daemon_api_e2e.ReportTest.test_it_is_red_when_the_run_could_not_be_carried_out", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for", "type": "test_start"}
 passed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for (0.002s)
-running tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused
-FORGEL_TEST_EVENT {"duration": 0.002143, "status": "passed", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002492, "status": "passed", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_a_selection_keeps_the_order_it_asked_for", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused", "type": "test_start"}
+running tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused
 passed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused (0.002s)
-running tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario
-FORGEL_TEST_EVENT {"duration": 0.001941, "status": "passed", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002117, "status": "passed", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_an_unknown_scenario_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario", "type": "test_start"}
+running tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario
 passed tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001871, "status": "passed", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001975, "status": "passed", "test": "tests.test_daemon_api_e2e.ScenarioSelectionTest.test_no_selection_runs_every_declared_scenario", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source", "type": "test_start"}
 running tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source
-passed tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source (0.025s)
+passed tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source (0.024s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release
-FORGEL_TEST_EVENT {"duration": 0.025238, "status": "passed", "test": "tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.024434, "status": "passed", "test": "tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release", "type": "test_start"}
 passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release (0.001s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image
-FORGEL_TEST_EVENT {"duration": 0.000521, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000663, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image (0.000s)
+passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image (0.001s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version
-FORGEL_TEST_EVENT {"duration": 0.00041, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000729, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version", "type": "test_start"}
 passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version (0.000s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads
-FORGEL_TEST_EVENT {"duration": 0.000307, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000372, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads", "type": "test_start"}
 passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads (0.000s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime
-FORGEL_TEST_EVENT {"duration": 0.000316, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000324, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000316, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release", "type": "test_start"}
 passed tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000324, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release", "type": "test_start"}
 running tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release
-passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release (0.000s)
-running tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive
-FORGEL_TEST_EVENT {"duration": 0.000354, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release", "type": "test_finish"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.00062, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive", "type": "test_start"}
+running tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive
 passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000363, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000393, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library", "type": "test_start"}
 running tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library
-passed tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000442, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library", "type": "test_start"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000727, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library", "type": "test_finish"}
 running tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library", "type": "test_start"}
 passed tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000299, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000364, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version (0.044s)
-FORGEL_TEST_EVENT {"duration": 0.043577, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version (0.043s)
+FORGEL_TEST_EVENT {"duration": 0.043063, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three (0.125s)
-FORGEL_TEST_EVENT {"duration": 0.124821, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three (0.130s)
+FORGEL_TEST_EVENT {"duration": 0.129838, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version (0.204s)
-FORGEL_TEST_EVENT {"duration": 0.203733, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version (0.216s)
+FORGEL_TEST_EVENT {"duration": 0.215636, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile (0.081s)
-FORGEL_TEST_EVENT {"duration": 0.08077, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile (0.086s)
+FORGEL_TEST_EVENT {"duration": 0.085782, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected (0.000s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.000411, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000401, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected (0.000s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.00021, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0002, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected (0.000s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.000201, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000183, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000299, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000383, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00024, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted
+FORGEL_TEST_EVENT {"duration": 0.000275, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000227, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000278, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000275, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version
+FORGEL_TEST_EVENT {"duration": 0.000409, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000355, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000418, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00023, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000378, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000222, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000251, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering", "type": "test_start"}
 passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000258, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00028, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 59 tests in 0.700s
+Ran 64 tests in 0.749s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 59, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 64, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api_e2e', 'tests.test_image_sqlite'] — Confirm the task's added tests still pass after the interrupted review
-- bash: git status --porcelain | head -40; echo ---; git log --oneline -3 — See which files the attempt touched and the current HEAD
-- run: ['git', 'status', '--porcelain'] — Identify which files this attempt changed
-- read_file: environment/Dockerfile — Check the stack build carries both libraries
-- read_file: environment/build_sqlite.sh — Check the pinned older SQLite build
-- read_file: environment/sqlite_version.py — Check the version decision helper
-- run: ['git', 'log', '--oneline', '-8'] — See whether the previous attempt's changes were committed by the runtime
-- run: ['git', 'show', '--stat', 'HEAD'] — Confirm the last commit contains the task files
-- run: ['git', 'show', '--stat', 'd4223396'] — Confirm which product files the coder commit contains
-- read_file: docs/program/tasks/20261225151842_prove-parallel-projects-preserved-invari.review.md — See the review outcome recorded so far
-- run: ['git', 'diff', '--stat'] — See uncommitted changes in the working tree
-- run: ['git', 'show', '--name-only', '--format=', 'HEAD'] — Get full paths of the task result artifacts
-- read_file: docs/program/tasks/20261225151842_prove-parallel-projects-preserved-invari.json — Check the task state recorded by the runtime
-- read_file: docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md — Read the recorded review artifact to see if a defect was named
-- search_files: "status"|"stage"|"review|"qa" @ docs/program/tasks/20261225151842_prove-parallel-projects-preserved-invari.json — Find the task's recorded stage and status
-- run: ['git', 'diff', '--', 'docs/program/tasks/20261225151842_prove-parallel-projects-preserved-invari.json'] — See what the runtime changed in the task record
-- search_files: Verdict|ERROR|failed|defect @ docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.qa.md — Check the QA record for any reported defect
-- search_files: def scenario_sqlite_version_refusal|SQLITE_OLD_LIB_DIR|def _sqlite_|def scenario_parallel_projects|def scenario_parallel_invariants|SCENARIOS = @ tests/e2e/run_daemon_api_e2e.py — Locate the new scenarios and SQLite refusal logic
-- read_file: environment.yaml — Check the declared daemon gate scenarios
-- read_file: tests/e2e/run_daemon_api_e2e.py — Review the SQLite refusal scenario implementation
-- read_file: tests/e2e/run_daemon_api_e2e.py — Review the remainder of the SQLite refusal scenario
-- run: ['git', 'show', 'd4223396', '--', 'tests/e2e/README.md', 'environment.yaml'] — Review the documentation and declaration changes of the committed attempt
-- read_file: tests/e2e/run_daemon_api_e2e.py — Review the compliant-library half of the SQLite scenario
+- run: ['git', 'log', '--oneline', '-6'] — Check recent commit history to see what has landed.
+- read_file: environment.yaml — Check declared e2e gate command and scenarios.
+- read_file: environment/Dockerfile — See how the e2e stack builds and installs SQLite libraries.
+- read_file: environment/build_sqlite.sh — See the SQLite build script for old/compliant libraries.
+- read_file: environment/sqlite_version.py — See the version check helper used at image build time.
+- read_file: environment.yaml — Read the declared e2e commands and scenarios in full.
+- search_files: def scenario_sqlite_version_refusal|SQLITE_OLD_LIB|OLD_SQLITE|missing from the stack|older SQLite @ tests/e2e/run_daemon_api_e2e.py — Locate the sqlite refusal scenario implementation.
+- run: ['git', 'status', '--porcelain'] — Check the current working tree state.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the sqlite refusal scenario implementation.
+- run: ['uname', '-a'] — Check the sandbox platform.
+- bash: ls -la /opt/ 2>&1; echo ---; ls -la /opt/forgel-e2e/sqlite-old/lib 2>&1; echo ---; python3 -c "import sqlite3; print(sqlite3.sqlite_version)" 2>&1; echo ---; python3 --version — Inspect whether the older library and stack paths exist in this environment.
+- run: ['ls', '-la', 'docs/program/command-output'] — List recorded command outputs from the QA run.
+- run: ['git', 'show', '--name-only', '--format=', 'HEAD'] — See files changed by the last commit.
+- run: ['git', 'log', '--oneline', '-15'] — See recent history to locate committed task work.
+- run: ['ls', '-la', 'docs/program/agent'] — Find the QA report and transcript for this task.
+- run: ['git', 'show', '--stat', '1bd32961'] — Inspect the previous attempt's committed files.
+- run: ['git', 'show', '--stat', '9e7f2ac6'] — Check whether a later task touched the same e2e/Docker files.
+- run: ['ls', 'docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.qa.md', 'docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md'] — Confirm QA and review reports exist.
+- search_files: sqlite_version_refusal|failed of 30|missing capability|e2e:7 @ docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.qa.md — Read QA's recorded failure details.
+- search_files: sqlite_version_refusal|missing capability|e2e:7 @ docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md — Read reviewer feedback details.
+- search_files: 2 failed of 30|missing capability: no genuinely older|sqlite_version_refusal @ docs/program/agent — Find the latest QA/review text reporting the red e2e run.
+- run: ['head', '-50', 'docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.review.md'] — Read the reviewer report from the previous attempt.
+- search_files: sqlite_version_refusal|missing capability: no genuinely older SQLite library @ docs/program/command-output — Find the recorded e2e output showing the failure.
+- search_files: sqlite_version_refusal|older SQLite library @ docs/program/tasks — Find QA/e2e failure info in task records.
+- search_files: no genuinely older SQLite library is present @ docs/program — Locate the exact failure message recorded by QA.
+- search_files: failed of 30 @ docs/program — Locate the recorded 30-scenario run summary.
+- search_files: e2e|sqlite|docker|30 @ docs/program/agent/20261225151842_serve-all-projects-from-one-supervisor-w.qa.md — See how QA ran the e2e gate for the latest task.
+- run: ['git', 'show', '--stat', '5cdc2bb2'] — Inspect the previous task result commits.
+- read_file: docs/program/agent/20261225151842_serve-all-projects-from-one-supervisor-w.qa.md — Check QA commands and environment used by QA.
+- run: ['python3', '-c', 'import sqlite3, sys; print(sys.executable); print(sys.version); print(sqlite3.sqlite_version)'] — Check the host Python's actually loaded SQLite version.
+- run: ['python3', '-c', 'import sqlite3; print(sqlite3.__file__)'] — Locate the sqlite3 extension module to see its linked library.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the rest of the sqlite refusal scenario including helper functions and result checks.
+- search_files: def _library_environment|def _sqlite_probe|def _engine_environment|def _engine_from_repository|def _version_supplied|def _instruction_present|def _below_minimum|def _sqlite_checker @ tests/e2e/run_daemon_api_e2e.py — Locate the helper functions used by the sqlite scenario.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the sqlite helper functions and platform library loading path.
+- read_file: docs/program/agent/20261225151842_prove-parallel-projects-preserved-invari.qa.md — See how QA ran the e2e for this task in the previous attempt.
+- run: ['ls', '-la', '/usr/lib/libsqlite3.dylib'] — Check the macOS system SQLite library presence.
+- run: ['python3', '-c', "import ctypes, subprocess; print(subprocess.run(['otool','-L','/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/lib-dynload/_sqlite3.cpython-314-darwin.so'],capture_output=True,text=True).stdout)"] — See which SQLite library the host Python's _sqlite3 links against.
+- run: ['docker', '--version'] — Check whether Docker is available for the environment stack.
+- run: ['/usr/bin/python3', '-c', 'import sqlite3, sys; print(sys.version); print(sqlite3.sqlite_version)'] — Check whether system Python loads an older real SQLite library.
+- run: ['mdfind', '-name', 'libsqlite3'] — Locate SQLite dynamic libraries present on the host.
+- run: ['ls', '-la', '/usr/local/opt/sqlite/lib'] — List the Homebrew SQLite library files.
+- recall: from 160 — Check the result of the earlier network probe for the SQLite source archive.
+- read_file: tests/e2e/README.md — Read the gate documentation and how scenarios are described.
+- read_file: Makefile — Check existing build/setup targets.
+- search_files: environment\.build|build_environment|def _run_local|def _qa_checks|docker @ src/forgel/task_qa.py — Understand how QA runs environment e2e locally and whether it builds the environment.
+- search_files: environment/sqlite|sqlite_version|OLD_VERSION|sqlite-old|build_sqlite @ tests — Find existing tests for the SQLite stack contract.
+- run: ['git', 'show', '20261225151842_prove-parallel-projects-preserved-invari', '--stat'] — Check whether the task branch/ref exists.
+- read_file: src/forgel/task_qa.py — Read QA check construction to see how declared e2e commands run.
+- read_file: src/forgel/task_qa.py — Read the local check runner and environment handling.
+- search_files: e2e:7 @ docs/program — Locate the record of the red declared e2e command.
+- read_file: tests/e2e/README.md — Read the sqlite_version_refusal gate documentation section.
+- read_file: tests/test_daemon_api_e2e.py — Read the unit tests for the sqlite scenario contract.
+- search_files: environment/Dockerfile|build_command|environment\.build|BuildEnvironment|def build @ src/forgel — Find where the environment build is invoked in the runtime.
+- read_file: tests/test_image_sqlite.py — Review the SQLite stack contract tests.
+- search_files: def wrap_local|def command_argv @ src/forgel — Check how declared e2e command strings are parsed and wrapped.
+- run: ['cat', '.gitignore'] — See ignored paths for local stack artifacts.
+- run: ['cat', '.dockerignore'] — See what the Docker build context excludes.
+- read_file: src/forgel/environment.py — Read command_argv parsing rules for declared e2e commands.
+- read_file: src/forgel/test_wrapper.py — Read wrap_local behaviour for declared commands.
+- run: ['tail', '-40', '.gitignore'] — See the end of gitignore for local stack rules.
+- run: ['find', '/usr/local', '/opt', '/Users/okalistratov/.local', '-name', 'libsqlite3*.dylib', '-maxdepth', '8'] — Search the host for any real SQLite dylib already present.
+- run: ['sqlite3', '--version'] — Check the host CLI's SQLite version.
+- run: ['ls', '-la', '/usr/local/Cellar/sqlite'] — Check whether Homebrew keeps older SQLite versions.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the driver main and scenario replay logic.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the driver constants near the scenario list.
+- read_file: tests/test_e2e.py — Check whether unit tests execute declared e2e commands.
+- run: ['python3', '-c', "import os, pathlib, shutil, subprocess, sys; d=pathlib.Path('tmp/probe-oldlib'); shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True); src='/usr/local/Cellar/tcl-tk/9.0.1/lib/sqlite3.47.2/libsqlite3.47.2.dylib'; [(d/n).symlink_to(src) for n in ('libsqlite3.dylib','libsqlite3.0.dylib')]; e=dict(os.environ); e['DYLD_LIBRARY_PATH']=str(d.resolve()); r=subprocess.run([sys.executable,'-c','import sqlite3; print(sqlite3.sqlite_version)'],env=e,capture_output=True,text=True); print('rc',r.returncode); print('out',r.stdout.strip()); print('err',r.stderr.strip()); shutil.rmtree(d, ignore_errors=True)"] — Test whether DYLD_LIBRARY_PATH redirects the host Python to an older real SQLite dylib.
+- run: ['python3', '-c', "import subprocess, sys; print(subprocess.run(['readlink', sys.executable], capture_output=True, text=True).stdout)"] — Check the interpreter symlink target for dyld environment inheritance.
+- run: ['which', 'nproc'] — Check whether nproc exists on this host for the build script.
+- run: ['sh', 'environment/build_sqlite.sh', 'old', '/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old'] — Build the pinned older SQLite from real source on the host to verify the local stack build path.
+- run: ['env', 'DYLD_LIBRARY_PATH=/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old/lib', 'python3', '-c', 'import sqlite3; print(sqlite3.sqlite_version)'] — Verify the built older dylib is actually loaded by the host Python through the library search path.
+- run: ['env', 'LD_LIBRARY_PATH=/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old/lib', 'python3', '-c', 'import sqlite3; print(sqlite3.sqlite_version)'] — Check whether the Linux-style variable is also sufficient on this host.
+- run: ['ls', '-la', 'tmp/forgel-e2e/sqlite-old/lib'] — Confirm the installed older library files.
+- search_files: SQLITE_OLD_LIB_DIR|sqlite_version_refusal|_sqlite_|SQLITE_MINIMUM_VERSION @ tests/test_daemon_api_e2e.py — Find every unit test touching the SQLite stack location and scenario.
+- search_files: def main|_run_scenarios|scenario_sqlite_version_refusal @ tests/test_daemon_api_e2e.py — Check whether unit tests call the driver main or scenarios directly.
+- read_file: tests/test_image_sqlite.py — Read the build-script and Dockerfile contract tests before editing.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the driver imports and ROOT definition.
+- search_files: ^class |^import |^from  @ tests/test_daemon_api_e2e.py — See the unit test module structure and helpers before adding tests.
+- read_file: src/forgel/sqlite_requirement.py — Check the engine's SQLite requirement message format the scenario asserts.
+- search_files: sqlite_requirement|sqlite_version|doctor @ src/forgel/entry.py — Check where the engine enforces the SQLite minimum at start and in doctor.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Check the engine environment helper used by the scenario.
+- run: ['git', 'show', '--stat', '4b0ded5f'] — Confirm the task's previous commits and files are in history.
+- edit_file: environment/build_sqlite.sh — Let the builder use the interpreter that runs the gate when building the local stack.
+- edit_file: environment/build_sqlite.sh — Use the chosen Python interpreter for reading the pins.
+- edit_file: environment/build_sqlite.sh — Make the local stack build portable across hosts without nproc.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Declare the local end-to-end stack location beside the image stack path.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Add the declared stack build and library resolution used before scenarios run.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Resolve the declared stack library for the local or image stack and keep the missing-capability failure.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Point the refusing runtime at the resolved stack library directory.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Run the declared stack build before the scenarios that need the older library.
+- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=sqlite_version_refusal', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — Run the SQLite refusal scenario on the real host stack now that the older library is present.
+- search_files: _doctor_sqlite_line|sqlite_requirement|def _doctor|def doctor @ src/forgel/cli.py — Inspect how the installation diagnostic renders its SQLite line.
+- search_files: def _doctor_sqlite_line @ tests/e2e/run_daemon_api_e2e.py — Re-read the current diagnostic line extraction helper.
+- run: ['env', 'PYTHONPATH=src', 'DYLD_LIBRARY_PATH=/Users/okalistratov/Documents/sites/metaharness/tmp/forgel-e2e/sqlite-old/lib', 'python3', '-m', 'forgel', 'doctor', '--home', '/tmp/forgel-doctor-probe'] — Inspect the raw diagnostic output under the older library.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Read the helper and the fact checks referencing the diagnostic line.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Identify the SQLite diagnostic line by its check name so paths containing sqlite do not shadow it.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Review all SQLite refusal facts after the diagnostic fix.
+- run: ['env', 'PYTHONPATH=src', 'FORGEL_E2E_SCENARIOS=sqlite_version_refusal', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — Re-run the SQLite refusal scenario after the diagnostic line fix.
+- run: ['rm', '-rf', 'tmp/forgel-e2e'] — Clear the local stack cache to exercise the build path from scratch.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=sqlite_version_refusal', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python', 'tests/e2e/run_daemon_api_e2e.py'] — Verify the declared command builds the local stack and the refusal scenario passes from a clean stack.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=sqlite_version_refusal', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — Verify the declared command builds the local stack and the refusal scenario passes from a clean stack.
+- run: ['ls', '-la', 'tmp/forgel-e2e/sqlite-old'] — Confirm the local stack was built by the declared command.
+- run: ['ls', '-la', 'tmp/forgel-e2e/sqlite-old/lib'] — Confirm the older library and build log are present.
+- run: ['head', '-5', 'tmp/forgel-e2e/sqlite-old/build.log'] — Check the recorded build log of the local stack build.
+- edit_file: tests/test_daemon_api_e2e.py — Assert the declared local stack location in the stack contract test.
+- edit_file: tests/test_daemon_api_e2e.py — Cover the diagnostic line lookup when an earlier path contains sqlite.
+- edit_file: tests/test_daemon_api_e2e.py — Add unit coverage for stack lookup, one-time build preparation and ordering before scenarios.
+- edit_file: tests/test_image_sqlite.py — Cover the interpreter override the local stack build passes to the shared script.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api_e2e', 'tests.test_image_sqlite'] — Run the task unit tests after adding the new stack preparation coverage.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Derive the build log from the local stack root so a patched stack root stays isolated.
+- edit_file: tests/e2e/run_daemon_api_e2e.py — Write the build log under the local stack root the build targets.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api_e2e.ParallelScenarioDeclarationTest', 'tests.test_image_sqlite'] — Verify the corrected stack preparation test and the image SQLite tests.
+- edit_file: tests/e2e/README.md — Describe how the declared stack provides the older library on the image and the local host.
+- edit_file: environment.yaml — Declare that the stack build prepares the older library for both image and local host.
+- edit_file: environment.yaml — Keep the contract comment accurate now that the local stack build fetches the pinned source once.
+- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_daemon_api_e2e.py'] — Confirm the whole declared daemon API end-to-end gate exits 0 in this environment.
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api_e2e', 'tests.test_image_sqlite'] — Run the full task unit tests after all changes.
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Verify the repository lint command still passes.
+- run: ['python3', '-m', 'unittest', 'tests.test_e2e.DeclaredE2ETest', 'tests.test_e2e_policy', 'tests.test_sqlite_requirement'] — Check the declared contract and SQLite requirement tests still pass after the comment and scenario changes.
