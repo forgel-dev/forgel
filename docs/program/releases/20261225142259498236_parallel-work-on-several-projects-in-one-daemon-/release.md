@@ -3,14 +3,14 @@
 - Project: `forgel-1d2bf685`
 - Request: Parallel work on several projects inside one daemon
 - Class: minor
-- Status: tagged
+- Status: released
 - Finalized: 2026-12-26T13:33:30+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
-| `main` | python | 0.19.0 | 0.20.0 | v0.20.0 | d4fdee3bb9123d2865b36058ab99b5d2156ac592 | — | no API token for a GitHub release: no usable GitHub credentials; GitHub auth request failed: <urlopen error _ssl.c:1063: The handshake operation timed out>; no PAT; no GitHub CLI session |
+| `main` | python | 0.19.0 | 0.20.0 | v0.20.0 | d4fdee3bb9123d2865b36058ab99b5d2156ac592 | https://github.com/forgel-dev/forgel/releases/tag/v0.20.0 | — |
 
 ## Release audit
 

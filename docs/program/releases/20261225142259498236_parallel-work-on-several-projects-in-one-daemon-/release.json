@@ -7,7 +7,7 @@
   "plan_id": "20261225142331_parallel-work-on-several-projects-in-one",
   "scope": {},
   "created_at": "2026-12-25T15:18:43+00:00",
-  "status": "tagged",
+  "status": "released",
   "tasks": [
     "20261225151842_build-and-pin-libsqlite3-from-sources-in",
     "20261225151842_require-a-minimum-sqlite-version-at-engi",
@@ -25,11 +25,11 @@
       "preset": "python",
       "planned_version": "0.20.0",
       "version": "0.20.0",
-      "status": "tagged",
+      "status": "released",
       "tag": "v0.20.0",
       "sha": "d4fdee3bb9123d2865b36058ab99b5d2156ac592",
-      "release": "",
-      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub auth request failed: <urlopen error _ssl.c:1063: The handshake operation timed out>; no PAT; no GitHub CLI session",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.20.0",
+      "detail": "",
       "version_files": [],
       "release_refs": []
     }
@@ -571,7 +571,7 @@
   "control_push": {},
   "finalized_at": "2026-12-26T13:33:30+00:00",
   "detail": "",
-  "revision": 23,
+  "revision": 24,
   "state_history": [
     {
       "status": "planned",
@@ -592,6 +592,10 @@
     {
       "status": "tagged",
       "at": "2026-12-26T13:33:30+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-26T13:48:26+00:00"
     }
   ],
   "roadmap_entry": {

@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Parallel work on several projects inside one daemon
 - Class: minor
-- Status: tagged
+- Status: released
 - Created: 2026-12-25T15:18:43+00:00
 - Plan: `20261225142331_parallel-work-on-several-projects-in-one`
 
@@ -29,7 +29,7 @@ Not in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web inter
 
 ## Repositories
 
-- `main` — tagged, preset python, base 0.19.0, releases 0.20.0
+- `main` — released, preset python, base 0.19.0, releases 0.20.0
 
 ## Tasks
 
