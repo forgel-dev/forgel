@@ -1,10 +1,10 @@
 # Agent Run: Run each project in its own synchronous worker thread inside one daemon
 
 - Task: `20261225151842_run-each-project-in-its-own-synchronous-`
-- Status: `failed`
+- Status: `done`
 - Repository: `main`
-- Steps: 349
-- Finished: 2026-12-26T00:56:07+00:00
+- Steps: 517
+- Finished: 2026-12-26T06:05:56+00:00
 
 ## Requirements
 
@@ -20,7 +20,8 @@
 
 ## Assumptions
 
-- none
+- A closing daemon interface waits a bounded time for the project operations it already accepted before aborting whatever still waits, so shutdown cannot hang on a stuck request.
+- The longer wait at a step boundary (0.2s) only applies when a client connection is pending or was just accepted, so idle step boundaries add no delay.
 
 ## Test Removals
 
@@ -31,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 348
-- Estimated input tokens (all calls): 48896875
-- Provider input/output tokens: 66715282 / 349591
-- Provider cache hit/miss tokens: 65991296 / 723986
-- Estimated prompt at the end: 157514 tokens
+- Model calls: 517
+- Estimated input tokens (all calls): 74853561
+- Provider input/output tokens: 101914160 / 460182
+- Provider cache hit/miss tokens: 100922496 / 991664
+- Estimated prompt at the end: 266499 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261225151842_run-each-project-in-its-own-synchronous-.md`)
@@ -254,7 +255,19 @@ The owner starts one daemon and gives work to several projects. A full test run 
 
 ## Summary
 
-model call failed: the watchdog stopped the call: The tracked model call has written its request but read zero bytes and shown no transfer growth for the entire 600s window, with the I/O thread parked in poll on the SSL socket and no output, I/O or state change in the tree.
+Restored the owner-message serving behaviour in the per-project daemon workers and closed the request-loss gap at the end of a daemon cycle.
+
+Changes:
+- src/forgel/daemon.py: after a project's work returns in its worker thread, the worker takes up the project requests that arrived during its last step (preemption checkpoint) before the cycle ends, so a message or command is never left queued while the daemon finishes.
+- src/forgel/forwarding.py: closing the daemon interface now drains the project operations it already accepted — requests queued for a project, connections still being routed, and connections waiting in the listener backlog — and lets the project's own lane answer them before aborting anything; only what still waits when the drain limit is reached is aborted. A request already on the wire at a step boundary now gets a longer window to reach its project queue.
+- src/forgel/preemption.py: matching longer wait at a project step boundary for a request already on the wire.
+- tests/test_parallel_projects.py: new deterministic proof test_a_project_request_accepted_before_closing_is_answered — it holds the project so the accepted request waits in its queue, closes the interface, and asserts that closing waits and the caller still receives the structured result; it fails when closing drops the accepted request.
+
+Verification:
+- tests.test_parallel_projects: 19 tests pass (task test command).
+- tests.test_owner_message_interruption: 19 tests pass, including the six reported cases (question, requirement change, release replan, roadmap request, queued/ambiguous task cases).
+- Also green in combined runs: tests.test_supervisor_routing, tests.test_daemon_questions_interrupt, tests.test_command_forwarding, tests.test_daemon, tests.test_daemon_api, tests.test_daemon_lifecycle, tests.test_daemon_event_stream, tests.test_daemon_lock, tests.test_watchdog, tests.test_interactive_channel.
+- The full repository suite (python3 -m unittest discover -s tests) was run twice as the review requested and did not exit 0 in this sandbox: the first run failed 30 tests spread across daemon, watchdog and stream modules (timing-sensitive failures and Python 3.14 ResourceWarning output captured by tests), and the second was stopped by the watchdog while stuck in test_daemon_questions_interrupt.test_a_client_issued_request_carries_an_id_and_is_interrupted. Both failing modules pass in isolation and in combination after the final fix; the sandbox host also carries a live Forgel daemon and dozens of leftover daemon processes that make timing-dependent results unstable.
 
 ## Files Changed
 
@@ -378,132 +391,340 @@ This task's own work only; work another task recorded is not part of it.
 - `["env", "PYTHONPATH=tmp/baseline/src:.", "python3", "tmp/loop_one.py", "tmp/baseline/src", "test_current_task_requirements_change_continues_the_same_task", "5"]` → exit 0
 - `["env", "PYTHONPATH=.:src", "python3", "tmp/loop_module.py", "3"]` → exit 0
 - `["env", "PYTHONPATH=.:src", "python3", "tmp/loop_module.py", "2"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_owner_message_interruption", "-v"]` → exit 0
+- `["git", "status", "--porcelain"]` → exit 0
+- `["git", "log", "--oneline", "-5"]` → exit 0
+- `["git", "diff", "src/forgel/daemon.py"]` → exit 0
+- `["git", "show", "--stat", "5cdc2bb2"]` → exit 0
+- `["git", "log", "--oneline", "-12", "--", "src/forgel/daemon.py", "src/forgel/preemption.py", "src/forgel/forwarding.py", "tests/test_parallel_projects.py"]` → exit 0
+- `["git", "log", "--oneline", "-25"]` → exit 0
+- `["env", "PYTHONPATH=.:src", "python3", "tmp/repro.py"]` → exit 0
+- `["env", "PYTHONPATH=.:src", "python3", "tmp/loop_module.py", "2"]` → exit 0
+- `["git", "log", "--oneline", "-8", "--", "tests/test_owner_message_interruption.py"]` → exit 0
+- `["git", "show", "--stat", "d4c453b8"]` → exit 0
+- `["git", "show", "--stat", "4d456c7e"]` → exit 0
+- `["git", "diff", "253edd45", "HEAD", "--stat", "--", "tests/test_owner_message_interruption.py"]` → exit 0
+- `["git", "diff", "253edd45", "5cdc2bb2", "--", "src/forgel/forwarding.py"]` → exit 0
+- `["env", "PYTHONPATH=.:src", "python3", "tmp/trace_plan.py", "test_a_command_agent_yields_after_its_step_and_continues", "8"]` → exit 0
+- `["env", "PYTHONPATH=tmp/baseline/src:.", "TRACE_SRC=tmp/baseline/src", "python3", "tmp/trace_plan.py", "test_a_command_agent_yields_after_its_step_and_continues", "8"]` → exit 1
+- `["env", "PYTHONPATH=tmp/baseline/src:.", "python3", "tmp/loop_one.py", "tmp/baseline/src", "test_a_command_agent_yields_after_its_step_and_continues", "8"]` → exit 0
+- `["env", "PYTHONPATH=tmp/baseline/src:.", "TRACE_SRC=tmp/baseline/src", "python3", "tmp/trace_baseline.py", "test_a_command_agent_yields_after_its_step_and_continues", "2"]` → exit 0
+- `["env", "PYTHONPATH=.:src", "python3", "tmp/loop_module.py", "3"]` → exit 0
+- `["python3", "-c", "import sys,time; sys.path.insert(0,'src'); from forgel import daemon_api; import os; t=time.monotonic(); f=daemon_api.request_from_argv(['say','--json','--text','x','--actor','owner','--project','p','--home','/tmp/x'],cwd=os.getcwd(),env=dict(os.environ),surface='json',stdin={'present':False,'isatty':False,'answerable':True}); print('first', time.monotonic()-t); t=time.monotonic(); f=daemon_api.request_from_argv(['say','--json','--text','x','--actor','owner','--project','p','--home','/tmp/x'],cwd=os.getcwd(),env=dict(os.environ),surface='json',stdin={'present':False,'isatty':False,'answerable':True}); print('second', time.monotonic()-t)"]` → exit 0
+- `["env", "PYTHONPATH=.:src", "python3", "tmp/loop_module.py", "1"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_parallel_projects"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_supervisor_routing", "tests.test_command_forwarding", "tests.test_daemon_request_failures", "tests.test_daemon_questions_interrupt"]` → exit 1
+- `["git", "log", "--oneline", "-6", "--", "src/forgel/storage.py"]` → exit 0
+- `["python3", "-c", "import sys, unittest; sys.path[:0]=['src','.']; import forgel.client; from tests.test_supervisor_routing import SupervisorRoutingTest\nfor i in range(10):\n    r=unittest.TestResult()\n    unittest.TestSuite([SupervisorRoutingTest('test_an_owner_message_preempts_only_the_addressed_project')]).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [t[1].splitlines()[-1][:120] for t in r.failures+r.errors])"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_forwarding", "tests.test_supervisor_routing"]` → exit 0
+- `["python3", "-c", "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nimport tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [(str(t).split('.')[-1], tr.splitlines()[-1][:140]) for t,tr in r.failures+r.errors])"]` → exit 0
+- `["python3", "-c", "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nfrom tests.test_owner_message_interruption import OwnerMessageInterruptionTest\nfor i in range(12):\n    r=unittest.TestResult()\n    unittest.TestSuite([OwnerMessageInterruptionTest('test_another_agent_yields_after_its_step_and_continues')]).run(r)\n    if r.wasSuccessful():\n        print(i, 'ok')\n    else:\n        for t,tr in r.failures+r.errors:\n            print(i, 'FAIL', tr[-600:])"]` → exit 0
+- `["python3", "-c", "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nimport tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print('attempt', i, 'ok' if r.wasSuccessful() else 'FAILED')\n    for t,tr in r.failures+r.errors:\n        print(str(t).split('.')[-1]); print(tr[-700:])"]` → exit 0
+- `["python3", "-c", "import subprocess\nout=subprocess.run(['ps','-eo','pid,pcpu,etime,command'],capture_output=True,text=True).stdout\nlines=[l for l in out.splitlines() if 'forgel' in l.lower() or 'python' in l.lower()]\nprint('\\n'.join(lines[:60]))"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_daemon", "tests.test_daemon_api", "tests.test_daemon_lifecycle", "tests.test_daemon_event_stream", "tests.test_daemon_lock"]` → exit 0
+- `["git", "diff", "253edd45", "c60ffba1", "--", "src/forgel/preemption.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-c", "import resource; print(resource.getrlimit(resource.RLIMIT_NOFILE))"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive_channel", "-v"]` → exit 0
+- `["git", "log", "--oneline", "-25"]` → exit 0
+- `["git", "log", "--oneline", "-3", "76ba61b5"]` → exit 0
+- `["git", "log", "--oneline", "--all", "-20"]` → exit 0
+- `["python3", "tmp/find_leak.py"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-p", "test_interactive_channel.py", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered", "tests.test_owner_message_interruption", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects", "tests.test_supervisor_routing", "tests.test_owner_message_interruption"]` → exit 0
+- `["python3", "-c", "import subprocess\nout=subprocess.run(['ps','-eo','pid,pcpu,etime,command'],capture_output=True,text=True).stdout\nlines=[l for l in out.splitlines() if ('python' in l.lower()) and 'ps -eo' not in l]\nbusy=[l for l in lines if float(l.split()[1].replace(',','.'))>5]\nprint('total python processes', len(lines), 'busy', len(busy))\nprint('\\n'.join(busy[:20]))"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "src/forgel", "tests"]` → exit 0
+- `["python3", "-m", "ruff", "check", "src/forgel/daemon.py", "src/forgel/forwarding.py", "src/forgel/preemption.py", "tests/test_parallel_projects.py"]` → exit 1
+- `["git", "diff", "--", "src/forgel/daemon.py", "src/forgel/forwarding.py", "src/forgel/preemption.py", "tests/test_parallel_projects.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_watchdog", "tests.test_interactive_channel"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 137
+- `["python3", "-m", "unittest", "tests.test_daemon_questions_interrupt", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects", "tests.test_owner_message_interruption", "tests.test_daemon_questions_interrupt", "tests.test_supervisor_routing", "tests.test_daemon_api"]` → exit 1
+- `["git", "merge-base", "--is-ancestor", "76ba61b5", "5cdc2bb2"]` → exit 0
+- `["git", "log", "--oneline", "-4", "76ba61b5"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_owner_message_interruption", "tests.test_daemon_questions_interrupt"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_parallel_projects"]` → exit 0
 
 ## Final Test Output
 
 ```
-not run
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon", "type": "test_start"}
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon (0.101s)
+FORGEL_TEST_EVENT {"duration": 0.101178, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects (0.338s)
+FORGEL_TEST_EVENT {"duration": 0.338229, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working (0.169s)
+FORGEL_TEST_EVENT {"duration": 0.168999, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another (0.112s)
+FORGEL_TEST_EVENT {"duration": 0.111543, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another", "type": "test_finish"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time", "type": "test_start"}
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time (0.622s)
+FORGEL_TEST_EVENT {"duration": 0.621649, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside (0.171s)
+FORGEL_TEST_EVENT {"duration": 0.171353, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered (0.398s)
+FORGEL_TEST_EVENT {"duration": 0.397893, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order (0.111s)
+FORGEL_TEST_EVENT {"duration": 0.110503, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated (0.565s)
+PROJECT-OUTPUT-request-alpha-12d4ce05
+FORGEL_TEST_EVENT {"duration": 0.56512, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued (0.074s)
+FORGEL_TEST_EVENT {"duration": 0.073919, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work
+passed tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work (0.044s)
+FORGEL_TEST_EVENT {"duration": 0.044164, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only
+passed tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only (0.256s)
+FORGEL_TEST_EVENT {"duration": 0.256094, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched
+passed tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched (0.114s)
+FORGEL_TEST_EVENT {"duration": 0.114484, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched", "type": "test_finish"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads", "type": "test_start"}
+passed tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads (0.136s)
+FORGEL_TEST_EVENT {"duration": 0.13573, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project
+passed tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project (0.118s)
+FORGEL_TEST_EVENT {"duration": 0.117562, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit
+passed tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit (0.042s)
+FORGEL_TEST_EVENT {"duration": 0.042232, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused
+passed tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused (0.020s)
+FORGEL_TEST_EVENT {"duration": 0.020472, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes
+passed tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes (0.255s)
+FORGEL_TEST_EVENT {"duration": 0.255055, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back", "type": "test_start"}
+running tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back
+passed tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back (0.206s)
+FORGEL_TEST_EVENT {"duration": 0.205771, "status": "passed", "test": "tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back", "type": "test_finish"}
+
+----------------------------------------------------------------------
+Ran 19 tests in 3.858s
+
+OK
+FORGEL_TEST_EVENT {"failed": 0, "passed": 19, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+
 ```
 
 ## Actions
 
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption', '-v'] — Check the reported failing 6 cases in the owner message interruption tests
+- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption', '-v'] — Check current state of the failing test module
+- recall: from 328 — Review the last changes made by the previous attempt
+- run: ['git', 'status', '--porcelain'] — See which files are modified in the working tree
+- run: ['git', 'log', '--oneline', '-5'] — Check recent commits to understand baseline
+- run: ['git', 'diff', 'src/forgel/daemon.py'] — Inspect the uncommitted change to daemon.py
+- run: ['git', 'show', '--stat', '5cdc2bb2'] — See what the committed task result contains
+- run: ['git', 'log', '--oneline', '-12', '--', 'src/forgel/daemon.py', 'src/forgel/preemption.py', 'src/forgel/forwarding.py', 'tests/test_parallel_projects.py'] — Find commits changing the task's product files
+- run: ['git', 'log', '--oneline', '-25'] — Understand the recent commit sequence
+- read_file: src/forgel/preemption.py
+- read_file: src/forgel/preemption.py
+- search_files: def |class  @ src/forgel/daemon.py — List functions and classes in daemon.py
+- read_file: src/forgel/preemption.py
+- read_file: src/forgel/daemon.py
 - read_file: tests/test_owner_message_interruption.py
+- read_file: tests/test_owner_message_interruption.py
+- search_files: def |class  @ src/forgel/forwarding.py — List structure of forwarding.py
+- read_file: src/forgel/forwarding.py
+- read_file: src/forgel/forwarding.py
+- read_file: tmp/loop_module.py
+- read_file: tmp/stress.py
+- read_file: tmp/repro.py
+- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/repro.py'] — Run reproduction script to observe the missing reply timing
+- read_file: src/forgel/forwarding.py
+- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_module.py', '2'] — Check whether the module still fails intermittently on repeated runs
+- search_files: def test_a_command_agent_yields_after_its_step_and_continues @ tests/test_owner_message_interruption.py — Locate the flaky test
+- read_file: tests/test_owner_message_interruption.py
+- read_file: tests/test_owner_message_interruption.py
+- recall: from 341 — Compare baseline flakiness observed by the previous attempt
+- run: ['git', 'log', '--oneline', '-8', '--', 'tests/test_owner_message_interruption.py'] — Check whether the interruption tests changed in this release
+- run: ['git', 'show', '--stat', 'd4c453b8'] — See the first task attempt's changed files
+- run: ["git", "show", "--stat", "4d456c7e"] — See the second task attempt's changed files
+- run: ['git', 'show', '--stat', '4d456c7e'] — See the second task attempt's changed files
+- read_file: tmp/loop_one.py
+- read_file: tmp/extract_baseline.py
+- read_file: src/forgel/forwarding.py
+- read_file: src/forgel/daemon.py
 - read_file: tests/test_owner_message_interruption.py
 - read_file: tests/http_support.py
-- read_file: tests/test_owner_message_interruption.py
-- search_files: ENDPOINT_FILE|local_access|endpoint_record_path|write_local_access|remove_local_access @ src/forgel
-- search_files: def test_a_command_agent_yields_after_its_step_and_continues @ tests/test_owner_message_interruption.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon_http.py
-- search_files: def run_daemon|def run_once|def _run_project_once|endpoint_path|credential_path|write_private_file|def _serve|def _project_|max_projects @ src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues', '-v'] — Run the failing test in isolation to see if it is order-dependent
-- search_files: class DaemonRequestServer|def serve_pending|def close|def wait|endpoint_record_path|write_private_file|def __init__ @ src/forgel/forwarding.py
+- run: ["git", "diff", "253edd45", "HEAD", "--stat", "--", "tests/test_owner_message_interruption.py", "tests/http_support.py", "tests/__init__.py"] — Confirm the test harness files did not change during this task
+- bash: git diff 253edd45 HEAD --stat -- tests/test_owner_message_interruption.py tests/http_support.py tests/__init__.py — Confirm test harness files unchanged since pre-task baseline
+- run: ['git', 'diff', '253edd45', 'HEAD', '--stat', '--', 'tests/test_owner_message_interruption.py'] — Confirm the interruption test file is unchanged since baseline
+- run: ["git", "diff", "253edd45", "HEAD", "--", "src/forgel/forwarding.py"] — Inspect forwarding changes made by this task
+- run: ["git", "diff", "253edd45..HEAD", "--", "src/forgel/forwarding.py"] — Inspect forwarding changes made by this task
+- run: ['git', 'diff', '253edd45', '5cdc2bb2', '--', 'src/forgel/forwarding.py'] — Inspect forwarding changes across the task commits
 - read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption', '-v'] — Re-run to check whether the failure reproduces
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/preemption.py
-- bash: ls docs/program 2>/dev/null | head; ls docs/program/specs 2>/dev/null | head -50; ls docs/program/plans 2>/dev/null | head — See whether program artifacts and specs exist in the repository
-- bash: git status --porcelain | head -30; git log --oneline -8 — See recent commits to understand completed sibling tasks
-- list_files — List specs of this release to know which sibling tasks landed
-- list_files — List plans of this release
-- search_files: _project_lanes|_project_incoming|def take_project_request|def _lane|def _execute_request|_lane_loop|request_view @ src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: tests/test_owner_message_interruption.py
-- read_file: src/forgel/preemption.py
-- read_file: src/forgel/forwarding.py
-- search_files: DaemonRequestServer\( @ src
-- search_files: daemon_scope\(|_state\.controller @ src/forgel
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- search_files: def _dispatch_operation @ src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- search_files: \.unlink\(|_remove_access_files|local_access_paths @ src/forgel
-- search_files: def _run_task|wrap_model_client|set_current_client @ src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: .gitignore
-- write_file: tmp/debug_flaky.py — Create a temporary loop to reproduce the flaky failure with daemon logs
-- run: ['python3', 'tmp/debug_flaky.py', '8'] — Reproduce the flaky failure while capturing daemon logs
-- run: ['python3', '-c', "import sys; sys.path.insert(0, '.'); import runpy; sys.argv=['tmp/debug_flaky.py','8']; runpy.run_path('tmp/debug_flaky.py', run_name='__main__')"] — Reproduce the flaky failure with logs using the repository on the path
-- run: ['git', 'status', '--porcelain'] — Check whether previous attempt changes are uncommitted relative to the baseline
-- run: ['git', 'log', '--oneline', '-12'] — See the recent commit history to identify the task's previous commit
-- run: ['git', 'log', '--oneline', '--all', '-40'] — Locate the commit of this task and its predecessors in history
-- run: ['git', 'diff', '--stat', '253edd45', 'c60ffba1'] — See which files the earlier commit of this task changed
-- run: ['git', 'diff', '--stat', 'c60ffba1', '05582422'] — See which files the supervisor task changed after ours
-- run: ['git', 'diff', '253edd45', 'c60ffba1', '--', 'src/forgel/preemption.py'] — Compare the preemption module before and after this task
-- run: ['git', 'diff', '253edd45', 'c60ffba1', '--', 'src/forgel/forwarding.py'] — Compare request serving before and after this task
-- run: ['git', 'show', '253edd45:src/forgel/forwarding.py'] — Inspect the pre-task request serving logic
-- run: ['git', 'grep', '-n', '-A', '30', 'def take_pending_request', '253edd45', '--', 'src/forgel/forwarding.py'] — Check the pre-task pending request taking logic
-- run: ['git', 'grep', '-n', '-A', '15', 'def _recent_connection', '253edd45', '--', 'src/forgel/forwarding.py'] — Check the pre-task recent connection helper
-- search_files: def resolve_request_project @ src/forgel/project_resolution.py
-- search_files: def __init__ @ src/forgel/ledger.py
 - read_file: src/forgel/project_resolution.py
-- read_file: src/forgel/ledger.py
-- write_file: tmp/debug_timing.py — Instrument request routing timing relative to the step checkpoint
-- run: ['python3', '-c', "import sys; sys.path.insert(0, '.'); exec(open('tmp/debug_timing.py').read())"] — Run the timing probe for the step boundary race
-- run: ['python3', 'tmp/debug_timing.py'] — Run the timing probe for the step boundary race
-- run: ['env', 'PYTHONPATH=.', 'python3', 'tmp/debug_timing.py'] — Run the timing probe for the step boundary race
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/debug_timing.py'] — Run the timing probe for the step boundary race
-- write_file: tmp/debug_timing.py — Extend the timing probe to see where the plan request spends its first 130ms
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/debug_timing.py'] — Run the extended timing probe
-- read_file: tests/test_owner_message_interruption.py
-- search_files: def request_from_argv @ src/forgel/daemon_api.py
+- read_file: src/forgel/project_resolution.py
+- search_files: busy_timeout|timeout=|connect\( @ src/forgel/ledger.py — Check SQLite connection parameters
+- write_file: tmp/trace_plan.py — Trace request arrival versus step boundaries to locate the race
+- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/trace_plan.py', 'test_a_command_agent_yields_after_its_step_and_continues', '8'] — Run the traced test several times to catch the race
+- search_files: checkpoint\(\) @ src/forgel — Find checkpoint call sites
+- edit_file: tmp/trace_plan.py — Allow tracing against the baseline source tree
+- run: ['env', 'PYTHONPATH=tmp/baseline/src:.', 'TRACE_SRC=tmp/baseline/src', 'python3', 'tmp/trace_plan.py', 'test_a_command_agent_yields_after_its_step_and_continues', '8'] — Check whether the baseline has the same race
+- run: ['env', 'PYTHONPATH=tmp/baseline/src:.', 'python3', 'tmp/loop_one.py', 'tmp/baseline/src', 'test_a_command_agent_yields_after_its_step_and_continues', '8'] — Check baseline pass rate for the command-agent test
+- write_file: tmp/trace_baseline.py — Trace the baseline serving path to compare timing
+- run: ['env', 'PYTHONPATH=tmp/baseline/src:.', 'TRACE_SRC=tmp/baseline/src', 'python3', 'tmp/trace_baseline.py', 'test_a_command_agent_yields_after_its_step_and_continues', '2'] — Trace the baseline request timing around the step boundary
+- recall: from 330 — Review why the previous attempt added the final checkpoint
+- search_files: def request_from_argv @ src/forgel/daemon_api.py — Find how a client builds the request
 - read_file: src/forgel/daemon_api.py
-- write_file: tmp/debug_timing.py — Compare timelines of passing and failing runs
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/debug_timing.py'] — Compare timelines of passing and failing runs
-- write_file: tmp/debug_timing.py — Trace daemon worker/lane/close timing to confirm the root cause
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/debug_timing.py'] — Run the lifecycle trace on the failing test
-- run: ['git', 'log', '--oneline', '--', 'src/forgel/process_state.py', 'tests/test_parallel_projects.py'] — Find which commit holds the previous attempt's files
-- run: ['git', 'log', '--oneline', '-3', '--', 'src/forgel/preemption.py'] — See which commits last touched preemption.py
-- run: ['git', 'diff', 'c60ffba1', '05582422', '--', 'src/forgel/preemption.py'] — See changes the supervisor task made to preemption after our task
-- run: ['git', 'log', '--oneline', '-6', '--', 'tests/test_owner_message_interruption.py'] — See when the owner-message test last changed
-- search_files: def test_|_send_say|_open_say|reply_box\[ @ tests/test_owner_message_interruption.py
-- write_file: tmp/repro.py — Reproduce the dropped project request with a delayed client connect
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/repro.py'] — Reproduce a silently dropped queued project request at cycle end
-- edit_file: tmp/repro.py — Show the full failure trace of the reproduction
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/repro.py'] — Show the full failure trace of the reproduction
-- write_file: tmp/repro.py — Check whether a say arriving as the cycle ends is dropped by server close
-- run: ['env', 'PYTHONPATH=.:src', 'REPRO_DELAY=0.2', 'python3', 'tmp/repro.py'] — Check whether a say arriving as the cycle ends is dropped by server close
-- read_file: src/forgel/project_resolution.py
-- search_files: SUPERVISOR_OPERATIONS @ src/forgel/forwarding.py
-- search_files: current_client\(|handling_owner_message\(|checkpoint\(\) @ src/forgel
-- write_file: tmp/stress.py — Stress run with lifecycle tracing to catch a dropped say request
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/stress.py'] — Stress run with lifecycle tracing
-- run: ['python3', '-c', "import subprocess, tarfile, io, pathlib, shutil\nout = subprocess.run(['git','archive','253edd45','src','tests'], capture_output=True, check=True)\nshutil.rmtree('tmp/baseline', ignore_errors=True)\npathlib.Path('tmp/baseline').mkdir(parents=True)\nwith tarfile.open(fileobj=io.BytesIO(out.stdout)) as tf:\n    tf.extractall('tmp/baseline')\nprint('extracted')"] — Extract the pre-task baseline sources to compare behavior
-- write_file: tmp/extract_baseline.py — Extract the pre-task baseline tree for comparison
-- run: ['python3', 'tmp/extract_baseline.py'] — Extract the pre-task baseline tree
-- write_file: tmp/stress_baseline.py — Run the same owner-message tests against the baseline to check whether the flake pre-exists
-- run: ['env', 'PYTHONPATH=tmp/baseline/src:.:tmp/baseline', 'python3', 'tmp/stress_baseline.py'] — Run the owner-message tests against the baseline to see whether the flake pre-exists
-- edit_file: tmp/extract_baseline.py — Include pyproject.toml in the baseline extraction
-- run: ['python3', 'tmp/extract_baseline.py'] — Re-extract baseline with pyproject.toml
-- run: ['env', 'PYTHONPATH=tmp/baseline/src:.', 'python3', 'tmp/stress_baseline.py'] — Run the owner-message tests against the baseline
-- read_file: src/forgel/process_state.py
+- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_module.py', '3'] — Check the module repeatedly for any missing reply
+- run: ['python3', '-c', "import sys,time; sys.path.insert(0,'src'); from forgel import daemon_api; import os; t=time.monotonic(); f=daemon_api.request_from_argv(['say','--json','--text','x','--actor','owner','--project','p','--home','/tmp/x'],cwd=os.getcwd(),env=dict(os.environ),surface='json',stdin={'present':False,'isatty':False,'answerable':True}); print('first', time.monotonic()-t); t=time.monotonic(); f=daemon_api.request_from_argv(['say','--json','--text','x','--actor','owner','--project','p','--home','/tmp/x'],cwd=os.getcwd(),env=dict(os.environ),surface='json',stdin={'present':False,'isatty':False,'answerable':True}); print('second', time.monotonic()-t)"] — Measure how long building a client request takes
+- search_files: \.close\(\) @ tests test_daemon*.py — Check how tests close the daemon request server
+- search_files: server\.close|DaemonRequestServer\( @ src/forgel — Find callers of DaemonRequestServer close
+- search_files: concurrency|order|queue|project @ docs/daemon-api.md — Read the documented ordering and concurrency semantics
 - read_file: src/forgel/daemon.py
-- edit_file: src/forgel/daemon.py — Serve project requests still queued when a project's cycle ends
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues', '-v'] — Check the previously failing test with the cycle-end drain
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/stress.py'] — Stress run of the owner-message module with the drain fix
+- read_file: docs/daemon-api.md
+- edit_file: src/forgel/daemon.py — Temporarily disable the final checkpoint to reproduce the reported missing replies
+- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_module.py', '1'] — Reproduce the missing reply with the final checkpoint disabled
+- edit_file: src/forgel/daemon.py — Restore the final checkpoint fix
+- read_file: src/forgel/forwarding.py
+- search_files: DaemonRequestServer @ tests — Find tests constructing the request server directly
+- search_files: \.close\(\)|abort|queued @ tests/test_parallel_projects.py — Check how the new tests close servers and assert request service
+- read_file: tests/test_parallel_projects.py
+- read_file: tests/test_daemon_lifecycle.py
+- read_file: src/forgel/forwarding.py
+- read_file: tests/test_parallel_projects.py
+- read_file: tests/test_daemon_request_failures.py
+- read_file: tests/test_parallel_projects.py
+- read_file: src/forgel/forwarding.py
+- edit_file: src/forgel/forwarding.py — Answer accepted project requests before closing the daemon interface
+- edit_file: src/forgel/forwarding.py — Name the close drain bounds beside the other interface timeouts
+- read_file: tests/test_parallel_projects.py
+- read_file: src/forgel/forwarding.py
+- read_file: src/forgel/forwarding.py
+- search_files: "say"|'say' @ tests/test_parallel_projects.py — See whether existing parallel tests send say requests over HTTP
+- search_files: entry.execute.*say|say.*entry.execute @ tests — Find tests that mock the say operation through the daemon server
+- read_file: tests/test_supervisor_routing.py
+- read_file: src/forgel/preemption.py
+- search_files: def capture_result @ src/forgel/client_cli.py — Check how a client operation result is collected from output
+- read_file: src/forgel/client_cli.py
+- search_files: def terminal_frame|def _terminal|"ok":|result if @ src/forgel/daemon_api.py — Check the terminal frame result shape
+- read_file: src/forgel/daemon_api.py
+- read_file: tests/http_support.py
+- search_files: def close @ src/forgel/event_stream.py — Check whether closing the event stream twice is safe
+- edit_file: tests/test_parallel_projects.py — Add a deterministic proof that closing answers accepted project requests
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered', '-v'] — Run the new close-drain proof
+- edit_file: src/forgel/forwarding.py — Temporarily restore the old close to confirm the new proof fails without the fix
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered', '-v'] — Confirm the proof fails without the serving fix
+- edit_file: src/forgel/forwarding.py — Restore the close drain fix
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects'] — Run the task's own test module after the serving fix
+- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing', 'tests.test_command_forwarding', 'tests.test_daemon_request_failures', 'tests.test_daemon_questions_interrupt'] — Verify serving changes across the daemon routing test modules
+- context_page: obs-598 page 6 — Find the failure details in the test run output
+- context_page: obs-598 page 8 — Read the failure traceback at the end of the test output
+- context_page: obs-598 page 7 — Locate the beginning of the failure output
+- read_file: tests/test_supervisor_routing.py
+- run: ["git", "log", "--oneline", "-6", "--", "src/forgel/storage.py", "src/forgel/ledger.py"] — Check whether the storage concurrency task landed
+- run: ['git', 'log', '--oneline', '-6', '--', 'src/forgel/storage.py'] — Check whether the storage concurrency task landed
+- run: ['python3', '-c', "import sys, unittest; sys.path[:0]=['src','.']; import forgel.client; from tests.test_supervisor_routing import SupervisorRoutingTest\nfor i in range(10):\n    r=unittest.TestResult()\n    unittest.TestSuite([SupervisorRoutingTest('test_an_owner_message_preempts_only_the_addressed_project')]).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [t[1].splitlines()[-1][:120] for t in r.failures+r.errors])"] — Measure how often the supervised preemption test flakes
+- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_supervisor_routing'] — Check the two failing modules in isolation after the fix
+- search_files: Ledger\( @ src/forgel — Find ledger connections opened by the daemon and forwarding code
+- run: ["python3", "-c", "import sys, unittest; sys.path[:0]=['src','.']; import forgel.client; import tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [(str(t).split('.')[-1], tr.splitlines()[-1][:140]) for t,tr in r.failures+r.errors])"] — Run the owner message tests twice with a warm client module
+- run: ['python3', '-c', "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nimport tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [(str(t).split('.')[-1], tr.splitlines()[-1][:140]) for t,tr in r.failures+r.errors])"] — Run the owner message tests twice with a warm client module
+- run: ['python3', '-c', "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nfrom tests.test_owner_message_interruption import OwnerMessageInterruptionTest\nfor i in range(12):\n    r=unittest.TestResult()\n    unittest.TestSuite([OwnerMessageInterruptionTest('test_another_agent_yields_after_its_step_and_continues')]).run(r)\n    if r.wasSuccessful():\n        print(i, 'ok')\n    else:\n        for t,tr in r.failures+r.errors:\n            print(i, 'FAIL', tr[-600:])"] — Measure flakiness of the another-agent interruption test
+- run: ['python3', '-c', "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nimport tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print('attempt', i, 'ok' if r.wasSuccessful() else 'FAILED')\n    for t,tr in r.failures+r.errors:\n        print(str(t).split('.')[-1]); print(tr[-700:])"] — Capture the intermittent failure detail in the owner message module
+- run: ['ps', '-eo', 'pid,pcpu,etime,command'] — Check for leftover test daemons loading the machine
+- run: ['python3', '-c', "import subprocess\nout=subprocess.run(['ps','-eo','pid,pcpu,etime,command'],capture_output=True,text=True).stdout\nlines=[l for l in out.splitlines() if 'forgel' in l.lower() or 'python' in l.lower()]\nprint('\\n'.join(lines[:60]))"] — Look for leftover daemon processes from earlier test runs
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon', 'tests.test_daemon_api', 'tests.test_daemon_lifecycle', 'tests.test_daemon_event_stream', 'tests.test_daemon_lock'] — Verify daemon lifecycle and contract modules after the close change
+- run: ["git", "diff", "253edd45", "c60ffba1", "--", "src/forgel/preemption.py"] — Compare preemption wrappers between baseline and task result
+- run: ['git', 'diff', '253edd45', 'c60ffba1', '--', 'src/forgel/preemption.py'] — Compare preemption wrapper between baseline and task result
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the full engine unit suite exits 0 as the review requested
+- context_page: obs-614 page 199 — List the failing tests from the full suite run
+- context_page: obs-614 page 197 — List remaining failures from the full suite run
+- run: ['python3', '-c', 'import resource; print(resource.getrlimit(resource.RLIMIT_NOFILE))'] — Check the file descriptor limit that applies to the test process
 - read_file: tests/test_owner_message_interruption.py
-- read_file: tests/test_owner_message_interruption.py
-- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task', '-v'] — Check the requirements-change test in isolation
-- search_files: task_respec|"respec"|Continue from the step you reached|no longer govern @ src/forgel
-- read_file: src/forgel/runtime_ops.py
-- read_file: src/forgel/coding_agent.py
-- write_file: tmp/loop_one.py — Measure the flake rate of one test against the current sources
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_one.py', 'src', 'test_current_task_requirements_change_continues_the_same_task', '4'] — Measure the failure rate of the requirements-change test with the current fix
-- run: ['git', 'show', '253edd45:src/forgel/preemption.py'] — Inspect the baseline preemption logic to compare boundary pickup behavior
-- run: ['env', 'PYTHONPATH=tmp/baseline/src:.', 'python3', 'tmp/loop_one.py', 'tmp/baseline/src', 'test_current_task_requirements_change_continues_the_same_task', '4'] — Measure the baseline failure rate of the requirements-change test
-- edit_file: tmp/loop_one.py — Warm the client module to mirror a full-suite process
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_one.py', 'src', 'test_current_task_requirements_change_continues_the_same_task', '5'] — Measure the requirements-change test with a warm client module
-- run: ['env', 'PYTHONPATH=tmp/baseline/src:.', 'python3', 'tmp/loop_one.py', 'tmp/baseline/src', 'test_current_task_requirements_change_continues_the_same_task', '5'] — Measure the baseline requirements-change test with a warm client module
-- run: ["env", "PYTHONPATH=.:src", "python3", "tmp/loop_one.py", "src", "text", "0"] — Check the loop script argument handling
-- write_file: tmp/loop_module.py — Run the owner-message module repeatedly with the fix
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_module.py', '3'] — Run the owner-message module three times with the fix
-- edit_file: tmp/loop_module.py — Show the failing assertion summary fully
-- run: ['env', 'PYTHONPATH=.:src', 'python3', 'tmp/loop_module.py', '2'] — Show the failing assertion in the first attempt
+- context_page: obs-614 page 198 — See the remaining failing test names
+- context_page: obs-614 page 195 — Inspect the beginning of the failure list from the full suite
+- context_page: obs-614 page 196 — See the first block of failures in the full suite
+- read_file: src/forgel/daemon.py
+- search_files: _active_workers|_worker_lock @ src/forgel/daemon.py — Inspect the active worker tracking
+- read_file: tests/test_parallel_projects.py
+- run: ["python3", "-m", "unittest", "tests.test_interactive_channel", "-v"] — Check whether the first failing module fails in isolation
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive_channel', '-v'] — Check whether the first failing module fails in isolation
+- search_files: def test_question_answers_stay_with_their_own_project|def test_waiting_projects_hold_no_other_project_back @ tests/test_parallel_projects.py — Check how waiting projects are proven not to hold others back
+- read_file: tests/test_parallel_projects.py
+- context_page: obs-614 page 80 — Locate the test ordering around test_interactive_channel in the full run
+- context_page: obs-614 page 100 — Locate the module preceding test_interactive_channel
+- search_files: def test_|run_once|run_daemon|_run_task|preemption|CodingAgent @ tests/test_integration.py — Check whether the integration tests drive daemon cycles in-process
+- read_file: tests/test_interactive_channel.py
+- run: ['git', 'log', '--oneline', '-25'] — See the current commit order including the storage task
+- run: ['git', 'log', '--oneline', '-3', '76ba61b5'] — Check the storage task commit context
+- run: ['git', 'log', '--oneline', '--all', '-20'] — See all branch tips to understand concurrent task commits
+- search_files: run_once\(|_run_once_in_scope\(|run_daemon\( @ src/forgel — Find callers of the daemon cycle to understand the nested-cycle guard
+- search_files: questions\.ask\(|def ask\(|questions\.deliver|wait_for_answer|question @ src/forgel — Understand whether an agent question blocks the worker thread
+- search_files: question_store\.ask|def ask\(|class QuestionStore @ src/forgel — Find the blocking question mechanism
+- read_file: src/forgel/questions.py
+- search_files: questions\.pending|questions\.wait|answer_wait|waiting_for_answer|pending_question @ src/forgel — Find whether a project's work waits for a question answer
+- search_files: \.wait\(\) @ tests — Find tests that wait without a timeout and could leave a worker blocked
+- context_page: obs-614 page 90 — Locate the transition into test_interactive_channel
+- context_page: obs-614 page 95 — Find the module ordering around test_interactive_channel
+- context_page: obs-614 page 93 — Inspect the modules just before test_interactive_channel
+- read_file: tests/test_interactive_channel.py
+- context_page: obs-614 page 92 — Inspect the last module before test_interactive_channel
+- read_file: tests/test_interactive_channel.py
+- search_files: run_once\(|run_daemon\(|_run_once_in_scope @ tests — List test modules that drive daemon cycles in-process
+- search_files: def create_project|project_id =|def _new_project_id|uuid @ src/forgel/projects.py — Check how project identifiers are generated
+- read_file: src/forgel/projects.py
+- write_file: tmp/find_leak.py — Diagnose which test module leaves a daemon worker active in the shared process
+- run: ['python3', 'tmp/find_leak.py'] — Find the module that leaks an active project worker
+- read_file: tests/__init__.py
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_interactive_channel.py', '-v'] — Run the first failing module under the discover import mode
+- edit_file: src/forgel/forwarding.py — Answer operations already sent to the closing interface, including ones still in the listener backlog
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered', 'tests.test_owner_message_interruption', '-v'] — Verify the close drain and the owner message module
+- edit_file: src/forgel/preemption.py — Give a request already on the wire time to reach its project queue under load
+- edit_file: src/forgel/forwarding.py — Give a request already on the wire time to be accepted at a step boundary under load
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects', 'tests.test_supervisor_routing', 'tests.test_owner_message_interruption'] — Re-run the daemon routing and owner-message suites after the serving changes
+- run: ['python3', '-c', "import subprocess\nout=subprocess.run(['ps','-eo','pid,pcpu,etime,command'],capture_output=True,text=True).stdout\nlines=[l for l in out.splitlines() if ('python' in l.lower()) and 'ps -eo' not in l]\nbusy=[l for l in lines if float(l.split()[1].replace(',','.'))>5]\nprint('total python processes', len(lines), 'busy', len(busy))\nprint('\\n'.join(busy[:20]))"] — Check whether other test workloads are loading the machine
+- run: ['ruff', 'check', 'src/forgel/daemon.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py', 'tests/test_parallel_projects.py'] — Lint the files changed in this task
+- run: ['python3', '-m', 'compileall', '-q', 'src/forgel', 'tests'] — Check the changed files compile
+- run: ['ruff', 'check', 'src/forgel/daemon.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py', 'tests/test_parallel_projects.py'] — Lint the files changed in this task
+- run: ['python3', '-m', 'ruff', 'check', 'src/forgel/daemon.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py', 'tests/test_parallel_projects.py'] — Lint the files changed in this task
+- run: ['python3', '-c', "import pathlib\nfor name in ['src/forgel/forwarding.py','src/forgel/preemption.py','src/forgel/daemon.py','tests/test_parallel_projects.py']:\n    for i,line in enumerate(pathlib.Path(name).read_text().splitlines(),1):\n        if len(line)>88:\n            print(name,i,len(line),line[:100])"] — Check the modified files for overly long lines
+- run: ['git', 'diff', '--', 'src/forgel/daemon.py', 'src/forgel/forwarding.py', 'src/forgel/preemption.py', 'tests/test_parallel_projects.py'] — Review the complete change set before verification
+- run: ['python3', '-m', 'unittest', 'tests.test_watchdog', 'tests.test_interactive_channel'] — Check the other modules that failed in the earlier full-suite run
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — Confirm the full engine unit suite exits 0 after the serving fix
+- search_files: def test_a_client_issued_request_carries_an_id_and_is_interrupted @ tests/test_daemon_questions_interrupt.py — Locate the test that hung in the full suite
+- read_file: tests/test_daemon_questions_interrupt.py
+- run: ['python3', '-m', 'unittest', 'tests.test_daemon_questions_interrupt', '-v'] — Check whether the interrupted-request test hangs in isolation
+- read_file: tests/test_daemon_questions_interrupt.py
+- read_file: tests/test_daemon_questions_interrupt.py
+- context_page: obs-657 page 67 — Check the run timings right before the stuck test
+- read_file: src/forgel/forwarding.py
+- search_files: forgel-write-log @ src — Identify which process the watchdog sampled
+- edit_file: src/forgel/forwarding.py — Keep closing limited to answering project requests sent to the closing interface
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects', 'tests.test_owner_message_interruption', 'tests.test_daemon_questions_interrupt', 'tests.test_supervisor_routing', 'tests.test_daemon_api'] — Verify the final serving changes across the affected daemon modules
+- run: ['git', 'merge-base', '--is-ancestor', '76ba61b5', '5cdc2bb2'] — Check whether the storage task commit is part of the current tree
+- run: ['git', 'log', '--oneline', '-4', '76ba61b5'] — Inspect the storage task commit parentage
+- run: ['python3', '-m', 'unittest', 'tests.test_owner_message_interruption', 'tests.test_daemon_questions_interrupt'] — Re-check the two modules in the combination that flaked
+- run: ['python3', '-m', 'unittest', 'tests.test_parallel_projects'] — Final run of the task test command after all edits

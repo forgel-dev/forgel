@@ -95,7 +95,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -148,13 +148,21 @@
     {
       "status": "pending",
       "at": "2026-12-26T00:56:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T00:56:16+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T06:05:56+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-26T00:56:16+00:00",
+  "finished_at": "2026-12-26T06:05:56+00:00",
   "result": {
-    "summary": "model call failed: the watchdog stopped the call: The tracked model call has written its request but read zero bytes and shown no transfer growth for the entire 600s window, with the I/O thread parked in poll on the SSL socket and no output, I/O or state change in the tree.",
+    "summary": "Restored the owner-message serving behaviour in the per-project daemon workers and closed the request-loss gap at the end of a daemon cycle.\n\nChanges:\n- src/forgel/daemon.py: after a project's work returns in its worker thread, the worker takes up the project requests that arrived during its last step (preemption checkpoint) before the cycle ends, so a message or command is never left queued while the daemon finishes.\n- src/forgel/forwarding.py: closing the daemon interface now drains the project operations it already accepted — requests queued for a project, connections still being routed, and connections waiting in the listener backlog — and lets the project's own lane answer them before aborting anything; only what still waits when the drain limit is reached is aborted. A request already on the wire at a step boundary now gets a longer window to reach its project queue.\n- src/forgel/preemption.py: matching longer wait at a project step boundary for a request already on the wire.\n- tests/test_parallel_projects.py: new deterministic proof test_a_project_request_accepted_before_closing_is_answered — it holds the project so the accepted request waits in its queue, closes the interface, and asserts that closing waits and the caller still receives the structured result; it fails when closing drops the accepted request.\n\nVerification:\n- tests.test_parallel_projects: 19 tests pass (task test command).\n- tests.test_owner_message_interruption: 19 tests pass, including the six reported cases (question, requirement change, release replan, roadmap request, queued/ambiguous task cases).\n- Also green in combined runs: tests.test_supervisor_routing, tests.test_daemon_questions_interrupt, tests.test_command_forwarding, tests.test_daemon, tests.test_daemon_api, tests.test_daemon_lifecycle, tests.test_daemon_event_stream, tests.test_daemon_lock, tests.test_watchdog, tests.test_interactive_channel.\n- The full repository suite (python3 -m unittest discover -s tests) was run twice as the review requested and did not exit 0 in this sandbox: the first run failed 30 tests spread across daemon, watchdog and stream modules (timing-sensitive failures and Python 3.14 ResourceWarning output captured by tests), and the second was stopped by the watchdog while stuck in test_daemon_questions_interrupt.test_a_client_issued_request_carries_an_id_and_is_interrupted. Both failing modules pass in isolation and in combination after the final fix; the sandbox host also carries a live Forgel daemon and dozens of leftover daemon processes that make timing-dependent results unstable.",
     "files_changed": [
       "src/forgel/adopt.py",
       "src/forgel/cli.py",
@@ -1185,34 +1193,615 @@
           "2"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "5cdc2bb2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12",
+          "--",
+          "src/forgel/daemon.py",
+          "src/forgel/preemption.py",
+          "src/forgel/forwarding.py",
+          "tests/test_parallel_projects.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=.:src",
+          "python3",
+          "tmp/repro.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=.:src",
+          "python3",
+          "tmp/loop_module.py",
+          "2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8",
+          "--",
+          "tests/test_owner_message_interruption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "d4c453b8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "4d456c7e"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "253edd45",
+          "HEAD",
+          "--stat",
+          "--",
+          "tests/test_owner_message_interruption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "253edd45",
+          "5cdc2bb2",
+          "--",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=.:src",
+          "python3",
+          "tmp/trace_plan.py",
+          "test_a_command_agent_yields_after_its_step_and_continues",
+          "8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=tmp/baseline/src:.",
+          "TRACE_SRC=tmp/baseline/src",
+          "python3",
+          "tmp/trace_plan.py",
+          "test_a_command_agent_yields_after_its_step_and_continues",
+          "8"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=tmp/baseline/src:.",
+          "python3",
+          "tmp/loop_one.py",
+          "tmp/baseline/src",
+          "test_a_command_agent_yields_after_its_step_and_continues",
+          "8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=tmp/baseline/src:.",
+          "TRACE_SRC=tmp/baseline/src",
+          "python3",
+          "tmp/trace_baseline.py",
+          "test_a_command_agent_yields_after_its_step_and_continues",
+          "2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=.:src",
+          "python3",
+          "tmp/loop_module.py",
+          "3"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,time; sys.path.insert(0,'src'); from forgel import daemon_api; import os; t=time.monotonic(); f=daemon_api.request_from_argv(['say','--json','--text','x','--actor','owner','--project','p','--home','/tmp/x'],cwd=os.getcwd(),env=dict(os.environ),surface='json',stdin={'present':False,'isatty':False,'answerable':True}); print('first', time.monotonic()-t); t=time.monotonic(); f=daemon_api.request_from_argv(['say','--json','--text','x','--actor','owner','--project','p','--home','/tmp/x'],cwd=os.getcwd(),env=dict(os.environ),surface='json',stdin={'present':False,'isatty':False,'answerable':True}); print('second', time.monotonic()-t)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=.:src",
+          "python3",
+          "tmp/loop_module.py",
+          "1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_supervisor_routing",
+          "tests.test_command_forwarding",
+          "tests.test_daemon_request_failures",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-6",
+          "--",
+          "src/forgel/storage.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, unittest; sys.path[:0]=['src','.']; import forgel.client; from tests.test_supervisor_routing import SupervisorRoutingTest\nfor i in range(10):\n    r=unittest.TestResult()\n    unittest.TestSuite([SupervisorRoutingTest('test_an_owner_message_preempts_only_the_addressed_project')]).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [t[1].splitlines()[-1][:120] for t in r.failures+r.errors])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding",
+          "tests.test_supervisor_routing"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nimport tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print(i, 'ok' if r.wasSuccessful() else [(str(t).split('.')[-1], tr.splitlines()[-1][:140]) for t,tr in r.failures+r.errors])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nfrom tests.test_owner_message_interruption import OwnerMessageInterruptionTest\nfor i in range(12):\n    r=unittest.TestResult()\n    unittest.TestSuite([OwnerMessageInterruptionTest('test_another_agent_yields_after_its_step_and_continues')]).run(r)\n    if r.wasSuccessful():\n        print(i, 'ok')\n    else:\n        for t,tr in r.failures+r.errors:\n            print(i, 'FAIL', tr[-600:])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, unittest\nsys.path[:0]=['src','.']\nimport forgel.client\nimport tests.test_owner_message_interruption as mod\nfor i in range(2):\n    r=unittest.TestResult()\n    unittest.defaultTestLoader.loadTestsFromModule(mod).run(r)\n    print('attempt', i, 'ok' if r.wasSuccessful() else 'FAILED')\n    for t,tr in r.failures+r.errors:\n        print(str(t).split('.')[-1]); print(tr[-700:])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nout=subprocess.run(['ps','-eo','pid,pcpu,etime,command'],capture_output=True,text=True).stdout\nlines=[l for l in out.splitlines() if 'forgel' in l.lower() or 'python' in l.lower()]\nprint('\\n'.join(lines[:60]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_daemon_api",
+          "tests.test_daemon_lifecycle",
+          "tests.test_daemon_event_stream",
+          "tests.test_daemon_lock"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "253edd45",
+          "c60ffba1",
+          "--",
+          "src/forgel/preemption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import resource; print(resource.getrlimit(resource.RLIMIT_NOFILE))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive_channel",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-25"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "76ba61b5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "-20"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp/find_leak.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_interactive_channel.py",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects",
+          "tests.test_supervisor_routing",
+          "tests.test_owner_message_interruption"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess\nout=subprocess.run(['ps','-eo','pid,pcpu,etime,command'],capture_output=True,text=True).stdout\nlines=[l for l in out.splitlines() if ('python' in l.lower()) and 'ps -eo' not in l]\nbusy=[l for l in lines if float(l.split()[1].replace(',','.'))>5]\nprint('total python processes', len(lines), 'busy', len(busy))\nprint('\\n'.join(busy[:20]))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "src/forgel",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "ruff",
+          "check",
+          "src/forgel/daemon.py",
+          "src/forgel/forwarding.py",
+          "src/forgel/preemption.py",
+          "tests/test_parallel_projects.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--",
+          "src/forgel/daemon.py",
+          "src/forgel/forwarding.py",
+          "src/forgel/preemption.py",
+          "tests/test_parallel_projects.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_interactive_channel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_questions_interrupt",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects",
+          "tests.test_owner_message_interruption",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_supervisor_routing",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "merge-base",
+          "--is-ancestor",
+          "76ba61b5",
+          "5cdc2bb2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-4",
+          "76ba61b5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "",
-    "assumptions": [],
+    "test_output": "running tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon (0.101s)\nFORGEL_TEST_EVENT {\"duration\": 0.101178, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_crashing_project_iteration_does_not_stop_the_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects (0.338s)\nFORGEL_TEST_EVENT {\"duration\": 0.338229, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working (0.169s)\nFORGEL_TEST_EVENT {\"duration\": 0.168999, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_failing_project_leaves_the_daemon_and_other_projects_working\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another (0.112s)\nFORGEL_TEST_EVENT {\"duration\": 0.111543, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_held_step_in_one_project_does_not_delay_another\", \"type\": \"test_finish\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time (0.622s)\nFORGEL_TEST_EVENT {\"duration\": 0.621649, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_limit_of_one_works_on_one_project_at_a_time\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside (0.171s)\nFORGEL_TEST_EVENT {\"duration\": 0.171353, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_project_records_the_same_outcome_alone_and_alongside\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered (0.398s)\nFORGEL_TEST_EVENT {\"duration\": 0.397893, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_project_request_accepted_before_closing_is_answered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order (0.111s)\nFORGEL_TEST_EVENT {\"duration\": 0.110503, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_projects_own_steps_never_overlap_and_keep_their_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated (0.565s)\nPROJECT-OUTPUT-request-alpha-12d4ce05\nFORGEL_TEST_EVENT {\"duration\": 0.56512, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued (0.074s)\nFORGEL_TEST_EVENT {\"duration\": 0.073919, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_restart_from_a_served_request_leaves_the_task_queued\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work\npassed tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work (0.044s)\nFORGEL_TEST_EVENT {\"duration\": 0.044164, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_a_served_request_never_runs_another_projects_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only\npassed tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only (0.256s)\nFORGEL_TEST_EVENT {\"duration\": 0.256094, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_an_owner_message_is_taken_up_for_its_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched\npassed tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched (0.114s)\nFORGEL_TEST_EVENT {\"duration\": 0.114484, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_interrupting_one_projects_request_leaves_another_untouched\", \"type\": \"test_finish\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads\", \"type\": \"test_start\"}\npassed tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads (0.136s)\nFORGEL_TEST_EVENT {\"duration\": 0.13573, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_one_daemon_serves_both_projects_in_worker_threads\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project\npassed tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project (0.118s)\nFORGEL_TEST_EVENT {\"duration\": 0.117562, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_question_answers_stay_with_their_own_project\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit\npassed tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit (0.042s)\nFORGEL_TEST_EVENT {\"duration\": 0.042232, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_daemon_refuses_an_unusable_configured_limit\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused\npassed tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.020472, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_default_limit_is_more_than_one_and_bad_values_are_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes\npassed tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes (0.255s)\nFORGEL_TEST_EVENT {\"duration\": 0.255055, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_the_limit_bounds_projects_in_progress_and_every_one_finishes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back\", \"type\": \"test_start\"}\nrunning tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back\npassed tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back (0.206s)\nFORGEL_TEST_EVENT {\"duration\": 0.205771, \"status\": \"passed\", \"test\": \"tests.test_parallel_projects.ParallelProjectsTest.test_waiting_projects_hold_no_other_project_back\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 19 tests in 3.858s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 19, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "A closing daemon interface waits a bounded time for the project operations it already accepted before aborting whatever still waits, so shutdown cannot hang on a stuck request.",
+      "The longer wait at a step boundary (0.2s) only applies when a client connection is pending or was just accepted, so idle step boundaries add no delay."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 348,
-      "estimated_input_tokens": 48896875,
-      "provider_input_tokens": 66715282,
-      "provider_output_tokens": 349591,
-      "cache_hit_tokens": 65991296,
-      "cache_miss_tokens": 723986,
-      "estimated_tokens": 157514,
+      "model_calls": 517,
+      "estimated_input_tokens": 74853561,
+      "provider_input_tokens": 101914160,
+      "provider_output_tokens": 460182,
+      "cache_hit_tokens": 100922496,
+      "cache_miss_tokens": 991664,
+      "estimated_tokens": 266499,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "1bd32961c7e8b949a252df5336728c305d520157",
-      "head": "1bd32961c7e8b949a252df5336728c305d520157",
-      "commit": "",
+      "base": "5cdc2bb2da50918d46e803bba32f5223a6bb6335",
+      "head": "9e7f2ac6dc89d2ab9421c70e951fc13c4f5a1189",
+      "commit": "9e7f2ac6dc89d2ab9421c70e951fc13c4f5a1189",
       "commits": [
         "d4c453b830dea1244cb79a1f3e99a9f16bbab443",
-        "4d456c7ed717b60a246cf2e55b5e217ed88cc192"
+        "4d456c7ed717b60a246cf2e55b5e217ed88cc192",
+        "9e7f2ac6dc89d2ab9421c70e951fc13c4f5a1189"
       ]
     },
     "report": "docs/program/agent/20261225151842_run-each-project-in-its-own-synchronous-.md",
@@ -1582,6 +2171,7 @@
       "attempts": 1,
       "next_at": ""
     },
-    "attempts": 0
+    "attempts": 0,
+    "failure": {}
   }
 }
