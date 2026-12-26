@@ -78,7 +78,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -195,11 +195,15 @@
     {
       "status": "running",
       "at": "2026-12-26T15:14:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T15:17:48+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T15:13:23+00:00",
-  "finished_at": "2026-12-26T15:14:22+00:00",
+  "finished_at": "2026-12-26T15:17:48+00:00",
   "result": {
     "summary": "Restored the three flagged test names in tests/test_work_events.py so no test name disappears between task commits: test_snapshot_exposes_work_tasks_and_releases_structurally, test_lost_accepted_stream_restores_with_fresh_state and test_http_refusals_keep_the_daemon_reason_and_are_not_retried are present again alongside the intermediate names introduced by the previous attempt, each exercising the same structured snapshot, fresh-snapshot restoration and non-retried refusal behaviour. No product code changed. Verified with python3 -m unittest tests.test_work_events -v: 21 tests pass.",
     "files_changed": [
