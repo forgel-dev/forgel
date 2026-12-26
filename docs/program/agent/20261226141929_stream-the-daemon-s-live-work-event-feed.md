@@ -3,8 +3,8 @@
 - Task: `20261226141929_stream-the-daemon-s-live-work-event-feed`
 - Status: `done`
 - Repository: `sdk`
-- Steps: 19
-- Finished: 2026-12-26T15:01:00+00:00
+- Steps: 41
+- Finished: 2026-12-26T15:07:24+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The repository did not contain the engine's contract documentation, so the event endpoint surface follows the existing SDK contract conventions: GET /v1/events with the X-Forgel-Api-Version and Authorization headers, an optional project query parameter for scoping, and NDJSON frames of type subscribed, snapshot (projects list with active/tasks/releases) and event (payload with kind and attribution fields).
-- A daemon refusal during a restoration attempt ends the stream with that error without further retries; daemon-unavailable failures during restoration are retried after the bounded wait until the user stops.
-- The bounded wait between restoration attempts is a short fixed interval (RECONNECT_WAIT = 0.2 seconds), which satisfies the finite bounded wait requirement without unbounded growth.
+- Event kinds are opaque daemon-defined strings; the library passes them through unchanged and the test peer uses representative kind values rather than asserting a fixed vocabulary.
+- The contract delivers the current state as one `event` frame with `event` equal to `snapshot` per project in scope, so the stream yields one `ProjectState` per snapshot frame (replacing the previous invented `WorkEventSnapshot` wrapper) before any ordinary event.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 19
-- Estimated input tokens (all calls): 1192913
-- Provider input/output tokens: 1486082 / 47287
-- Provider cache hit/miss tokens: 1416960 / 69122
-- Estimated prompt at the end: 91870 tokens
+- Model calls: 41
+- Estimated input tokens (all calls): 2520105
+- Provider input/output tokens: 3072933 / 83339
+- Provider cache hit/miss tokens: 2941440 / 131493
+- Estimated prompt at the end: 88582 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261226141929_stream-the-daemon-s-live-work-event-feed.md`)
@@ -247,7 +246,7 @@ A client using the library opens the stream and, without any further status requ
 
 ## Summary
 
-Implemented the daemon's live work-event stream in the SDK. `Client.work_events(project=...)` opens an accepted subscription, yields the daemon's acknowledgement, a structured snapshot of every project in scope (active work, tasks, releases), and each event as it arrives in order with direct kind/project/release/task/stage access plus all remaining fields preserved. Accepted streams are restored automatically after a close, break or premature end, separated by a bounded wait, with a fresh acknowledgement and snapshot and no replay or carried-over state. `stop()`/`close()` ends the stream promptly from the consumer or another thread, including while blocked reading or waiting to reconnect, interrupting the blocked socket read and releasing the connection. Refusals (unknown project, unauthorized, remote access disabled, unprotected channel, version mismatch) surface once as structured errors keeping the daemon's code and message, and an unreachable daemon raises `DaemonUnavailableFailure`. Added a GET streaming transport with an abortable body reader, exported the new public types, and added 17 tests against a locally served contract-speaking counterpart.
+Aligned the SDK's live work-event stream with the published daemon API contract and fixed the contract-speaking test peer. `sdk/events.py` now reads the contract's actual frames: the snapshot is an `event` frame whose `event` field is the string `snapshot`, delivered one per project in scope, and yielded as a `ProjectState` exposing the project's active work (`work`), `tasks`, `releases` and every other field the daemon sent; ordinary events carry their kind in the frame-level `event` field with `project`/`release`/`task`/`stage` at frame level, and `WorkEvent.kind` reads that field while preserving all fields. Subscription refusals delivered inside the accepted HTTP 200 NDJSON response as `result` frames with `ok: false` (for example an unknown project reported as `operation_failed` and an unsupported contract version reported as `version_mismatch`) are now raised as the corresponding structured failures keeping the daemon's code and message, alongside HTTP-level refusals; refusals are reported once and never retried, restoration still opens a fresh subscription with a fresh project state after a bounded wait, and stopping remains prompt. Removed the invented `WorkEventSnapshot` wrapper from the public exports and updated `Client.work_events` and module docstrings. Rewrote `tests/test_work_events.py` so its local socket peer serves the published contract: snapshot frames as `event:"snapshot"` with `work`/`tasks`/`releases` and frame-level attribution, ordinary events with kind in `event` at frame level, and refusals as in-stream `result` frames for unknown project and version mismatch while credential and remote-access refusals remain HTTP error responses. `python3 -m unittest tests.test_work_events -v` passes (18 tests); the related `tests.test_streaming` module also passes (22 tests).
 
 ## Files Changed
 
@@ -265,130 +264,140 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_work_events", "tests.test_streaming", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_events"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_events", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_events", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_events", "tests.test_streaming"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_events", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_events", "-v"]` → exit 0
 
 ## Final Test Output
 
 ```
-running tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon
+running tests.test_work_events.WorkEventRefusalTests.test_http_refusals_keep_the_daemon_reason_and_are_not_retried
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_http_refusals_keep_the_daemon_reason_and_are_not_retried", "type": "test_start"}
+passed tests.test_work_events.WorkEventRefusalTests.test_http_refusals_keep_the_daemon_reason_and_are_not_retried (0.160s)
+FORGEL_TEST_EVENT {"duration": 0.159776, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_http_refusals_keep_the_daemon_reason_and_are_not_retried", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon", "type": "test_start"}
-passed tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon (0.057s)
-running tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once
-FORGEL_TEST_EVENT {"duration": 0.057468, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon", "type": "test_finish"}
+running tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon
+passed tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053765, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once", "type": "test_start"}
-passed tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once (0.258s)
-running tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried
-FORGEL_TEST_EVENT {"duration": 0.257827, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried", "type": "test_start"}
-passed tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried (0.257s)
-running tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure
-FORGEL_TEST_EVENT {"duration": 0.257263, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried", "type": "test_finish"}
+running tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once
+passed tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once (0.259s)
+FORGEL_TEST_EVENT {"duration": 0.258837, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure", "type": "test_start"}
+running tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure
 passed tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054254, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure", "type": "test_finish"}
+running tests.test_work_events.WorkEventRefusalTests.test_unknown_project_is_refused_inside_the_accepted_stream
+FORGEL_TEST_EVENT {"duration": 0.05449, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_unknown_project_is_refused_inside_the_accepted_stream", "type": "test_start"}
+passed tests.test_work_events.WorkEventRefusalTests.test_unknown_project_is_refused_inside_the_accepted_stream (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.054636, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_unknown_project_is_refused_inside_the_accepted_stream", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure", "type": "test_start"}
 running tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure
-passed tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure (0.156s)
-FORGEL_TEST_EVENT {"duration": 0.156279, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure", "type": "test_finish"}
+passed tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure (0.104s)
+FORGEL_TEST_EVENT {"duration": 0.103675, "status": "passed", "test": "tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores", "type": "test_start"}
 running tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores
-passed tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores (0.260s)
-FORGEL_TEST_EVENT {"duration": 0.260492, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores", "type": "test_finish"}
-running tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot", "type": "test_start"}
-passed tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot (0.261s)
-FORGEL_TEST_EVENT {"duration": 0.260906, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot", "type": "test_finish"}
+passed tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores (0.259s)
+FORGEL_TEST_EVENT {"duration": 0.25949, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores", "type": "test_finish"}
+running tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_state
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_state", "type": "test_start"}
+passed tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_state (0.262s)
+FORGEL_TEST_EVENT {"duration": 0.261675, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_state", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait", "type": "test_start"}
 running tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait
 passed tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait (0.461s)
-FORGEL_TEST_EVENT {"duration": 0.461336, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state", "type": "test_start"}
 running tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state
-passed tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state (0.258s)
-running tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection
-FORGEL_TEST_EVENT {"duration": 0.25832, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.461399, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state", "type": "test_start"}
+passed tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state (0.261s)
+FORGEL_TEST_EVENT {"duration": 0.26121, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection", "type": "test_start"}
-passed tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055292, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection", "type": "test_finish"}
+running tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection
+passed tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.055622, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt", "type": "test_start"}
 running tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt
-passed tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt (0.157s)
-FORGEL_TEST_EVENT {"duration": 0.156809, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt", "type": "test_finish"}
+passed tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt (0.156s)
+FORGEL_TEST_EVENT {"duration": 0.155573, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt", "type": "test_start"}
 running tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt
-passed tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt (0.156s)
-FORGEL_TEST_EVENT {"duration": 0.155722, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt", "type": "test_finish"}
-running tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent
+passed tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt (0.155s)
+FORGEL_TEST_EVENT {"duration": 0.155114, "status": "passed", "test": "tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent", "type": "test_start"}
+running tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent
 passed tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055328, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.054582, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent", "type": "test_finish"}
 running tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge
-passed tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054478, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge", "type": "test_start"}
+passed tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge (0.057s)
+FORGEL_TEST_EVENT {"duration": 0.057342, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query", "type": "test_start"}
 running tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query
-passed tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053822, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally", "type": "test_start"}
-running tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally
-passed tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053161, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally", "type": "test_finish"}
+passed tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query (0.092s)
+running tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_work_tasks_and_releases_structurally
+FORGEL_TEST_EVENT {"duration": 0.091992, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_work_tasks_and_releases_structurally", "type": "test_start"}
+passed tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_work_tasks_and_releases_structurally (0.083s)
 running tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution
+FORGEL_TEST_EVENT {"duration": 0.082607, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_work_tasks_and_releases_structurally", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution", "type": "test_start"}
-passed tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.05488, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution", "type": "test_finish"}
+passed tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution (0.075s)
+FORGEL_TEST_EVENT {"duration": 0.075056, "status": "passed", "test": "tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 17 tests in 2.665s
+Ran 18 tests in 2.659s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 17, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 18, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_files: 5 file(s) — Read the SDK source and docs to understand current structure
-- read_files: 3 file(s) — Read existing tests
-- read_file: sdk/client.py — Read client.py middle
-- read_file: sdk/client.py — Read client.py end
-- read_file: sdk/client.py — Read client stream/result classes
-- read_file: sdk/client.py — Read client error handling
-- context_page: obs-5 page 2 — Read remainder of client.py stream section
-- context_page: obs-6 page 2 — Read remainder of client.py error section
-- read_file: sdk/client.py — Read remaining client.py methods
-- read_file: sdk/client.py — Read OperationStream body
-- read_file: sdk/client.py — Read error construction
-- read_file: sdk/connection.py — Read connection header and docs
-- search_files: events|work-event|work_event|subscribe|subscription @ . — Find any contract references to the event stream in repo
-- read_file: sdk/connection.py — Read connection transport methods
-- read_file: sdk/connection.py — Read connection transport methods continued
-- read_file: tests/test_streaming.py — Read streaming test helpers
-- read_file: tests/test_streaming.py — Read streaming tests
-- read_file: tests/test_operations.py — Read operations tests
-- read_file: tests/test_streaming.py — Read more streaming tests
-- read_file: sdk/connection.py — Read HTTP body reader implementation
-- read_file: sdk/connection.py — Read end of connection.py
-- read_file: sdk/connection.py — Read _HttpBodyReader
-- read_file: sdk/connection.py — Read _HttpBodyReader continued
-- edit_file: sdk/connection.py — Add a GET streaming transport for the live event stream
-- edit_file: sdk/connection.py — Allow a stop to interrupt a blocking stream read promptly
-- edit_file: sdk/connection.py — Add the GET request writer used by the event stream transport
-- write_file: sdk/events.py — Implement the live work-event stream with restoration and structured values
-- edit_file: sdk/client.py — Expose the live work-event stream through the client
-- edit_file: sdk/__init__.py — Export the work-event stream public values
-- edit_file: sdk/__init__.py — List the new public value in the package exports
-- edit_file: sdk/__init__.py — List the acknowledgement type in the package exports
-- edit_file: sdk/__init__.py — List the work-event types in the package exports
-- write_file: tests/test_work_events.py — Add tests proving the live work-event stream, restoration, stop and refusals
-- run: ['python3', '-m', 'unittest', 'tests.test_work_events', '-v'] — Run the new work-event stream tests
-- edit_file: tests/test_work_events.py — Separate shared test helpers from collected test classes
-- edit_file: tests/test_work_events.py — Put opening tests in a dedicated collected test class
-- edit_file: tests/test_work_events.py — Use the shared fixture without collecting helper base tests
-- edit_file: tests/test_work_events.py — Use the shared fixture without collecting helper base tests
-- edit_file: sdk/client.py — Prepare a typed return for the work-event stream method
-- edit_file: sdk/client.py — Import the work-event stream type for annotations only
-- edit_file: sdk/client.py — Type the work-event stream method return
-- run: ['python3', '-m', 'unittest', 'tests.test_work_events', 'tests.test_streaming', '-v'] — Run the new tests and the existing streaming tests for regressions
-- edit_file: sdk/events.py — Remove an unreachable branch from the restoration path
-- run: ['python3', '-m', 'unittest', 'tests.test_work_events'] — Re-run the new tests after the cleanup
+- read_file: sdk/events.py — Inspect the existing implementation that review rejected
+- read_file: README.md — Check whether the contract is documented in this repository
+- read_file: sdk/events.py — Read the rest of the rejected implementation
+- read_file: tests/test_work_events.py — Inspect the test counterpart that invented the protocol
+- read_file: tests/test_streaming.py — See the contract-speaking counterpart already used for the operation stream
+- read_file: sdk/events.py — Read the remaining frame parsing and stream loop
+- search_files: def _error_from_payload|def _check_reply_version|def _parse_object|def _malformed_reply|class OperationError|def _carried_version|class .*Error|class .*Failure @ sdk/client.py — Understand error mapping and version checks used by the frame reader
+- search_files: "type": "result"|ok=False|"error":|operation_failed|version_mismatch @ tests/test_streaming.py — See how contract-speaking tests shape refusal result frames and error codes
+- read_file: sdk/client.py — Read error classes and attributes
+- read_file: sdk/client.py — Read version check and error payload parsing
+- read_file: tests/test_streaming.py — See contract refusal shapes for failed results and version mismatch
+- read_file: sdk/client.py — Read the work_events entry point on Client
+- read_file: sdk/__init__.py — Check exported work-event types
+- read_file: tests/test_work_events.py — Read the test counterpart and cases to adapt to the published contract
+- read_file: tests/test_work_events.py — Read remaining tests for restoration, stop and refusal cases
+- search_files: work_events|WorkEventStream @ sdk/client.py — Read how Client exposes the work-event stream
+- read_file: sdk/client.py — Read Client.work_events definition
+- read_file: tests/test_work_events.py — Read the rest of the tests before rewriting them to the published contract
+- read_file: tests/test_work_events.py — Read the remaining refusal and stop tests
+- read_file: tests/test_work_events.py — Read the final test cases
+- search_files: WorkEventSnapshot|work_events|ProjectState @ . — Find all references to the work-event public types
+- search_files: def _get_stream @ sdk/connection.py — Check the streaming transport contract used by the event stream
+- read_file: sdk/connection.py — Verify streaming transport behavior and content-type handling
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/events.py
+- edit_file: sdk/__init__.py
+- edit_file: sdk/__init__.py
+- edit_file: sdk/client.py
+- search_files: WorkEventSnapshot|_SNAPSHOT_FRAME|type.*snapshot|\"snapshot\" @ sdk — Ensure no leftover invented-protocol references remain in the SDK
+- write_file: tests/test_work_events.py — Rewrite the test counterpart to serve the published contract frames and refusal result frames
+- run: ['python3', '-m', 'unittest', 'tests.test_work_events', '-v'] — Run the updated work-event stream tests against the contract-shaped peer
+- edit_file: tests/test_work_events.py
+- edit_file: tests/test_work_events.py
+- read_file: sdk/events.py — Verify the final frame helpers after edits
+- read_file: sdk/events.py — Verify the final frame dispatch after edits
+- run: ['python3', '-m', 'unittest', 'tests.test_work_events', 'tests.test_streaming'] — Confirm work-event tests pass after cleanup and the operation stream still passes
+- edit_file: tests/test_work_events.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_events', '-v'] — Final verification of the task's test module
