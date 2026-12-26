@@ -1,0 +1,60 @@
+{
+  "id": "20261226141930516469_python-sdk-for-the-http-rest-daemon-api-in-its-o",
+  "at": "2026-12-26T14:19:30+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "dependency-free",
+  "reason": "The SDK candidate depends on no other offered candidate, while both the Forgel Code rewrite and the Telegram bot are built on top of that SDK.",
+  "chosen": {
+    "title": "Python SDK for the HTTP REST daemon API in its own new public repository",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+    "request_digest": "",
+    "id": "roadmap:1:python-sdk-for-the-http-rest-daemon-api-in-its-o",
+    "kind": "roadmap_entry",
+    "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Python SDK for the HTTP REST daemon API in its own new public repository",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+      "request_digest": "",
+      "id": "roadmap:1:python-sdk-for-the-http-rest-daemon-api-in-its-o",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "Forgel Code rewritten on the Python SDK for the HTTP REST daemon API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+      "request_digest": "",
+      "id": "roadmap:2:forgel-code-rewritten-on-the-python-sdk-for-the-",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    },
+    {
+      "title": "New Telegram bot in its own new public repository over the Python SDK for the HTTP REST daemon API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new Telegram bot lives in its own separate new public project repository and lets the owner work with the daemon remotely through Telegram. Owner text messages and commands are forwarded to the daemon; replies and the progress of running work arrive in the chat in real time. The bot supports owner questions and answers, request interruption, and project and session selection. Only users the owner has authorised may work with the bot. The bot connects to a local or a remote daemon by address and access token, contains no engine logic, and uses the Python SDK rather than the engine command line. It also delivers packaging and installation, documentation and tests. The web interface and the SDK itself are not part of this release.",
+      "request_digest": "",
+      "id": "roadmap:3:new-telegram-bot-in-its-own-new-public-repositor",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 3,
+      "queue_position": 3
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p"
+}

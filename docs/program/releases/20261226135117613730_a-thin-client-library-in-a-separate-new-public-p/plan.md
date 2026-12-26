@@ -1,9 +1,9 @@
 # Release plan 20261226135117613730_a-thin-client-library-in-a-separate-new-public-p
 
 - Project: `forgel-1d2bf685`
-- Request: A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.
+- Request: Python SDK for the HTTP REST daemon API in its own new public repository
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-26T14:19:29+00:00
 - Plan: `20261226135237_a-thin-client-library-in-a-separate-new-`
 
@@ -17,8 +17,8 @@ A thin client library in a separate new public project repository, with no runti
 
 ## Repositories
 
-- `sdk` — pending, preset python
-- `main` — pending, preset python, base 0.20.0
+- `sdk` — pending, preset python, releases 0.1.0
+- `main` — pending, preset python, base 0.20.0, releases 0.21.0
 
 ## Tasks
 
