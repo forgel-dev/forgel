@@ -95,7 +95,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -160,11 +160,15 @@
     {
       "status": "running",
       "at": "2026-12-26T06:05:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T06:12:37+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-26T00:56:16+00:00",
-  "finished_at": "2026-12-26T06:05:56+00:00",
+  "finished_at": "2026-12-26T06:12:37+00:00",
   "result": {
     "summary": "Restored the owner-message serving behaviour in the per-project daemon workers and closed the request-loss gap at the end of a daemon cycle.\n\nChanges:\n- src/forgel/daemon.py: after a project's work returns in its worker thread, the worker takes up the project requests that arrived during its last step (preemption checkpoint) before the cycle ends, so a message or command is never left queued while the daemon finishes.\n- src/forgel/forwarding.py: closing the daemon interface now drains the project operations it already accepted — requests queued for a project, connections still being routed, and connections waiting in the listener backlog — and lets the project's own lane answer them before aborting anything; only what still waits when the drain limit is reached is aborted. A request already on the wire at a step boundary now gets a longer window to reach its project queue.\n- src/forgel/preemption.py: matching longer wait at a project step boundary for a request already on the wire.\n- tests/test_parallel_projects.py: new deterministic proof test_a_project_request_accepted_before_closing_is_answered — it holds the project so the accepted request waits in its queue, closes the interface, and asserts that closing waits and the caller still receives the structured result; it fails when closing drops the accepted request.\n\nVerification:\n- tests.test_parallel_projects: 19 tests pass (task test command).\n- tests.test_owner_message_interruption: 19 tests pass, including the six reported cases (question, requirement change, release replan, roadmap request, queued/ambiguous task cases).\n- Also green in combined runs: tests.test_supervisor_routing, tests.test_daemon_questions_interrupt, tests.test_command_forwarding, tests.test_daemon, tests.test_daemon_api, tests.test_daemon_lifecycle, tests.test_daemon_event_stream, tests.test_daemon_lock, tests.test_watchdog, tests.test_interactive_channel.\n- The full repository suite (python3 -m unittest discover -s tests) was run twice as the review requested and did not exit 0 in this sandbox: the first run failed 30 tests spread across daemon, watchdog and stream modules (timing-sensitive failures and Python 3.14 ResourceWarning output captured by tests), and the second was stopped by the watchdog while stuck in test_daemon_questions_interrupt.test_a_client_issued_request_carries_an_id_and_is_interrupted. Both failing modules pass in isolation and in combination after the final fix; the sandbox host also carries a live Forgel daemon and dozens of leftover daemon processes that make timing-dependent results unstable.",
     "files_changed": [
@@ -2172,7 +2176,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
