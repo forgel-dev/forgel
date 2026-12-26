@@ -1,13 +1,13 @@
 {
   "id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
   "project": "forgel-1d2bf685",
-  "title": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+  "title": "Forgel Code rewritten on the Python SDK for the HTTP REST daemon API",
   "request": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
   "release_class": "minor",
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
   "scope": {},
   "created_at": "2026-12-26T22:37:42+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261226223742_perform-every-client-operation-over-the-",
     "20261226223742_stream-replies-agent-questions-interrupt",
@@ -23,8 +23,8 @@
       "base_version": "0.13.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.14.0",
+      "version": "0.14.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -36,8 +36,8 @@
       "base_version": "0.21.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.22.0",
+      "version": "0.22.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -55,11 +55,21 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 1,
+  "revision": 3,
   "state_history": [
     {
       "status": "planned",
       "at": "2026-12-26T22:37:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T22:37:43+00:00"
     }
-  ]
+  ],
+  "roadmap_entry": {
+    "title": "Forgel Code rewritten on the Python SDK for the HTTP REST daemon API",
+    "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+    "index": 1
+  },
+  "next_at": ""
 }

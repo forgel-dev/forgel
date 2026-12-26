@@ -1,0 +1,48 @@
+{
+  "id": "20261226223743270096_forgel-code-rewritten-on-the-python-sdk-for-the-",
+  "at": "2026-12-26T22:37:43+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "queue order",
+  "reason": "Neither candidate depends on the other (both rest on the Python SDK, which is outside the offered candidates), no preceding work exists for either to continue, and nothing in the recorded information makes one candidate's functionality more important, so the existing queue order decides and the first entry goes first.",
+  "chosen": {
+    "title": "Forgel Code rewritten on the Python SDK for the HTTP REST daemon API",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+    "request_digest": "",
+    "id": "roadmap:1:forgel-code-rewritten-on-the-python-sdk-for-the-",
+    "kind": "roadmap_entry",
+    "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Forgel Code rewritten on the Python SDK for the HTTP REST daemon API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+      "request_digest": "",
+      "id": "roadmap:1:forgel-code-rewritten-on-the-python-sdk-for-the-",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "New Telegram bot in its own new public repository over the Python SDK for the HTTP REST daemon API",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "A new Telegram bot lives in its own separate new public project repository and lets the owner work with the daemon remotely through Telegram. Owner text messages and commands are forwarded to the daemon; replies and the progress of running work arrive in the chat in real time. The bot supports owner questions and answers, request interruption, and project and session selection. Only users the owner has authorised may work with the bot. The bot connects to a local or a remote daemon by address and access token, contains no engine logic, and uses the Python SDK rather than the engine command line. It also delivers packaging and installation, documentation and tests. The web interface and the SDK itself are not part of this release.",
+      "request_digest": "",
+      "id": "roadmap:2:new-telegram-bot-in-its-own-new-public-repositor",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop"
+}
