@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -133,11 +133,15 @@
     {
       "status": "running",
       "at": "2026-12-26T15:29:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T15:34:57+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T15:17:58+00:00",
-  "finished_at": "2026-12-26T15:29:23+00:00",
+  "finished_at": "2026-12-26T15:34:57+00:00",
   "result": {
     "summary": "Implemented the owner-conversation capabilities of the SDK against the published daemon API contract and covered them with repository tests.\n\nContract source: the published daemon API contract was read from the public engine documentation (`docs/daemon-api.md` at `forgel-dev/forgel` main) so the answer-input endpoint, request identifier, `need_stdin` frame, `context.stdin` declaration and reply shapes match the contract rather than being invented.\n\nSDK changes (`sdk/client.py`, `sdk/__init__.py`):\n- Every `call` and `stream` request now names itself while in flight: the caller-supplied `request_id` or one the library generates; the running request reports it as `OperationStream.request_id`, and the same identifier addresses answer input and interruption. An empty or wrongly typed identifier is refused locally as `InvalidParametersError` before any request is sent, and an empty `interrupt` request identifier is refused the same way.\n- `Client.stream(..., answer_input=True)` declares the client's answer input (`context.stdin`) so a running request may ask for it; a `need_stdin` frame is presented as a new structured stream item `sdk.AnswerInputRequest` carrying the request identifier.\n- `Client.answer_input(request_id=..., data=...)` and `Client.end_answer_input(request_id=...)` deliver one piece of answer input, or state that no more input follows, to the running request's identifier and return the daemon's structured acknowledgement (`OperationResult` with `ok`); refusals, unknown requests and unsupported reply versions become structured errors (`OperationFailedError`, `VersionMismatchError`, …). Input is delivered over its own connection so the running request keeps streaming output and its terminal outcome in order.\n- Questions, answers, declines and interruption already flowed through the documented operations; the new tests prove the whole behaviour: scoped and unscoped question listing with full question shape, read-only reading, empty-scope text, unresolvable project, all answer/decline acceptances and refusals leaving the question unchanged, shared settled state across clients, answer input with acknowledgements and ordering (same thread and another thread), interruption outcomes for stopped/unknown/finished/not-interruptible/already-interrupted requests, project scoping, the interrupted terminal outcome with the answer text already delivered, untouched waiting questions and pending confirmations, local and remote parity, structured errors and version incompatibility, and no engine dependency.\n\nTest updates: `tests/test_operations.py` now admits the non-operation client callables (`work_events`, `answer_input`, `end_answer_input`) in its exact-surface assertion (it was already failing on `work_events` before this change); `tests/test_streaming.py`'s exact request-body assertion now expects the request identifier the library adds. New module `tests/test_owner_conversation.py` (34 tests).\n\nVerification: `python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming` — 81 tests pass. The full repository suite still shows five pre-existing packaging failures caused by the internal version string `0.1.0-alpha.5` being rejected by pip as an invalid wheel build number; packaging/installation is an explicit non-goal of this task and those failures existed before this change.",
     "files_changed": [
