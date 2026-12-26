@@ -26,7 +26,7 @@ A thin client library in a separate new public project repository, with no runti
 - `20261226141929_document-the-sdk-s-installation-and-ever` — Document the SDK's installation and every capability (sdk, pending)
 - `20261226141929_establish-an-authorized-connection-to-a-` — Establish an authorized connection to a local or a remote daemon (sdk, done)
 - `20261226141929_invoke-every-contract-operation-with-str` — Invoke every contract operation with structured results, structured errors and version checking (sdk, done)
-- `20261226141929_make-the-sdk-an-installable-dependency-f` — Make the SDK an installable, dependency-free Python package (sdk, pending)
+- `20261226141929_make-the-sdk-an-installable-dependency-f` — Make the SDK an installable, dependency-free Python package (sdk, done)
 - `20261226141929_prove-the-sdk-against-a-real-daemon-in-a` — Prove the SDK against a real daemon in a declared end-to-end scenario (main, done)
 - `20261226141929_stream-a-running-operation-s-output-and-` — Stream a running operation's output and progress as it is produced (sdk, done)
 - `20261226141929_stream-the-daemon-s-live-work-event-feed` — Stream the daemon's live work-event feed with reconnection and a fresh snapshot (sdk, done)

@@ -9,6 +9,7 @@
   "created_at": "2026-12-26T14:19:29+00:00",
   "status": "running",
   "tasks": [
+    "20261226172151_keep-the-engine-unit-suite-green-and-cle",
     "20261226141929_make-the-sdk-an-installable-dependency-f",
     "20261226141929_establish-an-authorized-connection-to-a-",
     "20261226141929_invoke-every-contract-operation-with-str",
@@ -16,8 +17,7 @@
     "20261226141929_stream-the-daemon-s-live-work-event-feed",
     "20261226141929_carry-owner-questions-answers-and-reques",
     "20261226141929_document-the-sdk-s-installation-and-ever",
-    "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
-    "20261226172151_keep-the-engine-unit-suite-green-and-cle"
+    "20261226141929_prove-the-sdk-against-a-real-daemon-in-a"
   ],
   "repos": {
     "sdk": {
@@ -762,7 +762,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 8,
+  "revision": 9,
   "state_history": [
     {
       "status": "planned",
