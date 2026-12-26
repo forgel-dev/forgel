@@ -1652,6 +1652,14 @@ class ParallelScenarioDeclarationTest(unittest.TestCase):
             str(driver.SQLITE_OLD_LIB_DIR),
             "/opt/forgel-e2e/sqlite-old/lib",
         )
+        self.assertEqual(
+            driver.SQLITE_OLD_LOCAL_ROOT,
+            driver.ROOT / "tmp" / "forgel-e2e" / "sqlite-old",
+        )
+        self.assertEqual(
+            driver.SQLITE_OLD_LOCAL_LIB_DIR,
+            driver.SQLITE_OLD_LOCAL_ROOT / "lib",
+        )
         self.assertEqual(driver.SQLITE_MINIMUM_VERSION, "3.51.3")
         checker = driver._sqlite_checker()
         self.assertFalse(driver._supported(checker, "3.51.2"))
@@ -1691,6 +1699,15 @@ class ParallelScenarioDeclarationTest(unittest.TestCase):
             driver._doctor_sqlite_line("WARN sqlite SQLite 3.46.1 is below"),
             "WARN sqlite SQLite 3.46.1 is below",
         )
+        self.assertEqual(
+            driver._doctor_sqlite_line(
+                "OK   home writable          "
+                "/tmp/forgel-daemon-api-sqlite_version_refusal\n"
+                "WARN sqlite                 SQLite 3.46.1 is below\n"
+                "OK   git                    /usr/local/bin/git\n"
+            ),
+            "WARN sqlite                 SQLite 3.46.1 is below",
+        )
         library_env = driver._library_environment(
             {"LD_LIBRARY_PATH": "/usr/lib"},
             Path("/opt/forgel-e2e/sqlite-old/lib"),
@@ -1720,6 +1737,113 @@ class ParallelScenarioDeclarationTest(unittest.TestCase):
             before = driver._tree_state(root)
             (root / "file.txt").write_text("two", encoding="utf-8")
             self.assertNotEqual(before, driver._tree_state(root))
+
+    def test_the_stack_library_is_found_for_both_host_library_names(
+        self,
+    ) -> None:
+        driver = _load_driver()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertEqual(driver._sqlite_library_files(root), [])
+            (root / "libsqlite3.so.0").write_bytes(b"x")
+            self.assertEqual(
+                [item.name for item in driver._sqlite_library_files(root)],
+                ["libsqlite3.so.0"],
+            )
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "libsqlite3.0.dylib").write_bytes(b"x")
+            self.assertEqual(
+                [item.name for item in driver._sqlite_library_files(root)],
+                ["libsqlite3.0.dylib"],
+            )
+
+    def test_the_stack_library_directory_prefers_a_present_stack(self) -> None:
+        driver = _load_driver()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            missing_image = root / "image-missing"
+            missing_local = root / "local-missing"
+            with mock.patch.object(
+                driver, "SQLITE_OLD_LIB_DIR", missing_image
+            ), mock.patch.object(
+                driver, "SQLITE_OLD_LOCAL_LIB_DIR", missing_local
+            ):
+                self.assertEqual(
+                    driver._sqlite_old_library_dir(), missing_image
+                )
+                missing_local.mkdir()
+                (missing_local / "libsqlite3.so.0").write_bytes(b"x")
+                self.assertEqual(
+                    driver._sqlite_old_library_dir(), missing_local
+                )
+
+    def test_the_stack_preparation_builds_the_pinned_older_release(
+        self,
+    ) -> None:
+        driver = _load_driver()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            local_root = root / "sqlite-old"
+            local_lib = local_root / "lib"
+            with mock.patch.object(
+                driver, "SQLITE_OLD_LIB_DIR", root / "image-missing"
+            ), mock.patch.object(
+                driver, "SQLITE_OLD_LOCAL_ROOT", local_root
+            ), mock.patch.object(
+                driver, "SQLITE_OLD_LOCAL_LIB_DIR", local_lib
+            ), mock.patch.object(
+                driver, "_sqlite_stack_ready", return_value=False
+            ), mock.patch.object(driver.subprocess, "run") as run:
+                run.return_value = mock.Mock(
+                    returncode=0, stdout="built", stderr=""
+                )
+                driver._prepare_sqlite_stack()
+                called = run.call_args
+            self.assertEqual(
+                called.args[0][1:4],
+                [
+                    str(driver.ROOT / "environment" / "build_sqlite.sh"),
+                    "old",
+                    str(local_root),
+                ],
+            )
+            self.assertEqual(
+                called.kwargs["env"].get("PYTHON"), sys.executable
+            )
+            self.assertTrue((local_root / "build.log").is_file())
+
+    def test_a_ready_stack_is_reused_without_building(self) -> None:
+        driver = _load_driver()
+        with mock.patch.object(
+            driver, "_sqlite_stack_ready", return_value=True
+        ), mock.patch.object(driver.subprocess, "run") as run:
+            directory = driver._prepare_sqlite_stack()
+        run.assert_not_called()
+        self.assertEqual(directory, driver.SQLITE_OLD_LIB_DIR)
+
+    def test_the_declared_stack_is_prepared_before_scenarios_run(self) -> None:
+        driver = _load_driver()
+        order: list[str] = []
+        with mock.patch.object(
+            driver,
+            "scenario_selection",
+            return_value=["sqlite_version_refusal"],
+        ), mock.patch.object(
+            driver,
+            "_prepare_sqlite_stack",
+            side_effect=lambda: order.append("prepare"),
+        ), mock.patch.object(
+            driver,
+            "_run_scenarios",
+            side_effect=lambda selected: (
+                order.append("run"),
+                ([("ok", True, "")], ""),
+            )[1],
+        ):
+            code = driver.main()
+        self.assertEqual(code, 0)
+        self.assertEqual(order, ["prepare", "run"])
 
 
 class ParallelAndSqliteFactTest(unittest.TestCase):

@@ -108,8 +108,13 @@ COMPLETION_MARKER = "You are the completion step, not the coding agent"
 
 # The minimum SQLite library the engine runs on, and where the declared
 # end-to-end stack keeps the genuinely older library beside the compliant one.
+# The environment image carries it at the fixed stack path; on a local host the
+# gate's stack build compiles the same pinned older release into the stack
+# directory under the repository before any scenario runs.
 SQLITE_MINIMUM_VERSION = "3.51.3"
 SQLITE_OLD_LIB_DIR = Path("/opt/forgel-e2e/sqlite-old/lib")
+SQLITE_OLD_LOCAL_ROOT = ROOT / "tmp" / "forgel-e2e" / "sqlite-old"
+SQLITE_OLD_LOCAL_LIB_DIR = SQLITE_OLD_LOCAL_ROOT / "lib"
 
 
 class ScenarioSelectionError(ValueError):
@@ -7696,6 +7701,86 @@ def _sqlite_checker() -> Any:
     return module
 
 
+def _sqlite_library_files(directory: Path) -> list[Path]:
+    """The SQLite shared libraries present in one stack directory."""
+
+    if not directory.is_dir():
+        return []
+    found: list[Path] = []
+    for pattern in ("libsqlite3.so*", "libsqlite3*.dylib"):
+        found.extend(sorted(directory.glob(pattern)))
+    return sorted(set(found))
+
+
+def _sqlite_old_library_dir() -> Path:
+    """The declared stack directory that carries the genuinely older library."""
+
+    for candidate in (SQLITE_OLD_LIB_DIR, SQLITE_OLD_LOCAL_LIB_DIR):
+        if _sqlite_library_files(candidate):
+            return candidate
+    return SQLITE_OLD_LIB_DIR
+
+
+def _sqlite_stack_ready(checker: Any, directory: Path) -> bool:
+    """Whether one stack directory really loads the pinned older release."""
+
+    if not _sqlite_library_files(directory):
+        return False
+    loaded = _sqlite_probe(
+        _library_environment(dict(os.environ), directory), ROOT
+    )
+    return (
+        bool(loaded)
+        and loaded == str(checker.OLD_VERSION)
+        and _below_minimum(checker, loaded)
+    )
+
+
+def _prepare_sqlite_stack() -> Path:
+    """Make the declared end-to-end stack carry the older SQLite library.
+
+    The environment image already carries it. On a local host the gate's stack
+    build compiles the same pinned older release from its real source with the
+    stack build script before any scenario runs, and reuses the built library
+    on later runs without downloading or building again. A stack build that
+    cannot complete leaves the library absent, so the scenario reports the
+    missing capability as red instead of passing or skipping.
+    """
+
+    checker = _sqlite_checker()
+    for candidate in (SQLITE_OLD_LIB_DIR, SQLITE_OLD_LOCAL_LIB_DIR):
+        if _sqlite_stack_ready(checker, candidate):
+            return candidate
+    try:
+        environment = dict(os.environ)
+        environment["PYTHON"] = sys.executable
+        completed = subprocess.run(
+            [
+                "sh",
+                str(ROOT / "environment" / "build_sqlite.sh"),
+                "old",
+                str(SQLITE_OLD_LOCAL_ROOT),
+            ],
+            cwd=str(ROOT),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=900,
+            check=False,
+        )
+        SQLITE_OLD_LOCAL_ROOT.mkdir(parents=True, exist_ok=True)
+        (SQLITE_OLD_LOCAL_ROOT / "build.log").write_text(
+            (completed.stdout or "") + (completed.stderr or ""),
+            encoding="utf-8",
+        )
+    except Exception as exc:  # noqa: BLE001 - reported as the scenario's red
+        print(
+            "the declared end-to-end SQLite stack build did not complete: "
+            f"{type(exc).__name__}: {exc}"
+        )
+    return _sqlite_old_library_dir()
+
+
 def _library_environment(
     base: Mapping[str, str], directory: Path
 ) -> dict[str, str]:
@@ -7772,9 +7857,15 @@ def _tree_state(root: Path) -> dict[str, str]:
 
 
 def _doctor_sqlite_line(output: str) -> str:
+    """The diagnostic line of the SQLite check, identified by its check name."""
+
     for line in output.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("OK", "WARN")) and "sqlite" in stripped.lower():
+        if not stripped.startswith(("OK", "WARN")):
+            continue
+        remainder = stripped[4:].strip()
+        label = remainder.split(None, 1)[0] if remainder else ""
+        if label == "sqlite":
             return stripped
     return ""
 
@@ -7874,19 +7965,18 @@ def scenario_sqlite_version_refusal() -> dict[str, Any]:
     try:
         checker = _sqlite_checker()
         observed: dict[str, Any] = {}
-        old_library = SQLITE_OLD_LIB_DIR / "libsqlite3.so.0"
-        old_present = SQLITE_OLD_LIB_DIR.is_dir()
-        library_files = (
-            sorted(SQLITE_OLD_LIB_DIR.glob("libsqlite3.so*"))
-            if old_present
-            else []
-        )
-        libsqlite3_present = old_library.exists() or bool(library_files)
+        stack_dir = _sqlite_old_library_dir()
+        old_present = stack_dir.is_dir()
+        library_files = _sqlite_library_files(stack_dir)
+        libsqlite3_present = bool(library_files)
         library_real = False
         if libsqlite3_present:
-            candidate = (
-                old_library if old_library.exists() else library_files[-1]
-            )
+            preferred = [
+                item
+                for item in library_files
+                if item.name in {"libsqlite3.so.0", "libsqlite3.0.dylib"}
+            ]
+            candidate = preferred[0] if preferred else library_files[-1]
             try:
                 resolved = candidate.resolve()
                 head = resolved.read_bytes()[:4]
@@ -7909,8 +7999,9 @@ def scenario_sqlite_version_refusal() -> dict[str, Any]:
             }
             detail = (
                 "missing capability: no genuinely older SQLite library is "
-                f"present in the declared end-to-end stack at "
-                f"{SQLITE_OLD_LIB_DIR}; the stack image must build and carry "
+                f"present in the declared end-to-end stack at {stack_dir} "
+                f"(image stack {SQLITE_OLD_LIB_DIR}, local stack build "
+                f"{SQLITE_OLD_LOCAL_LIB_DIR}); the stack build must carry "
                 f"the pinned older release below {checker.MINIMUM_VERSION}"
             )
             checks = [
@@ -7943,7 +8034,7 @@ def scenario_sqlite_version_refusal() -> dict[str, Any]:
         state.ledger.close()
         base_environment = _engine_environment(state.home)
         old_environment = _library_environment(
-            base_environment, SQLITE_OLD_LIB_DIR
+            base_environment, stack_dir
         )
         old_loaded = _sqlite_probe(old_environment, state.home)
         old_probe_below = _below_minimum(checker, old_loaded)
@@ -8367,6 +8458,8 @@ def main() -> int:
         selected = scenario_selection(
             os.environ.get("FORGEL_E2E_SCENARIOS", "")
         )
+        if "sqlite_version_refusal" in selected:
+            _prepare_sqlite_stack()
         checks, failure = _run_scenarios(selected)
     except Exception as exc:  # noqa: BLE001 - report the failure, never crash
         failure = f"{type(exc).__name__}: {exc}"

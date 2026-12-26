@@ -84,8 +84,11 @@
 # the work, an in-flight request is interrupted with the part already delivered
 # recorded, and an owner message preempts background work after one completed
 # step, each leaving the other project's work undisturbed to its own outcome.
-# It declares `sqlite_version_refusal`: the end-to-end stack carries a real
-# SQLite library below 3.51.3 built beside the compliant one, and the unmodified
+# It declares `sqlite_version_refusal`: the declared stack build carries a real
+# SQLite library below 3.51.3 beside the compliant one from its pinned older
+# source release before any scenario runs — built into the environment image,
+# and built into the local stack directory once when the gate runs on a host
+# without that image — and the unmodified
 # engine start and installation diagnostic, run in the runtime that really
 # loads that older library, refuse cleanly with the version actually loaded,
 # the minimum and how to obtain a compliant library, while the compliant
@@ -128,8 +131,9 @@
 # that removes a role's native declaration or accepts markup or fixed JSON
 # turns it red.
 # Every scenario starts from a fresh engine home, so its outcome does not
-# depend on the order of the set. No command touches the network, Docker or
-# cloud resources.
+# depend on the order of the set. No scenario touches the network, Docker or
+# cloud resources; the declared stack build fetches the pinned SQLite source
+# release only when the local stack does not carry the built older library yet.
 build: environment
 mounts: [code]
 e2e:

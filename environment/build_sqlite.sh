@@ -8,6 +8,7 @@ set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
 checker="$here/sqlite_version.py"
+python="${PYTHON:-python3}"
 
 # ``pinned`` builds the compliant release for installation; ``old`` builds the
 # release below the supported minimum into a separate prefix of the
@@ -16,12 +17,12 @@ variant="${1:-pinned}"
 prefix="${2:-/opt/sqlite}"
 case "$variant" in
   pinned)
-    name="$(python3 "$checker" archive-name)"
-    url="$(python3 "$checker" archive-url)"
+    name="$("$python" "$checker" archive-name)"
+    url="$("$python" "$checker" archive-url)"
     ;;
   old)
-    name="$(python3 "$checker" old-archive-name)"
-    url="$(python3 "$checker" old-archive-url)"
+    name="$("$python" "$checker" old-archive-name)"
+    url="$("$python" "$checker" old-archive-url)"
     ;;
   *)
     echo "unknown SQLite build variant: $variant" >&2
@@ -37,5 +38,6 @@ tar -xzf "$work/$name" -C "$work"
 
 cd "$work/${name%.tar.gz}"
 ./configure --prefix="$prefix" --enable-shared --disable-static
-make -j"$(nproc)"
+jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 2)"
+make -j"$jobs"
 make install

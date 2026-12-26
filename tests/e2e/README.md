@@ -603,7 +603,11 @@ work continues undisturbed to its own outcome.
 The `sqlite_version_refusal` scenario proves the database-library gate on the
 real start and diagnostic path. The declared end-to-end stack builds, next to
 the compliant SQLite library, a real SQLite library whose version is below the
-supported minimum from a pinned older source release, and the scenario runs the
+supported minimum from a pinned older source release. The environment image
+carries that built library; on a local host the gate's stack build compiles the
+same pinned older release with the repository's SQLite build script before any
+scenario runs and reuses the built library on later runs, so the scenarios
+themselves need no download and no build. The scenario runs the
 unmodified engine start and the unmodified installation diagnostic in the
 runtime that actually loads that older library. Both refuse cleanly with a
 clear message naming the version that running process read from the library it

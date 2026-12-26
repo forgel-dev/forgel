@@ -301,6 +301,7 @@ class ImageDefinitionTest(unittest.TestCase):
         self.assertIn("old-archive-name", script)
         self.assertIn("old-archive-url", script)
         self.assertIn('prefix="${2:-/opt/sqlite}"', script)
+        self.assertIn('python="${PYTHON:-python3}"', script)
         self.assertIsNone(
             re.search(r"sqlite-autoconf-\d", script),
             "the older build must not hardcode a SQLite release",
