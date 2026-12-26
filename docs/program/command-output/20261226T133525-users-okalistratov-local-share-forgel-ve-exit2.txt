@@ -1,0 +1,6 @@
+
+----------------------------------------------------------------------
+Ran 0 tests in 0.000s
+
+NO TESTS RAN
+FORGEL_TEST_EVENT {"failed": 0, "passed": 0, "skipped": 0, "status": "no_tests", "terminated": 0, "type": "summary"}

@@ -1,6 +1,6 @@
 # program.yaml
 project: forgel
-recipe: "20261123193557155149_forgel-code-interactive-agent-client-instead-of-"
+recipe: "hello-web@0.1.0"
 repos:
   - id: main
     role: application
@@ -9,7 +9,7 @@ repos:
     url: "git@github.com:forgel-dev/forgel.git"
     depends_on: []
     test:
-      - "python3 -m forgel.test_wrapper --adapter unittest -- python3 -m unittest discover -s tests"
+      - "python3 -m unittest discover -s tests"
   - id: code
     role: application
     path: ../code
@@ -18,3 +18,11 @@ repos:
     depends_on: [main]
     test:
       - "python3 -m unittest discover -s tests"
+  - id: sdk
+    role: client-library
+    path: ../sdk
+    provider: github
+    url: "https://github.com/forgel-dev/sdk.git"
+    depends_on: [main]
+    test:
+      - "python3 -m unittest discover -s tests -t . -v"

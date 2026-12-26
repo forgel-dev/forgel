@@ -6,7 +6,7 @@
 - Release train: `20261225142259498236_parallel-work-on-several-projects-in-one-daemon-`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.20.0
 
 ## Tasks
 

@@ -1,0 +1,4 @@
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "python3 -m pytest --version", "type": "test_start"}
+/usr/local/bin/python3: No module named pytest
+FORGEL_TEST_EVENT {"duration": 0.059197, "status": "failed", "test": "python3 -m pytest --version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"failed": 1, "passed": 0, "skipped": 0, "status": "failed", "terminated": 0, "type": "summary"}
