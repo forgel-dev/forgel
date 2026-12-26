@@ -1717,6 +1717,125 @@ class SupervisorRoutingTest(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(stderr.getvalue(), "")
 
+    def test_request_views_isolate_their_own_input_streams(self) -> None:
+        from forgel import client_cli, process_state
+
+        first = io.StringIO("first\n")
+        second = io.StringIO("second\n")
+        observed: dict[str, str] = {}
+        barrier = threading.Barrier(2)
+        before = process_state.stdin_stream()
+
+        def read(label: str, stream: io.StringIO) -> None:
+            with process_state.request_view(
+                cwd=str(self.home),
+                environ={},
+                stdout=io.StringIO(),
+                stderr=io.StringIO(),
+                stdin=stream,
+            ):
+                barrier.wait(10)
+                observed[label] = sys.stdin.readline()
+
+        threads = [
+            threading.Thread(target=read, args=("first", first)),
+            threading.Thread(target=read, args=("second", second)),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(20)
+            self.assertFalse(thread.is_alive())
+        self.assertEqual(observed.get("first"), "first\n")
+        self.assertEqual(observed.get("second"), "second\n")
+        self.assertIs(process_state.stdin_stream(), before)
+
+        with process_state.request_view(
+            cwd=str(self.home),
+            environ={},
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+            stdin=None,
+        ):
+            self.assertTrue(sys.stdin.isatty())
+            self.assertEqual(sys.stdin.readline(), "")
+            self.assertEqual(sys.stdin.read(), "")
+            self.assertEqual(list(sys.stdin), [])
+            self.assertFalse(client_cli._answer_stream())
+            self.assertEqual(client_cli._decision("a proposal"), "")
+        self.assertIs(process_state.stdin_stream(), before)
+
+    def test_overlapping_requests_keep_their_own_input_streams(self) -> None:
+        from forgel import process_state
+
+        alpha, _layout_a, _task_a = self._project("Input Alpha")
+        beta, _layout_b, _task_b = self._project("Input Beta")
+        alpha_id = str(alpha["id"])
+        beta_id = str(beta["id"])
+        server = forwarding.DaemonRequestServer(
+            self.home, lambda _message: None
+        )
+        self.addCleanup(server.close)
+        entered = threading.Barrier(2)
+        seen: dict[str, str] = {}
+        threads: dict[str, str] = {}
+        lock = threading.Lock()
+
+        def execute(arguments):
+            project_id = str(arguments[-1])
+            with lock:
+                threads[project_id] = threading.current_thread().name
+            entered.wait(10)
+            line = sys.stdin.readline()
+            with lock:
+                seen[project_id] = line
+            return 0
+
+        def frame_for(project_id: str) -> dict[str, object]:
+            frame = self._frame(
+                "command",
+                {"argv": ["task", "list", project_id]},
+                request_id=f"input-{project_id}",
+            )
+            context = dict(frame["context"])
+            context["stdin"] = {
+                "present": True,
+                "isatty": False,
+                "answerable": True,
+            }
+            frame["context"] = context
+            return frame
+
+        def call(project_id: str, line: str) -> None:
+            http_support.exchange(
+                self.home,
+                frame_for(project_id),
+                [line],
+                timeout=30.0,
+            )
+
+        before_target = process_state.stdin_stream()
+        with patch("forgel.entry.execute", side_effect=execute):
+            first = threading.Thread(
+                target=call, args=(alpha_id, "for alpha\n")
+            )
+            second = threading.Thread(
+                target=call, args=(beta_id, "for beta\n")
+            )
+            first.start()
+            second.start()
+            first.join(20)
+            second.join(20)
+            self.assertFalse(first.is_alive())
+            self.assertFalse(second.is_alive())
+            self.assertEqual(seen.get(alpha_id), "for alpha\n")
+            self.assertEqual(seen.get(beta_id), "for beta\n")
+            self.assertNotEqual(threads.get(alpha_id), threads.get(beta_id))
+            self.assertIs(process_state.stdin_stream(), before_target)
+            self.assertNotIsInstance(
+                sys.stdin, forwarding._ReplyInput
+            )
+
     def test_task_state_writes_stay_readable_for_concurrent_readers(
         self,
     ) -> None:

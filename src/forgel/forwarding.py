@@ -1369,6 +1369,11 @@ class DaemonRequestServer:
         isatty = bool(stdin_context.get("isatty", False))
         present = bool(stdin_context.get("present", False))
         answerable = bool(stdin_context.get("answerable", True))
+        request_input = (
+            _ReplyInput(reader, sender, isatty, present, answerable)
+            if present
+            else None
+        )
 
         handle: api_requests.RequestHandle | None = None
         if request_id:
@@ -1384,7 +1389,6 @@ class DaemonRequestServer:
             with self._input_lock:
                 self._inputs[request_id] = reader
 
-        old_stdin = sys.stdin
         code = 0
         system_exit = False
         failure = ""
@@ -1410,6 +1414,7 @@ class DaemonRequestServer:
                     environ=environment,
                     stdout=_ReplyOutput(sender, "stdout"),
                     stderr=_ReplyOutput(sender, "stderr"),
+                    stdin=request_input,
                 ),
             ):
                 capture_context = (
@@ -1417,77 +1422,61 @@ class DaemonRequestServer:
                 )
                 with capture_context as captured:
                     try:
-                        sys.stdin = (
-                            _ReplyInput(
-                                reader, sender, isatty, present, answerable
+                        if handled:
+                            result = api_questions.execute(
+                                operation,
+                                self.home,
+                                params,
+                                self._requests,
                             )
-                            if present
-                            else None
-                        )
-                        try:
-                            if handled:
-                                result = api_questions.execute(
-                                    operation,
-                                    self.home,
-                                    params,
-                                    self._requests,
+                            code = 0 if result.get("ok") else 1
+                            if (
+                                str(context.get("surface") or "json")
+                                != "json"
+                            ):
+                                message = str(
+                                    result.get("text")
+                                    if result.get("ok")
+                                    else result.get("error")
                                 )
-                                code = 0 if result.get("ok") else 1
-                                if (
-                                    str(context.get("surface") or "json")
-                                    != "json"
-                                ):
-                                    message = str(
-                                        result.get("text")
+                                if message:
+                                    stream = (
+                                        sys.stdout
                                         if result.get("ok")
-                                        else result.get("error")
+                                        else sys.stderr
                                     )
-                                    if message:
-                                        stream = (
-                                            sys.stdout
-                                            if result.get("ok")
-                                            else sys.stderr
-                                        )
-                                        stream.write(message + "\n")
-                            else:
-                                code = int(entry.execute(arguments))
-                        except daemon_api.ApiError as exc:
-                            api_error = exc
-                            failure = exc.message
-                            code = 1
-                        except SystemExit as exc:
-                            system_exit = True
-                            value = exc.code
-                            if value is None:
-                                code = 0
-                            elif isinstance(value, int):
-                                code = int(value)
-                            else:
-                                failure = str(value)
-                                try:
-                                    sys.stderr.write(failure + "\n")
-                                except OSError:
-                                    pass
-                                code = 1
-                        except Exception as exc:  # noqa: BLE001 - keep daemon up
-                            failure = f"{type(exc).__name__}: {exc}"
+                                    stream.write(message + "\n")
+                        else:
+                            code = int(entry.execute(arguments))
+                    except daemon_api.ApiError as exc:
+                        api_error = exc
+                        failure = exc.message
+                        code = 1
+                    except SystemExit as exc:
+                        system_exit = True
+                        value = exc.code
+                        if value is None:
+                            code = 0
+                        elif isinstance(value, int):
+                            code = int(value)
+                        else:
+                            failure = str(value)
                             try:
-                                sys.stderr.write(traceback.format_exc())
+                                sys.stderr.write(failure + "\n")
                             except OSError:
                                 pass
                             code = 1
-                    except Exception as exc:  # noqa: BLE001 - keep daemon
+                    except Exception as exc:  # noqa: BLE001 - keep daemon up
                         failure = f"{type(exc).__name__}: {exc}"
-                        code = 1
                         try:
-                            sys.stderr.write(failure + "\n")
+                            sys.stderr.write(traceback.format_exc())
                         except OSError:
                             pass
+                        code = 1
                     recorded = getattr(captured, "result", None)
                     if isinstance(recorded, dict) and result is None:
                         result = recorded
         finally:
-            sys.stdin = old_stdin
             if handle is not None:
                 self._requests.finish(handle)
                 self._forget_request_project(request_id)
@@ -2146,15 +2135,18 @@ class _OperationChannel:
 
 
 def _stdin_context() -> dict[str, bool]:
-    stdin_present = sys.stdin is not None
+    from . import process_state
+
+    stream = process_state.stdin_stream()
+    stdin_present = stream is not None
     try:
-        stdin_isatty = bool(sys.stdin.isatty()) if stdin_present else False
+        stdin_isatty = bool(stream.isatty()) if stdin_present else False
     except (AttributeError, OSError, ValueError):
         stdin_isatty = False
     stdin_answerable = False
     if stdin_present and not stdin_isatty:
         try:
-            mode = os.fstat(sys.stdin.fileno()).st_mode
+            mode = os.fstat(stream.fileno()).st_mode
         except (AttributeError, OSError, ValueError):
             stdin_answerable = True
         else:
@@ -2451,15 +2443,18 @@ def forward(arguments: Sequence[str]) -> int:
                 return 1
             kind = frame.get("type")
             if kind == "need_stdin":
-                if sys.stdin is not None and stdin_thread is None:
+                from . import process_state
+
+                stream = process_state.stdin_stream()
+                if stream is not None and stdin_thread is None:
                     stdin_thread = threading.Thread(
                         target=_forward_stdin,
-                        args=(sender,),
+                        args=(sender, stream),
                         name="forgel-stdin",
                         daemon=True,
                     )
                     stdin_thread.start()
-                elif sys.stdin is None:
+                elif stream is None:
                     sender.send({"type": "stdin_eof"})
                 continue
             if kind == "output":
@@ -2542,8 +2537,7 @@ def forward(arguments: Sequence[str]) -> int:
                 pass
 
 
-def _forward_stdin(sender: _Sender) -> None:
-    stream = sys.stdin
+def _forward_stdin(sender: _Sender, stream: Any) -> None:
     if stream is None:
         sender.send({"type": "stdin_eof"})
         return

@@ -10,6 +10,7 @@ own view while it has one and the process state otherwise.
 from __future__ import annotations
 
 import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -24,6 +25,7 @@ _real_getcwd: Any = os.getcwd
 _real_chdir: Any = os.chdir
 _real_popen: Any = subprocess.Popen
 _real_environ: MutableMapping[str, str] = os.environ
+_unset = object()
 
 
 class _RoutingStream:
@@ -64,6 +66,79 @@ class _RoutingStream:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._target(), name)
+
+
+class _RoutingInput:
+    """A standard input stream that gives a request thread its own input.
+
+    A request without an input stream reads as an empty input that is not a
+    terminal, so readers treat it as an input that carries no answer.
+    """
+
+    def __init__(self, fallback: Any) -> None:
+        self._fallback = fallback
+
+    def _target(self) -> Any:
+        targets = getattr(_state, "streams", None)
+        if isinstance(targets, dict) and "stdin" in targets:
+            return targets["stdin"]
+        return self._fallback
+
+    def isatty(self) -> bool:
+        target = self._target()
+        if target is None:
+            return True
+        return bool(target.isatty())
+
+    def read(self, *args: Any) -> Any:
+        target = self._target()
+        if target is None:
+            return ""
+        return target.read(*args)
+
+    def readline(self, *args: Any) -> Any:
+        target = self._target()
+        if target is None:
+            return ""
+        return target.readline(*args)
+
+    def readlines(self, *args: Any) -> Any:
+        target = self._target()
+        if target is None:
+            return []
+        return target.readlines(*args)
+
+    def __iter__(self) -> Iterator[str]:
+        target = self._target()
+        if target is None:
+            return iter(())
+        return iter(target)
+
+    def fileno(self) -> int:
+        target = self._target()
+        if target is None:
+            raise io.UnsupportedOperation("fileno")
+        return int(target.fileno())
+
+    def readable(self) -> bool:
+        target = self._target()
+        if target is None:
+            return False
+        return bool(target.readable())
+
+    def flush(self) -> None:
+        return None
+
+    def close(self) -> None:
+        target = self._target()
+        if target is not None:
+            target.close()
+
+    def __getattr__(self, name: str) -> Any:
+        target = self._target()
+        if target is None:
+            raise AttributeError(name)
+        return getattr(target, name)
 
 
 class _RoutingEnviron(MutableMapping):
@@ -199,6 +274,18 @@ def _ensure_routers() -> None:
         if isinstance(current, _RoutingStream):
             continue
         setattr(sys, name, _RoutingStream(name, current))
+    current_stdin = sys.stdin
+    if not isinstance(current_stdin, _RoutingInput):
+        sys.stdin = _RoutingInput(current_stdin)
+
+
+def stdin_stream() -> Any:
+    """The calling thread's current input stream, or None when it has none."""
+
+    current = sys.stdin
+    if isinstance(current, _RoutingInput):
+        return current._target()
+    return current
 
 
 def capture_view() -> tuple[str, dict[str, str], dict[str, Any]] | None:
@@ -264,6 +351,7 @@ def request_view(
     environ: Mapping[str, str] | None = None,
     stdout: Any = None,
     stderr: Any = None,
+    stdin: Any = _unset,
 ) -> Iterator[None]:
     """Give the calling thread its own working directory, environment, streams.
 
@@ -290,6 +378,8 @@ def request_view(
     streams = dict(previous_streams or {})
     streams["stdout"] = stdout
     streams["stderr"] = stderr
+    if stdin is not _unset:
+        streams["stdin"] = stdin
     _state.streams = streams
     try:
         yield
