@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -110,11 +110,15 @@
     {
       "status": "running",
       "at": "2026-12-26T14:33:07+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:35:51+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T14:22:26+00:00",
-  "finished_at": "2026-12-26T14:33:06+00:00",
+  "finished_at": "2026-12-26T14:35:51+00:00",
   "result": {
     "summary": "Implemented the SDK connection layer: `sdk.connect()` establishes either an automatic same-machine connection to a daemon using the engine home's private loopback endpoint and per-user local credential, or an explicit remote connection over certificate- and host-name-verified TLS with an access token. Local access material is validated for ownership/privacy before any connection, non-loopback endpoints are refused, and the daemon is confirmed by the contract handshake before the local credential is used. Remote addresses, missing address/token settings, and unusable tokens are validated before any socket is opened; the token is sent only after peer verification. Every failure raises a categorized, stable exception (`daemon_unavailable`, `refused_local_access`, `invalid_remote_address`, `missing_remote_setting`, `invalid_remote_token`, `unverified_peer`, `daemon_refused`) with redaction of credentials, tokens and rejected-address userinfo. No engine imports, command invocation or daemon life-cycle actions are used. Added 25 unit tests against locally served contract-speaking HTTP/TLS peers covering local success and refusals, identity confirmation, bounded waits, remote validation, TLS verification, daemon refusals, secret redaction, no local fallback, and engine independence.",
     "files_changed": [
