@@ -229,7 +229,7 @@ class Controller:
         if item is None and self.server.recent_connection():
             # A request already on the wire when the step boundary is reached
             # is taken up here instead of after the next step.
-            deadline = time.monotonic() + 0.05
+            deadline = time.monotonic() + 0.2
             while item is None and time.monotonic() < deadline:
                 time.sleep(0.002)
                 item = self.server.take_project_request(

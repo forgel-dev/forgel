@@ -84,6 +84,11 @@ _KINDS = {
 
 CONNECT_SECONDS = 10.0
 REQUEST_SECONDS = 30.0
+# How long a closing interface waits for the project operations already
+# accepted to be answered, and how recent an accepted connection must be to
+# count as still routing its request into a project's queue.
+PROJECT_DRAIN_SECONDS = 30.0
+ROUTING_GRACE_SECONDS = 0.5
 # How long a client waits for an answer from an endpoint that no recorded
 # live daemon backs. Such a listener is unexpected, so the client fails with a
 # clear refusal instead of waiting on it; a real daemon's operation may take
@@ -1074,7 +1079,7 @@ class DaemonRequestServer:
         with self._incoming_condition:
             if self._incoming:
                 return self._incoming.popleft()
-        deadline = time.monotonic() + 0.05
+        deadline = time.monotonic() + 0.2
         while True:
             with self._incoming_condition:
                 if self._incoming:
@@ -1484,7 +1489,44 @@ class DaemonRequestServer:
         )
         return False
 
+    def _drain_pending_requests(self) -> None:
+        """Answer the project operations already accepted before closing.
+
+        A request sent while the interface closes still belongs to its project
+        and is answered by that project's own work; a closing interface waits
+        for it rather than dropping it. Only when nothing waits any more, or
+        the drain limit is reached, does the interface abort what remains.
+        """
+
+        deadline = time.monotonic() + PROJECT_DRAIN_SECONDS
+        while time.monotonic() < deadline:
+            with self._project_condition:
+                pending = [
+                    key
+                    for key, queue in self._project_incoming.items()
+                    if queue
+                ]
+                active = bool(self._project_lanes)
+            for key in pending:
+                self._wake_project_lane(key)
+            with self._inflight_lock:
+                now = time.monotonic()
+                routing = any(
+                    now - started <= ROUTING_GRACE_SECONDS
+                    for started in self._inflight.values()
+                )
+            try:
+                ready, _writable, _error = select.select(
+                    [self._listener], [], [], 0
+                )
+            except (OSError, ValueError):
+                ready = []
+            if not pending and not active and not routing and not ready:
+                return
+            time.sleep(0.005)
+
     def close(self) -> None:
+        self._drain_pending_requests()
         self._closed.set()
         self._remove_access_files()
         try:

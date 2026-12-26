@@ -1463,6 +1463,100 @@ class ParallelProjectsTest(unittest.TestCase):
             restart()
             self.assertGreaterEqual(run_task.call_count, 1)
 
+    def test_a_project_request_accepted_before_closing_is_answered(self) -> None:
+        project, layout, _task = self._project("Closing Alpha", with_task=False)
+        project_id = str(project["id"])
+        server = forwarding.DaemonRequestServer(
+            self.home, lambda _message: None
+        )
+        stopped = threading.Event()
+
+        def stop_server() -> None:
+            server.close()
+            stopped.set()
+
+        self.addCleanup(
+            lambda: None if stopped.is_set() else server.close()
+        )
+        seen: list[str] = []
+        closer: threading.Thread | None = None
+
+        def execute(arguments):
+            seen.extend(str(item) for item in arguments)
+            return 0
+
+        frame = daemon_api.request_from_argv(
+            [
+                "say",
+                "--json",
+                "--text",
+                "are you there?",
+                "--actor",
+                "owner",
+                "--project",
+                project_id,
+                "--home",
+                str(self.home),
+            ],
+            cwd=str(layout.repo_path("main")),
+            env={
+                "FORGEL_HOME": str(self.home),
+                "PATH": os.environ.get("PATH", ""),
+            },
+            surface="json",
+            stdin={"present": False, "isatty": False, "answerable": True},
+            request_id="closing-request",
+        )
+        self.assertTrue(preemption.acquire_project(project_id))
+        released = False
+        reply: dict | None = None
+        try:
+            with patch("forgel.entry.execute", side_effect=execute):
+                connection = http_support.open_operation(
+                    self.home, frame, timeout=30
+                )
+                self.assertTrue(
+                    wait_for(
+                        lambda: bool(
+                            server._project_incoming.get(project_id)
+                        ),
+                        timeout=5,
+                    ),
+                    "the request never reached the project's queue",
+                )
+                closer = threading.Thread(target=stop_server, daemon=True)
+                closer.start()
+                # The project is busy, so the accepted request waits in its
+                # queue: closing waits for it instead of dropping it.
+                self.assertFalse(stopped.wait(0.3))
+                preemption.release_project(project_id)
+                released = True
+                reply = http_support.read_result(connection)
+                connection.close()
+                self.assertTrue(
+                    stopped.wait(10),
+                    "closing did not finish after answering the request",
+                )
+                closer.join(10)
+        finally:
+            if not released:
+                preemption.release_project(project_id)
+            if closer is not None:
+                closer.join(10)
+            if not stopped.is_set():
+                server.close()
+                stopped.set()
+        self.assertIsNotNone(closer)
+        assert closer is not None
+        self.assertFalse(closer.is_alive())
+        self.assertIsNotNone(reply)
+        assert reply is not None
+        self.assertEqual(reply.get("type"), "result")
+        self.assertTrue(reply.get("ok"), reply)
+        self.assertEqual(reply.get("operation"), "say")
+        self.assertEqual(reply.get("request_id"), "closing-request")
+        self.assertIn("--text", seen)
+
     def test_a_served_request_never_runs_another_projects_work(self) -> None:
         project, _layout, task = self._project("Busy Guard")
         with (

@@ -2063,6 +2063,11 @@ def _run_once_in_scope(
                 processed = _run_project_once(
                     settings, ledger, project, client, log
                 )
+                # Requests that arrived for this project after its last step
+                # wait in its queue. The project's own worker takes them up
+                # before the cycle ends, so a message or command is never left
+                # queued while the daemon finishes its cycle.
+                preemption.checkpoint()
         except ReleaseConflict as exc:
             # An owner message changed the same release while a background
             # step still held its older copy. The newer state on disk stands
