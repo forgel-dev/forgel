@@ -1,0 +1,561 @@
+{
+  "id": "20261226141929_establish-an-authorized-connection-to-a-",
+  "title": "Establish an authorized connection to a local or a remote daemon",
+  "spec": "docs/program/specs/20261226141929_establish-an-authorized-connection-to-a-.md",
+  "summary": "The SDK connects to a same-machine daemon automatically with no token configured by the owner — finding the engine home's per-user local credential, refusing an endpoint or credential that is not private to the current user or that names a non-loopback address, confirming the listener answers as that daemon before the credential is sent, and failing with a clear daemon-unavailable error when nothing answers or the answer is not the daemon — and connects to a remote daemon given an explicit https address and access token, refusing a malformed address or a missing address or token before any connection and sending the token only over a certificate-verified channel. The SDK never starts, stops or reconfigures a daemon.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Automatic same-machine connection with the per-user local credential",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Local unavailability, bounded waits and no daemon life cycle",
+      "requirements": [
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Remote connection with an explicit protected address and access token",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Remote peer verification and the daemon's own refusals",
+      "requirements": [
+        12,
+        13,
+        14
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Failure reporting, secret protection and library boundaries",
+      "requirements": [
+        15,
+        16,
+        17
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_connection",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
+  "plan_goal": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T14:19:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T14:22:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:33:06+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T14:19:29+00:00",
+  "started_at": "2026-12-26T14:22:26+00:00",
+  "finished_at": "2026-12-26T14:33:06+00:00",
+  "result": {
+    "summary": "Implemented the SDK connection layer: `sdk.connect()` establishes either an automatic same-machine connection to a daemon using the engine home's private loopback endpoint and per-user local credential, or an explicit remote connection over certificate- and host-name-verified TLS with an access token. Local access material is validated for ownership/privacy before any connection, non-loopback endpoints are refused, and the daemon is confirmed by the contract handshake before the local credential is used. Remote addresses, missing address/token settings, and unusable tokens are validated before any socket is opened; the token is sent only after peer verification. Every failure raises a categorized, stable exception (`daemon_unavailable`, `refused_local_access`, `invalid_remote_address`, `missing_remote_setting`, `invalid_remote_token`, `unverified_peer`, `daemon_refused`) with redaction of credentials, tokens and rejected-address userinfo. No engine imports, command invocation or daemon life-cycle actions are used. Added 25 unit tests against locally served contract-speaking HTTP/TLS peers covering local success and refusals, identity confirmation, bounded waits, remote validation, TLS verification, daemon refusals, secret redaction, no local fallback, and engine independence.",
+    "files_changed": [
+      "sdk/__init__.py",
+      "sdk/connection.py",
+      "tests/fixtures/remote_tls.json",
+      "tests/test_connection.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "pwd"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites",
+          "-maxdepth",
+          "5",
+          "-name",
+          "daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-1",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-1",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/program/plans"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/program/plans/20261226135237_a-thin-client-library-in-a-separate-new-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/program/specs/20261226141929_make-the-sdk-an-installable-dependency-f.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/program/specs/20261226141929_invoke-every-contract-operation-with-str.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--include=*.py",
+          "daemon.endpoint\\|daemon.token",
+          "/Users/okalistratov/Documents/sites/metaharness/src"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "--include=*.py",
+          "def .*engine_home\\|FORGEL_HOME\\|\\.forgel",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon_http.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "handshake\\|instance\\|API_VERSION\\|version_mismatch",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon_http.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "handshake",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "HANDSHAKE_PATH",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "10",
+          "-A",
+          "50",
+          "request.path == daemon_http.HANDSHAKE_PATH",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "def _send_handshake",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "15",
+          "-A",
+          "25",
+          "version_mismatch",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "8",
+          "-A",
+          "25",
+          "VERSION_HEADER",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "70",
+          "not isinstance(payload, dict)",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def \\|https\\|ssl\\|hostname\\|whitespace\\|ascii\\|port",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/remote_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "115",
+          "def _check_token",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/remote_client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites/metaharness",
+          "-maxdepth",
+          "5",
+          "-type",
+          "f",
+          "-name",
+          "*.pem"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-r",
+          "-l",
+          "BEGIN CERTIFICATE",
+          "/Users/okalistratov/Documents/sites/metaharness"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-r",
+          "-n",
+          "SSLContext",
+          "/Users/okalistratov/Documents/sites/metaharness/tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "30",
+          "-A",
+          "60",
+          "SSLContext",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/test_client_remote_access.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "25",
+          "certificate",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/test_client_remote_access.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "TLS_FIXTURE",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/test_client_remote_access.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/fixtures/remote_tls.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import socket\nfor host in ('127.0.0.1','127.0.0.2','127.0.0.3','0.0.0.0','::1'):\n    s=socket.socket(socket.AF_INET if ':' not in host else socket.AF_INET6, socket.SOCK_STREAM)\n    try:\n        s.bind((host,0)); print(host,'ok',s.getsockname())\n    except OSError as e:\n        print(host,'fail',repr(e))\n    finally:\n        s.close()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import socket, threading\nsrv=socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR,1); srv.bind(('0.0.0.0',0)); srv.listen(1); port=srv.getsockname()[1]\ndef acc():\n    c,a=srv.accept(); print('accepted',a); c.close()\nt=threading.Thread(target=acc); t.start()\nfor host in ('127.0.0.1','127.0.0.2','localhost'):\n    try:\n        c=socket.create_connection((host,port),timeout=1); print(host,'connect ok'); c.close()\n    except OSError as e:\n        print(host,'connect fail',repr(e))\nt.join(2); srv.close()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import socket\nnames=['localhost.localdomain','ip6-localhost','ip6-loopback','localhost4','localhost6','localhost.',socket.gethostname()]\nfor n in names:\n    try:\n        print(n, sorted({(a[0].name, a[4][0]) for a in socket.getaddrinfo(n, 443, type=socket.SOCK_STREAM)}))\n    except OSError as e:\n        print(n,'fail',repr(e))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import ipaddress\nfor value in ('::ffff:127.0.0.1','127.0.0.1','::1','127.1','2130706433','0:0:0:0:0:ffff:7f00:1'):\n    try:\n        address=ipaddress.ip_address(value); print(value, address, address.is_loopback)\n    except ValueError:\n        print(value,'invalid')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable\", \"type\": \"test_start\"}\npassed tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000325, \"status\": \"passed\", \"test\": \"tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command\", \"type\": \"test_start\"}\nrunning tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command\npassed tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command (0.112s)\nFORGEL_TEST_EVENT {\"duration\": 0.111919, \"status\": \"passed\", \"test\": \"tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command\", \"type\": \"test_finish\"}\nrunning tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder\", \"type\": \"test_start\"}\npassed tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053167, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder\", \"type\": \"test_finish\"}\nrunning tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default\", \"type\": \"test_start\"}\npassed tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.05294, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token\", \"type\": \"test_start\"}\nrunning tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token\npassed tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.053536, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home\", \"type\": \"test_start\"}\nrunning tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home\npassed tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home (0.055s)\nrunning tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default\nFORGEL_TEST_EVENT {\"duration\": 0.054953, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default\", \"type\": \"test_start\"}\npassed tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053354, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent\", \"type\": \"test_start\"}\nrunning tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent\npassed tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent (0.207s)\nFORGEL_TEST_EVENT {\"duration\": 0.206893, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable\", \"type\": \"test_start\"}\nrunning tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable\npassed tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable (0.255s)\nFORGEL_TEST_EVENT {\"duration\": 0.255024, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one\", \"type\": \"test_start\"}\nrunning tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one\npassed tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one (0.001s)\nrunning tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user\nFORGEL_TEST_EVENT {\"duration\": 0.001479, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user\", \"type\": \"test_start\"}\npassed tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user (0.459s)\nFORGEL_TEST_EVENT {\"duration\": 0.458953, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting\", \"type\": \"test_start\"}\nrunning tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting\npassed tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting (0.610s)\nrunning tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait\nFORGEL_TEST_EVENT {\"duration\": 0.610207, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait\", \"type\": \"test_start\"}\npassed tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait (0.255s)\nrunning tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number\nFORGEL_TEST_EVENT {\"duration\": 0.254983, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number\", \"type\": \"test_start\"}\npassed tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001473, \"status\": \"passed\", \"test\": \"tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number\", \"type\": \"test_finish\"}\nrunning tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token (0.052s)\nrunning tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message\nFORGEL_TEST_EVENT {\"duration\": 0.052448, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message (0.205s)\nrunning tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token\nFORGEL_TEST_EVENT {\"duration\": 0.205145, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token (0.105s)\nFORGEL_TEST_EVENT {\"duration\": 0.104766, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token\", \"type\": \"test_start\"}\nrunning tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token\npassed tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052622, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon\", \"type\": \"test_start\"}\nrunning tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon\npassed tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon (0.204s)\nrunning tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls\nFORGEL_TEST_EVENT {\"duration\": 0.20378, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052405, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait\", \"type\": \"test_start\"}\nrunning tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait\npassed tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait (0.255s)\nFORGEL_TEST_EVENT {\"duration\": 0.254823, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token\", \"type\": \"test_start\"}\nrunning tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token\npassed tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token (0.062s)\nFORGEL_TEST_EVENT {\"duration\": 0.062118, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token\", \"type\": \"test_finish\"}\nrunning tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting (0.153s)\nrunning tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection\nFORGEL_TEST_EVENT {\"duration\": 0.152818, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection (0.305s)\nFORGEL_TEST_EVENT {\"duration\": 0.305028, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection\", \"type\": \"test_finish\"}\nrunning tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting\", \"type\": \"test_start\"}\npassed tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting (0.152s)\nFORGEL_TEST_EVENT {\"duration\": 0.152076, \"status\": \"passed\", \"test\": \"tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 25 tests in 3.775s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 25, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The default engine home resolves FORGEL_HOME when set, otherwise ~/.forgel, matching the engine's default home; an explicit engine_home overrides it.",
+      "Empty remote settings are treated as absent so the default local path applies; a non-empty but unusable token has its own invalid_remote_token category to keep all connection failures distinguishable.",
+      "Local access material privacy is evaluated with the current POSIX user identity and ownership/permission bits, accepting a private file or a file inside a private folder as the contract states; when ownership cannot be verified on a platform, local access is refused rather than accepted.",
+      "The returned Connection carries the verified endpoint, daemon instance and authorization material for later operation tasks; the bounded timeout applies only to establishing the connection and is not retained as a deadline for later work."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 80,
+      "estimated_input_tokens": 7231071,
+      "provider_input_tokens": 10372344,
+      "provider_output_tokens": 111030,
+      "cache_hit_tokens": 10249600,
+      "cache_miss_tokens": 122744,
+      "estimated_tokens": 137610,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "4073e7c57071159e8ef06f6a7145a538bf389518",
+      "head": "cdc6e97f8a91fee41ae9495dac3cc6da0cc46f38",
+      "commit": "cdc6e97f8a91fee41ae9495dac3cc6da0cc46f38",
+      "commits": [
+        "cdc6e97f8a91fee41ae9495dac3cc6da0cc46f38"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226141929_establish-an-authorized-connection-to-a-.md"
+  }
+}
