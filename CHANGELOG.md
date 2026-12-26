@@ -269,6 +269,14 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.21.0] - 2026-12-26
+
+### Added
+
+- Prove the SDK against a real daemon in a declared end-to-end scenario — A declared end-to-end scenario in the engine repository's end-to-end set drives a real daemon — including a real TLS-terminating reverse proxy for remote access — through the SDK from a process in which the SDK is the only engine-facing client. It proves automatic same-machine access with no owner-configured token, remote access by address and token together with the refusal of a missing or wrong one, every base client operation returning a structured result and structured errors, real-time partial output of a running operation, the live work-event feed with a reconnect that opens a fresh subscription and delivers a fresh snapshot, owner questions and answers, request interruption, and a clear incompatibility error for an unsupported protocol version. The scenario starts from fully reset state and fails on any regression.
+- Keep the engine unit suite green and cleanly exiting — The engine repository's full unit test suite must run to completion in green and the test process must exit by itself once the last test finishes: the run must not exhaust the process's open-file resources no matter how many tests it executes, no test may fail because a command or file could not be started or opened for that reason, and no background work started during the run may keep the interpreter from shutting down.
+
+
 ## [0.20.0] - 2026-12-26
 
 ### Added
