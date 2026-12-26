@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -106,11 +106,15 @@
     {
       "status": "running",
       "at": "2026-12-26T15:39:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T15:41:31+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T15:36:06+00:00",
-  "finished_at": "2026-12-26T15:39:10+00:00",
+  "finished_at": "2026-12-26T15:41:31+00:00",
   "result": {
     "summary": "Rewrote the SDK's README as complete user-facing documentation of the shipped library and published daemon API contract. It now covers installation of the published `sdk` package for Python 3.11+, the standard-library-only boundary (no engine internals or CLI, no daemon life-cycle handling, daemon-unavailable failure instead of starting a daemon), first connection and operation, same-machine automatic trusted access for the current OS user, remote https address-and-token access with peer verification before token transmission, all 17 documented contract operations with their callables, parameters and structured result fields, structured errors (daemon operation failures, locally detected failures, connection failure categories, and protocol incompatibility), streaming of a running operation's output without polling, the live work-event feed with automatic reconnection and fresh snapshot first, owner questions and answers including multi-select and answer input, request interruption and its observable outcome, and protocol API version 1 compatibility checking with `VersionMismatchError`. Documentation only; no tests were added or changed, per the documentation review rule.",
     "files_changed": [
