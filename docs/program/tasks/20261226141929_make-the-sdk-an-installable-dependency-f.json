@@ -486,6 +486,19 @@
         "tag": "v0.1.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "sdk",
+      "branch": "main",
+      "detail": "",
+      "control": {
+        "status": "pushed",
+        "detail": "",
+        "branch": "main"
+      },
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
