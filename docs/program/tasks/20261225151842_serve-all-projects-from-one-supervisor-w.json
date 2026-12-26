@@ -133,7 +133,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -190,11 +190,15 @@
     {
       "status": "running",
       "at": "2026-12-26T10:34:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T10:39:36+00:00"
     }
   ],
   "created_at": "2026-12-25T15:18:42+00:00",
   "started_at": "2026-12-26T06:12:53+00:00",
-  "finished_at": "2026-12-26T10:34:11+00:00",
+  "finished_at": "2026-12-26T10:39:36+00:00",
   "result": {
     "summary": "Fixed the remaining failures from the previous attempt and restored the release's live activity and daemon request guarantees.\n\nWhat changed in this attempt:\n- Live activity delivery: child threads started by a daemon request (the release-stage watcher) now inherit the request thread's process view (`process_state.capture_view`/`use_view`), so release-stage and task-transition outputs reach the request's client while a request is in flight. This restores the `live_activity` scenario without duplicating transitions.\n- Stream and result delivery at higher file-descriptor counts: replaced `select.select` waits on listeners and reply sockets with `selectors.DefaultSelector` in `forwarding.py` and `daemon_http.py`. Previously, once the test suite had leaked enough descriptors past 1024, listener selects and `peer_gone` failed, dropping accept loops, closing live streams, and resetting replies.\n- Accept loop race: the listener now waits with a selector and accepts/records the connection under the same lock, so a project step boundary either sees the pending connection on the listener or the accepted one being routed; owner-message preemption at a step boundary is deterministic.\n- Request diagnostics: runtime warnings emitted on a request thread are routed to process stderr instead of being mixed into the operation's output frames, so a client operation's first frame remains the documented result.\n- Tests: made the owner-message preemption test wait until the addressed request is queued before continuing; added tests for request-thread watcher stream routing and runtime-warning isolation.\n\nVerification:\n- `python3 -m unittest discover -s tests` — 2621 tests OK, exit 0.\n- `python3 -m unittest tests.test_supervisor_routing` — exit 0 (repeated runs).\n- Declared client terminal end-to-end gate (`tests/e2e/run_client_terminal_e2e.py`) — 46/46 scenarios passed, exit 0, including `live_activity`.\n- Declared daemon API end-to-end gate: all scenarios affected by this change (`daemon_lifecycle`, `endpoint_rule`, `contract_errors`, `live_delivery`, `questions_and_answers`, `interrupt_in_flight`, `protocol_version`) and `parallel_projects`/`parallel_invariants` passed. The gate's only failure is the pre-existing environment capability `sqlite_version_refusal` missing `/opt/forgel-e2e/sqlite-old/lib` in this host, which belongs to the separate SQLite minimum-version task (the finding is recorded against `20261225151842_prove-parallel-projects-preserved-invari`).\n\nAssumptions:\n- The missing older SQLite library for `sqlite_version_refusal` is an environment capability owned by the separate SQLite task and is not changed here, since writing outside the repository and changing the version-gate scope are outside this task.\n- Runtime warnings are process diagnostics and should not be delivered as a client operation's own output; they still appear on the daemon's stderr.",
     "files_changed": [
@@ -2684,7 +2688,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
