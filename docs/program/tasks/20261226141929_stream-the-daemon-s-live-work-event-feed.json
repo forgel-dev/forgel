@@ -1,0 +1,185 @@
+{
+  "id": "20261226141929_stream-the-daemon-s-live-work-event-feed",
+  "title": "Stream the daemon's live work-event feed with reconnection and a fresh snapshot",
+  "spec": "docs/program/specs/20261226141929_stream-the-daemon-s-live-work-event-feed.md",
+  "summary": "The SDK opens the daemon's live work-event stream, optionally scoped to one project, delivers the subscription acknowledgement, the initial state snapshot of each project in scope and subsequent events as they happen, and after a dropped connection reopens a fresh subscription that delivers a fresh snapshot before further events, continuing until the caller stops it. A refused subscription surfaces as a structured error instead of a silent empty stream.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Opening the stream, its scope and live delivery of events",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Presenting the current state of the projects in scope for every subscription",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Restoring a lost subscription from a fresh snapshot and stopping on the user's request",
+      "requirements": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "Reporting a refused subscription and an unavailable daemon",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_work_events",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
+  "plan_goal": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T14:19:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T14:57:31+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T15:01:00+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T14:19:29+00:00",
+  "started_at": "2026-12-26T14:57:31+00:00",
+  "finished_at": "2026-12-26T15:01:00+00:00",
+  "result": {
+    "summary": "Implemented the daemon's live work-event stream in the SDK. `Client.work_events(project=...)` opens an accepted subscription, yields the daemon's acknowledgement, a structured snapshot of every project in scope (active work, tasks, releases), and each event as it arrives in order with direct kind/project/release/task/stage access plus all remaining fields preserved. Accepted streams are restored automatically after a close, break or premature end, separated by a bounded wait, with a fresh acknowledgement and snapshot and no replay or carried-over state. `stop()`/`close()` ends the stream promptly from the consumer or another thread, including while blocked reading or waiting to reconnect, interrupting the blocked socket read and releasing the connection. Refusals (unknown project, unauthorized, remote access disabled, unprotected channel, version mismatch) surface once as structured errors keeping the daemon's code and message, and an unreachable daemon raises `DaemonUnavailableFailure`. Added a GET streaming transport with an abortable body reader, exported the new public types, and added 17 tests against a locally served contract-speaking counterpart.",
+    "files_changed": [
+      "sdk/__init__.py",
+      "sdk/client.py",
+      "sdk/connection.py",
+      "sdk/events.py",
+      "tests/test_work_events.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_events",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_events",
+          "tests.test_streaming",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_events"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_events",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon (0.057s)\nrunning tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once\nFORGEL_TEST_EVENT {\"duration\": 0.057468, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_invalid_stream_requests_contact_no_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once (0.258s)\nrunning tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried\nFORGEL_TEST_EVENT {\"duration\": 0.257827, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_refusal_during_restoration_ends_the_stream_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried (0.257s)\nrunning tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure\nFORGEL_TEST_EVENT {\"duration\": 0.257263, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054254, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_unavailable_daemon_is_a_clear_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure\npassed tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure (0.156s)\nFORGEL_TEST_EVENT {\"duration\": 0.156279, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRefusalTests.test_unsupported_contract_version_is_a_single_version_mismatch_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores\npassed tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores (0.260s)\nFORGEL_TEST_EVENT {\"duration\": 0.260492, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_closed_accepted_stream_without_events_still_restores\", \"type\": \"test_finish\"}\nrunning tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot (0.261s)\nFORGEL_TEST_EVENT {\"duration\": 0.260906, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_lost_accepted_stream_restores_with_fresh_snapshot\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait\npassed tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait (0.461s)\nFORGEL_TEST_EVENT {\"duration\": 0.461336, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_restoration_attempts_are_separated_by_a_bounded_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state\npassed tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state (0.258s)\nrunning tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection\nFORGEL_TEST_EVENT {\"duration\": 0.25832, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_restored_subscription_repeats_no_old_event_and_carries_no_state\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.055292, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_stop_presents_no_further_event_and_releases_connection\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt\npassed tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt (0.157s)\nFORGEL_TEST_EVENT {\"duration\": 0.156809, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_before_another_attempt_is_prompt\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt\npassed tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt (0.156s)\nFORGEL_TEST_EVENT {\"duration\": 0.155722, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventRestorationTests.test_stop_while_waiting_for_the_next_event_is_prompt\", \"type\": \"test_finish\"}\nrunning tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.055328, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_each_event_reaches_the_user_before_the_next_is_sent\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge\npassed tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054478, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_events_arrive_in_order_without_drop_reorder_or_merge\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query\npassed tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.053822, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_opening_scoped_stream_presents_ack_first_and_scoped_query\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally\", \"type\": \"test_start\"}\nrunning tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally\npassed tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053161, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_snapshot_exposes_active_tasks_and_releases_structurally\", \"type\": \"test_finish\"}\nrunning tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution\", \"type\": \"test_start\"}\npassed tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.05488, \"status\": \"passed\", \"test\": \"tests.test_work_events.WorkEventStreamTests.test_unscoped_stream_covers_every_project_and_keeps_attribution\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 17 tests in 2.665s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 17, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The repository did not contain the engine's contract documentation, so the event endpoint surface follows the existing SDK contract conventions: GET /v1/events with the X-Forgel-Api-Version and Authorization headers, an optional project query parameter for scoping, and NDJSON frames of type subscribed, snapshot (projects list with active/tasks/releases) and event (payload with kind and attribution fields).",
+      "A daemon refusal during a restoration attempt ends the stream with that error without further retries; daemon-unavailable failures during restoration are retried after the bounded wait until the user stops.",
+      "The bounded wait between restoration attempts is a short fixed interval (RECONNECT_WAIT = 0.2 seconds), which satisfies the finite bounded wait requirement without unbounded growth."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 19,
+      "estimated_input_tokens": 1192913,
+      "provider_input_tokens": 1486082,
+      "provider_output_tokens": 47287,
+      "cache_hit_tokens": 1416960,
+      "cache_miss_tokens": 69122,
+      "estimated_tokens": 91870,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f062c618d77cead4af9e80d7e76b830831ce305a",
+      "head": "f56a74782859273f475b302edc4f5ef5d98f6b28",
+      "commit": "f56a74782859273f475b302edc4f5ef5d98f6b28",
+      "commits": [
+        "f56a74782859273f475b302edc4f5ef5d98f6b28"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226141929_stream-the-daemon-s-live-work-event-feed.md"
+  }
+}
