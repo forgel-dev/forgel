@@ -9,8 +9,9 @@
 # smoke: adopt a local fixture, plan a milestone, run one task through the
 # coding agent, QA and review, and stop at the approval gate. The second is
 # the cross-repository engine + Forgel Code gate. `mounts` exposes the client
-# repository to it as FORGEL_REPO_CODE (the real sibling path locally, /code
-# in the sandbox). The third drives one fresh continuous interactive session
+# repository as FORGEL_REPO_CODE and the SDK repository as FORGEL_REPO_SDK (the
+# real sibling paths locally, /code and /sdk in the sandbox). The third drives
+# one fresh continuous interactive session
 # over a real project twice from a plain program's child: once over pipes with no
 # terminal present and once on a real terminal device, and records what each
 # behaviour looked like in both. The fourth extracts the project control into a
@@ -104,7 +105,19 @@
 # plaintext remote attempt are refused with clear structured errors and a
 # default daemon stays local-only until the owner enables network access; and a
 # remote target missing its address or its token fails clearly naming the
-# missing piece without starting anything locally. The eighth proves the
+# missing piece without starting anything locally. The same gate declares
+# `sdk_real_daemon`: a separate client whose only path to the daemon is the real
+# SDK of the project's separate SDK repository starts from fresh state, reaches
+# a real running daemon with nothing configured for same-machine access and
+# completes every base client operation with structured results and structured
+# errors, receives partial output of a running operation before its result, the
+# live work events and a fresh snapshot on rejoining, option-choice and
+# free-text owner answers that continue the work, an interruption of an
+# in-flight request, a clear incompatibility error for an unsupported
+# caller-stated protocol version while the daemon keeps serving, and remote
+# access through a real TLS-terminating proxy with an owner-created token
+# together with the structured refusal of a missing or wrong token and the
+# absence of any token secret from the recorded observations. The eighth proves the
 # planner-facing gates, the quality check verdict, the completeness decision
 # and the next-release selection agent on native tool calling in the real
 # engine: the release requirements gate, the planner's correction decision, the
@@ -135,7 +148,7 @@
 # cloud resources; the declared stack build fetches the pinned SQLite source
 # release only when the local stack does not carry the built older library yet.
 build: environment
-mounts: [code]
+mounts: [code, sdk]
 e2e:
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py"
@@ -149,7 +162,7 @@ e2e_scenarios:
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py :: control_extraction,acceptance_e2e,long_output_reaches_reading_roles"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions"
-  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation,parallel_projects,parallel_invariants,sqlite_version_refusal"
+  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation,sdk_real_daemon,parallel_projects,parallel_invariants,sqlite_version_refusal"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py :: release_requirements_gate,planner_correction_decision,audit_verdict_gate,quality_check_verdict,completeness_decision,selection_declared_action,converted_roles_native_tools"
 env:
   PYTHONPATH: src

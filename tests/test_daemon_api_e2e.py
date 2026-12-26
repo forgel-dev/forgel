@@ -8,6 +8,7 @@ reporting that stops holding turns the run red instead of leaving it green.
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -2101,6 +2102,835 @@ class ParallelAndSqliteFactTest(unittest.TestCase):
             ),
             "a subsequent start with the compliant library succeeds after the "
             "refusal",
+        )
+
+
+def _sdk_observation(driver: Any) -> dict[str, Any]:
+    alpha = "alpha-1"
+    operations: dict[str, Any] = {}
+    for name in driver.SDK_BASE_OPERATIONS:
+        kind, required = driver.SDK_OPERATION_EXPECTATIONS[name]
+        fields = list(dict.fromkeys(["ok", "kind", "text", "error", *required]))
+        result = {
+            "ok": True,
+            "kind": kind,
+            "text": "ok",
+            "error": "",
+            **{field: [] for field in required},
+        }
+        operations[name] = {
+            "structured": True,
+            "operation_name": name,
+            "ok": True,
+            "kind": kind,
+            "text": "ok",
+            "error": "",
+            "fields": fields,
+            "result": result,
+        }
+    command = {
+        "structured": True,
+        "operation_name": "command",
+        "ok": False,
+        "kind": "command",
+        "text": "",
+        "error": "",
+        "fields": ["exit_code", "kind"],
+        "result": {"kind": "command", "exit_code": 0},
+    }
+    good_process = {
+        "mode": "local_full",
+        "exit": 0,
+        "timed_out": False,
+        "fatal": "",
+        "stdout": "",
+        "stderr": "",
+        "elapsed": 0.1,
+    }
+    refusal = {
+        "raised": True,
+        "class": "OperationFailedError",
+        "code": "operation_failed",
+        "message": "unknown project",
+        "details": {},
+        "has_result": True,
+        "result": {
+            "ok": False,
+            "kind": "status",
+            "text": "",
+            "error": "unknown project",
+        },
+    }
+    live = {
+        "subscription": {
+            "ack": {
+                "type": "subscribed",
+                "operation": "subscribe",
+                "project": alpha,
+            },
+            "snapshot": {
+                "project": alpha,
+                "has_work_field": True,
+                "tasks_is_list": True,
+                "releases_is_list": True,
+                "tasks_count": 2,
+                "task_titles": [driver.SDK_TASK_TITLE],
+            },
+            "events": [
+                {
+                    "kind": "activity",
+                    "project": alpha,
+                    "action": "handle the owner message",
+                    "target": driver.SDK_LIVE_MESSAGE,
+                    "state": "running",
+                }
+            ],
+            "order": ["ack", "snapshot", "event:activity"],
+            "error": "",
+        },
+        "say": {
+            "request_id": "sdk-live-1",
+            "pieces": [
+                {
+                    "channel": "stdout",
+                    "text": "SDK streamed answer part one,",
+                    "live": True,
+                    "progress_kind": "text",
+                },
+                {
+                    "channel": "stdout",
+                    "text": " part two.",
+                    "live": True,
+                    "progress_kind": "text",
+                },
+            ],
+            "pieces_count": 2,
+            "result": {
+                "structured": True,
+                "ok": True,
+                "kind": "answer",
+                "text": driver.SDK_LIVE_ANSWER,
+                "result": {
+                    "ok": True,
+                    "kind": "answer",
+                    "text": driver.SDK_LIVE_ANSWER,
+                    "error": "",
+                },
+            },
+            "error": None,
+            "partial_seen": True,
+            "partial_before_result": True,
+            "partial_while_held": True,
+            "stream_in_flight": True,
+        },
+        "event_before_result": True,
+        "version": {
+            "error": {
+                "raised": True,
+                "class": "VersionMismatchError",
+                "code": "version_mismatch",
+                "message": (
+                    "daemon API version mismatch: the request names daemon "
+                    "API version 2 but this daemon supports version(s) 1"
+                ),
+                "client_version": 2,
+                "supported_versions": [1],
+                "details": {
+                    "client_version": 2,
+                    "supported_versions": [1],
+                },
+                "incompatibility_text": (
+                    "the daemon and client API versions do not match: the "
+                    "client carried API version 2; the daemon supports API "
+                    "version(s) 1"
+                ),
+            },
+            "daemon_reported_api_version": 1,
+            "still_in_flight_after_mismatch": True,
+            "valid_after_mismatch": {"ok": True, "kind": "projects"},
+            "say_completed_after_mismatch": True,
+        },
+        "rejoined": {
+            "subscription": {
+                "ack": {
+                    "type": "subscribed",
+                    "operation": "subscribe",
+                    "project": alpha,
+                },
+                "snapshot": {
+                    "project": alpha,
+                    "has_work_field": True,
+                    "tasks_is_list": True,
+                    "releases_is_list": True,
+                    "tasks_count": 2,
+                    "task_titles": ["Add the greeting feature"],
+                },
+                "events": [
+                    {
+                        "kind": "activity",
+                        "project": alpha,
+                        "action": "serve the client operation",
+                        "target": "projects",
+                        "state": "running",
+                    }
+                ],
+                "order": ["ack", "snapshot", "event:activity"],
+                "error": "",
+            },
+            "snapshot_before_further_events": True,
+            "further_event_after_snapshot": True,
+            "history_requested_on_rejoin": False,
+        },
+    }
+
+    def question_observation(
+        prompt: str,
+        options: list[str],
+        choices: list[str],
+        text: str,
+        own_text: bool,
+    ) -> dict[str, Any]:
+        return {
+            "plan_attempt": {
+                "raised": True,
+                "class": "OperationFailedError",
+                "code": "operation_failed",
+                "message": prompt,
+            },
+            "questions": {
+                "ok": True,
+                "kind": "questions",
+                "count": 1,
+                "prompt": prompt,
+                "options": options,
+                "free_text": True,
+                "status": "pending",
+                "project_matches": True,
+                "names_question_in_attempt": True,
+            },
+            "answer": {
+                "call": {
+                    "structured": True,
+                    "ok": True,
+                    "kind": "answer",
+                    "operation_name": "answer",
+                },
+                "question_status": "answered",
+                "choices": choices,
+                "text": text,
+                "own_text": own_text,
+                "declined": False,
+            },
+            "questions_after": {"ok": True, "count": 0},
+            "continuation": {
+                "call": {
+                    "structured": True,
+                    "ok": True,
+                    "kind": "plan",
+                    "operation_name": "plan",
+                },
+                "has_plan_id": True,
+                "paused": None,
+                "tasks_count": 1,
+            },
+        }
+
+    interrupt = {
+        "pieces": [
+            {
+                "channel": "stdout",
+                "text": driver.SDK_INTERRUPT_PARTIAL,
+                "live": True,
+                "progress_kind": "text",
+            }
+        ],
+        "request_id": "sdk-interrupt-1",
+        "interrupt_result": {
+            "structured": True,
+            "operation_name": "interrupt",
+            "ok": True,
+            "kind": "interrupt",
+            "text": "interrupted",
+            "error": "",
+            "result": {
+                "ok": True,
+                "kind": "interrupt",
+                "text": "interrupted",
+                "error": "",
+                "request_id": "sdk-interrupt-1",
+                "interrupted": True,
+                "reason": "",
+                "operation": "say",
+                "project": {"id": alpha, "name": "alpha"},
+            },
+        },
+        "partial_before_interrupt": True,
+        "error": {
+            "raised": True,
+            "class": "OperationInterruptedError",
+            "code": "interrupted",
+            "message": "the request was interrupted",
+            "result": {
+                "ok": False,
+                "kind": "interrupted",
+                "interrupted": True,
+                "text": driver.SDK_INTERRUPT_PARTIAL,
+                "error": "the request was interrupted",
+            },
+        },
+        "history": {
+            "ok": True,
+            "kind": "history",
+            "has_interrupted": True,
+            "text": driver.SDK_INTERRUPT_PARTIAL,
+        },
+        "after": {
+            "structured": True,
+            "operation_name": "say",
+            "ok": True,
+            "kind": "answer",
+            "text": driver.SDK_AFTER_ANSWER,
+            "error": "",
+            "result": {
+                "ok": True,
+                "kind": "answer",
+                "text": driver.SDK_AFTER_ANSWER,
+                "error": "",
+            },
+        },
+        "still_serving": {"ok": True, "kind": "projects"},
+    }
+    remote_operations = {
+        name: operations[name]
+        for name in ("projects", "use", "session", "status")
+    }
+    remote_say = dict(operations["say"])
+    remote_say["result"] = {
+        **operations["say"]["result"],
+        "text": driver.SDK_REMOTE_ANSWER,
+    }
+    remote_operations["say"] = remote_say
+    return {
+        "alpha_id": alpha,
+        "fresh": {
+            "no_endpoint_before_start": True,
+            "no_tokens_before_start": True,
+            "daemon_started": True,
+            "projects_after_add": 2,
+            "fresh_workspaces_under_home": True,
+            "fixture_repos_are_git": True,
+            "history_empty_initially": True,
+            "reset_seconds_recorded": True,
+        },
+        "stack": {
+            "sdk_repository": "/sdk",
+            "sdk_probe_program": "sdk_probe_client.py",
+            "sdk_probe_present": True,
+            "proxy_fixture_present": True,
+            "sdk_file": "/sdk/sdk/__init__.py",
+            "sdk_version": "0.1.0-alpha.7",
+            "sdk_api_version": 1,
+            "sdk_supported_api_versions": [1],
+            "sdk_from_repository": True,
+            "daemon_started": True,
+            "endpoint_private": True,
+            "credential_private": True,
+            "endpoint_loopback": True,
+            "daemon_status_running": True,
+            "network_access_enabled": True,
+        },
+        "local": {
+            "process": good_process,
+            "sdk": {"version": "0.1.0-alpha.7", "file": "/sdk/sdk/__init__.py"},
+            "engine_modules": [],
+            "connection": {
+                "mode": "local",
+                "is_remote": False,
+                "base_url": "http://127.0.0.1:5000",
+                "engine_home": "/home/engine",
+                "instance": "instance-1",
+                "api_version": 1,
+                "called_without_access_configuration": True,
+                "connect_call": "sdk.connect()",
+            },
+            "operations": operations,
+            "base_operations": {
+                "expected": sorted(driver.SDK_BASE_OPERATIONS),
+                "invoked": sorted(driver.SDK_BASE_OPERATIONS),
+                "missing": [],
+            },
+            "calls": [],
+            "observations": {
+                "command": command,
+                "questions": {
+                    "choice": question_observation(
+                        driver.SDK_QUESTION_CHOICE,
+                        [item["label"] for item in driver.SDK_OPTIONS_CHOICE],
+                        [driver.SDK_CHOICE_LABEL],
+                        "",
+                        False,
+                    ),
+                    "free": question_observation(
+                        driver.SDK_QUESTION_FREE,
+                        [item["label"] for item in driver.SDK_OPTIONS_FREE],
+                        [],
+                        driver.SDK_FREE_TEXT,
+                        True,
+                    ),
+                },
+                "live": live,
+                "interrupt": interrupt,
+                "structured_refusal": refusal,
+            },
+        },
+        "remote": {
+            "process": dict(good_process, mode="remote_operations"),
+            "sdk": {"version": "0.1.0-alpha.7"},
+            "engine_modules": [],
+            "connection": {
+                "mode": "remote",
+                "is_remote": True,
+                "base_url": "https://localhost:6000",
+                "engine_home": None,
+                "instance": "instance-1",
+                "api_version": 1,
+                "representation": "Connection(mode='remote')",
+            },
+            "operations": remote_operations,
+            "calls": [],
+            "observations": {},
+            "proxy": {
+                "connections": 6,
+                "handshakes": 6,
+                "forwarded": 6,
+                "tls_versions": ["TLSv1.3"],
+                "handshake_errors": [],
+                "requests": [
+                    {"method": "GET", "target": "/v1/handshake"},
+                    {"method": "POST", "target": "/v1/operations/projects"},
+                    {"method": "POST", "target": "/v1/operations/say"},
+                ],
+            },
+            "daemon_handshake": {
+                "connected": True,
+                "handshake": False,
+                "error": "",
+            },
+            "client_home": {
+                "no_endpoint": True,
+                "no_token": True,
+                "no_process": True,
+                "files": [],
+            },
+        },
+        "probes": {
+            "missing_token": {
+                "process": dict(good_process, mode="remote_missing_token"),
+                "observations": {
+                    "connected": False,
+                    "error": {
+                        "raised": True,
+                        "class": "MissingRemoteSettingFailure",
+                        "category": "missing_remote_setting",
+                        "message": "the remote access token is missing",
+                    },
+                },
+                "engine_modules": [],
+                "delta": {
+                    "connections": 0,
+                    "handshakes": 0,
+                    "forwarded": 0,
+                    "requests": [],
+                    "handshake_errors": [],
+                },
+            },
+            "plaintext": {
+                "process": dict(good_process, mode="remote_plaintext"),
+                "observations": {
+                    "connected": False,
+                    "error": {
+                        "raised": True,
+                        "class": "InvalidRemoteAddressFailure",
+                        "category": "invalid_remote_address",
+                        "message": "the remote address is invalid",
+                    },
+                },
+                "engine_modules": [],
+                "delta": {
+                    "connections": 0,
+                    "handshakes": 0,
+                    "forwarded": 0,
+                    "requests": [],
+                    "handshake_errors": [],
+                },
+            },
+            "wrong_token": {
+                "process": dict(good_process, mode="remote_wrong_token"),
+                "observations": {
+                    "connected": False,
+                    "error": {
+                        "raised": True,
+                        "class": "DaemonRefusedFailure",
+                        "category": "daemon_refused",
+                        "code": "unauthorized",
+                        "daemon_code": "unauthorized",
+                        "message": "the request carries no valid remote access token",
+                    },
+                },
+                "engine_modules": [],
+                "delta": {
+                    "connections": 1,
+                    "handshakes": 1,
+                    "forwarded": 1,
+                    "requests": [
+                        {"method": "GET", "target": "/v1/handshake"}
+                    ],
+                    "handshake_errors": [],
+                },
+            },
+            "untrusted_peer": {
+                "process": dict(good_process, mode="remote_untrusted_peer"),
+                "observations": {
+                    "connected": False,
+                    "error": {
+                        "raised": True,
+                        "class": "UnverifiedPeerFailure",
+                        "category": "unverified_peer",
+                        "message": "the remote peer could not be verified",
+                    },
+                },
+                "engine_modules": [],
+                "delta": {
+                    "connections": 1,
+                    "handshakes": 0,
+                    "forwarded": 0,
+                    "requests": [],
+                    "handshake_errors": ["certificate verify failed"],
+                },
+            },
+            "history_unchanged": True,
+            "tasks_unchanged": True,
+        },
+        "daemon": {
+            "status": {"running": True, "pid_same": True},
+            "still_serving": {"ok": True, "kind": "projects"},
+            "question_answer_reached_agent": {"choice": True, "free": True},
+            "interrupt_partial_in_agent_prompt": True,
+        },
+        "secrets": {
+            "token_created": True,
+            "token_store_private": True,
+            "token_store_secret_absent": True,
+            "token_list_ok": True,
+            "token_list_count": 1,
+            "token_list_name_matches": True,
+            "token_list_secret_absent": True,
+            "token_list_last_used_recorded": True,
+            "secret_absent_from_outputs": True,
+            "wrong_token_absent_from_outputs": True,
+            "credential_absent_from_outputs": True,
+            "secret_absent_from_observations": True,
+            "secret_absent_from_tree": True,
+            "credential_absent_from_tree": True,
+            "secret_leak_sources": [],
+            "wrong_token_leak_sources": [],
+            "credential_leak_sources": [],
+        },
+    }
+
+
+class SdkScenarioTest(unittest.TestCase):
+    """The SDK scenario is declared and every property turns it red."""
+
+    def setUp(self) -> None:
+        self.driver = _load_driver()
+
+    def _assert_turns_red(
+        self,
+        observed: dict[str, Any],
+        mutate: Any,
+        fact: str,
+    ) -> None:
+        facts = self.driver.sdk_daemon_facts
+        self.assertEqual(
+            [name for name, held in facts(observed).items() if not held],
+            [],
+        )
+        mutate(observed)
+        self.assertFalse(facts(observed)[fact], f"{fact} stayed green")
+
+    def test_the_sdk_scenario_and_repository_are_declared(self) -> None:
+        environment = load_environment(ProjectLayout.detect(REPO_ROOT))
+        assert environment is not None
+        self.assertIn(self.driver.SDK_SCENARIO_NAME, self.driver.SCENARIO_ORDER)
+        self.assertIn(
+            self.driver.SDK_SCENARIO_NAME,
+            self.driver.SCENARIO_RUNNERS,
+        )
+        command = next(
+            (item for item in environment.e2e if SCRIPT in item),
+            "",
+        )
+        scenarios = dict(environment.e2e_scenarios).get(command, ())
+        self.assertIn(self.driver.SDK_SCENARIO_NAME, scenarios)
+        self.assertIn("sdk", environment.mounts)
+        self.assertTrue(
+            (E2E_ROOT / "sdk_probe_client.py").is_file()
+        )
+
+    def test_the_absent_sdk_repository_ends_the_scenario_red(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "missing-sdk"
+            with mock.patch.dict(
+                os.environ, {"FORGEL_REPO_SDK": str(missing)}
+            ):
+                with self.assertRaises(self.driver.SdkUnavailable) as caught:
+                    self.driver._sdk_repository()
+                self.assertIn("SDK repository", str(caught.exception))
+                result = self.driver._run_scenario(
+                    self.driver.SDK_SCENARIO_NAME
+                )
+                checks = result["checks"]
+                self.assertTrue(checks)
+                self.assertTrue(
+                    all(not ok for _name, ok, _detail in checks)
+                )
+                self.assertIn(
+                    "SDK repository",
+                    " ".join(detail for _n, _o, detail in checks),
+                )
+
+    def test_a_missing_real_component_ends_the_scenario_red(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sdk_root = Path(tmp) / "sdk"
+            (sdk_root / "sdk").mkdir(parents=True)
+            (sdk_root / "sdk" / "__init__.py").write_text(
+                "", encoding="utf-8"
+            )
+            probe = Path(tmp) / "missing_probe.py"
+            fixtures = Path(tmp) / "missing_tls.json"
+            with mock.patch.dict(
+                os.environ, {"FORGEL_REPO_SDK": str(sdk_root)}
+            ):
+                with mock.patch.object(
+                    self.driver, "SDK_PROBE_SCRIPT", probe
+                ):
+                    with self.assertRaises(
+                        self.driver.SdkUnavailable
+                    ) as caught:
+                        self.driver.scenario_sdk_real_daemon()
+                    self.assertIn(
+                        "driving client program", str(caught.exception)
+                    )
+                with mock.patch.object(
+                    self.driver,
+                    "SDK_PROBE_SCRIPT",
+                    E2E_ROOT / "sdk_probe_client.py",
+                ):
+                    with mock.patch.object(
+                        self.driver, "TLS_FIXTURE", fixtures
+                    ):
+                        with self.assertRaises(
+                            self.driver.SdkUnavailable
+                        ) as caught:
+                            self.driver.scenario_sdk_real_daemon()
+                        self.assertIn(
+                            "certificate fixture", str(caught.exception)
+                        )
+
+    def test_the_fallback_sdk_location_is_used_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "main"
+            (root / "tests" / "e2e").mkdir(parents=True)
+            sibling = Path(tmp) / "sdk"
+            (sibling / "sdk").mkdir(parents=True)
+            (sibling / "sdk" / "__init__.py").write_text(
+                "", encoding="utf-8"
+            )
+            with mock.patch.dict(
+                os.environ, {"FORGEL_REPO_SDK": ""}, clear=False
+            ):
+                with mock.patch.object(self.driver, "ROOT", root):
+                    self.assertEqual(
+                        self.driver._sdk_repository(),
+                        sibling.resolve(),
+                    )
+
+    def test_the_driving_client_program_uses_only_stdlib_and_sdk(
+        self,
+    ) -> None:
+        source = (E2E_ROOT / "sdk_probe_client.py").read_text(
+            encoding="utf-8"
+        )
+        tree = ast.parse(source)
+        imported: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+        roots = {name.split(".", 1)[0] for name in imported}
+        self.assertIn("sdk", roots)
+        self.assertTrue(
+            all(
+                root in sys.stdlib_module_names or root == "sdk"
+                for root in roots
+            ),
+            roots,
+        )
+
+    def test_the_client_environment_exposes_no_engine_sources(self) -> None:
+        with mock.patch.dict(
+            os.environ,
+            {
+                "FORGEL_DAEMON_TOKEN": "secret-token",
+                "FORGEL_DAEMON_ADDRESS": "https://remote",
+                "PYTHONPATH": str(REPO_ROOT / "src"),
+            },
+            clear=False,
+        ):
+            environment = self.driver._sdk_probe_environment(
+                Path("/sdk"),
+                user_home=Path("/client-home"),
+                engine_home=Path("/engine-home"),
+                certificate=Path("/cert.pem"),
+            )
+            self.assertEqual(environment["PYTHONPATH"], "/sdk")
+            self.assertEqual(
+                environment["FORGEL_HOME"], "/engine-home"
+            )
+            self.assertEqual(environment["SSL_CERT_FILE"], "/cert.pem")
+            self.assertNotIn("FORGEL_DAEMON_TOKEN", environment)
+            self.assertNotIn("FORGEL_DAEMON_ADDRESS", environment)
+            self.assertNotIn(
+                str(REPO_ROOT / "src"), environment["PYTHONPATH"]
+            )
+            without_certificate = self.driver._sdk_probe_environment(
+                Path("/sdk"),
+                user_home=Path("/client-home"),
+                engine_home=Path("/engine-home"),
+            )
+            self.assertNotIn("SSL_CERT_FILE", without_certificate)
+
+    def test_the_sdk_facts_hold_on_a_full_observation(self) -> None:
+        facts = self.driver.sdk_daemon_facts(
+            _sdk_observation(self.driver)
+        )
+        self.assertEqual(
+            [name for name, held in facts.items() if not held], []
+        )
+
+    def test_every_proved_property_turns_the_sdk_scenario_red(self) -> None:
+        driver = self.driver
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["connection"].update({"mode": "remote"}),
+            "a same-machine client reaches the daemon through the SDK with "
+            "nothing configured for access",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["fresh"].update({"no_endpoint_before_start": False}),
+            "the scenario begins from fresh engine state, a fresh project and "
+            "fresh fixture repositories",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["stack"].update({"sdk_from_repository": False}),
+            "the real daemon, the real SDK repository and the real "
+            "TLS-terminating proxy are used with no substitute",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["operations"]["projects"].update(
+                {"fields": ["kind", "text"]}
+            ),
+            "every base client operation invoked through the SDK returns a "
+            "structured result and at least one structured refusal is recorded",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["observations"]["live"]["version"][
+                "error"
+            ].update({"supported_versions": []}),
+            "an unsupported caller-stated protocol version reaches the real "
+            "daemon and raises the incompatibility error naming carried and "
+            "supported versions while the daemon keeps serving",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["observations"]["live"]["say"].update(
+                {"partial_before_result": False}
+            ),
+            "a running operation delivers partial output through the SDK "
+            "before its final result",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["observations"]["live"]["rejoined"].update(
+                {"snapshot_before_further_events": False}
+            ),
+            "the live work-event feed delivers events as work happens and a "
+            "rejoined subscription begins with a fresh snapshot before further "
+            "events",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["observations"]["questions"]["free"][
+                "answer"
+            ].update({"text": "", "own_text": False}),
+            "owner questions reach the client through the SDK and both option "
+            "and free-text answers continue the work to its result",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["local"]["observations"]["interrupt"][
+                "interrupt_result"
+            ].update({"ok": False}),
+            "an in-flight request is interrupted through the SDK with its "
+            "delivered part recorded and the daemon still serving",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["remote"]["connection"].update(
+                {"base_url": "http://localhost:6000"}
+            ),
+            "a remote client reaches the daemon through the real proxy with an "
+            "explicit protected address and owner-created token without "
+            "starting a local daemon",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["probes"]["plaintext"]["delta"].update(
+                {"connections": 1}
+            ),
+            "the remote token is sent only over a verified protected channel "
+            "and never over an unprotected one",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["secrets"].update(
+                {"secret_absent_from_observations": False}
+            ),
+            "remote attempts with a missing or wrong token are refused with "
+            "structured errors while the daemon keeps serving and no recorded "
+            "observation reveals a token secret",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["remote"]["client_home"].update(
+                {"no_process": False}
+            ),
+            "a remote client reaches the daemon through the real proxy with an "
+            "explicit protected address and owner-created token without "
+            "starting a local daemon",
+        )
+        self._assert_turns_red(
+            _sdk_observation(driver),
+            lambda o: o["daemon"]["still_serving"].update({"ok": False}),
+            "remote attempts with a missing or wrong token are refused with "
+            "structured errors while the daemon keeps serving and no recorded "
+            "observation reveals a token secret",
         )
 
 

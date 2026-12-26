@@ -424,7 +424,7 @@ class RepositoryEnvironmentTest(unittest.TestCase):
         self.assertIsNotNone(environment)
         assert environment is not None
         self.assertEqual(environment.build, "environment")
-        self.assertEqual(environment.mounts, ("code",))
+        self.assertEqual(environment.mounts, ("code", "sdk"))
         self.assertEqual(environment.env_map, {"PYTHONPATH": "src"})
         self.assertTrue((REPO_ROOT / "environment" / "Dockerfile").is_file())
 

@@ -81,6 +81,7 @@ SCENARIO_ORDER: tuple[str, ...] = (
     "http_remote_token_access",
     "http_access_refusals",
     "remote_target_validation",
+    "sdk_real_daemon",
     "parallel_projects",
     "parallel_invariants",
     "sqlite_version_refusal",
@@ -115,6 +116,97 @@ SQLITE_MINIMUM_VERSION = "3.51.3"
 SQLITE_OLD_LIB_DIR = Path("/opt/forgel-e2e/sqlite-old/lib")
 SQLITE_OLD_LOCAL_ROOT = ROOT / "tmp" / "forgel-e2e" / "sqlite-old"
 SQLITE_OLD_LOCAL_LIB_DIR = SQLITE_OLD_LOCAL_ROOT / "lib"
+
+# The driving client of the SDK end-to-end scenario and the base client
+# operations the published daemon API contract defines.
+SDK_SCENARIO_NAME = "sdk_real_daemon"
+SDK_PROBE_SCRIPT = Path(__file__).resolve().parent / "sdk_probe_client.py"
+SDK_BASE_OPERATIONS: tuple[str, ...] = (
+    "say",
+    "projects",
+    "session",
+    "use",
+    "history",
+    "tasks",
+    "active",
+    "project-for",
+    "questions",
+    "answer",
+    "interrupt",
+    "status",
+    "task",
+    "plan",
+    "pause",
+    "resume",
+)
+SDK_OPERATION_EXPECTATIONS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "say": ("answer", ()),
+    "projects": ("projects", ("session", "projects")),
+    "session": ("session", ("session", "project", "questions")),
+    "use": ("use", ("session", "project")),
+    "history": ("history", ("session", "project", "history")),
+    "tasks": ("tasks", ("project", "tasks")),
+    "active": ("active", ("project",)),
+    "project-for": ("project_for", ("folder", "project")),
+    "questions": ("questions", ("project", "questions")),
+    "answer": ("answer", ("project", "question", "decision")),
+    "interrupt": (
+        "interrupt",
+        ("request_id", "interrupted", "reason", "operation"),
+    ),
+    "status": ("status", ("project", "release")),
+    "task": ("task", ("project", "task")),
+    "plan": ("plan", ("project", "plan")),
+    "pause": ("control", ("paused",)),
+    "resume": ("control", ("paused", "session")),
+    "command": ("command", ("exit_code",)),
+}
+
+SDK_TASK_TITLE = "SDK scenario task"
+SDK_TASK_REQUIREMENT = "The tool proves the SDK operation against the daemon."
+SDK_TASK_ACCEPTANCE = "The SDK scenario sees the added task."
+SDK_GOAL_CHOICE = "Give the tool a greeting with a chosen output format."
+SDK_QUESTION_CHOICE = "Which output format should the tool print?"
+SDK_OPTIONS_CHOICE = [
+    {"label": "Structured JSON lines", "description": "Lines for a program"},
+    {"label": "Plain text lines", "description": "Lines a person reads"},
+]
+SDK_CHOICE_LABEL = "Structured JSON lines"
+SDK_GOAL_FREE = "Give the tool a summary with the owner's own note."
+SDK_QUESTION_FREE = "Which note should the tool record for its owner?"
+SDK_OPTIONS_FREE = [
+    {"label": "Default note", "description": "The note the tool picks"}
+]
+SDK_FREE_TEXT = "keep the SDK note beside the owner's own notes"
+
+SDK_LIVE_MESSAGE = "SDK-STREAM: report how the work stands."
+SDK_LIVE_ANSWER = "SDK streamed answer part one, part two."
+SDK_LIVE_PARTS = [
+    '{"kind": "answer", "reply": "SDK streamed answer part one, ',
+    'part two."}',
+]
+SDK_LIVE_REQUEST_ID = "sdk-live-1"
+SDK_INTERRUPT_MESSAGE = "SDK-INTERRUPT: stream a long answer to the owner."
+SDK_INTERRUPT_PARTIAL = "SDK partial answer before interrupt"
+SDK_INTERRUPT_TEXT = (
+    "SDK partial answer before interrupt and text never delivered."
+)
+SDK_INTERRUPT_PARTS = [
+    '{"kind": "answer", "reply": "SDK partial answer before interrupt ',
+    'and text never delivered."}',
+]
+SDK_INTERRUPT_REQUEST_ID = "sdk-interrupt-1"
+SDK_AFTER_MESSAGE = "SDK-AFTER: continue the conversation after the interrupt."
+SDK_AFTER_ANSWER = "SDK answer after the interruption."
+SDK_REMOTE_MESSAGE = "SDK-REMOTE: report the work of the project to the owner."
+SDK_REMOTE_ANSWER = "SDK remote answer through the proxy."
+SDK_DEFAULT_ANSWER = "SDK probe answer."
+SDK_WRONG_TOKEN = "sdk-wrong-token-value-0123456789"
+SDK_MISSING_PROJECT = "sdk-missing-project"
+
+
+class SdkUnavailable(RuntimeError):
+    """A real component the SDK scenario needs is not available."""
 
 
 class ScenarioSelectionError(ValueError):
@@ -6030,6 +6122,1538 @@ def scenario_remote_target_validation() -> dict[str, Any]:
         state.close()
 
 
+# ---------------------------------------------------------- sdk gate
+
+
+class SdkResponder(RealtimeResponder):
+    """Deterministic answers of the external model provider for the SDK gate."""
+
+    def _question_for(self, prompt: str) -> dict[str, Any] | None:
+        goal = self._goal_for(prompt)
+        if goal == SDK_GOAL_CHOICE:
+            return {
+                "question": SDK_QUESTION_CHOICE,
+                "options": SDK_OPTIONS_CHOICE,
+                "multi_select": False,
+            }
+        if goal == SDK_GOAL_FREE:
+            return {
+                "question": SDK_QUESTION_FREE,
+                "options": SDK_OPTIONS_FREE,
+                "multi_select": False,
+            }
+        return super()._question_for(prompt)
+
+    def __call__(
+        self, role: str, system: str, prompt: str, messages: list[Any]
+    ):
+        if role == "classify":
+            return Answer(
+                json.dumps({"kind": "question", "reason": "a question"})
+            )
+        if role == "agent":
+            if SDK_REMOTE_MESSAGE in prompt:
+                return Answer(
+                    json.dumps(
+                        {"kind": "answer", "reply": SDK_REMOTE_ANSWER},
+                        ensure_ascii=False,
+                    )
+                )
+            if SDK_AFTER_MESSAGE in prompt:
+                return Answer(
+                    json.dumps(
+                        {"kind": "answer", "reply": SDK_AFTER_ANSWER},
+                        ensure_ascii=False,
+                    )
+                )
+            if SDK_INTERRUPT_MESSAGE in prompt:
+                return Answer(
+                    json.dumps(
+                        {"kind": "answer", "reply": SDK_INTERRUPT_TEXT},
+                        ensure_ascii=False,
+                    ),
+                    parts=list(SDK_INTERRUPT_PARTS),
+                    hold=self.interrupt_hold,
+                    hold_seconds=12.0,
+                )
+            if SDK_LIVE_MESSAGE in prompt:
+                return Answer(
+                    json.dumps(
+                        {"kind": "answer", "reply": SDK_LIVE_ANSWER},
+                        ensure_ascii=False,
+                    ),
+                    parts=list(SDK_LIVE_PARTS),
+                    hold=self.live_hold,
+                    released=self.live_released,
+                    hold_seconds=20.0,
+                )
+            return Answer(
+                json.dumps(
+                    {"kind": "answer", "reply": SDK_DEFAULT_ANSWER},
+                    ensure_ascii=False,
+                )
+            )
+        return QuestionsResponder.__call__(
+            self, role, system, prompt, messages
+        )
+
+
+def _sdk_repository() -> Path:
+    """The real SDK repository made available to the end-to-end run."""
+
+    raw = os.environ.get("FORGEL_REPO_SDK", "").strip()
+    root = Path(raw).expanduser() if raw else ROOT.parent / "sdk"
+    root = root.resolve()
+    if not (root / "sdk" / "__init__.py").is_file():
+        raise SdkUnavailable(
+            "the SDK repository is not available; set FORGEL_REPO_SDK or "
+            f"place it at {ROOT.parent / 'sdk'}"
+        )
+    return root
+
+
+def _sdk_probe_environment(
+    sdk_root: Path,
+    *,
+    user_home: Path,
+    engine_home: Path | None = None,
+    certificate: Path | None = None,
+) -> dict[str, str]:
+    """The environment of the separate client: only the SDK is importable."""
+
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("FORGEL_", "GITHUB_"))
+        and key
+        not in {
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+            "PYTHONPATH",
+            "PYTHONHOME",
+        }
+    }
+    environment["PYTHONPATH"] = str(sdk_root)
+    environment["PYTHONIOENCODING"] = "utf-8"
+    environment["HOME"] = str(user_home)
+    if engine_home is not None:
+        environment["FORGEL_HOME"] = str(engine_home)
+    if certificate is not None:
+        environment["SSL_CERT_FILE"] = str(certificate)
+    return environment
+
+
+class _SignalWatcher(threading.Thread):
+    """Releases a held deterministic model answer when the client is ready."""
+
+    def __init__(self, path: Path, event: threading.Event) -> None:
+        super().__init__(daemon=True)
+        self.path = Path(path)
+        self.event = event
+        self._stop = threading.Event()
+
+    def run(self) -> None:
+        deadline = time.monotonic() + 90.0
+        while time.monotonic() < deadline and not self._stop.is_set():
+            if self.path.exists():
+                self.event.set()
+                return
+            self._stop.wait(0.02)
+
+    def stop(self) -> None:
+        self._stop.set()
+        self.join(timeout=2.0)
+
+
+def _run_sdk_probe(
+    sdk_root: Path,
+    config: Mapping[str, Any],
+    *,
+    material: Path,
+    tag: str,
+    environment: Mapping[str, str],
+    timeout: float = 180.0,
+) -> dict[str, Any]:
+    config_path = material / f"{tag}-config.json"
+    output_path = material / f"{tag}-output.json"
+    config_path.write_text(
+        json.dumps(config, ensure_ascii=False), encoding="utf-8"
+    )
+    os.chmod(config_path, 0o600)
+    started = time.monotonic()
+    timed_out = False
+    exit_code = -1
+    stdout = ""
+    stderr = ""
+    try:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                str(SDK_PROBE_SCRIPT),
+                str(config_path),
+                str(output_path),
+            ],
+            cwd=str(material),
+            env=dict(environment),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        exit_code = int(completed.returncode)
+        stdout = completed.stdout or ""
+        stderr = completed.stderr or ""
+    except subprocess.TimeoutExpired:
+        timed_out = True
+    raw_output = ""
+    if output_path.exists():
+        try:
+            raw_output = output_path.read_text(encoding="utf-8")
+        except OSError:
+            raw_output = ""
+    observations: dict[str, Any] = {}
+    if raw_output:
+        try:
+            parsed = json.loads(raw_output)
+        except json.JSONDecodeError:
+            parsed = {}
+        if isinstance(parsed, dict):
+            observations = parsed
+    return {
+        "tag": tag,
+        "exit": exit_code,
+        "timed_out": timed_out,
+        "stdout": stdout,
+        "stderr": stderr,
+        "raw_output": raw_output,
+        "observations": observations,
+        "elapsed": time.monotonic() - started,
+    }
+
+
+def _sdk_process_summary(run: Mapping[str, Any]) -> dict[str, Any]:
+    observations = run.get("observations")
+    obs = observations if isinstance(observations, Mapping) else {}
+    return {
+        "mode": str(obs.get("mode") or ""),
+        "exit": int(run.get("exit") or 0),
+        "timed_out": bool(run.get("timed_out")),
+        "fatal": str(obs.get("fatal") or ""),
+        "stdout": str(run.get("stdout") or ""),
+        "stderr": str(run.get("stderr") or ""),
+        "elapsed": round(float(run.get("elapsed") or 0.0), 3),
+    }
+
+
+def _proxy_snapshot(proxy: TlsTerminatingProxy) -> dict[str, Any]:
+    return {
+        "connections": int(proxy.records["connections"]),
+        "handshakes": int(proxy.records["handshakes"]),
+        "forwarded": int(proxy.records["forwarded"]),
+        "tls_versions": list(proxy.records["tls_versions"]),
+        "handshake_errors": list(proxy.records["handshake_errors"]),
+        "requests": [dict(item) for item in proxy.records["requests"]],
+    }
+
+
+def _proxy_delta(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any]:
+    before_requests = list(before.get("requests") or [])
+    after_requests = list(after.get("requests") or [])
+    before_errors = list(before.get("handshake_errors") or [])
+    after_errors = list(after.get("handshake_errors") or [])
+    return {
+        "connections": int(after.get("connections") or 0)
+        - int(before.get("connections") or 0),
+        "handshakes": int(after.get("handshakes") or 0)
+        - int(before.get("handshakes") or 0),
+        "forwarded": int(after.get("forwarded") or 0)
+        - int(before.get("forwarded") or 0),
+        "requests": after_requests[len(before_requests):],
+        "handshake_errors": after_errors[len(before_errors):],
+    }
+
+
+def _scrub_text(text: str, secrets: Sequence[str]) -> str:
+    result = str(text)
+    for secret in secrets:
+        if secret:
+            result = result.replace(secret, "[redacted]")
+    return result
+
+
+def _scrub(value: Any, secrets: Sequence[str]) -> Any:
+    if isinstance(value, str):
+        return _scrub_text(value, secrets)
+    if isinstance(value, Mapping):
+        return {
+            str(key): _scrub(item, secrets) for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_scrub(item, secrets) for item in value]
+    if isinstance(value, tuple):
+        return [_scrub(item, secrets) for item in value]
+    return value
+
+
+def _sdk_operation_success(
+    summary: Any,
+    operation: str,
+    expected_kind: str,
+    required_fields: Sequence[str],
+) -> bool:
+    if not isinstance(summary, Mapping):
+        return False
+    result = summary.get("result")
+    if not isinstance(result, Mapping):
+        return False
+    fields = summary.get("fields")
+    field_set = set(fields) if isinstance(fields, list) else set()
+    common = ("ok", "kind", "text", "error")
+    return (
+        summary.get("structured") is True
+        and summary.get("ok") is True
+        and str(summary.get("operation_name") or "") == operation
+        and str(summary.get("kind") or "") == expected_kind
+        and str(summary.get("error") or "") == ""
+        and all(name in field_set for name in common)
+        and all(name in field_set for name in required_fields)
+        and result.get("ok") is True
+        and str(result.get("kind") or "") == expected_kind
+        and isinstance(result.get("text"), str)
+    )
+
+
+def sdk_daemon_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
+    fresh = observed["fresh"]
+    stack = observed["stack"]
+    local = observed["local"]
+    remote = observed["remote"]
+    probes = observed["probes"]
+    daemon = observed["daemon"]
+    secrets_obs = observed["secrets"]
+    local_obs = local.get("observations") or {}
+    live = local_obs.get("live") or {}
+    questions = local_obs.get("questions") or {}
+    interrupt = local_obs.get("interrupt") or {}
+    refusal = local_obs.get("structured_refusal") or {}
+    operations = local.get("operations") or {}
+    connection = local.get("connection") or {}
+    alpha_id = str(observed.get("alpha_id") or "")
+
+    process_runs = [local.get("process") or {}, remote.get("process") or {}]
+    process_runs.extend(
+        (probes.get(name) or {}).get("process") or {}
+        for name in (
+            "missing_token",
+            "plaintext",
+            "wrong_token",
+            "untrusted_peer",
+        )
+    )
+    sdk_ok = (
+        stack.get("sdk_probe_present") is True
+        and stack.get("sdk_from_repository") is True
+        and stack.get("sdk_api_version") == 1
+        and bool(stack.get("sdk_version"))
+        and all(
+            run.get("timed_out") is False
+            and int(run.get("exit") or 0) == 0
+            and not run.get("fatal")
+            for run in process_runs
+        )
+        and not list(local.get("engine_modules") or [])
+        and not list(remote.get("engine_modules") or [])
+        and all(
+            not list((probes.get(name) or {}).get("engine_modules") or [])
+            for name in (
+                "missing_token",
+                "plaintext",
+                "wrong_token",
+                "untrusted_peer",
+            )
+        )
+    )
+
+    base_operations = local.get("base_operations") or {}
+    invoked = set(base_operations.get("invoked") or [])
+    missing_base = set(base_operations.get("missing") or []) & set(
+        SDK_BASE_OPERATIONS
+    )
+    operation_results_ok = all(
+        _sdk_operation_success(
+            operations.get(name),
+            name,
+            SDK_OPERATION_EXPECTATIONS[name][0],
+            SDK_OPERATION_EXPECTATIONS[name][1],
+        )
+        for name in SDK_BASE_OPERATIONS
+    )
+    refusal_ok = (
+        refusal.get("raised") is True
+        and refusal.get("class") == "OperationFailedError"
+        and refusal.get("code") == "operation_failed"
+        and bool(refusal.get("message"))
+        and isinstance(refusal.get("details"), Mapping)
+    )
+    command_observation = local_obs.get("command") or {}
+    command_result = command_observation.get("result") or {}
+    command_ok = (
+        command_observation.get("structured") is True
+        and command_result.get("kind") == "command"
+        and command_result.get("exit_code") == 0
+    )
+
+    live_say = live.get("say") or {}
+    text_pieces = [
+        piece
+        for piece in (live_say.get("pieces") or [])
+        if isinstance(piece, Mapping) and piece.get("progress_kind") == "text"
+    ]
+    delivered_text = "".join(
+        str(piece.get("text") or "") for piece in text_pieces
+    )
+    live_result = live_say.get("result") or {}
+    live_ok = (
+        live_say.get("partial_seen") is True
+        and live_say.get("partial_before_result") is True
+        and live_say.get("partial_while_held") is True
+        and live_say.get("stream_in_flight") is True
+        and live_say.get("pieces_count", 0) >= 1
+        and any(piece.get("live") is True for piece in text_pieces)
+        and delivered_text == SDK_LIVE_ANSWER
+        and live_result.get("structured") is True
+        and live_result.get("ok") is True
+        and live_result.get("kind") == "answer"
+        and str((live_result.get("result") or {}).get("text") or "")
+        == SDK_LIVE_ANSWER
+    )
+
+    version = live.get("version") or {}
+    version_error = version.get("error") or {}
+    version_details = version_error.get("details") or {}
+    daemon_version = version.get("daemon_reported_api_version")
+    supported_versions = version_error.get("supported_versions")
+    version_ok = (
+        version_error.get("raised") is True
+        and version_error.get("class") == "VersionMismatchError"
+        and version_error.get("code") == "version_mismatch"
+        and version_error.get("client_version") == 2
+        and isinstance(supported_versions, list)
+        and supported_versions == [daemon_version]
+        and version_details.get("client_version") == 2
+        and version_details.get("supported_versions")
+        == [daemon_version]
+        and daemon_version == connection.get("api_version")
+        and daemon_version == 1
+        and bool(version_error.get("message"))
+        and "daemon API version mismatch" in str(version_error.get("message"))
+        and "request names" in str(version_error.get("message"))
+        and "2" in str(version_error.get("message"))
+        and str(daemon_version) in str(version_error.get("message"))
+        and "2" in str(version_error.get("incompatibility_text") or "")
+        and str(daemon_version)
+        in str(version_error.get("incompatibility_text") or "")
+        and version.get("still_in_flight_after_mismatch") is True
+        and version.get("say_completed_after_mismatch") is True
+        and str(
+            (version.get("valid_after_mismatch") or {}).get("kind") or ""
+        )
+        == "projects"
+        and (version.get("valid_after_mismatch") or {}).get("ok") is True
+    )
+
+    subscription = live.get("subscription") or {}
+    rejoined = live.get("rejoined") or {}
+    rejoined_sub = rejoined.get("subscription") or {}
+    sub_events = [
+        item
+        for item in (subscription.get("events") or [])
+        if isinstance(item, Mapping)
+    ]
+    joined_events = [
+        item
+        for item in (rejoined_sub.get("events") or [])
+        if isinstance(item, Mapping)
+    ]
+    live_activity = any(
+        item.get("kind") == "activity"
+        and item.get("action") == "handle the owner message"
+        and item.get("target") == SDK_LIVE_MESSAGE
+        and item.get("state") == "running"
+        and item.get("project") == alpha_id
+        for item in sub_events
+    )
+    further_activity = any(
+        item.get("kind") == "activity"
+        and item.get("action") == "serve the client operation"
+        and item.get("target") == "projects"
+        and item.get("state") == "running"
+        and item.get("project") == alpha_id
+        for item in joined_events
+    )
+    order1 = list(subscription.get("order") or [])
+    order2 = list(rejoined_sub.get("order") or [])
+    snapshot1 = subscription.get("snapshot") or {}
+    snapshot2 = rejoined_sub.get("snapshot") or {}
+    events_ok = (
+        str((subscription.get("ack") or {}).get("type") or "") == "subscribed"
+        and str((subscription.get("ack") or {}).get("operation") or "")
+        == "subscribe"
+        and (subscription.get("ack") or {}).get("project") == alpha_id
+        and snapshot1.get("project") == alpha_id
+        and snapshot1.get("has_work_field") is True
+        and snapshot1.get("tasks_is_list") is True
+        and snapshot1.get("releases_is_list") is True
+        and order1[:2] == ["ack", "snapshot"]
+        and live_activity
+        and live.get("event_before_result") is True
+        and all(item.get("project") == alpha_id for item in sub_events)
+        and not subscription.get("error")
+        and str((rejoined_sub.get("ack") or {}).get("type") or "")
+        == "subscribed"
+        and (rejoined_sub.get("ack") or {}).get("project") == alpha_id
+        and snapshot2.get("project") == alpha_id
+        and snapshot2.get("has_work_field") is True
+        and snapshot2.get("tasks_is_list") is True
+        and snapshot2.get("releases_is_list") is True
+        and snapshot2.get("tasks_count", 0) >= 1
+        and any(
+            title in {SDK_TASK_TITLE, "Add the greeting feature"}
+            for title in (snapshot2.get("task_titles") or [])
+        )
+        and order2[:2] == ["ack", "snapshot"]
+        and rejoined.get("snapshot_before_further_events") is True
+        and rejoined.get("further_event_after_snapshot") is True
+        and rejoined.get("history_requested_on_rejoin") is False
+        and further_activity
+        and all(item.get("project") == alpha_id for item in joined_events)
+        and not rejoined_sub.get("error")
+    )
+
+    choice = questions.get("choice") or {}
+    free = questions.get("free") or {}
+
+    def _question_ok(
+        observation: Mapping[str, Any],
+        prompt: str,
+        options: list[str],
+        expected_choices: list[str],
+        expected_text: str,
+        expected_own_text: bool,
+    ) -> bool:
+        attempt = observation.get("plan_attempt") or {}
+        listing = observation.get("questions") or {}
+        answer = observation.get("answer") or {}
+        call = answer.get("call") or {}
+        after = observation.get("questions_after") or {}
+        continuation = observation.get("continuation") or {}
+        cont_call = continuation.get("call") or {}
+        return (
+            attempt.get("raised") is True
+            and attempt.get("class") == "OperationFailedError"
+            and attempt.get("code") == "operation_failed"
+            and listing.get("names_question_in_attempt") is True
+            and listing.get("ok") is True
+            and listing.get("kind") == "questions"
+            and listing.get("count") == 1
+            and listing.get("prompt") == prompt
+            and list(listing.get("options") or []) == options
+            and listing.get("free_text") is True
+            and listing.get("status") == "pending"
+            and listing.get("project_matches") is True
+            and call.get("structured") is True
+            and call.get("ok") is True
+            and call.get("kind") == "answer"
+            and call.get("operation_name") == "answer"
+            and answer.get("question_status") == "answered"
+            and list(answer.get("choices") or []) == expected_choices
+            and str(answer.get("text") or "") == expected_text
+            and answer.get("own_text") is expected_own_text
+            and answer.get("declined") is False
+            and after.get("ok") is True
+            and after.get("count") == 0
+            and cont_call.get("structured") is True
+            and cont_call.get("ok") is True
+            and cont_call.get("kind") == "plan"
+            and continuation.get("has_plan_id") is True
+            and continuation.get("paused") is not True
+            and continuation.get("tasks_count", 0) >= 1
+        )
+
+    questions_ok = (
+        _question_ok(
+            choice,
+            SDK_QUESTION_CHOICE,
+            [item["label"] for item in SDK_OPTIONS_CHOICE],
+            [SDK_CHOICE_LABEL],
+            "",
+            False,
+        )
+        and _question_ok(
+            free,
+            SDK_QUESTION_FREE,
+            [item["label"] for item in SDK_OPTIONS_FREE],
+            [],
+            SDK_FREE_TEXT,
+            True,
+        )
+        and (daemon.get("question_answer_reached_agent") or {}).get(
+            "choice"
+        )
+        is True
+        and (daemon.get("question_answer_reached_agent") or {}).get("free")
+        is True
+    )
+
+    interrupt_pieces = [
+        piece
+        for piece in (interrupt.get("pieces") or [])
+        if isinstance(piece, Mapping)
+    ]
+    interrupt_piece_text = "".join(
+        str(piece.get("text") or "") for piece in interrupt_pieces
+    )
+    interrupt_call = interrupt.get("interrupt_result") or {}
+    interrupt_payload = interrupt_call.get("result") or {}
+    interrupt_error = interrupt.get("error") or {}
+    interrupt_result = interrupt_error.get("result") or {}
+    interrupt_history = interrupt.get("history") or {}
+    interrupt_after = interrupt.get("after") or {}
+    interrupt_ok = (
+        interrupt.get("request_id") == SDK_INTERRUPT_REQUEST_ID
+        and interrupt.get("partial_before_interrupt") is True
+        and SDK_INTERRUPT_PARTIAL in interrupt_piece_text
+        and interrupt_call.get("structured") is True
+        and interrupt_call.get("ok") is True
+        and interrupt_call.get("kind") == "interrupt"
+        and str(interrupt_payload.get("request_id") or "")
+        == SDK_INTERRUPT_REQUEST_ID
+        and interrupt_payload.get("interrupted") is True
+        and str(interrupt_payload.get("reason") or "") == ""
+        and str(interrupt_payload.get("operation") or "") == "say"
+        and isinstance(interrupt_payload.get("project"), Mapping)
+        and str(
+            (interrupt_payload.get("project") or {}).get("id") or ""
+        )
+        == alpha_id
+        and interrupt_error.get("raised") is True
+        and interrupt_error.get("class") == "OperationInterruptedError"
+        and interrupt_error.get("code") == "interrupted"
+        and bool(interrupt_error.get("message"))
+        and str(interrupt_result.get("kind") or "") == "interrupted"
+        and interrupt_result.get("interrupted") is True
+        and SDK_INTERRUPT_PARTIAL
+        in str(interrupt_result.get("text") or "")
+        and "never delivered" not in interrupt_piece_text
+        and "never delivered"
+        not in str(interrupt_result.get("text") or "")
+        and interrupt_history.get("ok") is True
+        and interrupt_history.get("has_interrupted") is True
+        and SDK_INTERRUPT_PARTIAL
+        in str(interrupt_history.get("text") or "")
+        and interrupt_after.get("structured") is True
+        and interrupt_after.get("ok") is True
+        and interrupt_after.get("kind") == "answer"
+        and str((interrupt_after.get("result") or {}).get("text") or "")
+        == SDK_AFTER_ANSWER
+        and (interrupt.get("still_serving") or {}).get("ok") is True
+        and (interrupt.get("still_serving") or {}).get("kind")
+        == "projects"
+    )
+
+    remote_connection = remote.get("connection") or {}
+    remote_operations = remote.get("operations") or {}
+    proxy = remote.get("proxy") or {}
+    daemon_handshake = remote.get("daemon_handshake") or {}
+    client_home = remote.get("client_home") or {}
+    proxy_requests = list(proxy.get("requests") or [])
+    proxy_targets = [
+        f"{item.get('method')} {item.get('target')}"
+        for item in proxy_requests
+        if isinstance(item, Mapping)
+    ]
+    remote_operations_ok = (
+        _sdk_operation_success(
+            remote_operations.get("projects"), "projects", "projects", ("session", "projects")
+        )
+        and _sdk_operation_success(
+            remote_operations.get("use"), "use", "use", ("session", "project")
+        )
+        and _sdk_operation_success(
+            remote_operations.get("session"),
+            "session",
+            "session",
+            ("session", "project", "questions"),
+        )
+        and _sdk_operation_success(
+            remote_operations.get("status"),
+            "status",
+            "status",
+            ("project", "release"),
+        )
+        and _sdk_operation_success(
+            remote_operations.get("say"), "say", "answer", ()
+        )
+        and str(
+            (
+                (remote_operations.get("say") or {}).get("result") or {}
+            ).get("text")
+            or ""
+        )
+        == SDK_REMOTE_ANSWER
+    )
+    remote_access_ok = (
+        remote_connection.get("mode") == "remote"
+        and remote_connection.get("is_remote") is True
+        and remote_connection.get("engine_home") is None
+        and str(remote_connection.get("base_url") or "").startswith(
+            "https://localhost:"
+        )
+        and remote_connection.get("instance") == connection.get("instance")
+        and remote_connection.get("api_version") == connection.get("api_version")
+        and remote_operations_ok
+        and int(proxy.get("handshakes") or 0) >= 1
+        and int(proxy.get("forwarded") or 0) >= 1
+        and bool(proxy.get("tls_versions"))
+        and all(
+            str(version).startswith("TLS")
+            for version in (proxy.get("tls_versions") or [])
+        )
+        and "GET /v1/handshake" in proxy_targets
+        and "POST /v1/operations/projects" in proxy_targets
+        and "POST /v1/operations/say" in proxy_targets
+        and not list(proxy.get("handshake_errors") or [])
+        and daemon_handshake.get("connected") is True
+        and daemon_handshake.get("handshake") is False
+        and client_home.get("no_endpoint") is True
+        and client_home.get("no_token") is True
+        and client_home.get("no_process") is True
+        and not list(client_home.get("files") or [])
+    )
+
+    plaintext = probes.get("plaintext") or {}
+    plaintext_error = (plaintext.get("observations") or {}).get("error") or {}
+    plaintext_delta = plaintext.get("delta") or {}
+    untrusted = probes.get("untrusted_peer") or {}
+    untrusted_error = (untrusted.get("observations") or {}).get("error") or {}
+    untrusted_delta = untrusted.get("delta") or {}
+    peer_protection_ok = (
+        (plaintext.get("observations") or {}).get("connected") is False
+        and plaintext_error.get("class") == "InvalidRemoteAddressFailure"
+        and plaintext_error.get("category") == "invalid_remote_address"
+        and bool(plaintext_error.get("message"))
+        and int(plaintext_delta.get("connections") or 0) == 0
+        and int(plaintext_delta.get("handshakes") or 0) == 0
+        and int(plaintext_delta.get("forwarded") or 0) == 0
+        and not list(plaintext_delta.get("requests") or [])
+        and (untrusted.get("observations") or {}).get("connected") is False
+        and untrusted_error.get("class") == "UnverifiedPeerFailure"
+        and untrusted_error.get("category") == "unverified_peer"
+        and bool(untrusted_error.get("message"))
+        and int(untrusted_delta.get("forwarded") or 0) == 0
+        and not list(untrusted_delta.get("requests") or [])
+    )
+
+    missing = probes.get("missing_token") or {}
+    missing_obs = missing.get("observations") or {}
+    missing_error = missing_obs.get("error") or {}
+    missing_delta = missing.get("delta") or {}
+    wrong = probes.get("wrong_token") or {}
+    wrong_obs = wrong.get("observations") or {}
+    wrong_error = wrong_obs.get("error") or {}
+    wrong_delta = wrong.get("delta") or {}
+    wrong_requests = [
+        f"{item.get('method')} {item.get('target')}"
+        for item in (wrong_delta.get("requests") or [])
+        if isinstance(item, Mapping)
+    ]
+    refusals_ok = (
+        missing_obs.get("connected") is False
+        and missing_error.get("class") == "MissingRemoteSettingFailure"
+        and missing_error.get("category") == "missing_remote_setting"
+        and bool(missing_error.get("message"))
+        and int(missing_delta.get("connections") or 0) == 0
+        and int(missing_delta.get("handshakes") or 0) == 0
+        and int(missing_delta.get("forwarded") or 0) == 0
+        and not list(missing_delta.get("requests") or [])
+        and wrong_obs.get("connected") is False
+        and wrong_error.get("class") == "DaemonRefusedFailure"
+        and wrong_error.get("category") == "daemon_refused"
+        and wrong_error.get("daemon_code") == "unauthorized"
+        and bool(wrong_error.get("message"))
+        and int(wrong_delta.get("forwarded") or 0) == 1
+        and wrong_requests == ["GET /v1/handshake"]
+        and probes.get("history_unchanged") is True
+        and probes.get("tasks_unchanged") is True
+        and daemon.get("still_serving", {}).get("ok") is True
+        and secrets_obs.get("secret_absent_from_outputs") is True
+        and secrets_obs.get("credential_absent_from_outputs") is True
+        and secrets_obs.get("wrong_token_absent_from_outputs") is True
+        and secrets_obs.get("secret_absent_from_observations") is True
+        and secrets_obs.get("secret_absent_from_tree") is True
+        and secrets_obs.get("credential_absent_from_tree") is True
+        and secrets_obs.get("token_store_private") is True
+        and secrets_obs.get("token_created") is True
+        and secrets_obs.get("token_list_ok") is True
+        and secrets_obs.get("token_list_count") == 1
+        and secrets_obs.get("token_list_name_matches") is True
+        and secrets_obs.get("token_list_secret_absent") is True
+        and secrets_obs.get("token_list_last_used_recorded") is True
+        and secrets_obs.get("token_store_secret_absent") is True
+    )
+
+    facts: dict[str, bool] = {
+        "the declared scenario drives the real daemon through the real SDK "
+        "from a separate client program whose only path is the SDK": sdk_ok,
+        "the scenario begins from fresh engine state, a fresh project and "
+        "fresh fixture repositories": (
+            fresh.get("no_endpoint_before_start") is True
+            and fresh.get("no_tokens_before_start") is True
+            and fresh.get("daemon_started") is True
+            and fresh.get("projects_after_add") == 2
+            and fresh.get("fresh_workspaces_under_home") is True
+            and fresh.get("fixture_repos_are_git") is True
+            and fresh.get("history_empty_initially") is True
+            and fresh.get("reset_seconds_recorded") is True
+        ),
+        "the real daemon, the real SDK repository and the real TLS-terminating "
+        "proxy are used with no substitute": (
+            stack.get("sdk_probe_present") is True
+            and stack.get("sdk_from_repository") is True
+            and stack.get("proxy_fixture_present") is True
+            and stack.get("daemon_started") is True
+            and stack.get("endpoint_private") is True
+            and stack.get("credential_private") is True
+            and stack.get("endpoint_loopback") is True
+            and stack.get("daemon_status_running") is True
+            and stack.get("network_access_enabled") is True
+            and int(proxy.get("handshakes") or 0) >= 1
+            and daemon_handshake.get("connected") is True
+            and daemon_handshake.get("handshake") is False
+        ),
+        "a same-machine client reaches the daemon through the SDK with "
+        "nothing configured for access": (
+            connection.get("mode") == "local"
+            and connection.get("is_remote") is False
+            and connection.get("engine_home") is not None
+            and connection.get("called_without_access_configuration") is True
+            and connection.get("connect_call") == "sdk.connect()"
+            and str(connection.get("base_url") or "").startswith(
+                "http://127.0.0.1:"
+            )
+            and stack.get("credential_private") is True
+            and fresh.get("no_tokens_before_start") is True
+            and str((operations.get("projects") or {}).get("kind") or "")
+            == "projects"
+            and str((operations.get("use") or {}).get("kind") or "") == "use"
+            and str((operations.get("session") or {}).get("kind") or "")
+            == "session"
+        ),
+        "every base client operation invoked through the SDK returns a "
+        "structured result and at least one structured refusal is recorded": (
+            set(SDK_BASE_OPERATIONS).issubset(invoked)
+            and not missing_base
+            and operation_results_ok
+            and command_ok
+            and refusal_ok
+        ),
+        "an unsupported caller-stated protocol version reaches the real "
+        "daemon and raises the incompatibility error naming carried and "
+        "supported versions while the daemon keeps serving": version_ok,
+        "a running operation delivers partial output through the SDK before "
+        "its final result": live_ok,
+        "the live work-event feed delivers events as work happens and a "
+        "rejoined subscription begins with a fresh snapshot before further "
+        "events": events_ok,
+        "owner questions reach the client through the SDK and both option "
+        "and free-text answers continue the work to its result": questions_ok,
+        "an in-flight request is interrupted through the SDK with its "
+        "delivered part recorded and the daemon still serving": interrupt_ok,
+        "a remote client reaches the daemon through the real proxy with an "
+        "explicit protected address and owner-created token without starting "
+        "a local daemon": remote_access_ok,
+        "the remote token is sent only over a verified protected channel and "
+        "never over an unprotected one": peer_protection_ok,
+        "remote attempts with a missing or wrong token are refused with "
+        "structured errors while the daemon keeps serving and no recorded "
+        "observation reveals a token secret": refusals_ok,
+    }
+    return facts
+
+
+def _sdk_evidence(observed: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    fresh = observed.get("fresh") or {}
+    stack = observed.get("stack") or {}
+    local = observed.get("local") or {}
+    local_obs = local.get("observations") or {}
+    remote = observed.get("remote") or {}
+    probes = observed.get("probes") or {}
+    daemon = observed.get("daemon") or {}
+    secrets_obs = observed.get("secrets") or {}
+    operations = local.get("operations") or {}
+    live = local_obs.get("live") or {}
+    questions = local_obs.get("questions") or {}
+    interrupt = local_obs.get("interrupt") or {}
+    return {
+        "the declared scenario drives the real daemon through the real SDK "
+        "from a separate client program whose only path is the SDK": {
+            "sdk_file": stack.get("sdk_file"),
+            "sdk_version": stack.get("sdk_version"),
+            "sdk_api_version": stack.get("sdk_api_version"),
+            "sdk_from_repository": stack.get("sdk_from_repository"),
+            "client_program": stack.get("sdk_probe_program"),
+            "local_process": local.get("process"),
+            "remote_process": remote.get("process"),
+            "probe_modes": {
+                name: (probes.get(name) or {}).get("process", {}).get("mode")
+                for name in probes
+                if isinstance(probes.get(name), Mapping)
+            },
+            "engine_modules": local.get("engine_modules"),
+        },
+        "the scenario begins from fresh engine state, a fresh project and "
+        "fresh fixture repositories": fresh,
+        "the real daemon, the real SDK repository and the real TLS-terminating "
+        "proxy are used with no substitute": {
+            "sdk_from_repository": stack.get("sdk_from_repository"),
+            "daemon_started": stack.get("daemon_started"),
+            "endpoint_private": stack.get("endpoint_private"),
+            "credential_private": stack.get("credential_private"),
+            "endpoint_loopback": stack.get("endpoint_loopback"),
+            "network_access_enabled": stack.get("network_access_enabled"),
+            "proxy": (remote.get("proxy") or {}).get("requests"),
+            "daemon_handshake": remote.get("daemon_handshake"),
+        },
+        "a same-machine client reaches the daemon through the SDK with "
+        "nothing configured for access": {
+            "connection": local.get("connection"),
+            "credential_private": stack.get("credential_private"),
+            "no_tokens_before_start": fresh.get("no_tokens_before_start"),
+            "projects_kind": (operations.get("projects") or {}).get("kind"),
+            "use_kind": (operations.get("use") or {}).get("kind"),
+            "session_kind": (operations.get("session") or {}).get("kind"),
+        },
+        "every base client operation invoked through the SDK returns a "
+        "structured result and at least one structured refusal is recorded": {
+            "base_operations": local.get("base_operations"),
+            "operations": {
+                name: {
+                    "ok": (operations.get(name) or {}).get("ok"),
+                    "kind": (operations.get(name) or {}).get("kind"),
+                    "fields": (operations.get(name) or {}).get("fields"),
+                }
+                for name in SDK_BASE_OPERATIONS
+            },
+            "command": local_obs.get("command"),
+            "structured_refusal": local_obs.get("structured_refusal"),
+        },
+        "an unsupported caller-stated protocol version reaches the real "
+        "daemon and raises the incompatibility error naming carried and "
+        "supported versions while the daemon keeps serving": live.get(
+            "version"
+        )
+        or {},
+        "a running operation delivers partial output through the SDK before "
+        "its final result": live.get("say") or {},
+        "the live work-event feed delivers events as work happens and a "
+        "rejoined subscription begins with a fresh snapshot before further "
+        "events": {
+            "subscription": live.get("subscription"),
+            "event_before_result": live.get("event_before_result"),
+            "rejoined": live.get("rejoined"),
+        },
+        "owner questions reach the client through the SDK and both option "
+        "and free-text answers continue the work to its result": {
+            "choice": questions.get("choice"),
+            "free": questions.get("free"),
+            "answer_reached_agent": daemon.get(
+                "question_answer_reached_agent"
+            ),
+        },
+        "an in-flight request is interrupted through the SDK with its "
+        "delivered part recorded and the daemon still serving": interrupt,
+        "a remote client reaches the daemon through the real proxy with an "
+        "explicit protected address and owner-created token without starting "
+        "a local daemon": {
+            "connection": remote.get("connection"),
+            "operations": {
+                name: {
+                    "ok": (remote.get("operations") or {}).get(name, {}).get(
+                        "ok"
+                    ),
+                    "kind": (remote.get("operations") or {}).get(name, {}).get(
+                        "kind"
+                    ),
+                }
+                for name in ("projects", "use", "session", "status", "say")
+            },
+            "proxy": remote.get("proxy"),
+            "daemon_handshake": remote.get("daemon_handshake"),
+            "client_home": remote.get("client_home"),
+        },
+        "the remote token is sent only over a verified protected channel and "
+        "never over an unprotected one": {
+            "plaintext": (probes.get("plaintext") or {}).get("observations", {})
+            .get("error"),
+            "plaintext_delta": (probes.get("plaintext") or {}).get("delta"),
+            "untrusted_peer": (
+                probes.get("untrusted_peer") or {}
+            ).get("observations", {}).get("error"),
+            "untrusted_delta": (probes.get("untrusted_peer") or {}).get(
+                "delta"
+            ),
+        },
+        "remote attempts with a missing or wrong token are refused with "
+        "structured errors while the daemon keeps serving and no recorded "
+        "observation reveals a token secret": {
+            "missing_token": {
+                "error": (probes.get("missing_token") or {})
+                .get("observations", {})
+                .get("error"),
+                "delta": (probes.get("missing_token") or {}).get("delta"),
+            },
+            "wrong_token": {
+                "error": (probes.get("wrong_token") or {})
+                .get("observations", {})
+                .get("error"),
+                "delta": (probes.get("wrong_token") or {}).get("delta"),
+            },
+            "history_unchanged": probes.get("history_unchanged"),
+            "tasks_unchanged": probes.get("tasks_unchanged"),
+            "still_serving": daemon.get("still_serving"),
+            "secrets": secrets_obs,
+        },
+    }
+
+
+def scenario_sdk_real_daemon() -> dict[str, Any]:
+    sdk_root = _sdk_repository()
+    if not SDK_PROBE_SCRIPT.is_file():
+        raise SdkUnavailable(
+            "the SDK driving client program is missing: "
+            + str(SDK_PROBE_SCRIPT)
+        )
+    if not TLS_FIXTURE.is_file():
+        raise SdkUnavailable(
+            "the TLS proxy certificate fixture is missing: "
+            + str(TLS_FIXTURE)
+        )
+    state = ScenarioState("sdk_real_daemon")
+    proxy: TlsTerminatingProxy | None = None
+    material = Path(tempfile.mkdtemp(prefix="f-sdk-e2e-"))
+    remote_home = Path(
+        tempfile.mkdtemp(prefix="forgel-sdk-remote-client-")
+    )
+    watcher: _SignalWatcher | None = None
+    try:
+        record_path, token_path = _local_access_paths(state.home)
+        fresh: dict[str, Any] = {
+            "no_endpoint_before_start": not record_path.exists()
+            and not token_path.exists(),
+            "no_tokens_before_start": not (
+                state.home / "daemon.access_tokens.json"
+            ).exists(),
+        }
+        daemon_config.set_value(
+            state.home, "daemon.network_access", "true"
+        )
+        state.start_daemon(paused=True)
+        alpha = state.add_adopted_project("alpha", "The first local tool.")
+        beta = state.add_adopted_project("beta", "The second local tool.")
+        responder = SdkResponder()
+        responder.plan_repos = alpha["repo_ids"][0]
+        bridge = state.start_bridge(responder)
+        initial_projects = state.client.call("projects", {"session": "local"})
+        initial_history = state.client.call("history", {"session": "local"})
+        record_state, _record_reason = _file_state(record_path)
+        token_state, _token_reason = _file_state(token_path)
+        try:
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            record = {}
+        status_initial = state.lifecycle.status()
+        fresh.update(
+            {
+                "daemon_started": state.pid > 0 and _alive(state.pid),
+                "projects_after_add": len(_projects_by_id(initial_projects)),
+                "fresh_workspaces_under_home": all(
+                    Path(str(project["workspace"]))
+                    .resolve()
+                    .is_relative_to(state.home.resolve())
+                    for project in (alpha, beta)
+                ),
+                "fixture_repos_are_git": all(
+                    (Path(str(project["fixture"])) / ".git").is_dir()
+                    for project in (alpha, beta)
+                ),
+                "history_empty_initially": (
+                    initial_history.payload.get("history") == []
+                ),
+                "reset_seconds_recorded": state.reset_seconds >= 0.0,
+                "reset_seconds": round(state.reset_seconds, 4),
+            }
+        )
+        address, port, credential = state.client.establish()
+        alpha_config = {
+            "id": alpha["id"],
+            "name": alpha["name"],
+            "workspace": str(alpha["workspace"]),
+            "repo_id": alpha["repo_ids"][0],
+        }
+        beta_config = {
+            "id": beta["id"],
+            "name": beta["name"],
+            "workspace": str(beta["workspace"]),
+            "repo_id": beta["repo_ids"][0],
+        }
+        live_signal = material / "sdk-live-release.signal"
+        local_config: dict[str, Any] = {
+            "mode": "local_full",
+            "alpha": alpha_config,
+            "beta": beta_config,
+            "task": {
+                "title": SDK_TASK_TITLE,
+                "requirement": SDK_TASK_REQUIREMENT,
+                "acceptance": SDK_TASK_ACCEPTANCE,
+            },
+            "questions": {
+                "choice": {
+                    "project": "alpha",
+                    "goal": SDK_GOAL_CHOICE,
+                    "answer": {"options": [SDK_CHOICE_LABEL]},
+                },
+                "free": {
+                    "project": "beta",
+                    "goal": SDK_GOAL_FREE,
+                    "answer": {"text": SDK_FREE_TEXT},
+                },
+            },
+            "live": {
+                "message": SDK_LIVE_MESSAGE,
+                "request_id": SDK_LIVE_REQUEST_ID,
+                "signal": str(live_signal),
+            },
+            "interrupt": {
+                "message": SDK_INTERRUPT_MESSAGE,
+                "request_id": SDK_INTERRUPT_REQUEST_ID,
+            },
+            "after": {"message": SDK_AFTER_MESSAGE},
+            "missing_project": SDK_MISSING_PROJECT,
+        }
+        watcher = _SignalWatcher(live_signal, responder.live_hold)
+        watcher.start()
+        local_env = _sdk_probe_environment(
+            sdk_root,
+            user_home=state.home / "user",
+            engine_home=state.home,
+        )
+        local_run = _run_sdk_probe(
+            sdk_root,
+            local_config,
+            material=material,
+            tag="local",
+            environment=local_env,
+            timeout=150.0,
+        )
+        watcher.stop()
+        responder.live_released.set()
+        local_obs = local_run["observations"]
+
+        created = _client_operation(
+            state.home, ["token", "create", TOKEN_NAME, "--json"]
+        )
+        created_payload = created.get("payload") or {}
+        secret = str(created_payload.get("secret") or "")
+        store = state.home / "daemon.access_tokens.json"
+        certificate, key = _tls_material(material)
+        proxy = TlsTerminatingProxy((address, port), certificate, key)
+        proxy.start()
+        daemon_handshake = _daemon_tls_handshake(address, port)
+        remote_address = f"https://localhost:{proxy.port}"
+        baseline = _proxy_snapshot(proxy)
+
+        remote_config: dict[str, Any] = {
+            "mode": "remote_operations",
+            "remote_address": remote_address,
+            "token": secret,
+            "alpha": alpha_config,
+            "remote": {"message": SDK_REMOTE_MESSAGE},
+        }
+        remote_env = _sdk_probe_environment(
+            sdk_root,
+            user_home=remote_home,
+            engine_home=remote_home,
+            certificate=certificate,
+        )
+        remote_run = _run_sdk_probe(
+            sdk_root,
+            remote_config,
+            material=material,
+            tag="remote",
+            environment=remote_env,
+            timeout=180.0,
+        )
+        remote_obs = remote_run["observations"]
+        after_remote = _proxy_snapshot(proxy)
+
+        history_before_refusals = state.client.call(
+            "history", {"session": "local"}
+        )
+        tasks_before_refusals = state.client.call(
+            "tasks", {"project": alpha["id"]}
+        )
+        probe_runs: dict[str, dict[str, Any]] = {}
+        probe_specs: list[tuple[str, dict[str, Any], dict[str, str]]] = [
+            (
+                "missing_token",
+                {
+                    "mode": "remote_missing_token",
+                    "remote_address": remote_address,
+                },
+                _sdk_probe_environment(
+                    sdk_root,
+                    user_home=remote_home,
+                    engine_home=remote_home,
+                    certificate=certificate,
+                ),
+            ),
+            (
+                "plaintext",
+                {
+                    "mode": "remote_plaintext",
+                    "remote_address": f"http://localhost:{proxy.port}",
+                    "token": secret,
+                },
+                _sdk_probe_environment(
+                    sdk_root,
+                    user_home=remote_home,
+                    engine_home=remote_home,
+                    certificate=certificate,
+                ),
+            ),
+            (
+                "wrong_token",
+                {
+                    "mode": "remote_wrong_token",
+                    "remote_address": remote_address,
+                    "wrong_token": SDK_WRONG_TOKEN,
+                },
+                _sdk_probe_environment(
+                    sdk_root,
+                    user_home=remote_home,
+                    engine_home=remote_home,
+                    certificate=certificate,
+                ),
+            ),
+            (
+                "untrusted_peer",
+                {
+                    "mode": "remote_untrusted_peer",
+                    "remote_address": remote_address,
+                    "token": secret,
+                },
+                _sdk_probe_environment(
+                    sdk_root,
+                    user_home=remote_home,
+                    engine_home=remote_home,
+                    certificate=None,
+                ),
+            ),
+        ]
+        for tag, config, environment in probe_specs:
+            before = _proxy_snapshot(proxy)
+            run = _run_sdk_probe(
+                sdk_root,
+                config,
+                material=material,
+                tag=tag,
+                environment=environment,
+                timeout=90.0,
+            )
+            after = _proxy_snapshot(proxy)
+            probe_runs[tag] = {
+                "run": run,
+                "delta": _proxy_delta(before, after),
+            }
+        history_after_refusals = state.client.call(
+            "history", {"session": "local"}
+        )
+        tasks_after_refusals = state.client.call(
+            "tasks", {"project": alpha["id"]}
+        )
+        still = state.client.call("projects", {"session": "local"})
+        status_after = state.lifecycle.status()
+        listed = _client_operation(
+            state.home, ["token", "list", "--json"]
+        )
+        listed_payload = listed.get("payload") or {}
+        entries = _token_entries(listed_payload)
+        token_list_text = (
+            str(listed.get("stdout") or "")
+            + str(listed.get("stderr") or "")
+            + json.dumps(listed_payload, ensure_ascii=False)
+        )
+        planner_prompts = (
+            bridge.prompts_for("planner") if state.bridge is not None else []
+        )
+        agent_prompts = (
+            bridge.prompts_for("agent") if state.bridge is not None else []
+        )
+        remote_client_files = sorted(
+            str(path.relative_to(remote_home))
+            for path in remote_home.rglob("*")
+            if path.is_file()
+        )
+        remote_record_path, remote_token_path = _local_access_paths(
+            remote_home
+        )
+
+        # Collect raw output so secret leaks are observed, then scrub every
+        # recorded observation before it can reach the report.
+        all_runs = [local_run, remote_run] + [
+            item["run"] for item in probe_runs.values()
+        ]
+        output_texts: dict[str, str] = {}
+        for run in all_runs:
+            tag = str(run.get("tag") or "")
+            output_texts[tag] = (
+                str(run.get("stdout") or "")
+                + str(run.get("stderr") or "")
+                + str(run.get("raw_output") or "")
+            )
+        proxy_text = json.dumps(proxy.records, ensure_ascii=False, default=str)
+        state_tree_secret = _secret_in_tree(state.home, secret, [])
+        state_tree_credential = _secret_in_tree(
+            state.home, credential, [token_path, record_path]
+        )
+        secret_sources = [
+            tag
+            for tag, text in output_texts.items()
+            if secret and secret in text
+        ]
+        credential_sources = [
+            tag
+            for tag, text in output_texts.items()
+            if credential and credential in text
+        ]
+        wrong_sources = [
+            tag
+            for tag, text in output_texts.items()
+            if SDK_WRONG_TOKEN and SDK_WRONG_TOKEN in text
+        ]
+        if secret and secret in proxy_text:
+            secret_sources.append("proxy")
+        if SDK_WRONG_TOKEN and SDK_WRONG_TOKEN in proxy_text:
+            wrong_sources.append("proxy")
+        if secret and secret in token_list_text:
+            secret_sources.append("token_list")
+
+        sdk_info = local_obs.get("sdk") or {}
+        remote_sdk_info = remote_obs.get("sdk") or {}
+        sdk_file = str(sdk_info.get("file") or "")
+        remote_sdk_file = str(remote_sdk_info.get("file") or "")
+        sdk_root_resolved = sdk_root.resolve()
+        sdk_from_repository = False
+        try:
+            sdk_from_repository = (
+                Path(sdk_file).resolve().is_relative_to(sdk_root_resolved)
+                and Path(remote_sdk_file)
+                .resolve()
+                .is_relative_to(sdk_root_resolved)
+                and Path(sdk_file).resolve()
+                == (sdk_root_resolved / "sdk" / "__init__.py").resolve()
+            )
+        except (OSError, ValueError):
+            sdk_from_repository = False
+
+        observed: dict[str, Any] = {
+            "alpha_id": alpha["id"],
+            "fresh": fresh,
+            "stack": {
+                "sdk_repository": str(sdk_root),
+                "sdk_probe_program": SDK_PROBE_SCRIPT.name,
+                "sdk_probe_present": SDK_PROBE_SCRIPT.is_file(),
+                "proxy_fixture_present": TLS_FIXTURE.is_file(),
+                "sdk_file": sdk_file,
+                "sdk_version": str(sdk_info.get("version") or ""),
+                "sdk_api_version": sdk_info.get("api_version"),
+                "sdk_supported_api_versions": sdk_info.get(
+                    "supported_api_versions"
+                ),
+                "sdk_from_repository": sdk_from_repository,
+                "daemon_started": state.pid > 0 and _alive(state.pid),
+                "endpoint_private": record_state == "trusted",
+                "credential_private": token_state == "trusted",
+                "endpoint_loopback": _loopback(
+                    str(record.get("address") or "")
+                ),
+                "daemon_status_running": bool(status_initial.get("running")),
+                "network_access_enabled": (
+                    "network access is enabled"
+                    in str(status_initial.get("stdout") or "").lower()
+                ),
+            },
+            "local": {
+                "process": _sdk_process_summary(local_run),
+                "sdk": sdk_info,
+                "engine_modules": local_obs.get("engine_modules") or [],
+                "connection": local_obs.get("connection") or {},
+                "operations": local_obs.get("operations") or {},
+                "base_operations": local_obs.get("base_operations") or {},
+                "calls": local_obs.get("calls") or [],
+                "observations": local_obs.get("observations") or {},
+            },
+            "remote": {
+                "process": _sdk_process_summary(remote_run),
+                "sdk": remote_sdk_info,
+                "engine_modules": remote_obs.get("engine_modules") or [],
+                "connection": remote_obs.get("connection") or {},
+                "operations": remote_obs.get("operations") or {},
+                "calls": remote_obs.get("calls") or [],
+                "observations": remote_obs.get("observations") or {},
+                "proxy": {
+                    "handshakes": int(after_remote["handshakes"]),
+                    "connections": int(after_remote["connections"]),
+                    "forwarded": int(after_remote["forwarded"]),
+                    "tls_versions": list(after_remote["tls_versions"]),
+                    "handshake_errors": list(after_remote["handshake_errors"]),
+                    "requests": list(after_remote["requests"]),
+                },
+                "daemon_handshake": daemon_handshake,
+                "client_home": {
+                    "no_endpoint": not remote_record_path.exists(),
+                    "no_token": not remote_token_path.exists(),
+                    "no_process": not _processes_for(str(remote_home)),
+                    "files": remote_client_files,
+                },
+            },
+            "probes": {
+                name: {
+                    "process": _sdk_process_summary(item["run"]),
+                    "observations": item["run"]["observations"],
+                    "engine_modules": item["run"]["observations"].get(
+                        "engine_modules"
+                    )
+                    or [],
+                    "delta": item["delta"],
+                }
+                for name, item in probe_runs.items()
+            },
+            "daemon": {
+                "status": {
+                    "running": bool(status_after.get("running")),
+                    "pid_same": int(status_after.get("pid") or 0)
+                    == state.pid,
+                },
+                "still_serving": {
+                    "ok": bool(still.ok),
+                    "kind": str(still.payload.get("kind") or ""),
+                },
+                "question_answer_reached_agent": {
+                    "choice": any(
+                        SDK_CHOICE_LABEL in prompt
+                        for prompt in planner_prompts
+                    ),
+                    "free": any(
+                        SDK_FREE_TEXT in prompt
+                        for prompt in planner_prompts
+                    ),
+                },
+                "interrupt_partial_in_agent_prompt": any(
+                    SDK_INTERRUPT_PARTIAL in prompt
+                    for prompt in agent_prompts
+                ),
+                "bridge_unhandled": list(
+                    bridge.unhandled if state.bridge is not None else []
+                ),
+                "bridge_failures": list(
+                    bridge.failures if state.bridge is not None else []
+                ),
+                "bridge_roles": list(
+                    bridge.roles if state.bridge is not None else []
+                ),
+            },
+            "secrets": {
+                "token_created": (
+                    created.get("code") == 0
+                    and created_payload.get("ok") is True
+                    and bool(secret)
+                    and bool(created_payload.get("created_at"))
+                ),
+                "token_store_private": _file_state(store)[0] == "trusted",
+                "token_store_secret_absent": bool(secret)
+                and secret not in _file_text(store),
+                "token_list_ok": (
+                    listed.get("code") == 0
+                    and listed_payload.get("ok") is True
+                ),
+                "token_list_count": len(entries),
+                "token_list_name_matches": len(entries) == 1
+                and str(entries[0].get("name") or "") == TOKEN_NAME,
+                "token_list_secret_absent": bool(secret)
+                and secret not in token_list_text
+                and all("secret" not in item for item in entries),
+                "token_list_last_used_recorded": len(entries) == 1
+                and bool(str(entries[0].get("last_used_at") or "")),
+                "secret_absent_from_outputs": not secret_sources,
+                "wrong_token_absent_from_outputs": not wrong_sources,
+                "credential_absent_from_outputs": not credential_sources,
+                "secret_absent_from_observations": True,
+                "secret_absent_from_tree": not state_tree_secret,
+                "credential_absent_from_tree": not state_tree_credential,
+                "secret_leak_sources": secret_sources,
+                "wrong_token_leak_sources": wrong_sources,
+                "credential_leak_sources": credential_sources,
+            },
+        }
+        observed["probes"]["history_unchanged"] = (
+            history_before_refusals.ok
+            and history_after_refusals.ok
+            and history_before_refusals.payload.get("history")
+            == history_after_refusals.payload.get("history")
+        )
+        observed["probes"]["tasks_unchanged"] = (
+            tasks_before_refusals.ok
+            and tasks_after_refusals.ok
+            and tasks_before_refusals.payload.get("tasks")
+            == tasks_after_refusals.payload.get("tasks")
+        )
+        secrets_list = [secret, credential, SDK_WRONG_TOKEN]
+        observed = _scrub(observed, secrets_list)
+        observed["secrets"]["secret_absent_from_observations"] = (
+            (not secret or secret not in json.dumps(observed, ensure_ascii=False, default=str))
+            and (not credential or credential not in json.dumps(observed, ensure_ascii=False, default=str))
+            and (
+                not SDK_WRONG_TOKEN
+                or SDK_WRONG_TOKEN
+                not in json.dumps(observed, ensure_ascii=False, default=str)
+            )
+            and not secret_sources
+            and not credential_sources
+            and not wrong_sources
+        )
+        facts = sdk_daemon_facts(observed)
+        evidence = _sdk_evidence(observed)
+        checks: list[tuple[str, bool, str]] = []
+        for name, held in facts.items():
+            detail = "observed: " + json.dumps(
+                evidence.get(name, {}), ensure_ascii=False, default=str
+            )
+            checks.append((f"sdk scenario: {name}", bool(held), detail))
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()}
+        }
+        return _result(checks, signature, state.reset_seconds)
+    finally:
+        if watcher is not None:
+            watcher.stop()
+        if proxy is not None:
+            proxy.stop()
+        shutil.rmtree(material, ignore_errors=True)
+        shutil.rmtree(remote_home, ignore_errors=True)
+        state.close()
+
+
 # --------------------------------------------------- parallel project gate
 
 ALPHA_HELD_SAY = "ALPHA-PARALLEL-HELD: tell the owner about alpha."
@@ -8313,6 +9937,7 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "http_remote_token_access": scenario_http_remote_token_access,
     "http_access_refusals": scenario_http_access_refusals,
     "remote_target_validation": scenario_remote_target_validation,
+    "sdk_real_daemon": scenario_sdk_real_daemon,
     "parallel_projects": scenario_parallel_projects,
     "parallel_invariants": scenario_parallel_invariants,
     "sqlite_version_refusal": scenario_sqlite_version_refusal,

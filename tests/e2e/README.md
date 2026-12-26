@@ -73,11 +73,12 @@ JSON contract. The scenario:
 5. `forgel-code say "..."` sends the phrase in `--text`, the engine answers
    with the scripted model, and the client parses the answer.
 
-The client repository is located through `FORGEL_REPO_CODE`. The environment
-contract declares `mounts: [code]`, so the QA runner points this variable at the
-real sibling path locally and at `/code` inside the sandbox. Without the
-variable the driver falls back to `../code` next to this repository. No
-network, Docker or provider model is used.
+The client repository is located through `FORGEL_REPO_CODE` and the SDK
+repository through `FORGEL_REPO_SDK`. The environment contract declares
+`mounts: [code, sdk]`, so the QA runner points these variables at the real
+sibling paths locally and at `/code` and `/sdk` inside the sandbox. Without a
+variable the driver falls back to the matching sibling next to this repository.
+No network, Docker or provider model is used.
 
 This gate caught a real contract defect on its first run: the client sent the
 phrase as a positional argument to `forgel say`, but the engine reserves that
@@ -572,6 +573,25 @@ daemon without its token, and one given a token without an address, each fail
 with the documented clear error naming what is missing and start no daemon, open
 no listener and leave no process behind, while the same invocation with nothing
 configured still reaches the same-machine daemon path.
+
+The `sdk_real_daemon` scenario drives a real running daemon through the real SDK
+of the project's separate SDK repository from a separate client program whose
+only path to the daemon is the SDK. Starting from fresh engine state with fresh
+fixture repositories, the client connects on the same machine with nothing
+configured for access and invokes every base client operation of the published
+contract, receiving a structured result for each and structured refusals where
+the contract refuses. It receives the partial output of a running operation
+before its final result, the daemon's live work events and, on joining again, a
+fresh snapshot before further events, option-choice and free-text owner answers
+that carry the work to its result, the interruption of an in-flight request with
+the delivered part recorded, the incompatibility error of an unsupported
+caller-stated protocol version expressed by the real daemon while it keeps
+serving, and remote access through a real TLS-terminating proxy with an
+owner-created token together with the structured refusal of a missing or wrong
+token and the absence of any token secret from the recorded observations. The
+separate SDK repository is located through `FORGEL_REPO_SDK` or the sibling
+`sdk` repository; when it or another real component is missing the scenario ends
+red naming the missing component.
 
 The `parallel_projects` scenario proves that one daemon works on two
 independent projects at the same time under its shipped defaults. A real
