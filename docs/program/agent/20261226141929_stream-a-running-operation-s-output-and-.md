@@ -3,8 +3,8 @@
 - Task: `20261226141929_stream-a-running-operation-s-output-and-`
 - Status: `done`
 - Repository: `sdk`
-- Steps: 27
-- Finished: 2026-12-26T14:50:18+00:00
+- Steps: 44
+- Finished: 2026-12-26T14:55:04+00:00
 
 ## Requirements
 
@@ -20,10 +20,7 @@
 
 ## Assumptions
 
-- Streaming invocations reuse the documented operation POST endpoint and its NDJSON reply stream; the streaming path reads the same frames incrementally rather than changing the non-streaming request format.
-- Output frames carry the documented output channel and data fields; optional structured progress is read from a progress field or structured data content, and the live-versus-whole marker is read from a live field with common boolean aliases.
-- The public streaming entry point is Client.stream(operation, params, api_version=None), returning an iterator/context manager that yields OutputPiece items and the terminal OperationResult, while structured failures are raised as existing OperationError subclasses.
-- Documentation and packaging changes are out of scope for this task as stated in its non-goals.
+- none
 
 ## Test Removals
 
@@ -34,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 27
-- Estimated input tokens (all calls): 2279572
-- Provider input/output tokens: 3277717 / 85833
-- Provider cache hit/miss tokens: 3179136 / 98581
-- Estimated prompt at the end: 124320 tokens
+- Model calls: 44
+- Estimated input tokens (all calls): 3193633
+- Provider input/output tokens: 4348119 / 101111
+- Provider cache hit/miss tokens: 4197632 / 150487
+- Estimated prompt at the end: 68200 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261226141929_stream-a-running-operation-s-output-and-.md`)
@@ -274,17 +271,12 @@ A caller invokes an operation in streaming mode and reads its pieces one after a
 
 ## Summary
 
-Implemented streaming invocation for daemon operations in the SDK.
+Fixed streaming progress parsing to follow the published daemon API contract and updated the streaming tests accordingly.
 
-- Added an incremental HTTP reply reader supporting Content-Length, chunked transfer encoding and connection-delimited bodies; streaming reads after the bounded connection/first-answer wait are unbounded so long-running operations are never cut short.
-- Added `Connection._post_stream`, reusing the existing verified local/remote transport and authorization path, so a remote token is still sent only after TLS peer verification.
-- Added `Client.stream(operation, params, api_version=...)` returning an `OperationStream`. Iteration yields `OutputPiece` items (channel, text, live flag, optional structured progress record) as the daemon produces them and ends with exactly one terminal `OperationResult`; failed operations and refusals raise the existing structured `OperationError` subclasses. Incompatible contract versions raise `VersionMismatchError` naming the carried version and the daemon's supported version(s).
-- Added `StreamInterruptedError` (`code = "stream_interrupted"`) for a connection lost before the terminal outcome, distinct from an operation's own failure.
-- Early stop via the context manager or `close()` closes the stream connection immediately and stops iteration; the client keeps working for later calls and the daemon operation is not cancelled.
-- Added tests covering incremental delivery order and channels, terminal-only operations, result parity with non-streaming, structured progress and plain text, live versus whole text, early stop and later calls, lost connections, refusals, failed operations, version mismatches, long-running streams, unavailable daemons, local/remote parity and remote peer verification.
-- Updated the operation-surface test premise to include the new streaming entry point.
+- sdk/client.py: output frames are now read as the contract defines them: only `stream` and a string `data`. A `data` string that is a JSON object carrying a `kind` field is exposed as a structured progress record via `OutputPiece.progress`, its `text` field becomes the piece text, and its `live` boolean becomes `OutputPiece.live`. Plain text, malformed JSON and JSON objects without a `kind` field are delivered unchanged as text with `progress=None` and `live=False`. Undocumented top-level frame fields (`progress`, `live`, `streamed`, `partial`, `chunk`, `final`) and object `data` handling were removed; non-textual `data` is rejected as a malformed reply.
+- tests/test_streaming.py: fake contract endpoints now emit output frames with only `stream` and string `data`; progress records are carried as JSON text inside `data` (including `{"kind": "text", "text": ..., "live": ...}` for live/whole text and a structured progress record on stderr), and tests cover records with extra fields, trailing newline, plain JSON without `kind`, malformed JSON, and unchanged plain text.
 
-Verification: `python3 -m unittest tests.test_streaming tests.test_operations -v` and `python3 -m unittest tests.test_connection` pass.
+Verification: `python3 -m unittest tests.test_streaming tests.test_operations -v` (47 tests passed).
 
 ## Files Changed
 
@@ -304,118 +296,120 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_streaming", "tests.test_operations", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_connection"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_streaming", "tests.test_operations", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_streaming", "tests.test_operations", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_streaming", "tests.test_operations", "-v"]` → exit 0
 
 ## Final Test Output
 
 ```
-running tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome", "type": "test_start"}
-passed tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome (0.116s)
-FORGEL_TEST_EVENT {"duration": 0.115811, "status": "passed", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors", "type": "test_start"}
+running tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome
+passed tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome (0.115s)
 running tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors
+FORGEL_TEST_EVENT {"duration": 0.114998, "status": "passed", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors", "type": "test_start"}
 passed tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.108188, "status": "passed", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.108458, "status": "passed", "test": "tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token", "type": "test_start"}
 running tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token
 passed tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token (0.062s)
-FORGEL_TEST_EVENT {"duration": 0.061509, "status": "passed", "test": "tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.062423, "status": "passed", "test": "tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token", "type": "test_finish"}
 running tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed", "type": "test_start"}
-passed tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed (0.064s)
-running tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel
-FORGEL_TEST_EVENT {"duration": 0.063549, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed", "type": "test_finish"}
+passed tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed (0.062s)
+FORGEL_TEST_EVENT {"duration": 0.061763, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel", "type": "test_start"}
-passed tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053206, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end", "type": "test_start"}
+running tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel
+passed tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel (0.071s)
+FORGEL_TEST_EVENT {"duration": 0.071149, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel", "type": "test_finish"}
 running tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end
-passed tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054011, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end", "type": "test_start"}
+passed tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.055229, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon", "type": "test_start"}
 running tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon
 passed tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon (0.053s)
-running tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome
-FORGEL_TEST_EVENT {"duration": 0.0526, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053326, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome", "type": "test_start"}
+running tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome
 passed tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome (0.054s)
-running tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply
-FORGEL_TEST_EVENT {"duration": 0.054311, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053719, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply", "type": "test_start"}
-passed tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply (0.053s)
+running tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply
+passed tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply (0.054s)
 running tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match
-FORGEL_TEST_EVENT {"duration": 0.053483, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053669, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match", "type": "test_start"}
-passed tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054466, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match", "type": "test_finish"}
+passed tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.054853, "status": "passed", "test": "tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match", "type": "test_finish"}
 running tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration", "type": "test_start"}
 passed tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration (0.054s)
 running tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply
-FORGEL_TEST_EVENT {"duration": 0.054218, "status": "passed", "test": "tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053909, "status": "passed", "test": "tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply", "type": "test_start"}
-passed tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply (0.057s)
-FORGEL_TEST_EVENT {"duration": 0.056857, "status": "passed", "test": "tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply", "type": "test_finish"}
+passed tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.054565, "status": "passed", "test": "tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work", "type": "test_start"}
 running tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work
 passed tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.05454, "status": "passed", "test": "tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.054992, "status": "passed", "test": "tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work", "type": "test_finish"}
 running tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output", "type": "test_start"}
 passed tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.054589, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.054728, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version", "type": "test_start"}
 running tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version
 passed tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version (0.054s)
 running tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success
-FORGEL_TEST_EVENT {"duration": 0.054091, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.054477, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success", "type": "test_start"}
-passed tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.104422, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait", "type": "test_start"}
+passed tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success (0.105s)
 running tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait
-passed tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait (0.864s)
-running tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable
-FORGEL_TEST_EVENT {"duration": 0.86387, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.105067, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait", "type": "test_start"}
+passed tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait (0.815s)
+FORGEL_TEST_EVENT {"duration": 0.815452, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable", "type": "test_start"}
-passed tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.105567, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable", "type": "test_finish"}
+running tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable
+passed tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable (0.105s)
 running tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error
+FORGEL_TEST_EVENT {"duration": 0.105374, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error", "type": "test_start"}
-passed tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error (0.056s)
-FORGEL_TEST_EVENT {"duration": 0.055918, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error", "type": "test_finish"}
+passed tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.054652, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing", "type": "test_start"}
 running tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing
-passed tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.054778, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing", "type": "test_finish"}
+passed tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.056299, "status": "passed", "test": "tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing", "type": "test_finish"}
 running tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text", "type": "test_start"}
-passed tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053318, "status": "passed", "test": "tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text", "type": "test_finish"}
+passed tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.054077, "status": "passed", "test": "tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing", "type": "test_start"}
 running tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing
 passed tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055332, "status": "passed", "test": "tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.054737, "status": "passed", "test": "tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing", "type": "test_finish"}
 running tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface", "type": "test_start"}
 passed tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface (0.000s)
-running tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented
-FORGEL_TEST_EVENT {"duration": 0.000354, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000375, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented", "type": "test_start"}
+running tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented
 passed tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented (0.000s)
-running tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters
-FORGEL_TEST_EVENT {"duration": 0.000104, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00011, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters", "type": "test_start"}
+running tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters
 passed tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters (0.062s)
 running tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations
-FORGEL_TEST_EVENT {"duration": 0.061929, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.062311, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.7e-05, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000113, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in", "type": "test_start"}
 passed tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations (0.000s)
 running tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in
 passed tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.054691, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.055168, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface", "type": "test_start"}
 running tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface
 passed tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface (0.000s)
@@ -423,82 +417,82 @@ FORGEL_TEST_EVENT {"duration": 0.000314, "status": "passed", "test": "tests.test
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused", "type": "test_start"}
 running tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused
 passed tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused (0.054s)
-running tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon
-FORGEL_TEST_EVENT {"duration": 0.053657, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053707, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon", "type": "test_start"}
-passed tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053471, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement", "type": "test_start"}
+running tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon
+passed tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon (0.054s)
 running tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement
-passed tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement (0.056s)
-FORGEL_TEST_EVENT {"duration": 0.056122, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement", "type": "test_finish"}
-running tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation
+FORGEL_TEST_EVENT {"duration": 0.053931, "status": "passed", "test": "tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement", "type": "test_start"}
+passed tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.05462, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation", "type": "test_start"}
-passed tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation (0.063s)
-FORGEL_TEST_EVENT {"duration": 0.062735, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error", "type": "test_start"}
+running tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation
+passed tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation (0.062s)
 running tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error
+FORGEL_TEST_EVENT {"duration": 0.061694, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error", "type": "test_start"}
 passed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.054845, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error", "type": "test_start"}
 running tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error
-passed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054358, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.054986, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error", "type": "test_start"}
+passed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error (0.055s)
 running tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version
-passed tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version (0.061s)
-running tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error
-FORGEL_TEST_EVENT {"duration": 0.061442, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.055245, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version", "type": "test_start"}
+passed tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version (0.062s)
+FORGEL_TEST_EVENT {"duration": 0.062073, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error", "type": "test_start"}
-passed tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error (0.105s)
-running tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused
-FORGEL_TEST_EVENT {"duration": 0.105106, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error", "type": "test_finish"}
+running tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error
+passed tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.105679, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused", "type": "test_start"}
-passed tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054099, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused", "type": "test_finish"}
+running tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused
+passed tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.055092, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error", "type": "test_start"}
 running tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error
 passed tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053821, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error", "type": "test_finish"}
 running tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact
+FORGEL_TEST_EVENT {"duration": 0.054056, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact", "type": "test_start"}
-passed tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055148, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact", "type": "test_finish"}
-running tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error
+passed tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.055994, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error", "type": "test_start"}
-passed tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.103925, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error", "type": "test_finish"}
+running tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error
+passed tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error (0.105s)
+FORGEL_TEST_EVENT {"duration": 0.104576, "status": "passed", "test": "tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message", "type": "test_start"}
 running tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message
 passed tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message (0.059s)
-FORGEL_TEST_EVENT {"duration": 0.05911, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message", "type": "test_finish"}
-running tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured
+FORGEL_TEST_EVENT {"duration": 0.059082, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured", "type": "test_start"}
-passed tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured (0.056s)
-FORGEL_TEST_EVENT {"duration": 0.055982, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller", "type": "test_start"}
+running tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured
+passed tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured (0.057s)
 running tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller
+FORGEL_TEST_EVENT {"duration": 0.057181, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller", "type": "test_start"}
 passed tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller (0.055s)
-running tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays
-FORGEL_TEST_EVENT {"duration": 0.055322, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.055269, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays", "type": "test_start"}
+running tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays
 passed tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055155, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result", "type": "test_start"}
 running tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result
+FORGEL_TEST_EVENT {"duration": 0.055489, "status": "passed", "test": "tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result", "type": "test_start"}
 passed tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result (0.054s)
-running tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone
-FORGEL_TEST_EVENT {"duration": 0.05365, "status": "passed", "test": "tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.054034, "status": "passed", "test": "tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone", "type": "test_start"}
-passed tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone (0.055s)
-running tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields
-FORGEL_TEST_EVENT {"duration": 0.055396, "status": "passed", "test": "tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone", "type": "test_finish"}
+running tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone
+passed tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.055731, "status": "passed", "test": "tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields", "type": "test_start"}
-passed tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields (0.063s)
-FORGEL_TEST_EVENT {"duration": 0.06331, "status": "passed", "test": "tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields", "type": "test_finish"}
+running tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields
+passed tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.063935, "status": "passed", "test": "tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 47 tests in 3.533s
+Ran 47 tests in 3.509s
 
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 47, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
@@ -507,68 +501,28 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 47, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- list_files — Understand repository layout
-- read_files: 5 file(s) — Read core SDK files
-- read_file: sdk/connection.py — Read connection implementation
-- read_file: sdk/client.py — Read client implementation
-- read_file: sdk/connection.py — Read connection internals
-- read_file: sdk/connection.py — Read connection internals
-- read_file: sdk/connection.py — Read connection internals
-- read_file: sdk/connection.py — Read connection tail
-- read_file: sdk/connection.py — Read DNS resolve helper
-- read_file: sdk/connection.py — Read local establish tail
-- read_file: sdk/connection.py — Read connection exports
-- read_file: sdk/client.py — Read client error and result types
-- read_file: sdk/client.py — Read client implementation
-- read_file: sdk/client.py — Read client implementation
-- read_file: sdk/client.py — Read client tail
-- read_file: sdk/client.py — Read error payload helper
-- read_file: tests/test_connection.py — Read connection tests
-- read_file: tests/test_operations.py — Read operation tests
-- read_file: tests/fixtures/remote_tls.json — Read test fixture
-- read_file: tests/test_operations.py — Read operation test peers
-- read_file: tests/test_operations.py — Read operation tests
-- read_file: tests/test_operations.py — Read operation tests
-- read_file: tests/test_operations.py — Read operation tests
-- read_file: tests/test_operations.py — Read operation tests tail
-- search_files: output|progress|stream|ndjson|chunk|delta @ . — Find streaming contract clues in repository
-- read_file: tests/test_connection.py — Read connection test harness details
-- read_file: tests/test_packaging.py — Check packaging tests constraints
-- search_files: query|accept|content-type|stream=|X-Forgel|Live|live|progress|chunked|Transfer-Encoding @ . — Search contract conventions in repo
-- read_file: tests/test_operations.py — Read remaining operation result tests
-- read_file: tests/test_connection.py — Read remote connection tests for TLS patterns
-- search_files: DEFAULT_TIMEOUT|timeout|mock @ tests — See how tests exercise timeouts
-- read_file: tests/test_connection.py — Read tail of connection tests
-- read_file: tests/test_connection.py — Read unavailable/timeout test patterns
-- search_files: too large|MAX_BODY|Content-Length|chunked|Transfer-Encoding @ tests — Check existing body-size/framing expectations
-- edit_file: sdk/connection.py — Import Mapping for the body reader types
-- edit_file: sdk/connection.py — Add bounded transport helper and incremental POST path
-- read_file: sdk/connection.py — Locate HTTP reader code after edits
-- edit_file: sdk/connection.py — Add an internal truncation signal for streaming bodies
-- edit_file: sdk/connection.py — Implement incremental HTTP body reader with streaming and chunked support
-- edit_file: sdk/client.py — Import streaming reader support from the connection layer
-- edit_file: sdk/client.py — Add a distinct structured failure for a stream cut before its terminal outcome
-- edit_file: sdk/client.py — Add output piece, live/progress parsing and the operation stream iterator
-- edit_file: sdk/client.py — Use the stored connection for non-200 streaming replies
-- edit_file: sdk/client.py — Share invocation preparation and add the streaming invocation path
-- edit_file: sdk/client.py — Expose the streaming invocation path on Client
-- edit_file: sdk/client.py — Export the new streaming types from the client module
-- edit_file: sdk/__init__.py — Import the streaming types into the public package
-- edit_file: sdk/__init__.py — Export the streaming types from the package
-- edit_file: tests/test_operations.py — Update the callable-surface premise for the streaming entry point
-- run: ['python3', '-m', 'unittest', 'tests.test_operations', 'tests.test_connection'] — Verify the refactor preserves existing operation and connection behavior
-- write_file: tests/test_streaming.py — Add unit tests covering incremental delivery, progress, early stop, failures and local/remote access
-- edit_file: sdk/connection.py — Count leftover body bytes against Content-Length
-- edit_file: tests/test_streaming.py — Import subprocess for the no-process assertion
-- edit_file: tests/test_streaming.py — Detect client socket closure reliably after early stop
-- edit_file: tests/test_streaming.py — Remove a stray test fragment
-- run: ['python3', '-m', 'unittest', 'tests.test_streaming', '-v'] — Run the new streaming test suite
-- edit_file: tests/test_streaming.py — Make the next-reply test independent of request ordering
-- run: ['python3', '-m', 'unittest', 'tests.test_streaming', '-v'] — Re-run the streaming test suite after fixing the test
-- edit_file: sdk/client.py — Name the carried version in the version-mismatch error
-- edit_file: sdk/client.py — Check non-streaming frames with the carried version
-- edit_file: sdk/client.py — Check non-200 replies with the carried version
-- edit_file: sdk/client.py — Check streaming frames with the carried version
-- edit_file: tests/test_streaming.py — Cover version mismatch naming a caller-stated protocol version
-- run: ['python3', '-m', 'unittest', 'tests.test_streaming', 'tests.test_operations', '-v'] — Verify streaming and non-streaming operation tests after the version handling change
-- run: ['python3', '-m', 'unittest', 'tests.test_connection'] — Confirm connection behavior after the body reader fix
+- read_file: sdk/client.py
+- read_file: sdk/connection.py
+- search_files: _output_piece|_live_flag|class OutputPiece|class OperationStream|def stream|ProgressRecord|progress @ sdk
+- search_files: def _output_frame|progress|live|streamed|partial|chunk|final @ tests/test_streaming.py
+- read_file: sdk/client.py
+- read_file: tests/test_streaming.py
+- read_file: README.md
+- search_files: kind|progress|ndjson|output @ .
+- recall: from 1 — check earlier contract notes for progress record shape
+- read_file: tests/test_operations.py
+- read_file: tests/test_streaming.py
+- read_file: tests/test_streaming.py
+- read_file: tests/test_streaming.py
+- read_file: tests/test_streaming.py
+- read_file: tests/test_streaming.py
+- edit_file: sdk/client.py — parse structured progress records from the contract's output frame data string
+- edit_file: tests/test_streaming.py — shape fake output frames exactly as the published contract defines them
+- edit_file: tests/test_streaming.py — use contract-shaped live text progress records in the incremental delivery test
+- edit_file: tests/test_streaming.py — test progress records and live flags as JSON text inside the contract's output frame data
+- edit_file: tests/test_streaming.py — send contract-shaped live text in the early stop test
+- edit_file: tests/test_streaming.py — send contract-shaped live text in the long-running stream test
+- edit_file: tests/test_streaming.py — send contract-shaped progress records on both channels for the local and remote parity test
+- search_files: live=|progress=|_output_frame\( @ tests/test_streaming.py
+- search_files: _progress_record|_output_piece|_live_flag|frame.get\("progress"\)|frame.get\("live"\) @ sdk/client.py
+- run: ['python3', '-m', 'unittest', 'tests.test_streaming', 'tests.test_operations', '-v'] — verify streaming tests with contract-shaped progress records
