@@ -3,8 +3,8 @@
 - Task: `20261226141929_document-the-sdk-s-installation-and-ever`
 - Status: `done`
 - Repository: `sdk`
-- Steps: 22
-- Finished: 2026-12-26T15:39:10+00:00
+- Steps: 31
+- Finished: 2026-12-26T17:27:22+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- The published package is installed by its declared distribution name `sdk`, as recorded by the repository packaging metadata.
-- The documentation describes the shipped library and contract behavior only and states no package version number.
+- The distribution name `sdk` and public import name `sdk` are those of the shipped packaging; the documented install command `python3 -m pip install --no-index --no-deps .` is the path the packaging tests verify.
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 22
-- Estimated input tokens (all calls): 2071862
-- Provider input/output tokens: 2420085 / 36669
-- Provider cache hit/miss tokens: 2299520 / 120565
-- Estimated prompt at the end: 134829 tokens
+- Model calls: 31
+- Estimated input tokens (all calls): 2420036
+- Provider input/output tokens: 2802726 / 41043
+- Provider cache hit/miss tokens: 2652160 / 150566
+- Estimated prompt at the end: 46475 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261226141929_document-the-sdk-s-installation-and-ever.md`)
@@ -256,7 +255,7 @@ A developer opens the SDK repository, finds the installation path and the first 
 
 ## Summary
 
-Rewrote the SDK's README as complete user-facing documentation of the shipped library and published daemon API contract. It now covers installation of the published `sdk` package for Python 3.11+, the standard-library-only boundary (no engine internals or CLI, no daemon life-cycle handling, daemon-unavailable failure instead of starting a daemon), first connection and operation, same-machine automatic trusted access for the current OS user, remote https address-and-token access with peer verification before token transmission, all 17 documented contract operations with their callables, parameters and structured result fields, structured errors (daemon operation failures, locally detected failures, connection failure categories, and protocol incompatibility), streaming of a running operation's output without polling, the live work-event feed with automatic reconnection and fresh snapshot first, owner questions and answers including multi-select and answer input, request interruption and its observable outcome, and protocol API version 1 compatibility checking with `VersionMismatchError`. Documentation only; no tests were added or changed, per the documentation review rule.
+The README already carried the installation section rewritten per review: it documents installing the `sdk` package from this repository's sources with `python3 -m pip install --no-index --no-deps .`, stating that the build and install need no network access, no package index and no dependency resolution, and it no longer claims the package is published on a package index or fetched by `pip install sdk`. I re-checked the whole README for any remaining index/publication claim and none exists. I aligned the version-reporting paragraph with that installation path: `sdk.__version__` reports the installed package's version in PEP 440 form and matches the version recorded for the installed `sdk` distribution (removing the internal single-declaration detail). Documentation-only change; no tests added or changed, per the documentation rule. I ran the packaging tests, which exercise the documented repository-source offline install command and the version match, and all 9 passed.; reverted temporary files: README.md
 
 ## Files Changed
 
@@ -267,6 +266,7 @@ This task's own work only; work another task recorded is not part of it.
 ## Commands
 
 - `["wc", "-l", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_packaging", "-v"]` → exit 0
 
 ## Final Test Output
 
@@ -276,72 +276,12 @@ not run
 
 ## Actions
 
-- read_files: 6 file(s) — Read the shipped library and packaging to document its real behavior and contract.
-- read_files: 8 file(s) — Read tests and fixtures to confirm documented names, results, and errors.
-- read_file: sdk/connection.py — Read connection module to document access modes and failures accurately.
-- read_file: sdk/events.py — Read events module to document the work-event subscription accurately.
-- read_file: sdk/connection.py — Continue reading connection implementation for connect() and remote rules.
-- read_file: sdk/connection.py — Read connection implementation details of local and remote access.
-- read_file: sdk/events.py — Read the work-event subscription methods and behavior.
-- read_file: sdk/connection.py — Read remote address/token validation and connect entry point.
-- read_file: sdk/connection.py — Continue reading connect and handshake logic.
-- read_file: sdk/connection.py — Continue reading connection HTTP and TLS details.
-- read_file: sdk/connection.py — Read remaining connection helpers.
-- read_file: sdk/connection.py — Read tail of connection module.
-- read_file: sdk/events.py — Read remaining event stream loop.
-- search_files: ^(class |def |    def |    [a-z_]+: |OPERATIONS =) @ sdk/client.py — Map the client module's classes, methods, and operation table.
-- search_files: Operation\( @ sdk/client.py — Locate the operation definitions in the contract table.
-- read_file: sdk/client.py — Read operation table and parameter definitions.
-- read_file: sdk/client.py — Read error classes and version mismatch behavior.
-- read_file: sdk/client.py — Read result, output piece, answer input, and stream types.
-- read_file: sdk/client.py — Read operation stream iteration and answer input handling.
-- read_file: sdk/client.py — Read reply parsing, error construction, and interpretation.
-- read_file: sdk/client.py — Read invocation and stream request preparation.
-- read_file: sdk/client.py — Read Client methods for operations and streaming.
-- read_file: sdk/client.py — Read Client convenience operation methods.
-- read_file: sdk/client.py — Read remaining Client operation methods.
-- read_file: tests/test_owner_conversation.py — Check tested behavior of questions, answers, and interruption.
-- read_file: tests/test_streaming.py — Check tested streaming and answer input behavior.
-- read_file: tests/test_work_events.py — Check tested work-event subscription behavior.
-- search_files: README|documentation|docstring|__doc__ @ tests — Check whether existing tests read the README or documentation.
-- search_files:     def test_ @ tests — List test names to verify documented behavior coverage.
-- search_files: multi|options|decline|interrupted|Interrupted|AnswerInputRequest|need_stdin|answer_input @ tests/test_owner_conversation.py — Verify questions, multi-select, answers, and interruption behavior details.
-- read_file: tests/test_owner_conversation.py — Read question and answer result shapes from tests.
-- read_file: tests/test_owner_conversation.py — Read answer input request behavior from tests.
-- read_file: tests/test_owner_conversation.py — Read interruption outcomes from tests.
-- read_file: tests/test_operations.py — Read operation result and parameter expectations.
-- read_file: tests/test_connection.py — Read local access behavior from tests.
-- read_file: tests/test_connection.py — Read remote access validation and refusal behavior.
-- read_file: tests/test_owner_conversation.py — Read question settling and project scope behavior.
-- read_file: tests/test_owner_conversation.py — Read interruption and waiting question interaction.
-- read_file: tests/test_operations.py — Read the documented operation surface used in tests.
-- read_file: tests/test_operations.py — Read protocol version behavior expectations.
-- read_file: tests/test_streaming.py — Read output piece and progress record behavior.
-- read_file: tests/test_work_events.py — Read work-event stream behavior details.
-- read_file: tests/test_owner_conversation.py — Check decline and refused answer behavior.
-- read_file: tests/test_owner_conversation.py — Check questions scoping and ordering statement.
-- read_file: tests/test_work_events.py — Verify reconnection and fresh snapshot statements.
-- read_file: tests/test_work_events.py — Verify refusal and version mismatch behavior on work events.
-- read_file: tests/test_connection.py — Verify connection failure categories and refusal details.
-- read_file: tests/test_packaging.py — Check packaging test expectations about installation and version.
-- search_files: api_version|version_mismatch|VersionMismatch @ tests/test_connection.py — Check whether connection handshake checks protocol version compatibility.
-- search_files: api_version|VersionMismatch @ sdk/connection.py — Check connection version behavior before documenting it.
-- write_file: README.md
-- edit_file: README.md — State the token-protection contract without over-promising about unrelated errors.
-- edit_file: README.md — Match the refused-local-access failure category to the library's actual rules.
-- edit_file: README.md — Refine the question-settling description to match tested behavior exactly.
-- edit_file: README.md — Describe OutputPiece text and progress handling as the library implements it.
-- run: ['wc', '-l', 'README.md'] — Check README length to review it in complete ranges.
-- read_file: README.md — Proofread the documentation's first section against the library.
-- read_file: README.md — Proofread access and operations documentation.
-- read_file: README.md — Proofread errors and streaming documentation.
-- read_file: README.md — Proofread questions, interruption, events and protocol sections.
-- edit_file: README.md — Correct the description of refused local access for all material states.
-- edit_file: README.md — Separate operation-call validation from connection timeout validation.
-- edit_file: README.md — Make the answer example usable as written and state free_text accurately.
-- edit_file: README.md — Describe the interrupt result fields consistently with OperationResult.
-- edit_file: README.md — Clarify caller-controlled stop while waiting for events or reconnection.
-- edit_file: README.md — Limit the protocol version check statement to the replies the library checks.
-- edit_file: README.md — Make the questions example executable and accurate for every question variant.
-- read_file: README.md — Verify the edited questions example reads correctly.
-- edit_file: README.md — Keep the multi-select example safe when a question offers no options.
+- read_files: 4 file(s) — Inspect current README and packaging to rewrite the installation section per reviewer feedback
+- search_files: pip install|index|PyPI|publish|sdist|wheel|repository @ README.md — Find remaining index/publication claims and the version-reporting description in the README
+- context_page: obs-70 page 2 — Read pyproject.toml and the build backend from the earlier observation
+- read_file: README.md — Re-check exact current installation and version text after the last edit
+- read_file: tests/test_packaging.py — Check what installation path the repository tests verify
+- search_files: version|install|Install|distribution|spelling|alpha @ README.md — Check all version and installation statements for consistency with the repository-source install path
+- recall: from 18 — See what the previous session already changed in README.md
+- edit_file: README.md — Keep the version-reporting description aligned with the repository-source install path without describing internal structure
+- run: ['python3', '-m', 'unittest', 'tests.test_packaging', '-v'] — Confirm the documented offline install command path and version reporting match what the release verifies

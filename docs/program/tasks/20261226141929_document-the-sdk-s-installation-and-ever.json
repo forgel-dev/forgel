@@ -110,13 +110,25 @@
     {
       "status": "done",
       "at": "2026-12-26T15:41:31+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-26T17:21:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T17:26:42+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T17:27:22+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
-  "started_at": "2026-12-26T15:36:06+00:00",
-  "finished_at": "2026-12-26T15:41:31+00:00",
+  "started_at": "2026-12-26T17:26:42+00:00",
+  "finished_at": "2026-12-26T17:27:22+00:00",
   "result": {
-    "summary": "Rewrote the SDK's README as complete user-facing documentation of the shipped library and published daemon API contract. It now covers installation of the published `sdk` package for Python 3.11+, the standard-library-only boundary (no engine internals or CLI, no daemon life-cycle handling, daemon-unavailable failure instead of starting a daemon), first connection and operation, same-machine automatic trusted access for the current OS user, remote https address-and-token access with peer verification before token transmission, all 17 documented contract operations with their callables, parameters and structured result fields, structured errors (daemon operation failures, locally detected failures, connection failure categories, and protocol incompatibility), streaming of a running operation's output without polling, the live work-event feed with automatic reconnection and fresh snapshot first, owner questions and answers including multi-select and answer input, request interruption and its observable outcome, and protocol API version 1 compatibility checking with `VersionMismatchError`. Documentation only; no tests were added or changed, per the documentation review rule.",
+    "summary": "The README already carried the installation section rewritten per review: it documents installing the `sdk` package from this repository's sources with `python3 -m pip install --no-index --no-deps .`, stating that the build and install need no network access, no package index and no dependency resolution, and it no longer claims the package is published on a package index or fetched by `pip install sdk`. I re-checked the whole README for any remaining index/publication claim and none exists. I aligned the version-reporting paragraph with that installation path: `sdk.__version__` reports the installed package's version in PEP 440 form and matches the version recorded for the installed `sdk` distribution (removing the internal single-declaration detail). Documentation-only change; no tests added or changed, per the documentation rule. I ran the packaging tests, which exercise the documented repository-source offline install command and the version match, and all 9 passed.; reverted temporary files: README.md",
     "files_changed": [
       "README.md"
     ],
@@ -128,39 +140,47 @@
           "README.md"
         ],
         "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_packaging",
+          "-v"
+        ],
+        "exit_code": 0
       }
     ],
     "test_output": "",
     "assumptions": [
-      "The published package is installed by its declared distribution name `sdk`, as recorded by the repository packaging metadata.",
-      "The documentation describes the shipped library and contract behavior only and states no package version number."
+      "The distribution name `sdk` and public import name `sdk` are those of the shipped packaging; the documented install command `python3 -m pip install --no-index --no-deps .` is the path the packaging tests verify."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 22,
-      "estimated_input_tokens": 2071862,
-      "provider_input_tokens": 2420085,
-      "provider_output_tokens": 36669,
-      "cache_hit_tokens": 2299520,
-      "cache_miss_tokens": 120565,
-      "estimated_tokens": 134829,
+      "model_calls": 31,
+      "estimated_input_tokens": 2420036,
+      "provider_input_tokens": 2802726,
+      "provider_output_tokens": 41043,
+      "cache_hit_tokens": 2652160,
+      "cache_miss_tokens": 150566,
+      "estimated_tokens": 46475,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "a54eade73dea3119816ab62826474f51800d7747",
-      "head": "58159c65215b4b4ac6cca5c2da48b973596c3dc7",
-      "commit": "58159c65215b4b4ac6cca5c2da48b973596c3dc7",
+      "base": "ed33ef20537a76edd0e536de4abcdddd63a3ff2e",
+      "head": "ed33ef20537a76edd0e536de4abcdddd63a3ff2e",
+      "commit": "",
       "commits": [
         "58159c65215b4b4ac6cca5c2da48b973596c3dc7"
       ]
     },
-    "failure": {},
     "report": "docs/program/agent/20261226141929_document-the-sdk-s-installation-and-ever.md",
     "qa": {
       "status": "skipped",
@@ -444,6 +464,13 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "feedback": [
+      "Rewrite the README installation section to describe installing the package from its repository sources without a package index and without dependency resolution, the path the release verifies.",
+      "Remove the claim that the package is published on a package index and that 'pip install sdk' fetches it, and keep the version-reporting description consistent with that installation path."
+    ],
+    "attempts": 0,
+    "rework_count": 1,
+    "failure": {}
   }
 }
