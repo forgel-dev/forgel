@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -106,6 +106,10 @@
     {
       "status": "done",
       "at": "2026-12-26T14:41:57+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T14:41:58+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
@@ -325,6 +329,317 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261226141929_invoke-every-contract-operation-with-str.md"
+    "report": "docs/program/agent/20261226141929_invoke-every-contract-operation-with-str.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261226141929_invoke-every-contract-operation-with-str.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_operations -v",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "sdk",
+          "workdir": "/Users/okalistratov/Documents/sites/sdk"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_operations -v",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "sdk",
+          "workdir": "/Users/okalistratov/Documents/sites/sdk",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change delivers the whole documented operation surface in `sdk/client.py` (17 operations matching `docs/daemon-api.md` exactly in names, parameter kinds, required flags and result fields), returns the documented structured outcome through `OperationResult` (common `ok`/`kind`/`text`/`error` plus every operation-specific field, reachable as mapping and attribute data), and classifies success/failure solely from the frame's structured `ok`, raising one structured error per documented failure category with the daemon's `code`, unchanged `message`, all attached detail in `details` and the operation's own failure result in `result`; unknown codes pass through uncollapsed. Every request carries `X-Forgel-Api-Version` (the library version by default, a caller-stated version carried unchanged and not validated against the library's own set), every incoming frame's `api_version` is checked before its outcome is used, and an unsupported or missing version — or a daemon `version_mismatch` refusal of either the caller-stated or library version — becomes a single `VersionMismatchError` naming the carried version and the daemon's supported versions, with no retry and no outcome leaking. The supporting `Connection._post` in the connection module stays coherent with the earlier connection work, leaves the socket unbounded after connect so long operations are not truncated, and the library uses only the standard library, no engine internals and no CLI intermediary. `sdk/__init__.py` re-exports the public surface, and `tests/test_operations.py` proves every acceptance criterion against a locally served contract-speaking daemon (all operations, all eleven failure categories, both version directions, the caller-stated-version refusal and the default agreement in the same run) without reading documentation and without any test removal. Non-blocking observations only: the unused `Operation.callable_name` helper, and `_post` bounding socket establishment with the module default timeout rather than a per-connection one.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: AC1 (check: repository tests): every documented operation can be invoked through the library and the callable set matches the documented operation list exactly; a missing or invented operation fails.",
+          "verdict": "pass",
+          "note": "OPERATIONS contains exactly the 17 operations documented in docs/daemon-api.md and Client exposes one callable per operation; tests compare the sets in both directions, invoke each operation with its parameters and assert an invented operation is refused with unsupported_operation before any request is sent."
+        },
+        {
+          "requirement": "**AC-2**: AC2 (check: repository tests): a successful call exposes the common outcome fields and every documented operation-specific field of that operation as structured data; a missing field, or a field reachable only by reading human-readable text, fails.",
+          "verdict": "pass",
+          "note": "OperationResult carries ok/kind/text/error plus every reported field with mapping and attribute access; the per-operation result_fields metadata matches the document for all operations, and the test reads each documented field as structured data rather than from text."
+        },
+        {
+          "requirement": "**AC-3**: AC3 (check: repository tests): success and failure are told apart from the structured success indication alone, and a failed operation that reports its own failure result exposes that result alongside the raised failure.",
+          "verdict": "pass",
+          "note": "Only the result frame's boolean ok decides; on ok false the frame's result object is attached as OperationError.result. Tests cover text that contradicts the structured indication, empty text/message, and a failed operation carrying its own result object with extra fields."
+        },
+        {
+          "requirement": "**AC-4**: AC4 (check: repository tests): each documented failure category — malformed request, unsupported operation, invalid parameters, operation failure, interruption, forbidden, internal error, and the four access refusals — arrives as a structured error whose code equals the code the daemon named; a category surfacing as prose or as a generic failure fails.",
+          "verdict": "pass",
+          "note": "ERROR_CLASSES covers malformed_request, unsupported_operation, invalid_params, operation_failed, interrupted, forbidden, internal_error and the four access refusals (unauthorized, untrusted_peer, remote_access_disabled, unprotected_channel); the test drives all eleven, including HTTP 401/403 refusal bodies and HTTP 400/404/405/411/413 malformed-request replies, asserting the exact class, code and unchanged message."
+        },
+        {
+          "requirement": "**AC-5**: AC5 (check: repository tests): a failure code the library does not know, and every additional structured detail the daemon attaches to a failure, reach the caller unchanged.",
+          "verdict": "pass",
+          "note": "An unknown code yields a plain OperationError carrying the daemon's code, message and a details dict of every extra field; tests verify an unknown code with nested extras, supported_operations on unsupported_operation, and the operation's own failure result."
+        },
+        {
+          "requirement": "**AC-6**: AC6 (check: repository tests): no outcome is decided from human-readable text — classification holds when the text is empty or contradicts the structured indication, and the daemon's message reaches the caller unchanged.",
+          "verdict": "pass",
+          "note": "Classification reads only frame ok and error.code; tests answer with empty text, text contradicting the structured indication, an empty message and a message contradicting the shape, and assert the daemon message arrives verbatim."
+        },
+        {
+          "requirement": "**AC-7**: AC7 (check: repository tests): every request sent for every operation states the protocol version the library speaks, and a call in which the caller states no version behaves exactly as before the version-stating capability existed.",
+          "verdict": "pass",
+          "note": "_invoke sends X-Forgel-Api-Version through Connection._post with API_VERSION as the default; the test loops every operation and checks the header equals the library version, and a default call succeeds exactly as before."
+        },
+        {
+          "requirement": "**AC-8**: AC8 (check: repository tests): a reply reporting a version the library does not support, and a reply reporting no version, yield exactly one incompatibility error naming the client version and the versions the daemon supports, and no part of that reply's outcome reaches the caller.",
+          "verdict": "pass",
+          "note": "_check_reply_version runs on every frame before its outcome is used and raises a single VersionMismatchError naming API_VERSION and the reported version (or stating that none was reported); tests cover the result frame, an earlier output frame, an explicit null version and an omitted version, and assert error.result is None."
+        },
+        {
+          "requirement": "**AC-9**: AC9 (check: repository tests): after an incompatibility the library sends no alternative version and does not retry the operation with a guessed version.",
+          "verdict": "pass",
+          "note": "There is no retry or version-guessing path in _invoke or _interpret_response; each incompatibility test asserts exactly one operation request (and one connection) was received by the daemon."
+        },
+        {
+          "requirement": "**AC-10**: AC10 (check: review of the delivered library): it contains no use of the engine's command surface, no dependence on the engine's internals and no third-party runtime component.",
+          "verdict": "pass",
+          "note": "sdk/client.py imports only json, collections.abc, dataclasses, typing and the local connection module, and connection.py uses only the standard library; requests go solely to POST /v1/operations/{operation} on the established connection, with no subprocess, no engine import and no third-party dependency. The `command` operation is invoked as a documented daemon operation, which the specification explicitly places in scope."
+        },
+        {
+          "requirement": "**AC-11**: AC11 (check: repository tests): the library's operations, accepted parameters and returned result fields match the documented surface in both directions, and any addition, omission or rename fails.",
+          "verdict": "pass",
+          "note": "The declared spec table (names, parameter kinds, required flags, result fields) was compared against docs/daemon-api.md for all 17 operations and matches exactly; tests assert parameters, result fields and the callable set, and local validation rejects unknown parameters and wrongly typed values."
+        },
+        {
+          "requirement": "**AC-12**: AC12 (check: repository tests): for every documented operation, the protocol version the daemon receives on the request is the one the caller stated, unchanged, and is the version the library speaks when the caller stated none; the library does not substitute its own version for a caller-stated one and does not reject a version it does not itself speak.",
+          "verdict": "pass",
+          "note": "_carried_version returns the caller's value verbatim (only refusing values that cannot travel as a header) and _invoke forwards it; the test loops every operation with api_version=9 and verifies the header is exactly \"9\", while a call with no stated version sends the library version."
+        },
+        {
+          "requirement": "**AC-13**: AC13 (check: repository tests): when the daemon refuses the version the request carried — the caller-stated version or the library's own — the caller receives exactly one incompatibility error naming the carried version and the versions the daemon supports, the daemon receives no retry carrying another version, and no outcome of that reply reaches the caller.",
+          "verdict": "pass",
+          "note": "_error_from_payload maps code version_mismatch to VersionMismatchError using the daemon's client_version and supported_versions (falling back to the carried version), keeping details and discarding any result; both the result-frame and error-body shapes and both carried-version sources are tested, each with exactly one request observed."
+        },
+        {
+          "requirement": "**AC-14**: AC14 (check: repository tests): the refusal of an unsupported version is produced against a daemon that rejects such a version, while every other operation, result and failure behaviour of the library stays green in the same run, so the new capability neither replaces nor weakens the default protocol-version agreement.",
+          "verdict": "pass",
+          "note": "test_unsupported_version_refusal_leaves_default_agreement_intact runs successful default calls, a refusal for a caller-stated version and further successful calls against the same rejecting daemon in one run, asserting the exact sequence of versions received (1, 1, 4, 1)."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261226141929_invoke-every-contract-operation-with-str.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change delivers the whole documented operation surface in `sdk/client.py` (17 operations matching `docs/daemon-api.md` exactly in names, parameter kinds, required flags and result fields), returns the documented structured outcome through `OperationResult` (common `ok`/`kind`/`text`/`error` plus every operation-specific field, reachable as mapping and attribute data), and classifies success/failure solely from the frame's structured `ok`, raising one structured error per documented failure category with the daemon's `code`, unchanged `message`, all attached detail in `details` and the operation's own failure result in `result`; unknown codes pass through uncollapsed. Every request carries `X-Forgel-Api-Version` (the library version by default, a caller-stated version carried unchanged and not validated against the library's own set), every incoming frame's `api_version` is checked before its outcome is used, and an unsupported or missing version — or a daemon `version_mismatch` refusal of either the caller-stated or library version — becomes a single `VersionMismatchError` naming the carried version and the daemon's supported versions, with no retry and no outcome leaking. The supporting `Connection._post` in the connection module stays coherent with the earlier connection work, leaves the socket unbounded after connect so long operations are not truncated, and the library uses only the standard library, no engine internals and no CLI intermediary. `sdk/__init__.py` re-exports the public surface, and `tests/test_operations.py` proves every acceptance criterion against a locally served contract-speaking daemon (all operations, all eleven failure categories, both version directions, the caller-stated-version refusal and the default agreement in the same run) without reading documentation and without any test removal. Non-blocking observations only: the unused `Operation.callable_name` helper, and `_post` bounding socket establishment with the module default timeout rather than a per-connection one.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: AC1 (check: repository tests): every documented operation can be invoked through the library and the callable set matches the documented operation list exactly; a missing or invented operation fails.",
+            "verdict": "pass",
+            "note": "OPERATIONS contains exactly the 17 operations documented in docs/daemon-api.md and Client exposes one callable per operation; tests compare the sets in both directions, invoke each operation with its parameters and assert an invented operation is refused with unsupported_operation before any request is sent."
+          },
+          {
+            "requirement": "**AC-2**: AC2 (check: repository tests): a successful call exposes the common outcome fields and every documented operation-specific field of that operation as structured data; a missing field, or a field reachable only by reading human-readable text, fails.",
+            "verdict": "pass",
+            "note": "OperationResult carries ok/kind/text/error plus every reported field with mapping and attribute access; the per-operation result_fields metadata matches the document for all operations, and the test reads each documented field as structured data rather than from text."
+          },
+          {
+            "requirement": "**AC-3**: AC3 (check: repository tests): success and failure are told apart from the structured success indication alone, and a failed operation that reports its own failure result exposes that result alongside the raised failure.",
+            "verdict": "pass",
+            "note": "Only the result frame's boolean ok decides; on ok false the frame's result object is attached as OperationError.result. Tests cover text that contradicts the structured indication, empty text/message, and a failed operation carrying its own result object with extra fields."
+          },
+          {
+            "requirement": "**AC-4**: AC4 (check: repository tests): each documented failure category — malformed request, unsupported operation, invalid parameters, operation failure, interruption, forbidden, internal error, and the four access refusals — arrives as a structured error whose code equals the code the daemon named; a category surfacing as prose or as a generic failure fails.",
+            "verdict": "pass",
+            "note": "ERROR_CLASSES covers malformed_request, unsupported_operation, invalid_params, operation_failed, interrupted, forbidden, internal_error and the four access refusals (unauthorized, untrusted_peer, remote_access_disabled, unprotected_channel); the test drives all eleven, including HTTP 401/403 refusal bodies and HTTP 400/404/405/411/413 malformed-request replies, asserting the exact class, code and unchanged message."
+          },
+          {
+            "requirement": "**AC-5**: AC5 (check: repository tests): a failure code the library does not know, and every additional structured detail the daemon attaches to a failure, reach the caller unchanged.",
+            "verdict": "pass",
+            "note": "An unknown code yields a plain OperationError carrying the daemon's code, message and a details dict of every extra field; tests verify an unknown code with nested extras, supported_operations on unsupported_operation, and the operation's own failure result."
+          },
+          {
+            "requirement": "**AC-6**: AC6 (check: repository tests): no outcome is decided from human-readable text — classification holds when the text is empty or contradicts the structured indication, and the daemon's message reaches the caller unchanged.",
+            "verdict": "pass",
+            "note": "Classification reads only frame ok and error.code; tests answer with empty text, text contradicting the structured indication, an empty message and a message contradicting the shape, and assert the daemon message arrives verbatim."
+          },
+          {
+            "requirement": "**AC-7**: AC7 (check: repository tests): every request sent for every operation states the protocol version the library speaks, and a call in which the caller states no version behaves exactly as before the version-stating capability existed.",
+            "verdict": "pass",
+            "note": "_invoke sends X-Forgel-Api-Version through Connection._post with API_VERSION as the default; the test loops every operation and checks the header equals the library version, and a default call succeeds exactly as before."
+          },
+          {
+            "requirement": "**AC-8**: AC8 (check: repository tests): a reply reporting a version the library does not support, and a reply reporting no version, yield exactly one incompatibility error naming the client version and the versions the daemon supports, and no part of that reply's outcome reaches the caller.",
+            "verdict": "pass",
+            "note": "_check_reply_version runs on every frame before its outcome is used and raises a single VersionMismatchError naming API_VERSION and the reported version (or stating that none was reported); tests cover the result frame, an earlier output frame, an explicit null version and an omitted version, and assert error.result is None."
+          },
+          {
+            "requirement": "**AC-9**: AC9 (check: repository tests): after an incompatibility the library sends no alternative version and does not retry the operation with a guessed version.",
+            "verdict": "pass",
+            "note": "There is no retry or version-guessing path in _invoke or _interpret_response; each incompatibility test asserts exactly one operation request (and one connection) was received by the daemon."
+          },
+          {
+            "requirement": "**AC-10**: AC10 (check: review of the delivered library): it contains no use of the engine's command surface, no dependence on the engine's internals and no third-party runtime component.",
+            "verdict": "pass",
+            "note": "sdk/client.py imports only json, collections.abc, dataclasses, typing and the local connection module, and connection.py uses only the standard library; requests go solely to POST /v1/operations/{operation} on the established connection, with no subprocess, no engine import and no third-party dependency. The `command` operation is invoked as a documented daemon operation, which the specification explicitly places in scope."
+          },
+          {
+            "requirement": "**AC-11**: AC11 (check: repository tests): the library's operations, accepted parameters and returned result fields match the documented surface in both directions, and any addition, omission or rename fails.",
+            "verdict": "pass",
+            "note": "The declared spec table (names, parameter kinds, required flags, result fields) was compared against docs/daemon-api.md for all 17 operations and matches exactly; tests assert parameters, result fields and the callable set, and local validation rejects unknown parameters and wrongly typed values."
+          },
+          {
+            "requirement": "**AC-12**: AC12 (check: repository tests): for every documented operation, the protocol version the daemon receives on the request is the one the caller stated, unchanged, and is the version the library speaks when the caller stated none; the library does not substitute its own version for a caller-stated one and does not reject a version it does not itself speak.",
+            "verdict": "pass",
+            "note": "_carried_version returns the caller's value verbatim (only refusing values that cannot travel as a header) and _invoke forwards it; the test loops every operation with api_version=9 and verifies the header is exactly \"9\", while a call with no stated version sends the library version."
+          },
+          {
+            "requirement": "**AC-13**: AC13 (check: repository tests): when the daemon refuses the version the request carried — the caller-stated version or the library's own — the caller receives exactly one incompatibility error naming the carried version and the versions the daemon supports, the daemon receives no retry carrying another version, and no outcome of that reply reaches the caller.",
+            "verdict": "pass",
+            "note": "_error_from_payload maps code version_mismatch to VersionMismatchError using the daemon's client_version and supported_versions (falling back to the carried version), keeping details and discarding any result; both the result-frame and error-body shapes and both carried-version sources are tested, each with exactly one request observed."
+          },
+          {
+            "requirement": "**AC-14**: AC14 (check: repository tests): the refusal of an unsupported version is produced against a daemon that rejects such a version, while every other operation, result and failure behaviour of the library stays green in the same run, so the new capability neither replaces nor weakens the default protocol-version agreement.",
+            "verdict": "pass",
+            "note": "test_unsupported_version_refusal_leaves_default_agreement_intact runs successful default calls, a refusal for a caller-stated version and further successful calls against the same rejecting daemon in one run, asserting the exact sequence of versions received (1, 1, 4, 1)."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass verdict matches the recorded QA pass, the single passing test check (exit 0), and all fourteen acceptance criteria, with no blocking findings stated.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: AC1 (check: repository tests): every documented operation can be invoked through the library and the callable set matches the documented operation list exactly; a missing or invented operation fails.",
+            "**AC-2**: AC2 (check: repository tests): a successful call exposes the common outcome fields and every documented operation-specific field of that operation as structured data; a missing field, or a field reachable only by reading human-readable text, fails.",
+            "**AC-3**: AC3 (check: repository tests): success and failure are told apart from the structured success indication alone, and a failed operation that reports its own failure result exposes that result alongside the raised failure.",
+            "**AC-4**: AC4 (check: repository tests): each documented failure category — malformed request, unsupported operation, invalid parameters, operation failure, interruption, forbidden, internal error, and the four access refusals — arrives as a structured error whose code equals the code the daemon named; a category surfacing as prose or as a generic failure fails.",
+            "**AC-5**: AC5 (check: repository tests): a failure code the library does not know, and every additional structured detail the daemon attaches to a failure, reach the caller unchanged.",
+            "**AC-6**: AC6 (check: repository tests): no outcome is decided from human-readable text — classification holds when the text is empty or contradicts the structured indication, and the daemon's message reaches the caller unchanged.",
+            "**AC-7**: AC7 (check: repository tests): every request sent for every operation states the protocol version the library speaks, and a call in which the caller states no version behaves exactly as before the version-stating capability existed.",
+            "**AC-8**: AC8 (check: repository tests): a reply reporting a version the library does not support, and a reply reporting no version, yield exactly one incompatibility error naming the client version and the versions the daemon supports, and no part of that reply's outcome reaches the caller.",
+            "**AC-9**: AC9 (check: repository tests): after an incompatibility the library sends no alternative version and does not retry the operation with a guessed version.",
+            "**AC-10**: AC10 (check: review of the delivered library): it contains no use of the engine's command surface, no dependence on the engine's internals and no third-party runtime component.",
+            "**AC-11**: AC11 (check: repository tests): the library's operations, accepted parameters and returned result fields match the documented surface in both directions, and any addition, omission or rename fails.",
+            "**AC-12**: AC12 (check: repository tests): for every documented operation, the protocol version the daemon receives on the request is the one the caller stated, unchanged, and is the version the library speaks when the caller stated none; the library does not substitute its own version for a caller-stated one and does not reject a version it does not itself speak.",
+            "**AC-13**: AC13 (check: repository tests): when the daemon refuses the version the request carried — the caller-stated version or the library's own — the caller receives exactly one incompatibility error naming the carried version and the versions the daemon supports, the daemon receives no retry carrying another version, and no outcome of that reply reaches the caller.",
+            "**AC-14**: AC14 (check: repository tests): the refusal of an unsupported version is produced against a daemon that rejects such a version, while every other operation, result and failure behaviour of the library stays green in the same run, so the new capability neither replaces nor weakens the default protocol-version agreement."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_operations -v",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: AC1 (check: repository tests): every documented operation can be invoked through the library and the callable set matches the documented operation list exactly; a missing or invented operation fails.'; '**AC-2**: AC2 (check: repository tests): a successful call exposes the common outcome fields and every documented operation-specific field of that operation as structured data; a missing field, or a field reachable only by reading human-readable text, fails.'; '**AC-3**: AC3 (check: repository tests): success and failure are told apart from the structured success indication alone, and a failed operation that reports its own failure result exposes that result alongside the raised failure.'; '**AC-4**: AC4 (check: repository tests): each documented failure category — malformed request, unsupported operation, invalid parameters, operation failure, interruption, forbidden, internal error, and the four access refusals — arrives as a structured error whose code equals the code the daemon named; a category surfacing as prose or as a generic failure fails.'; '**AC-5**: AC5 (check: repository tests): a failure code the library does not know, and every additional structured detail the daemon attaches to a failure, reach the caller unchanged.'; \"**AC-6**: AC6 (check: repository tests): no outcome is decided from human-readable text — classification holds when the text is empty or contradicts the structured indication, and the daemon's message reaches the caller unchanged.\"; '**AC-7**: AC7 (check: repository tests): every request sent for every operation states the protocol version the library speaks, and a call in which the caller states no version behaves exactly as before the version-stating capability existed.'; \"**AC-8**: AC8 (check: repository tests): a reply reporting a version the library does not support, and a reply reporting no version, yield exactly one incompatibility error naming the client version and the versions the daemon supports, and no part of that reply's outcome reaches the caller.\"; '**AC-9**: AC9 (check: repository tests): after an incompatibility the library sends no alternative version and does not retry the operation with a guessed version.'; \"**AC-10**: AC10 (check: review of the delivered library): it contains no use of the engine's command surface, no dependence on the engine's internals and no third-party runtime component.\"; \"**AC-11**: AC11 (check: repository tests): the library's operations, accepted parameters and returned result fields match the documented surface in both directions, and any addition, omission or rename fails.\"; '**AC-12**: AC12 (check: repository tests): for every documented operation, the protocol version the daemon receives on the request is the one the caller stated, unchanged, and is the version the library speaks when the caller stated none; the library does not substitute its own version for a caller-stated one and does not reject a version it does not itself speak.'; \"**AC-13**: AC13 (check: repository tests): when the daemon refuses the version the request carried — the caller-stated version or the library's own — the caller receives exactly one incompatibility error naming the carried version and the versions the daemon supports, the daemon receives no retry carrying another version, and no outcome of that reply reaches the caller.\"; '**AC-14**: AC14 (check: repository tests): the refusal of an unsupported version is produced against a daemon that rejects such a version, while every other operation, result and failure behaviour of the library stays green in the same run, so the new capability neither replaces nor weakens the default protocol-version agreement.'"
+          ],
+          "at": "2026-12-26T14:43:36+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: AC1 (check: repository tests): every documented operation can be invoked through the library and the callable set matches the documented operation list exactly; a missing or invented operation fails.",
+              "**AC-2**: AC2 (check: repository tests): a successful call exposes the common outcome fields and every documented operation-specific field of that operation as structured data; a missing field, or a field reachable only by reading human-readable text, fails.",
+              "**AC-3**: AC3 (check: repository tests): success and failure are told apart from the structured success indication alone, and a failed operation that reports its own failure result exposes that result alongside the raised failure.",
+              "**AC-4**: AC4 (check: repository tests): each documented failure category — malformed request, unsupported operation, invalid parameters, operation failure, interruption, forbidden, internal error, and the four access refusals — arrives as a structured error whose code equals the code the daemon named; a category surfacing as prose or as a generic failure fails.",
+              "**AC-5**: AC5 (check: repository tests): a failure code the library does not know, and every additional structured detail the daemon attaches to a failure, reach the caller unchanged.",
+              "**AC-6**: AC6 (check: repository tests): no outcome is decided from human-readable text — classification holds when the text is empty or contradicts the structured indication, and the daemon's message reaches the caller unchanged.",
+              "**AC-7**: AC7 (check: repository tests): every request sent for every operation states the protocol version the library speaks, and a call in which the caller states no version behaves exactly as before the version-stating capability existed.",
+              "**AC-8**: AC8 (check: repository tests): a reply reporting a version the library does not support, and a reply reporting no version, yield exactly one incompatibility error naming the client version and the versions the daemon supports, and no part of that reply's outcome reaches the caller.",
+              "**AC-9**: AC9 (check: repository tests): after an incompatibility the library sends no alternative version and does not retry the operation with a guessed version.",
+              "**AC-10**: AC10 (check: review of the delivered library): it contains no use of the engine's command surface, no dependence on the engine's internals and no third-party runtime component.",
+              "**AC-11**: AC11 (check: repository tests): the library's operations, accepted parameters and returned result fields match the documented surface in both directions, and any addition, omission or rename fails.",
+              "**AC-12**: AC12 (check: repository tests): for every documented operation, the protocol version the daemon receives on the request is the one the caller stated, unchanged, and is the version the library speaks when the caller stated none; the library does not substitute its own version for a caller-stated one and does not reject a version it does not itself speak.",
+              "**AC-13**: AC13 (check: repository tests): when the daemon refuses the version the request carried — the caller-stated version or the library's own — the caller receives exactly one incompatibility error naming the carried version and the versions the daemon supports, the daemon receives no retry carrying another version, and no outcome of that reply reaches the caller.",
+              "**AC-14**: AC14 (check: repository tests): the refusal of an unsupported version is produced against a daemon that rejects such a version, while every other operation, result and failure behaviour of the library stays green in the same run, so the new capability neither replaces nor weakens the default protocol-version agreement."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_operations -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass verdict matches the recorded QA pass, the single passing test check (exit 0), and all fourteen acceptance criteria, with no blocking findings stated.",
+          "errors": [],
+          "at": "2026-12-26T14:43:49+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: AC1 (check: repository tests): every documented operation can be invoked through the library and the callable set matches the documented operation list exactly; a missing or invented operation fails.",
+              "**AC-2**: AC2 (check: repository tests): a successful call exposes the common outcome fields and every documented operation-specific field of that operation as structured data; a missing field, or a field reachable only by reading human-readable text, fails.",
+              "**AC-3**: AC3 (check: repository tests): success and failure are told apart from the structured success indication alone, and a failed operation that reports its own failure result exposes that result alongside the raised failure.",
+              "**AC-4**: AC4 (check: repository tests): each documented failure category — malformed request, unsupported operation, invalid parameters, operation failure, interruption, forbidden, internal error, and the four access refusals — arrives as a structured error whose code equals the code the daemon named; a category surfacing as prose or as a generic failure fails.",
+              "**AC-5**: AC5 (check: repository tests): a failure code the library does not know, and every additional structured detail the daemon attaches to a failure, reach the caller unchanged.",
+              "**AC-6**: AC6 (check: repository tests): no outcome is decided from human-readable text — classification holds when the text is empty or contradicts the structured indication, and the daemon's message reaches the caller unchanged.",
+              "**AC-7**: AC7 (check: repository tests): every request sent for every operation states the protocol version the library speaks, and a call in which the caller states no version behaves exactly as before the version-stating capability existed.",
+              "**AC-8**: AC8 (check: repository tests): a reply reporting a version the library does not support, and a reply reporting no version, yield exactly one incompatibility error naming the client version and the versions the daemon supports, and no part of that reply's outcome reaches the caller.",
+              "**AC-9**: AC9 (check: repository tests): after an incompatibility the library sends no alternative version and does not retry the operation with a guessed version.",
+              "**AC-10**: AC10 (check: review of the delivered library): it contains no use of the engine's command surface, no dependence on the engine's internals and no third-party runtime component.",
+              "**AC-11**: AC11 (check: repository tests): the library's operations, accepted parameters and returned result fields match the documented surface in both directions, and any addition, omission or rename fails.",
+              "**AC-12**: AC12 (check: repository tests): for every documented operation, the protocol version the daemon receives on the request is the one the caller stated, unchanged, and is the version the library speaks when the caller stated none; the library does not substitute its own version for a caller-stated one and does not reject a version it does not itself speak.",
+              "**AC-13**: AC13 (check: repository tests): when the daemon refuses the version the request carried — the caller-stated version or the library's own — the caller receives exactly one incompatibility error naming the carried version and the versions the daemon supports, the daemon receives no retry carrying another version, and no outcome of that reply reaches the caller.",
+              "**AC-14**: AC14 (check: repository tests): the refusal of an unsupported version is produced against a daemon that rejects such a version, while every other operation, result and failure behaviour of the library stays green in the same run, so the new capability neither replaces nor weakens the default protocol-version agreement."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_operations -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.1.0-alpha.3",
+      "tag": "v0.1.0-alpha.3",
+      "files": [
+        "sdk/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.1.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
