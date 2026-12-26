@@ -33,16 +33,675 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
-    "task_ids": []
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "The change set delivers the release's functionality on paper — one daemon with a synchronous worker thread per project, supervisor routing with a configurable limit, per-thread SQLite sessions with a single checkpointer, the 3.51.3 minimum check at start and in the doctor, the pinned libsqlite3 builds, the updated daemon API contract and the new declared daemon end-to-end scenarios — and the parallel scenarios (parallel_projects, parallel_invariants) passed in both orders. But three required gates are red in the audited state and therefore unverified/regressed: (1) the engine unit suite (python3 -m unittest discover -s tests in main, exit 1, 6 failures + 5 errors) fails in the new supervisor-routing proofs, the interactive-channel version case and the existing owner-message interruption tests; (2) the declared daemon API end-to-end gate (exit 1) fails its sqlite_version_refusal scenario because no genuinely older SQLite library is present in the stack the declared command runs in; (3) the declared client terminal end-to-end gate (exit 1) fails its live_activity scenario: the task status transition is repeated and the release stage transition is never shown. The client repository is unchanged and its 1159 unit tests pass, so the live-activity regression comes from the engine's changed live event/activity delivery. All recorded owner questions are answered and consistent with the owner's conversation; all changed files map to the release's seven tasks, so no ambiguity, attribution or process finding is raised. The release record's coverage matrix claims a pass with no findings; the coverage below corrects the evidence for the affected rows.",
+    "report": "docs/program/releases/20261225142259498236_parallel-work-on-several-projects-in-one-daemon-/audit.md",
+    "task_ids": [
+      "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+      "20261225151842_give-every-project-worker-its-own-sqlite",
+      "20261225151842_prove-parallel-projects-preserved-invari",
+      "20261225151842_require-a-minimum-sqlite-version-at-engi",
+      "20261225151842_run-each-project-in-its-own-synchronous-",
+      "20261225151842_serve-all-projects-from-one-supervisor-w",
+      "20261225151842_update-the-documented-daemon-api-orderin"
+    ],
+    "revisions": {
+      "20261225151842_build-and-pin-libsqlite3-from-sources-in": "done|4f781c3f00846e1332f82aac9828466f5db9ae64|0",
+      "20261225151842_give-every-project-worker-its-own-sqlite": "done|76ba61b5b7d346f28231311a093a84c0196fe448|0",
+      "20261225151842_prove-parallel-projects-preserved-invari": "done|1f3d0b162bbf120b7ec9715de60330324d373f4d|1",
+      "20261225151842_require-a-minimum-sqlite-version-at-engi": "done|0d70d9d1725e03657b1788eadf06fb4670dfbe75|0",
+      "20261225151842_run-each-project-in-its-own-synchronous-": "done|4d456c7ed717b60a246cf2e55b5e217ed88cc192|0",
+      "20261225151842_serve-all-projects-from-one-supervisor-w": "done|2ddcd2b85813957858bff295d0f9f468937b6578|0",
+      "20261225151842_update-the-documented-daemon-api-orderin": "done|57d38a2c03543a63a848a7281b909689682cca38|0"
+    },
+    "at": "2026-12-25T23:04:22+00:00",
+    "phase": "done",
+    "calls": 27,
+    "verdict_gate_history": [
+      {
+        "decision": "agree",
+        "reason": "The fail verdict is consistent with the recorded gates (unit exit 1, daemon API e2e exit 1, client terminal e2e exit 1) and all four findings cite failures actually present in those outputs.",
+        "errors": [],
+        "at": "2026-12-25T23:04:21+00:00",
+        "verdict": "fail",
+        "findings": 4,
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "issue": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+              "behavior": "The daemon's own unit proofs for supervisor routing, event attribution and protocol-version refusal do not pass: the daemon closes the event stream before the expected event arrives, an interruption and a serialized operation get no result, and an unsupported-version operation returns a frame without the documented outcome.",
+              "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+              "evidence": "output:unit:1 (python3 -m unittest discover -s tests, exit 1, Ran 2618 tests, FAILED failures=6 errors=5). Failures in tests/test_supervisor_routing.py: test_operations_of_one_project_are_serial_and_another_proceeds (line 694: first_result is None), test_interruption_stops_only_the_named_projects_request (line 904: interrupt_result is None), test_a_late_subscriber_receives_state_then_live_events (line 1564: 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388: 'the daemon closed the stream'). Error in tests/test_interactive_channel.py line 513 test_an_unsupported_version_on_an_operation_leaves_running_work_alone: KeyError 'ok' on served.frames[0].",
+              "suggestion": "Restore the routing answers and the stream delivery so the task's own proofs pass unchanged.",
+              "action": "rework",
+              "feedback": [
+                "The engine unit suite fails in tests/test_supervisor_routing.py: an operation addressed to a project gets no result (test_operations_of_one_project_are_serial_and_another_proceeds), an interruption naming a running request gets no result (test_interruption_stops_only_the_named_projects_request), and a subscriber's stream is closed before the expected events arrive (test_a_late_subscriber_receives_state_then_live_events, test_shared_stream_attributes_concurrent_projects_events).",
+                "tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors because the first served frame carries no documented outcome field (KeyError 'ok').",
+                "Make the supervisor routing, the per-project operation serving and the event stream deliver the documented outcomes reliably while a project's step is held, and keep every existing test in these modules green (no test may be weakened or removed).",
+                "Run the full engine unit suite and confirm it exits 0 before returning the task."
+              ]
+            },
+            "text": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+            "supported": true,
+            "reason": "The engine unit gate is red in the supervisor-routing proofs and the interactive-channel version case, exactly as the finding states, so the routing/stream contract of the release is not verified.",
+            "evidence": "output:unit:1 (exit 1, Ran 2618 tests, FAILED failures=6 errors=5): test_supervisor_routing test_operations_of_one_project_are_serial_and_another_proceeds (line 694, None is not true), test_interruption_stops_only_the_named_projects_request (line 904, None is not true), test_a_late_subscriber_receives_state_then_live_events (line 1564, 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388, stream closed); test_interactive_channel line 513 KeyError: 'ok' on served.frames[0]."
+          },
+          {
+            "index": 2,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "issue": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+              "behavior": "An owner message sent while a project is being worked on (a question, a task requirement change, a new request recorded on the roadmap, or a release replan request) no longer receives its reply, so the message appears unanswered even though message preemption is required to keep working exactly as before inside a project.",
+              "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
+              "evidence": "output:unit:1 (exit 1). Failures: tests/test_owner_message_interruption.py test_a_command_agent_yields_after_its_step_and_continues (line 270: 'no reply arrived') and test_a_release_change_message_replans_the_running_release_at_the_boundary (line 270: 'no reply arrived'). Errors: test_a_new_request_during_a_release_is_recorded_on_the_roadmap (line 1263: KeyError 'reply'), test_a_respecified_queued_task_runs_under_its_new_requirements (line 2235: KeyError 'reply'), test_current_task_requirements_change_continues_the_same_task (line 1150: KeyError 'reply'), test_queued_task_requirements_change_leaves_it_queued_and_resumes (line 2057: KeyError 'reply'). These tests are unchanged by this release.",
+              "suggestion": "Keep the owner-message answer path working for a project whose worker thread holds its work, exactly as it did in the single-loop daemon.",
+              "action": "rework",
+              "feedback": [
+                "tests/test_owner_message_interruption.py fails on six cases after this task changed the daemon cycle and thread-scoped preemption: the message reply is missing ('no reply arrived', KeyError 'reply').",
+                "The behaviour to restore is unchanged: an owner message sent while a project works is answered after the step in progress, and the answer keeps the documented reply shape, regardless of whether the message is a question, a requirement change, a release replan or a new request recorded on the roadmap.",
+                "Fix the serving so these existing tests pass again without weakening them, and confirm the full engine unit suite exits 0."
+              ]
+            },
+            "text": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+            "supported": true,
+            "reason": "Six owner-message interruption unit tests fail with a missing reply, matching the finding that message preemption/handling in a working project is regressed.",
+            "evidence": "output:unit:1 pages 195-196: test_owner_message_interruption failures 'no reply arrived' at line 270 (test_a_command_agent_yields_after_its_step_and_continues, test_a_release_change_message_replans_the_running_release_at_the_boundary) and KeyError: 'reply' at lines 1150, 1263, 2057 and 2235 (current/queued requirements change, respec, new request recorded on roadmap)."
+          },
+          {
+            "index": 3,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "issue": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+              "behavior": "When the declared end-to-end command is run, the scenario that must show the real engine start and the installation diagnostic refusing to run on a genuinely older SQLite library fails instead, reporting that no older SQLite library is present in the declared end-to-end stack; the gate therefore ends red and the SQLite version check is not proven end to end.",
+              "task_id": "20261225151842_prove-parallel-projects-preserved-invari",
+              "evidence": "output:e2e:7 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py, exit 1, 28 passed / 2 failed). FAIL 'the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]', with the same failure reported for both orderings.",
+              "suggestion": "The declared run must be executable as declared and green, exercising the refusal with a genuinely older library that the stack it runs in really carries; a missing capability makes the gate red and may not be skipped or satisfied by a reported version.",
+              "action": "rework",
+              "feedback": [
+                "The declared daemon API end-to-end command now ends red because the sqlite_version_refusal scenario reports that the genuinely older SQLite library is missing from the stack the command runs in (output:e2e:7, exit 1, 2 failed of 30).",
+                "The scenario must show, in the environment the declared end-to-end command actually runs in, the unmodified engine start and installation diagnostic refusing on a real older SQLite library loaded by the runtime, and a compliant library starting the engine and passing the diagnostic.",
+                "Do not skip the scenario, do not substitute a reported version, and do not mark it passed when the older library is absent; the declared run must be green with the facts of this scenario true.",
+                "Confirm the whole declared daemon API end-to-end gate exits 0."
+              ]
+            },
+            "text": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+            "supported": true,
+            "reason": "The declared daemon API end-to-end gate is red precisely because the older SQLite library is absent from the stack the declared command runs in, so the end-to-end SQLite version refusal is unproven.",
+            "evidence": "output:e2e:7 (exit 1, 28 passed / 2 failed): 'FAIL the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]' reported twice, and fact value False in both orderings."
+          },
+          {
+            "index": 4,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "issue": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+              "behavior": "In the real terminal session of the unchanged client, live activity during running work shows the task status transition over and over and never shows the release stage transition, so the daemon's live activity reporting has regressed for existing behaviour.",
+              "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+              "evidence": "output:e2e:6 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py, exit 1, 45 passed / 1 failed). Scenario live_activity failed with: 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... ]'. The client repository is unchanged (1159 unit tests OK, output:unit:2) and the scenario drives the engine's live events changed by this release.",
+              "suggestion": "Keep the live activity of the shared event stream equivalent to the previous single-loop reporting: one entry per real transition and the release stage transition reported as it happens.",
+              "action": "rework",
+              "feedback": [
+                "The declared client terminal end-to-end gate fails its live_activity scenario after this release changed the daemon's live event and activity delivery: the same task transition ('running → done') is drawn many times and the release stage transition is never shown.",
+                "Restore the live activity reporting of the daemon's event stream so each transition appears once and release stage transitions reach the subscribed client while the request is in flight, as they did before this release.",
+                "Confirm the declared client terminal end-to-end gate exits 0, in addition to the daemon API gate."
+              ]
+            },
+            "text": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+            "supported": true,
+            "reason": "The declared client terminal end-to-end gate is red in live_activity, with the task transition repeated and the release stage transition never shown, so live activity reporting is regressed while the client repository itself passes its unit suite.",
+            "evidence": "output:e2e:6 (exit 1, 45 passed / 1 failed): 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... release stage entries none]'; output:unit:2 (cwd code) ran 1159 tests OK."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "required_checks": [
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 1
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "exit_code": 1
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "exit_code": 1
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+              "exit_code": 0
+            }
+          ],
+          "tasks": [
+            {
+              "id": "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225151842_give-every-project-worker-its-own-sqlite",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225151842_prove-parallel-projects-preserved-invari",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225151842_require-a-minimum-sqlite-version-at-engi",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225151842_run-each-project-in-its-own-synchronous-",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261225151842_update-the-documented-daemon-api-orderin",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "skipped",
+              "review_status": "pass"
+            }
+          ],
+          "known_repos": [
+            "main",
+            "code"
+          ]
+        }
+      }
+    ],
+    "scope": {},
+    "verdict_gate": {
+      "decision": "agree",
+      "reason": "The fail verdict is consistent with the recorded gates (unit exit 1, daemon API e2e exit 1, client terminal e2e exit 1) and all four findings cite failures actually present in those outputs.",
+      "errors": [],
+      "at": "2026-12-25T23:04:21+00:00",
+      "calls": 8,
+      "retained_findings": [
+        {
+          "index": 1,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "issue": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+            "behavior": "The daemon's own unit proofs for supervisor routing, event attribution and protocol-version refusal do not pass: the daemon closes the event stream before the expected event arrives, an interruption and a serialized operation get no result, and an unsupported-version operation returns a frame without the documented outcome.",
+            "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+            "evidence": "output:unit:1 (python3 -m unittest discover -s tests, exit 1, Ran 2618 tests, FAILED failures=6 errors=5). Failures in tests/test_supervisor_routing.py: test_operations_of_one_project_are_serial_and_another_proceeds (line 694: first_result is None), test_interruption_stops_only_the_named_projects_request (line 904: interrupt_result is None), test_a_late_subscriber_receives_state_then_live_events (line 1564: 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388: 'the daemon closed the stream'). Error in tests/test_interactive_channel.py line 513 test_an_unsupported_version_on_an_operation_leaves_running_work_alone: KeyError 'ok' on served.frames[0].",
+            "suggestion": "Restore the routing answers and the stream delivery so the task's own proofs pass unchanged.",
+            "action": "rework",
+            "feedback": [
+              "The engine unit suite fails in tests/test_supervisor_routing.py: an operation addressed to a project gets no result (test_operations_of_one_project_are_serial_and_another_proceeds), an interruption naming a running request gets no result (test_interruption_stops_only_the_named_projects_request), and a subscriber's stream is closed before the expected events arrive (test_a_late_subscriber_receives_state_then_live_events, test_shared_stream_attributes_concurrent_projects_events).",
+              "tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors because the first served frame carries no documented outcome field (KeyError 'ok').",
+              "Make the supervisor routing, the per-project operation serving and the event stream deliver the documented outcomes reliably while a project's step is held, and keep every existing test in these modules green (no test may be weakened or removed).",
+              "Run the full engine unit suite and confirm it exits 0 before returning the task."
+            ]
+          },
+          "text": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+          "supported": true,
+          "reason": "The engine unit gate is red in the supervisor-routing proofs and the interactive-channel version case, exactly as the finding states, so the routing/stream contract of the release is not verified.",
+          "evidence": "output:unit:1 (exit 1, Ran 2618 tests, FAILED failures=6 errors=5): test_supervisor_routing test_operations_of_one_project_are_serial_and_another_proceeds (line 694, None is not true), test_interruption_stops_only_the_named_projects_request (line 904, None is not true), test_a_late_subscriber_receives_state_then_live_events (line 1564, 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388, stream closed); test_interactive_channel line 513 KeyError: 'ok' on served.frames[0]."
+        },
+        {
+          "index": 2,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "issue": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+            "behavior": "An owner message sent while a project is being worked on (a question, a task requirement change, a new request recorded on the roadmap, or a release replan request) no longer receives its reply, so the message appears unanswered even though message preemption is required to keep working exactly as before inside a project.",
+            "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
+            "evidence": "output:unit:1 (exit 1). Failures: tests/test_owner_message_interruption.py test_a_command_agent_yields_after_its_step_and_continues (line 270: 'no reply arrived') and test_a_release_change_message_replans_the_running_release_at_the_boundary (line 270: 'no reply arrived'). Errors: test_a_new_request_during_a_release_is_recorded_on_the_roadmap (line 1263: KeyError 'reply'), test_a_respecified_queued_task_runs_under_its_new_requirements (line 2235: KeyError 'reply'), test_current_task_requirements_change_continues_the_same_task (line 1150: KeyError 'reply'), test_queued_task_requirements_change_leaves_it_queued_and_resumes (line 2057: KeyError 'reply'). These tests are unchanged by this release.",
+            "suggestion": "Keep the owner-message answer path working for a project whose worker thread holds its work, exactly as it did in the single-loop daemon.",
+            "action": "rework",
+            "feedback": [
+              "tests/test_owner_message_interruption.py fails on six cases after this task changed the daemon cycle and thread-scoped preemption: the message reply is missing ('no reply arrived', KeyError 'reply').",
+              "The behaviour to restore is unchanged: an owner message sent while a project works is answered after the step in progress, and the answer keeps the documented reply shape, regardless of whether the message is a question, a requirement change, a release replan or a new request recorded on the roadmap.",
+              "Fix the serving so these existing tests pass again without weakening them, and confirm the full engine unit suite exits 0."
+            ]
+          },
+          "text": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+          "supported": true,
+          "reason": "Six owner-message interruption unit tests fail with a missing reply, matching the finding that message preemption/handling in a working project is regressed.",
+          "evidence": "output:unit:1 pages 195-196: test_owner_message_interruption failures 'no reply arrived' at line 270 (test_a_command_agent_yields_after_its_step_and_continues, test_a_release_change_message_replans_the_running_release_at_the_boundary) and KeyError: 'reply' at lines 1150, 1263, 2057 and 2235 (current/queued requirements change, respec, new request recorded on roadmap)."
+        },
+        {
+          "index": 3,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "issue": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+            "behavior": "When the declared end-to-end command is run, the scenario that must show the real engine start and the installation diagnostic refusing to run on a genuinely older SQLite library fails instead, reporting that no older SQLite library is present in the declared end-to-end stack; the gate therefore ends red and the SQLite version check is not proven end to end.",
+            "task_id": "20261225151842_prove-parallel-projects-preserved-invari",
+            "evidence": "output:e2e:7 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py, exit 1, 28 passed / 2 failed). FAIL 'the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]', with the same failure reported for both orderings.",
+            "suggestion": "The declared run must be executable as declared and green, exercising the refusal with a genuinely older library that the stack it runs in really carries; a missing capability makes the gate red and may not be skipped or satisfied by a reported version.",
+            "action": "rework",
+            "feedback": [
+              "The declared daemon API end-to-end command now ends red because the sqlite_version_refusal scenario reports that the genuinely older SQLite library is missing from the stack the command runs in (output:e2e:7, exit 1, 2 failed of 30).",
+              "The scenario must show, in the environment the declared end-to-end command actually runs in, the unmodified engine start and installation diagnostic refusing on a real older SQLite library loaded by the runtime, and a compliant library starting the engine and passing the diagnostic.",
+              "Do not skip the scenario, do not substitute a reported version, and do not mark it passed when the older library is absent; the declared run must be green with the facts of this scenario true.",
+              "Confirm the whole declared daemon API end-to-end gate exits 0."
+            ]
+          },
+          "text": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+          "supported": true,
+          "reason": "The declared daemon API end-to-end gate is red precisely because the older SQLite library is absent from the stack the declared command runs in, so the end-to-end SQLite version refusal is unproven.",
+          "evidence": "output:e2e:7 (exit 1, 28 passed / 2 failed): 'FAIL the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]' reported twice, and fact value False in both orderings."
+        },
+        {
+          "index": 4,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "issue": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+            "behavior": "In the real terminal session of the unchanged client, live activity during running work shows the task status transition over and over and never shows the release stage transition, so the daemon's live activity reporting has regressed for existing behaviour.",
+            "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+            "evidence": "output:e2e:6 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py, exit 1, 45 passed / 1 failed). Scenario live_activity failed with: 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... ]'. The client repository is unchanged (1159 unit tests OK, output:unit:2) and the scenario drives the engine's live events changed by this release.",
+            "suggestion": "Keep the live activity of the shared event stream equivalent to the previous single-loop reporting: one entry per real transition and the release stage transition reported as it happens.",
+            "action": "rework",
+            "feedback": [
+              "The declared client terminal end-to-end gate fails its live_activity scenario after this release changed the daemon's live event and activity delivery: the same task transition ('running → done') is drawn many times and the release stage transition is never shown.",
+              "Restore the live activity reporting of the daemon's event stream so each transition appears once and release stage transitions reach the subscribed client while the request is in flight, as they did before this release.",
+              "Confirm the declared client terminal end-to-end gate exits 0, in addition to the daemon API gate."
+            ]
+          },
+          "text": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+          "supported": true,
+          "reason": "The declared client terminal end-to-end gate is red in live_activity, with the task transition repeated and the release stage transition never shown, so live activity reporting is regressed while the client repository itself passes its unit suite.",
+          "evidence": "output:e2e:6 (exit 1, 45 passed / 1 failed): 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... release stage entries none]'; output:unit:2 (cwd code) ran 1159 tests OK."
+        }
+      ],
+      "rejected_findings": [],
+      "evidence": {
+        "required_checks": [
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests",
+            "exit_code": 1
+          },
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+            "exit_code": 1
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+            "exit_code": 1
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+            "exit_code": 0
+          }
+        ],
+        "tasks": [
+          {
+            "id": "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261225151842_give-every-project-worker-its-own-sqlite",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261225151842_prove-parallel-projects-preserved-invari",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261225151842_require-a-minimum-sqlite-version-at-engi",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261225151842_run-each-project-in-its-own-synchronous-",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261225151842_update-the-documented-daemon-api-orderin",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "skipped",
+            "review_status": "pass"
+          }
+        ],
+        "known_repos": [
+          "main",
+          "code"
+        ]
+      }
+    },
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+        "behavior": "The daemon's own unit proofs for supervisor routing, event attribution and protocol-version refusal do not pass: the daemon closes the event stream before the expected event arrives, an interruption and a serialized operation get no result, and an unsupported-version operation returns a frame without the documented outcome.",
+        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+        "evidence": "output:unit:1 (python3 -m unittest discover -s tests, exit 1, Ran 2618 tests, FAILED failures=6 errors=5). Failures in tests/test_supervisor_routing.py: test_operations_of_one_project_are_serial_and_another_proceeds (line 694: first_result is None), test_interruption_stops_only_the_named_projects_request (line 904: interrupt_result is None), test_a_late_subscriber_receives_state_then_live_events (line 1564: 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388: 'the daemon closed the stream'). Error in tests/test_interactive_channel.py line 513 test_an_unsupported_version_on_an_operation_leaves_running_work_alone: KeyError 'ok' on served.frames[0].",
+        "suggestion": "Restore the routing answers and the stream delivery so the task's own proofs pass unchanged.",
+        "action": "rework",
+        "feedback": [
+          "The engine unit suite fails in tests/test_supervisor_routing.py: an operation addressed to a project gets no result (test_operations_of_one_project_are_serial_and_another_proceeds), an interruption naming a running request gets no result (test_interruption_stops_only_the_named_projects_request), and a subscriber's stream is closed before the expected events arrive (test_a_late_subscriber_receives_state_then_live_events, test_shared_stream_attributes_concurrent_projects_events).",
+          "tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors because the first served frame carries no documented outcome field (KeyError 'ok').",
+          "Make the supervisor routing, the per-project operation serving and the event stream deliver the documented outcomes reliably while a project's step is held, and keep every existing test in these modules green (no test may be weakened or removed).",
+          "Run the full engine unit suite and confirm it exits 0 before returning the task."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+        "behavior": "An owner message sent while a project is being worked on (a question, a task requirement change, a new request recorded on the roadmap, or a release replan request) no longer receives its reply, so the message appears unanswered even though message preemption is required to keep working exactly as before inside a project.",
+        "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
+        "evidence": "output:unit:1 (exit 1). Failures: tests/test_owner_message_interruption.py test_a_command_agent_yields_after_its_step_and_continues (line 270: 'no reply arrived') and test_a_release_change_message_replans_the_running_release_at_the_boundary (line 270: 'no reply arrived'). Errors: test_a_new_request_during_a_release_is_recorded_on_the_roadmap (line 1263: KeyError 'reply'), test_a_respecified_queued_task_runs_under_its_new_requirements (line 2235: KeyError 'reply'), test_current_task_requirements_change_continues_the_same_task (line 1150: KeyError 'reply'), test_queued_task_requirements_change_leaves_it_queued_and_resumes (line 2057: KeyError 'reply'). These tests are unchanged by this release.",
+        "suggestion": "Keep the owner-message answer path working for a project whose worker thread holds its work, exactly as it did in the single-loop daemon.",
+        "action": "rework",
+        "feedback": [
+          "tests/test_owner_message_interruption.py fails on six cases after this task changed the daemon cycle and thread-scoped preemption: the message reply is missing ('no reply arrived', KeyError 'reply').",
+          "The behaviour to restore is unchanged: an owner message sent while a project works is answered after the step in progress, and the answer keeps the documented reply shape, regardless of whether the message is a question, a requirement change, a release replan or a new request recorded on the roadmap.",
+          "Fix the serving so these existing tests pass again without weakening them, and confirm the full engine unit suite exits 0."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+        "behavior": "When the declared end-to-end command is run, the scenario that must show the real engine start and the installation diagnostic refusing to run on a genuinely older SQLite library fails instead, reporting that no older SQLite library is present in the declared end-to-end stack; the gate therefore ends red and the SQLite version check is not proven end to end.",
+        "task_id": "20261225151842_prove-parallel-projects-preserved-invari",
+        "evidence": "output:e2e:7 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py, exit 1, 28 passed / 2 failed). FAIL 'the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]', with the same failure reported for both orderings.",
+        "suggestion": "The declared run must be executable as declared and green, exercising the refusal with a genuinely older library that the stack it runs in really carries; a missing capability makes the gate red and may not be skipped or satisfied by a reported version.",
+        "action": "rework",
+        "feedback": [
+          "The declared daemon API end-to-end command now ends red because the sqlite_version_refusal scenario reports that the genuinely older SQLite library is missing from the stack the command runs in (output:e2e:7, exit 1, 2 failed of 30).",
+          "The scenario must show, in the environment the declared end-to-end command actually runs in, the unmodified engine start and installation diagnostic refusing on a real older SQLite library loaded by the runtime, and a compliant library starting the engine and passing the diagnostic.",
+          "Do not skip the scenario, do not substitute a reported version, and do not mark it passed when the older library is absent; the declared run must be green with the facts of this scenario true.",
+          "Confirm the whole declared daemon API end-to-end gate exits 0."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+        "behavior": "In the real terminal session of the unchanged client, live activity during running work shows the task status transition over and over and never shows the release stage transition, so the daemon's live activity reporting has regressed for existing behaviour.",
+        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+        "evidence": "output:e2e:6 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py, exit 1, 45 passed / 1 failed). Scenario live_activity failed with: 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... ]'. The client repository is unchanged (1159 unit tests OK, output:unit:2) and the scenario drives the engine's live events changed by this release.",
+        "suggestion": "Keep the live activity of the shared event stream equivalent to the previous single-loop reporting: one entry per real transition and the release stage transition reported as it happens.",
+        "action": "rework",
+        "feedback": [
+          "The declared client terminal end-to-end gate fails its live_activity scenario after this release changed the daemon's live event and activity delivery: the same task transition ('running → done') is drawn many times and the release stage transition is never shown.",
+          "Restore the live activity reporting of the daemon's event stream so each transition appears once and release stage transitions reach the subscribed client while the request is in flight, as they did before this release.",
+          "Confirm the declared client terminal end-to-end gate exits 0, in addition to the daemon API gate."
+        ]
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "One daemon with one synchronous worker thread per project; inside a project everything stays as it was (sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions, request interruption)",
+        "tasks": [
+          4,
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 4: a project's own steps never overlap and keep their order while another project runs alongside; owner message preemption, questions and interruption stay confined to their project",
+          "Task 5: operations and owner messages of one project are handled one at a time in arrival order, preemption and interruption act only on the addressed project",
+          "Task 2: ordering inside a project, questions of every form, interruption and step-level preemption proven under concurrent project work"
+        ],
+        "evidence": "tests/test_parallel_projects.py 18 tests OK and declared end-to-end scenarios parallel_projects / parallel_invariants passed in both orders (output:e2e:7); unit proofs of routing and owner-message handling are RED: tests/test_supervisor_routing.py 4 failures, tests/test_owner_message_interruption.py 3 failures + 4 errors in output:unit:1 (exit 1)"
+      },
+      {
+        "requirement": "Different projects run in parallel: a long unit or end-to-end command in one project never blocks the other projects",
+        "tasks": [
+          4,
+          2
+        ],
+        "acceptance": [
+          "Task 4: while one project's step is held the other advances and finishes its work, and the held project then completes with the same recorded outcome",
+          "Task 2: the declared run holds a long command in one project and shows the other accepting, completing and reporting its work"
+        ],
+        "evidence": "tests/test_parallel_projects.py test_a_held_step_in_one_project_does_not_delay_another OK; declared end-to-end scenario parallel_projects passed in both orders with facts 'a long-running command held in one project does not block the other project' and 'the held command ends only when the scenario releases it and both projects reach their own outcome' (output:e2e:7)"
+      },
+      {
+        "requirement": "Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions routed to the addressed project; global operations (project list, status, project selection, sessions) served separately",
+        "tasks": [
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 5: one API surface serves operations for two projects; global operations answer while a project is held; operations of one project are serial while another proceeds; message/interruption reach only the addressed project",
+          "Task 5: every delivered event carries its project, release, task and stage while two projects work at once",
+          "Task 2: events of both projects on one stream with per-project attribution and global operations answered while a held command still runs"
+        ],
+        "evidence": "Declared end-to-end scenarios parallel_projects and parallel_invariants passed (attribution, global operations while held, routed interruption and preemption) in output:e2e:7; the unit proofs of this task are RED: tests/test_supervisor_routing.py test_operations_of_one_project_are_serial_and_another_proceeds, test_interruption_stops_only_the_named_projects_request, test_a_late_subscriber_receives_state_then_live_events and test_shared_stream_attributes_concurrent_projects_events fail in output:unit:1, plus tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors"
+      },
+      {
+        "requirement": "The number of simultaneously active projects is configurable, with a sensible default",
+        "tasks": [
+          4,
+          2
+        ],
+        "acceptance": [
+          "Task 4: at most the configured number of projects in progress, the rest start as places free, the default allows more than one project at a time, a value of one serializes, an unusable value is refused with a clear message",
+          "Task 2: two projects are active at once under the shipped defaults with no configuration change"
+        ],
+        "evidence": "tests/test_parallel_projects.py (limit bounds projects, limit of one, default > 1 and bad values refused, unusable configured limit refused) OK; declared end-to-end scenario parallel_projects under shipped defaults shows 'two projects run at the same time under the shipped default settings'"
+      },
+      {
+        "requirement": "The engine is not rewritten to an asynchronous model and no separate daemon per project is started; synchronous threads inside one daemon remain",
+        "tasks": [
+          4,
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 4: exactly one daemon serves the projects, no second daemon and no daemon per project, synchronous execution model kept",
+          "Task 5: one daemon with no per-project API, per-project listener or per-project daemon, confirmed by review"
+        ],
+        "evidence": "tests/test_parallel_projects.py test_one_daemon_serves_both_projects_in_worker_threads OK; task 4 and task 5 review verdicts pass; declared end-to-end scenarios run against the real daemon"
+      },
+      {
+        "requirement": "API contract updated: operations of one project serialized, operations of different projects may run simultaneously, relative order between projects undefined; existing guarantees for events, versions, errors, interruption and preemption preserved",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "Task 6: review of the contract states per-project serialization, cross-project concurrency and undefined cross-project order, and separates operations addressing a project from global operations answered without waiting",
+          "Task 6: review confirms error outcomes, compatibility versioning, live events, questions and answers, preemption and interruption remain stated and unweakened",
+          "Task 6: review confirms no passage still claims one global sequential order and the text is standalone with no volatile implementation detail"
+        ],
+        "evidence": "Review verdict pass on docs/daemon-api.md (ordering and concurrency section rewritten, event ordering per project, version 1 unchanged); review-only, no automated check reads documentation (D-123)"
+      },
+      {
+        "requirement": "Require a minimum SQLite version of 3.51.3: check at engine start and in the doctor, report a clear error with instructions, and prove it in a real end-to-end run",
+        "tasks": [
+          3,
+          2
+        ],
+        "acceptance": [
+          "Task 3: refusal before any database is created or opened, message naming version found, minimum and next action, numeric comparison boundaries, refusal surfacing on relayed paths",
+          "Task 3: doctor storage-library check passed with the version in use and failed with the same message on an older library, no database created or opened while failing",
+          "Task 2: the declared run shows the real engine start and the real installation diagnostic failing on a genuinely loaded older library and passing on the compliant one"
+        ],
+        "evidence": "tests/test_sqlite_requirement.py 21 tests OK in the task record; the declared end-to-end scenario sqlite_version_refusal is RED in the audited run: FAIL 'missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3' (output:e2e:7 exit 1)"
+      },
+      {
+        "requirement": "Document the minimum SQLite version in the installation requirements",
+        "tasks": [
+          3
+        ],
+        "acceptance": [
+          "Task 3 WP3-AC1: installation requirements state the minimum 3.51.3, judged by review of the text"
+        ],
+        "evidence": "docs/install.md now carries the paragraph 'The minimum supported SQLite library version is 3.51.3 ...' (reviewed in diff:main page 2; review verdict pass); no automated test reads the document (D-123)"
+      },
+      {
+        "requirement": "Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from a pinned fresh source release in a separate build stage and verify at build time that the version is at least 3.51.3 and matches the pin",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "Task 0: both produced images obtain their SQLite library by compiling the pinned release during the build",
+          "Task 0: the project test gate fails when either image pins below 3.51.3 or the two images pin different versions",
+          "Task 0: an image whose runtime would still load the base image's older library fails its own build; existing image capabilities pass unchanged"
+        ],
+        "evidence": "tests/test_image_sqlite.py 18 tests OK in the task record (accept/reject decision, image definitions, deploy build context); separate sqlite-builder stage and runtime version verification in Dockerfile and environment/Dockerfile (diff:main pages 1 and 3); review verdict pass"
+      },
+      {
+        "requirement": "SQLite storage discipline for parallel projects: one connection per project worker thread, never shared between threads, short transactions, busy timeout, schema migrations before threads start, daemon lock with the supervisor, single checkpointer",
+        "tasks": [
+          1,
+          5
+        ],
+        "acceptance": [
+          "Task 2 (storage): thread-private sessions, concurrent integrity, read-only non-mutation, short writes, bounded wait and its error, upgrade ordering, single maintainer consolidation, claim ownership",
+          "Task 5: the single daemon claim is owned by the supervising part and a second daemon is refused while it lives"
+        ],
+        "evidence": "tests/test_storage_sessions.py 21 tests OK in the task record; tests/test_supervisor_routing.py test_the_daemon_lock_stays_with_the_supervisor_while_projects_work passed in the task record; review verdict pass"
+      },
+      {
+        "requirement": "Prove with unit and end-to-end tests that two projects work in parallel, that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented",
+        "tasks": [
+          2,
+          4,
+          3,
+          6
+        ],
+        "acceptance": [
+          "Task 2: the declared run shows parallel projects, preserved per-project invariants, the refusal of a genuinely older loaded SQLite library and acceptance of a compliant one, with deterministic order-independent outcomes",
+          "Task 2: the end-to-end contract declares the new named scenarios and what it declares matches the scenarios the gate offers, with repository checks green",
+          "Task 2: each new scenario is red and names the broken property, reports progress and never passes or skips when a property is missing"
+        ],
+        "evidence": "parallel_projects and parallel_invariants green in both orders; sqlite_version_refusal red (output:e2e:7 exit 1); engine unit gate red (output:unit:1 exit 1, 11 failures/errors); client terminal gate red on live_activity (output:e2e:6 exit 1); docs/daemon-api.md and tests/e2e/README.md reviewed"
+      }
+    ]
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 3,
+  "revision": 8,
   "state_history": [
     {
       "status": "planned",
@@ -58,5 +717,6 @@
     "functionality": "Parallel work on several projects in one daemon. Today the daemon is single-threaded: projects are processed one after another in one loop, so a long test run or a wait in one project blocks all the other independent projects.\n\n1. One daemon with one synchronous worker thread per project. Inside a project everything stays as it is: sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions and request interruption. Different projects run in parallel; a long command (unit or end-to-end tests) in one project never blocks the other projects.\n2. Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions are routed to the thread of the addressed project; global operations (project list, status, project selection, sessions) are served separately. The number of simultaneously active projects is configurable, with a sensible default.\n3. The engine is not rewritten to an asynchronous model (asyncio) and no separate daemon per project is started — synchronous threads inside one daemon remain.\n4. API contract: update the documented ordering and concurrency semantics — operations of one project are serialized, operations of different projects may run simultaneously, and the relative order between projects is undefined; the existing guarantees for events, versions, errors, interruption and preemption are preserved.\n5. SQLite and WAL: SQLite versions 3.7.0 through 3.51.2 have a WAL-reset bug that can corrupt a WAL database (overwriting pages, for example the file header) on concurrent writes or checkpoint from different connections in different threads or processes; it is fixed in 3.51.3 (backports 3.44.6 and 3.50.7), and it already happened in practice (python:3.12-slim shipped libsqlite3 3.46.1 and the database header was overwritten by an index page). Requirements:\n   - require a minimum SQLite version of 3.51.3: check the version at engine start and in the doctor, and on an older version report a clear error with instructions; document the requirement in the installation requirements;\n   - Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from sources (amalgamation) of a pinned fresh version, for example 3.55.0, in a separate build stage, and verify at build time that the version is not below 3.51.3 and matches the pinned one instead of relying on the version of the base image;\n   - SQLite connections are never shared between threads: one connection per project worker thread, short transactions, busy timeout; schema migrations run before threads start; the daemon lock stays with the supervisor; concurrent write and checkpoint from different connections is minimized (for example a single checkpointer).\n6. Prove with unit and end-to-end tests that two projects work in parallel (a long command in one does not block the other), that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented.\n\nNot in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web interface — those are separate future releases.",
     "index": 1
   },
-  "next_at": ""
+  "next_at": "",
+  "error_retries": 0
 }
