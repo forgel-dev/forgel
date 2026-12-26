@@ -3,8 +3,8 @@
 - Task: `20261225151842_serve-all-projects-from-one-supervisor-w`
 - Status: `done`
 - Repository: `main`
-- Steps: 492
-- Finished: 2026-12-26T12:16:59+00:00
+- Steps: 537
+- Finished: 2026-12-26T12:26:13+00:00
 
 ## Requirements
 
@@ -20,7 +20,8 @@
 
 ## Assumptions
 
-- Command-line project resolution silences argparse output by neutralising each parser's message printer instead of redirecting process global streams.
+- A request without an input stream is presented to the request thread as an input that is not a terminal and returns empty reads, preserving the previous no-answer behaviour of owner-message decisions and answer checks.
+- The process's original input stream remains the fallback for any thread that has no request view of its own.
 
 ## Test Removals
 
@@ -31,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 492
-- Estimated input tokens (all calls): 97806220
-- Provider input/output tokens: 127854896 / 396894
-- Provider cache hit/miss tokens: 126814080 / 1040816
-- Estimated prompt at the end: 69464 tokens
+- Model calls: 537
+- Estimated input tokens (all calls): 101068453
+- Provider input/output tokens: 131852162 / 425027
+- Provider cache hit/miss tokens: 130731392 / 1120770
+- Estimated prompt at the end: 93419 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261225151842_serve-all-projects-from-one-supervisor-w.md`)
@@ -285,14 +286,11 @@ The owner still runs exactly one daemon and clients still talk to one place. A m
 
 ## Summary
 
-Addressed the reviewer feedback on command project resolution.
+Fixed the blocking concurrency defect: request input is now routed per thread instead of being swapped as the process-global sys.stdin. process_state gained a thread-routed standard input stream installed beside the existing stdout/stderr routers, request_view accepts a per-request stdin value, and the daemon's request execution no longer assigns or restores sys.stdin process-wide. A request without input behaves as an empty non-terminal input so existing answer/decision paths still read no answer, and the forwarding client resolves the caller's real input through the router. Added regression tests proving two overlapping requests (and two request views) keep their own input streams, a missing input reads as empty, and the daemon's process stdin is never left pointing at a finished request's input.
 
-- Removed the process-global `sys.stdout`/`sys.stderr` redirection from `project_resolution._command_project_id` and replaced it with a silent parser traversal that neutralises argparse message output, so client command lines are parsed without swapping global streams while other request threads or project workers run.
-- Added a regression test in `tests/test_supervisor_routing.py` that verifies parsing a command line leaves `sys.stdout`/`sys.stderr` untouched and that an unparsable command line produces no output.
+The rest of the supervisor routing implementation from the earlier attempts is kept unchanged: one API surface and event stream for all projects, routed per-project operations, messages, answers and interruptions, supervisor-answered global operations, daemon-owned lock, refusals before project work, concurrent event attribution and snapshots, and stream-safe command project resolution.
 
-The rest of the supervisor routing implementation from the previous attempt is kept: one API surface and event stream for all projects, per-project routed operations/messages/answers/interruptions, global operations answered by the supervisor, daemon-owned lock, refusals before project work, concurrent event attribution and snapshots, request-thread watcher stream inheritance, and runtime-warning isolation.
-
-Verification: `python3 -m unittest tests.test_project_resolution tests.test_daemon_event_stream tests.test_parallel_projects tests.test_interactive_channel tests.test_supervisor_routing` — 75 tests OK; `python3 -m unittest tests.test_supervisor_routing` — 15 tests OK; `python3 -m compileall -q -x templates src tests` — exit 0.
+Verification: `python3 -m unittest tests.test_supervisor_routing` — 17 tests OK; `python3 -m unittest tests.test_supervisor_routing tests.test_interactive_channel tests.test_owner_message_interruption tests.test_parallel_projects tests.test_daemon_event_stream tests.test_project_resolution` — 96 tests OK; `python3 -m compileall -q -x templates src tests` and `git diff --check` — exit 0.
 
 ## Files Changed
 
@@ -514,200 +512,241 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_project_resolution", "tests.test_daemon_event_stream", "tests.test_parallel_projects", "tests.test_interactive_channel", "tests.test_supervisor_routing"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_supervisor_routing"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams"]` → exit 0
+- `["grep", "-rn", "sys\\.stdin =\\|sys\\.stdout =\\|sys\\.stderr =\\|redirect_stdin\\|redirect_stdout\\|redirect_stderr", "src/forgel"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_supervisor_routing", "tests.test_interactive_channel", "tests.test_owner_message_interruption", "tests.test_parallel_projects", "tests.test_daemon_event_stream", "tests.test_project_resolution"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_supervisor_routing"]` → exit 0
+- `["git", "diff", "--check"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_supervisor_routing"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project (0.081s)
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project (0.078s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events
-FORGEL_TEST_EVENT {"duration": 0.080776, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.078271, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events (0.273s)
-FORGEL_TEST_EVENT {"duration": 0.272595, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events (0.283s)
+FORGEL_TEST_EVENT {"duration": 0.282899, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream", "type": "test_start"}
 passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream (0.005s)
-FORGEL_TEST_EVENT {"duration": 0.005412, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00536, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (0.045s)
-FORGEL_TEST_EVENT {"duration": 0.045158, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (0.050s)
+FORGEL_TEST_EVENT {"duration": 0.050396, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project (0.088s)
-FORGEL_TEST_EVENT {"duration": 0.087899, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project (0.091s)
+FORGEL_TEST_EVENT {"duration": 0.090864, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams (0.039s)
-FORGEL_TEST_EVENT {"duration": 0.039495, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams (0.040s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held (0.145s)
-FORGEL_TEST_EVENT {"duration": 0.145061, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.040081, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held (0.140s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request
+FORGEL_TEST_EVENT {"duration": 0.139984, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request (0.602s)
-FORGEL_TEST_EVENT {"duration": 0.602416, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request (0.616s)
+FORGEL_TEST_EVENT {"duration": 0.616471, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds
 passed tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds (0.261s)
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams
+FORGEL_TEST_EVENT {"duration": 0.261393, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "type": "test_start"}
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c06d0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c07c0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c1300>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c1210>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c13f0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c1c60>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c2020>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c2110>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c1f30>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c1d50>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c1e40>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c2200>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c22f0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c23e0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c25c0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c24d0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c0310>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c2a70>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c2b60>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c36a0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c34c0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10d9c35b0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da018a0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da475b0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da98b80>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da98c70>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da99d50>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da9b2e0>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1476: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10da9ad40>
+  registry = self._registries.setdefault(registry_name, {})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams (0.108s)
+FORGEL_TEST_EVENT {"duration": 0.108403, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project
-FORGEL_TEST_EVENT {"duration": 0.260932, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_start"}
 passed tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project (0.063s)
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held
-FORGEL_TEST_EVENT {"duration": 0.063265, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.063056, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held (0.048s)
-FORGEL_TEST_EVENT {"duration": 0.047646, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_finish"}
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held (0.049s)
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams
+FORGEL_TEST_EVENT {"duration": 0.049465, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams (0.006s)
+FORGEL_TEST_EVENT {"duration": 0.005663, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_start"}
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream
 passed tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream (0.005s)
-FORGEL_TEST_EVENT {"duration": 0.005318, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.005412, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c34f970>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c34f880>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4284f0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c428400>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4285e0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c428e50>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c429210>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c429300>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c429120>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c428f40>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c429030>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4293f0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4294e0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4295d0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4297b0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4298a0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c34f3d0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c429c60>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c429d50>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c42a890>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c42a6b0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c42a7a0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c468a90>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c4afe20>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c5785e0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c5786d0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c578f40>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c57a4d0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c578e50>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c5789a0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c5796c0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/contextlib.py:108: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x10c5797b0>
-  def __init__(self, func, args, kwds):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events (0.261s)
-FORGEL_TEST_EVENT {"duration": 0.261213, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_finish"}
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events (0.284s)
+FORGEL_TEST_EVENT {"duration": 0.284498, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers (0.060s)
-FORGEL_TEST_EVENT {"duration": 0.060351, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_start"}
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.055017, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053571, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.05332, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 15 tests in 2.032s
+Ran 17 tests in 2.192s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 15, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 17, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: _command_project_id|redirect_std|redirect_stderr|sys\.stdout|sys\.stderr|StringIO @ src/forgel/project_resolution.py — Locate the redirect-based command parsing to replace
-- search_files: def parse|def main|stdout|stderr|print\(|ArgumentParser @ src/forgel/client_cli.py — See how client CLI parses argv and writes output
-- read_file: src/forgel/project_resolution.py
-- search_files: def parse|argparse|build_parser|parse_args|def dispatch|def _parser @ src/forgel/client_cli.py — Find the parser entry point in client_cli
-- search_files: def build_parser|ArgumentParser|add_parser|add_argument\(\s*["']project_id|project_id @ src/forgel/cli.py — Understand how cli.build_parser builds the parser and writes output
-- search_files: contextlib|\bio\.|_command_project_id|redirect @ src/forgel/project_resolution.py — Check remaining uses of imports and helper
-- read_file: src/forgel/project_resolution.py — Read the command project helper plus its call sites
-- search_files: _command_project_id|project_resolution @ tests — Find tests covering command project resolution
-- search_files: request_project_target|_command_project_id|resolve_request_project @ tests — Find tests exercising command project resolution
-- read_file: tests/test_supervisor_routing.py — Check imports and setup style for adding the regression test
-- run: ['tail', '-n', '80', 'tests/test_supervisor_routing.py'] — View the end of the supervisor routing test file
-- read_file: tests/test_supervisor_routing.py — Read the tail class to place the new regression test
-- read_file: src/forgel/cli.py — See command line shape for positional project_id
-- read_file: src/forgel/project_resolution.py — Read import block for editing
-- search_files: def _project @ tests/test_supervisor_routing.py — See the _project helper return values
-- read_file: tests/test_supervisor_routing.py — Read _project helper
-- edit_file: src/forgel/project_resolution.py — Remove redirect imports no longer used
-- edit_file: src/forgel/project_resolution.py — Parse client command lines without swapping global streams
-- edit_file: tests/test_supervisor_routing.py — Add regression test that command project resolution leaves global streams untouched
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing'] — Run supervisor routing tests including new regression test
-- search_files: redirect_stdout|redirect_stderr @ src/forgel — Confirm no other redirect-based parsing remains in product code
-- read_file: src/forgel/forwarding.py — Check whether the remaining redirect is related to this task
-- run: ['git', 'diff', '--', 'src/forgel/forwarding.py'] — See if the forwarding redirect was introduced by this task
-- run: ['python3', '-m', 'unittest', 'tests.test_project_resolution', 'tests.test_daemon_event_stream', 'tests.test_parallel_projects', 'tests.test_interactive_channel', 'tests.test_supervisor_routing'] — Run affected suites after removing stream redirects
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Verify changed modules compile
-- read_file: src/forgel/cli.py — Confirm subparser construction for the silence traversal
+- read_file: src/forgel/process_state.py — Inspect the thread-local process state implementation
+- read_file: src/forgel/forwarding.py — Inspect where sys.stdin is swapped per request
+- read_file: src/forgel/process_state.py — Read the remaining process_state code
+- search_files: stdin @ src/forgel/forwarding.py — Find where sys.stdin is assigned in forwarding
+- read_file: src/forgel/forwarding.py — Read _execute_request where sys.stdin is swapped
+- read_file: src/forgel/forwarding.py — Read rest of _execute_request around sys.stdin restore
+- search_files: sys\.stdin @ src/forgel — Find all sys.stdin readers that must route per thread
+- search_files: stdin @ tests/test_supervisor_routing.py — Check existing supervisor routing tests for stdin coverage
+- read_file: src/forgel/client_cli.py — Inspect how client_cli reads stdin for answers
+- read_file: src/forgel/client_cli.py — Inspect how client_cli reads stdin for decisions
+- read_file: src/forgel/client_cli.py — Inspect iteration over sys.stdin in client_cli
+- search_files: stdin is None|stdin is not None @ src/forgel — Find None checks on sys.stdin affected by a routing proxy
+- search_files: stdin @ src/forgel/process_state.py — Check whether stdin is already mentioned in process_state
+- read_file: src/forgel/cli.py — Check interactive stdin reads in cli
+- read_file: src/forgel/forwarding.py — Inspect _stdin_context implementation
+- read_file: src/forgel/forwarding.py — Inspect client-side need_stdin handling
+- read_file: src/forgel/cli.py — Check cmd_secret exception handling
+- search_files: process_state|request_view|use_view|capture_view @ src/forgel — Find all process_state usages
+- read_file: src/forgel/client_cli.py — Inspect LiveSession capture_view/use_view usage
+- read_file: src/forgel/forwarding.py — Inspect where _stdin_context is invoked
+- read_file: src/forgel/forwarding.py — Inspect _forward_stdin reader
+- read_file: tests/test_supervisor_routing.py — Read supervisor routing tests structure
+- search_files: def test_|_execute_request|need_stdin|proposal|stdin @ tests/test_supervisor_routing.py — List tests and stdin-related coverage in supervisor routing tests
+- search_files: def capture_result|def emit|capture_result @ src/forgel/client_cli.py — Inspect capture_result for stream swapping
+- search_files: sys\.stdin|sys\.stdout|sys\.stderr @ src/forgel/project_resolution.py — Confirm project_resolution does not swap global streams
+- search_files: request_view @ tests — Find tests calling request_view directly
+- search_files: capture_view|use_view @ tests — Find tests relying on capture_view contents
+- read_file: tests/test_supervisor_routing.py — Read the process_state tests to extend them for stdin
+- read_file: src/forgel/forwarding.py — Read exact block to restructure stdin routing
+- edit_file: src/forgel/process_state.py — Add imports and sentinel for optional stdin view
+- edit_file: src/forgel/process_state.py — Add a thread-routed standard input stream
+- edit_file: src/forgel/process_state.py — Install the stdin router and expose the thread's resolved input
+- edit_file: src/forgel/process_state.py — Accept an optional per-request input stream in request_view
+- edit_file: src/forgel/process_state.py — Route the request input stream through the thread view
+- edit_file: src/forgel/forwarding.py — Build the request's input stream before entering its view
+- edit_file: src/forgel/forwarding.py — Drop the process-global stdin swap
+- edit_file: src/forgel/forwarding.py — Give each request its own input stream in the thread view
+- edit_file: src/forgel/forwarding.py — Remove the global stdin assignment and restore block structure
+- edit_file: src/forgel/forwarding.py — Drop the process-global stdin restore
+- edit_file: src/forgel/forwarding.py — Resolve the real input stream behind the routing proxy
+- read_file: src/forgel/forwarding.py — Read the need_stdin handling after edits
+- edit_file: src/forgel/forwarding.py — Resolve the caller's input stream behind the routing proxy
+- edit_file: src/forgel/forwarding.py — Read the resolved caller input stream in the forwarding thread
+- search_files: _forward_stdin|sys\.stdin|old_stdin @ src/forgel/forwarding.py — Verify no process-global stdin swapping remains
+- search_files: sys\.stdin = @ src/forgel — Verify no global stdin assignment remains in product code
+- search_files: stdin|setsid|DEVNULL @ src/forgel/daemon.py — Check daemon startup stdin handling
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Compile check after process_state and forwarding edits
+- search_files: need_stdin|answerable|stdin @ tests/test_interactive_channel.py — Find existing stdin handling tests to mirror
+- search_files: _execute_request|_ReplyInput|stdin @ tests/test_supervisor_routing.py — Check existing request helper in supervisor routing tests
+- read_file: tests/test_supervisor_routing.py — Read request helper in supervisor routing tests
+- read_file: tests/test_supervisor_routing.py — Read daemon setup pattern in an existing test
+- read_file: tests/http_support.py — Inspect http_support helpers for stdin exchange
+- read_file: tests/http_support.py — Read exchange stdin handling
+- read_file: src/forgel/forwarding.py — Read _ReplyInput frame flow to understand need_stdin
+- edit_file: tests/test_supervisor_routing.py — Add regression tests for isolated per-request input streams
+- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams', 'tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams'] — Run the new stdin isolation tests
+- run: ['grep', '-rn', 'sys\\.stdin =\\|sys\\.stdout =\\|sys\\.stderr =\\|redirect_stdin\\|redirect_stdout\\|redirect_stderr', 'src/forgel'] — Verify no process-global stream swapping remains in product code
+- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing', 'tests.test_interactive_channel', 'tests.test_owner_message_interruption', 'tests.test_parallel_projects', 'tests.test_daemon_event_stream', 'tests.test_project_resolution'] — Run related suites to check for regressions from stdin routing
+- read_file: src/forgel/forwarding.py — Check the remaining redirect_stdout use in forwarding
+- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing'] — Run the task test command after the stdin routing fix
+- run: ['git', 'diff', '--check'] — Check the diff for whitespace errors
