@@ -1,0 +1,193 @@
+{
+  "id": "20261226141929_make-the-sdk-an-installable-dependency-f",
+  "title": "Make the SDK an installable, dependency-free Python package",
+  "spec": "docs/program/specs/20261226141929_make-the-sdk-an-installable-dependency-f.md",
+  "summary": "The sdk repository yields a real installable Python package: a distribution whose only runtime requirement is the Python standard library, installable offline into an isolated environment without network access or dependency resolution, importable afterwards, and able to report its own version. This is the carrier of every other SDK capability and delivers the packaging and installation the owner asked for.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Installable, dependency-free package",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Importable package with version reporting and engine independence",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Repository proofs and documentation",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-t",
+    ".",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
+  "plan_goal": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [
+    {
+      "name": "Python packaging metadata standard and the package installer that ships with a standard Python installation",
+      "interface": "Real, locally installed executables from the standard Python installation; no stub. The sdk repository already declares standard project metadata in sdk/pyproject.toml ([project] name/version/description/readme/requires-python/dependencies, no build-system required for a pure-stdlib layout) and the packaging/installer toolchain is exercised through the interpreter's own command line: `python3 -m pip install --disable-pip-version-check --no-input --no-index --no-deps --no-build-isolation --target <fresh-target-dir> <local-project-or-locally-produced-archive>` and `python3 -m pip install --no-index --no-deps --target <fresh-target-dir> <archive>` for offline installation into an isolated target with index access and dependency resolution disabled; `python3 -m venv <dir>` creates the isolated environment; the installed distribution's recorded metadata is read back from `<target>/*.dist-info/METADATA` (standard `email.parser` / `importlib.metadata` in the stdlib) for name, version, Requires-Python and Requires-Dist; the package reports its own version through `importlib.metadata.version(<name>)` / the package's `__version__`. Tests must invoke the interpreter with `-m pip` / `-m venv` from the stdlib runtime and keep all network access, index lookup and dependency resolution disabled; because index access is off, no build backend may be fetched, so the install path must either use a locally produced archive or a build path that needs nothing outside the stdlib/local tree.",
+      "docs": "https://pip.pypa.io/en/stable/cli/pip_install/ ; https://packaging.python.org/en/latest/specifications/pyproject-toml/ ; local contract in sdk/pyproject.toml, sdk/README.md and main/docs/install.md ('Confirming the installation', 'The installation's dependency environment', 'Requirements').",
+      "mode": "direct",
+      "evidence": "1) sdk/pyproject.toml lines 1-10: the package already uses the standard project-metadata table — `[project] name = \"sdk\"`, `version = \"0.0.0\"`, `description`, `readme = \"README.md\"`, `requires-python = \">=3.11\"`, `dependencies = []` — i.e. the recorded metadata source is exactly the standard [project] fields the dependency names. 2) sdk/README.md line 3 and sdk/tests/__init__.py lines 1-5: the repository is a 'Thin Python client library (SDK) ... with no runtime dependencies beyond the Python standard library' and its suite 'use the standard library `unittest` framework so the repository keeps zero runtime and zero test dependencies' — so the installed distribution's runtime requirement set is empty and no index resolution is needed. 3) Project environment contract: main/environment.yaml line 137 `build: environment`, lines 139-147 the e2e gate commands run with `PYTHONPATH=src python ...` and line 155 `PYTHONPATH: src`, and main/environment/Dockerfile line 3 `FROM python:3.12-slim` (builder) and line 14 `FROM python:3.12-slim` (produced image) — the declared project environment is a standard official Python installation, which ships pip and `venv`; the image additionally installs only `git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6` (lines 21-24) and no packaging tooling is absent by design. 4) The project already drives this toolchain as a local executable: main/install.sh line 562-567 runs `[python, \"-m\", \"venv\", \"--copies\", str(target)]` to build an isolated environment and lines 592-603 run `[interpreter, \"-m\", \"pip\", \"install\", \"--disable-pip-version-check\", \"--no-input\", \"--no-cache-dir\", \"--quiet\", *requirements]`; main/install.sh lines 506-555 read the same standard project metadata (`tomllib` over `pyproject.toml` `[project] dependencies` and `*.dist-info/METADATA` `Requires-Dist`) to obtain runtime requirements, proving the metadata standard and the installer are present and usable in this project. 5) main/docs/install.md lines 61-72 ('A client installed together with the engine shares the same environment ... every installed entry point and launcher starts from that one dependency set') and lines 150-158 ('The engine needs Python 3.11 or newer ... a runtime already present on the machine builds the installation's dependency environment') document the standard-installation contract the sdk packaging must satisfy. No other repository of this project needs to be consulted, and no stub is required because pip/venv are part of the standard Python installation the project's environment contract is built on.",
+      "stub": ""
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T14:19:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T14:19:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:21:20+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T14:19:29+00:00",
+  "started_at": "2026-12-26T14:19:30+00:00",
+  "finished_at": "2026-12-26T14:21:20+00:00",
+  "result": {
+    "summary": "Turned the placeholder sdk repository into an installable, dependency-free Python package.\n\n- `sdk/__init__.py` is the importable package and carries the single declared version value (`__version__`), which is the only place a version is written.\n- `_build_backend.py` is a PEP 517/621 build backend written with the Python standard library only; it reads project metadata from `pyproject.toml`, reads the version from the package, and emits a wheel (package files plus `METADATA`, `WHEEL`, `RECORD`) and an sdist. It reports no build requirements, so building and installing need nothing beyond a standard Python installation and touch no package index.\n- `pyproject.toml` declares that backend with `requires = []` and `backend-path = [\".\"]`, makes the version dynamic (no second copy), keeps `requires-python = \">=3.11\"`, `dependencies = []` and the existing test command.\n- `README.md` documents the no-index installation command, the standard-library-only runtime requirement, the public import name, and how to read the reported version (runtime attribute and installation metadata), using stable facts only.\n- `tests/test_packaging.py` adds standard-library-only proofs: offline installation (`--no-index --no-deps`, dead proxies, no cache) into a freshly created venv; import from outside the repository under the documented name with the checkout absent; agreement of runtime version, installed metadata version and the one declared value; absence of third-party runtime requirements and of any package beyond pip/setuptools/wheel plus the SDK in the install environment; import with command execution blocked and no engine module or executable present; and direct production of wheel/sdist via the backend with the standard library only, checking metadata, `Requires-Python`, absence of `Requires-Dist` and `RECORD` hashes.\n- `FORGEL.md` repository summary updated as that file instructs.\n\nFull test run: `python3 -m unittest discover -s tests -t . -v` — 8 tests, all passed.",
+    "files_changed": [
+      "FORGEL.md",
+      "README.md",
+      "_build_backend.py",
+      "pyproject.toml",
+      "sdk/__init__.py",
+      "tests/test_packaging.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, subprocess; print(sys.version); print(subprocess.run([sys.executable, '-m', 'pip', '--version'], capture_output=True, text=True).stdout.strip())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util as u; print('setuptools', bool(u.find_spec('setuptools'))); print('tomllib', bool(u.find_spec('tomllib'))); print('venv', bool(u.find_spec('venv')))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-t",
+          ".",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-t",
+          ".",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_packaging.BuildBackendTests.test_producing_the_distribution_needs_nothing_beyond_the_standard_library\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.BuildBackendTests.test_producing_the_distribution_needs_nothing_beyond_the_standard_library\", \"type\": \"test_start\"}\npassed tests.test_packaging.BuildBackendTests.test_producing_the_distribution_needs_nothing_beyond_the_standard_library (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000349, \"status\": \"passed\", \"test\": \"tests.test_packaging.BuildBackendTests.test_producing_the_distribution_needs_nothing_beyond_the_standard_library\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.BuildBackendTests.test_sdist_carries_the_project_sources\", \"type\": \"test_start\"}\nrunning tests.test_packaging.BuildBackendTests.test_sdist_carries_the_project_sources\npassed tests.test_packaging.BuildBackendTests.test_sdist_carries_the_project_sources (0.002s)\nrunning tests.test_packaging.BuildBackendTests.test_wheel_carries_the_package_and_consistent_metadata\nFORGEL_TEST_EVENT {\"duration\": 0.001696, \"status\": \"passed\", \"test\": \"tests.test_packaging.BuildBackendTests.test_sdist_carries_the_project_sources\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.BuildBackendTests.test_wheel_carries_the_package_and_consistent_metadata\", \"type\": \"test_start\"}\npassed tests.test_packaging.BuildBackendTests.test_wheel_carries_the_package_and_consistent_metadata (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001534, \"status\": \"passed\", \"test\": \"tests.test_packaging.BuildBackendTests.test_wheel_carries_the_package_and_consistent_metadata\", \"type\": \"test_finish\"}\nrunning tests.test_packaging.InstalledPackageTests.test_declares_no_third_party_runtime_requirement\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_declares_no_third_party_runtime_requirement\", \"type\": \"test_start\"}\npassed tests.test_packaging.InstalledPackageTests.test_declares_no_third_party_runtime_requirement (0.173s)\nFORGEL_TEST_EVENT {\"duration\": 0.173272, \"status\": \"passed\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_declares_no_third_party_runtime_requirement\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_import_needs_no_engine_and_invokes_no_command\", \"type\": \"test_start\"}\nrunning tests.test_packaging.InstalledPackageTests.test_import_needs_no_engine_and_invokes_no_command\npassed tests.test_packaging.InstalledPackageTests.test_import_needs_no_engine_and_invokes_no_command (0.056s)\nrunning tests.test_packaging.InstalledPackageTests.test_importable_from_outside_the_repository_under_its_public_name\nFORGEL_TEST_EVENT {\"duration\": 0.056482, \"status\": \"passed\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_import_needs_no_engine_and_invokes_no_command\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_importable_from_outside_the_repository_under_its_public_name\", \"type\": \"test_start\"}\npassed tests.test_packaging.InstalledPackageTests.test_importable_from_outside_the_repository_under_its_public_name (0.045s)\nFORGEL_TEST_EVENT {\"duration\": 0.044641, \"status\": \"passed\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_importable_from_outside_the_repository_under_its_public_name\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_install_from_repository_sources_needs_no_network\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.5e-05, \"status\": \"passed\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_install_from_repository_sources_needs_no_network\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_reported_version_matches_installed_version_from_one_declared_value\", \"type\": \"test_start\"}\nrunning tests.test_packaging.InstalledPackageTests.test_install_from_repository_sources_needs_no_network\npassed tests.test_packaging.InstalledPackageTests.test_install_from_repository_sources_needs_no_network (0.000s)\nrunning tests.test_packaging.InstalledPackageTests.test_reported_version_matches_installed_version_from_one_declared_value\npassed tests.test_packaging.InstalledPackageTests.test_reported_version_matches_installed_version_from_one_declared_value (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.084318, \"status\": \"passed\", \"test\": \"tests.test_packaging.InstalledPackageTests.test_reported_version_matches_installed_version_from_one_declared_value\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 8 tests in 4.462s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 8, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The distribution name stays `sdk` and the single documented public import name is `sdk`; both are stated in the README.",
+      "The declared version value remains the placeholder `0.0.0` in the package module; the release process owns the version value, and this task guarantees only that one value exists and that run-time reporting and the installed version agree.",
+      "A standard-library PEP 517 backend is used instead of setuptools because a fresh environment contains no setuptools and has no network; this also makes the no-index, dependency-resolution-disabled install possible.",
+      "Production/installation is proven with `python3 -m pip install --no-index --no-deps` into a venv created from the running interpreter, with index access disabled via flags and environment and unreachable proxies; no external network is disabled at the OS level.",
+      "README.md is reviewed as text; no automated check reads documentation files."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 10,
+      "estimated_input_tokens": 302415,
+      "provider_input_tokens": 413835,
+      "provider_output_tokens": 24317,
+      "cache_hit_tokens": 393600,
+      "cache_miss_tokens": 20235,
+      "estimated_tokens": 35981,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "9457eefbd521d94e1332e0bea8a0e6597240268a",
+      "head": "7f7548c354ca0e1c361000322cf4e411fa73f1eb",
+      "commit": "7f7548c354ca0e1c361000322cf4e411fa73f1eb",
+      "commits": [
+        "7f7548c354ca0e1c361000322cf4e411fa73f1eb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226141929_make-the-sdk-an-installable-dependency-f.md"
+  }
+}
