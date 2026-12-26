@@ -78,7 +78,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -131,13 +131,25 @@
     {
       "status": "done",
       "at": "2026-12-26T15:08:33+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T15:08:33+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-26T15:08:37+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-26T15:09:25+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
-  "started_at": "2026-12-26T15:07:45+00:00",
-  "finished_at": "2026-12-26T15:08:33+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Addressed the review feedback about unjustified test removal by restoring the three previously removed tests in `tests/test_work_events.py` under their original names, now exercising the published daemon API contract frames: `test_snapshot_exposes_active_tasks_and_releases_structurally` (snapshot event with work/tasks/releases and preserved extra fields), `test_lost_accepted_stream_restores_with_fresh_snapshot` (a lost accepted stream is re-subscribed with a fresh snapshot before further events), and `test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried` (refusals keep the daemon's code and message and are not retried). No product code changed; the live work-event stream implementation from the previous attempt is kept as is. Verified with `python3 -m unittest tests.test_work_events -v`: 18 tests pass.",
+    "summary": "Addressed the review feedback about unjustified test removal by restoring the three previously removed tests in `tests/test_work_events.py` under their original names, now exercising the published daemon API contract frames: `test_snapshot_exposes_active_tasks_and_releases_structurally` (snapshot event with work/tasks/releases and preserved extra fields), `test_lost_accepted_stream_restores_with_fresh_snapshot` (a lost accepted stream is re-subscribed with a fresh snapshot before further events), and `test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried` (refusals keep the daemon's code and message and are not retried). No product code changed; the live work-event stream implementation from the previous attempt is kept as is. Verified with `python3 -m unittest tests.test_work_events -v`: 18 tests pass.; task review failed",
     "files_changed": [
       "sdk/__init__.py",
       "sdk/client.py",
@@ -314,23 +326,22 @@
       "summary": "Tests were deleted without a justification.",
       "requirements": [],
       "blocking": [
-        "Unjustified test removal: line:def test_snapshot_exposes_active_tasks_and_releases_structurally(self) -> None:",
-        "Unjustified test removal: line:def test_lost_accepted_stream_restores_with_fresh_snapshot(self) -> None:",
-        "Unjustified test removal: line:def test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried(self) -> None:"
+        "Unjustified test removal: line:def test_snapshot_exposes_work_tasks_and_releases_structurally(self) -> None:",
+        "Unjustified test removal: line:def test_lost_accepted_stream_restores_with_fresh_state(self) -> None:",
+        "Unjustified test removal: line:def test_http_refusals_keep_the_daemon_reason_and_are_not_retried(self) -> None:"
       ],
       "report": "docs/program/agent/20261226141929_stream-the-daemon-s-live-work-event-feed.review.md"
     },
     "feedback": [
-      "Unjustified test removal: line:def test_snapshot_exposes_active_tasks_and_releases_structurally(self) -> None:",
-      "Unjustified test removal: line:def test_lost_accepted_stream_restores_with_fresh_snapshot(self) -> None:",
-      "Unjustified test removal: line:def test_refused_subscriptions_keep_the_daemon_reason_and_are_not_retried(self) -> None:"
+      "Unjustified test removal: line:def test_snapshot_exposes_work_tasks_and_releases_structurally(self) -> None:",
+      "Unjustified test removal: line:def test_lost_accepted_stream_restores_with_fresh_state(self) -> None:",
+      "Unjustified test removal: line:def test_http_refusals_keep_the_daemon_reason_and_are_not_retried(self) -> None:"
     ],
-    "rework_count": 2,
+    "rework_count": 3,
     "last_failure": {
       "kind": "review",
       "message": "Tests were deleted without a justification.",
       "retryable": false
-    },
-    "failure": {}
+    }
   }
 }
