@@ -343,6 +343,34 @@ class AdoptTest(unittest.TestCase):
         with self.assertRaises(AdoptError):
             _assert_no_local_environment(source, ["leak.md"])
 
+    def test_historical_local_paths_do_not_block_a_new_commit(self) -> None:
+        source = self._source("backend")
+        historical = source / "history.md"
+        historical.write_text(f"home: {Path.home()}\n", encoding="utf-8")
+        subprocess.run(["git", "add", "history.md"], cwd=source, check=True)
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "commit",
+                "-q",
+                "-m",
+                "historical",
+            ],
+            cwd=source,
+            check=True,
+        )
+        (source / "new.md").write_text("clean\n", encoding="utf-8")
+        _assert_no_local_environment(source, ["."])
+        (source / "new.md").write_text(
+            f"home: {Path.home()}\n", encoding="utf-8"
+        )
+        with self.assertRaises(AdoptError):
+            _assert_no_local_environment(source, ["."])
+
     def test_a_contract_without_a_unit_test_step_is_accepted(self) -> None:
         """Unit tests belong to the repository gate, not the environment.
 

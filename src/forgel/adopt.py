@@ -291,6 +291,59 @@ LOCAL_ENVIRONMENT_MARKERS = (
 )
 
 
+def _changed_files(root: Path, paths: list[str]) -> dict[str, str] | None:
+    """Working-tree status per path, or None outside a git repository."""
+
+    result = _git(
+        root,
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        "--",
+        *paths,
+    )
+    if result.returncode != 0:
+        return None
+    changes: dict[str, str] = {}
+    items = result.stdout.split("\0")
+    index = 0
+    while index < len(items):
+        entry = items[index]
+        index += 1
+        if len(entry) < 4:
+            continue
+        status = entry[:2]
+        name = entry[3:]
+        changes[name] = status
+        if "R" in status or "C" in status:
+            if index < len(items):
+                changes[items[index]] = status
+                index += 1
+    return changes
+
+
+def _new_content(root: Path, rel: str, status: str) -> str:
+    """The text this commit would add: whole new file or added diff lines."""
+
+    path = root / rel
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    if status.startswith("??") or "A" in status:
+        return text
+    diff = _git(root, "diff", "HEAD", "--", rel)
+    if diff.returncode != 0:
+        return text
+    added = [
+        line[1:]
+        for line in diff.stdout.splitlines()
+        if line.startswith("+") and not line.startswith("+++")
+    ]
+    return "\n".join(added)
+
+
 def _assert_no_local_environment(root: Path, paths: list[str]) -> None:
     """Refuse to commit machine-specific paths or credentials."""
 
@@ -298,6 +351,7 @@ def _assert_no_local_environment(root: Path, paths: list[str]) -> None:
         str(Path.home()),
         str(root.resolve()),
     ) + LOCAL_ENVIRONMENT_MARKERS
+    changes = _changed_files(root, paths)
     leaks: list[str] = []
     for item in paths:
         target = root / item
@@ -308,12 +362,19 @@ def _assert_no_local_environment(root: Path, paths: list[str]) -> None:
         else:
             continue
         for path in files:
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
+            rel = str(path.relative_to(root))
+            if changes is not None:
+                status = changes.get(rel)
+                if status is None:
+                    continue
+                text = _new_content(root, rel, status)
+            else:
+                try:
+                    text = path.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
             if any(marker and marker in text for marker in markers):
-                leaks.append(str(path.relative_to(root)))
+                leaks.append(rel)
     if leaks:
         raise AdoptError(
             "refusing to commit local environment data in: "
