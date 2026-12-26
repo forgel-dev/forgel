@@ -1673,6 +1673,50 @@ class SupervisorRoutingTest(unittest.TestCase):
         self.assertEqual(request.getvalue(), "")
         self.assertIn("runtime warning probe", captured.getvalue())
 
+    def test_command_project_resolution_never_swaps_process_streams(
+        self,
+    ) -> None:
+        from forgel import cli, project_resolution
+
+        project, _layout, _task = self._project("Routed Command")
+        project_id = str(project["id"])
+        original_build = cli.build_parser
+        observed: list[tuple[object, object]] = []
+
+        def build():
+            parser = original_build()
+            parse = parser.parse_args
+
+            def parse_args(args=None, namespace=None):
+                observed.append((sys.stdout, sys.stderr))
+                return parse(args, namespace)
+
+            parser.parse_args = parse_args
+            return parser
+
+        saved_stdout, saved_stderr = sys.stdout, sys.stderr
+        with patch.object(cli, "build_parser", build):
+            token, session = project_resolution.request_project_target(
+                "command", {"argv": ["task", "list", project_id]}
+            )
+        self.assertEqual(token, project_id)
+        self.assertEqual(session, "")
+        self.assertEqual(len(observed), 1)
+        self.assertIs(observed[0][0], saved_stdout)
+        self.assertIs(observed[0][1], saved_stderr)
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(
+            stderr
+        ):
+            token, _session = project_resolution.request_project_target(
+                "command", {"argv": ["not-a-command"]}
+            )
+        self.assertEqual(token, "")
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), "")
+
     def test_task_state_writes_stay_readable_for_concurrent_readers(
         self,
     ) -> None:

@@ -18,8 +18,6 @@ folder, the innermost one decides.
 
 from __future__ import annotations
 
-import contextlib
-import io
 import os
 from pathlib import Path
 from typing import Any, Mapping
@@ -145,6 +143,18 @@ def _readable_folder(folder: str | Path) -> Path:
     return resolved
 
 
+def _silence_parser(parser: Any) -> None:
+    """Keep argparse from writing usage or help to the process streams."""
+
+    parser._print_message = lambda message, file=None: None
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if isinstance(choices, Mapping):
+            for child in choices.values():
+                if hasattr(child, "_actions"):
+                    _silence_parser(child)
+
+
 def _command_project_id(argv: list[str]) -> str:
     """The project an engine command line names as its positional argument."""
 
@@ -153,10 +163,9 @@ def _command_project_id(argv: list[str]) -> str:
     from . import cli
 
     try:
-        with contextlib.redirect_stdout(
-            io.StringIO()
-        ), contextlib.redirect_stderr(io.StringIO()):
-            parsed = cli.build_parser().parse_args(list(argv))
+        parser = cli.build_parser()
+        _silence_parser(parser)
+        parsed = parser.parse_args(list(argv))
     except BaseException:  # noqa: BLE001 - an unparsed line names none here
         return ""
     value = getattr(parsed, "project_id", "")
