@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -101,6 +101,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-26T15:39:10+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-26T15:39:10+00:00"
     }
   ],
@@ -153,6 +157,276 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261226141929_document-the-sdk-s-installation-and-ever.md"
+    "report": "docs/program/agent/20261226141929_document-the-sdk-s-installation-and-ever.md",
+    "qa": {
+      "status": "skipped",
+      "runtime": "documentation-only",
+      "report": "docs/program/agent/20261226141929_document-the-sdk-s-installation-and-ever.qa.md",
+      "commands": [],
+      "checks": [],
+      "review_required": true,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The task's single attributed change rewrites the SDK repository's README.md into complete, English, user-facing documentation of installation, both access modes, every contract operation, structured results and errors, both real-time channels, owner questions and answers, interruption and protocol-version compatibility. Every name, entry point, parameter, result field, error class, code and category in the text was checked against the shipped library (sdk/__init__.py, sdk/client.py, sdk/connection.py, sdk/events.py, pyproject.toml) and every operation, parameter and result field of the 17 operations was checked against the published contract (docs/daemon-api.md): the documented operation table matches the contract and OPERATIONS one-for-one, the installation path uses the published distribution name `sdk`, the documented examples use only existing calls and fields, the daemon-unavailable/no-daemon-start boundary matches the shipped SDK and the specification, and the text carries no volatile internals (no file layout, no endpoints or headers, no waiting times, no run durations, no local environment specifics). The change touches only README.md, adds no test that reads documentation, and includes no unrelated file.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: A reader following only the documentation can install the published package and reach a first successful connection and operation, the documentation names the Python versions the package supports, and the installation path requires no manual preparation beyond a Python runtime — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "README documents `python3 -m pip install sdk` (pyproject declares name `sdk`, requires-python >=3.11, no dependencies), states 'Python 3.11 or newer', explicitly says no environment, dependency or token setup is needed, and gives a working first example using `sdk.connect()`, `sdk.Client(connection)` and `client.projects()`."
+        },
+        {
+          "requirement": "**AC-2**: Every name, example, result shape and error shape in the documentation corresponds to what the shipped library and the published contract provide, and no example refers to a capability, argument or result that does not exist — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "All referenced symbols exist and are exported by sdk/__init__.py (connect, Client, OperationResult, OutputPiece, AnswerInputRequest, ProjectState, WorkEvent, SubscriptionAcknowledgement, FailureCategory, OPERATIONS, COMMON_RESULT_FIELDS, API_VERSION, SUPPORTED_API_VERSIONS, and all error classes). The operations table matches OPERATIONS in sdk/client.py and docs/daemon-api.md exactly, including required markers and operation-specific result fields; examples use existing call signatures and fields, and the claim that an unsupported operation carries the supported names in `details` matches details={'supported_operations': ...}."
+        },
+        {
+          "requirement": "**AC-3**: The documentation states the library's boundary — no runtime dependency beyond the language's standard library, no engine internals, no intermediary through the engine's command line, no daemon life-cycle handling — and states the clear daemon-unavailable failure produced when no daemon answers — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "A dedicated 'The library's boundary' section states exactly this, repeated in Requirements and under same-machine access; it matches the shipped SDK, which raises DaemonUnavailableFailure and never starts a daemon."
+        },
+        {
+          "requirement": "**AC-4**: The documentation describes same-machine access as automatic and trusted for the current operating-system user, with no token configured and no configuration step by the caller, and names that trust boundary — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Same machine: automatic trusted access' states the caller configures no token or connection setting, that the library obtains the local credential without any configuration step, that the trust boundary is the current operating-system user, that the recorded material is used only when private to that user and names a loopback address, and that the listener is confirmed as the daemon before the credential is sent."
+        },
+        {
+          "requirement": "**AC-5**: The documentation describes remote access by an explicit address and access token, states that the token travels only over a protected connection after the remote daemon's identity is verified and never in plaintext, and states the clear failure produced when the address or the token is missing — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Remote daemon: explicit address and token' documents the https://host[:port] address rules, the bearer token rules, certificate and host-name verification before the token is sent and that the token never travels in plaintext, and maps a missing or empty address or token to MissingRemoteSettingFailure (missing_remote_setting); a malformed address, unusable token, unverifiable peer and daemon refusal map to InvalidRemoteAddressFailure, InvalidRemoteTokenFailure, UnverifiedPeerFailure and DaemonRefusedFailure (token redacted), matching sdk/connection.py."
+        },
+        {
+          "requirement": "**AC-6**: Every operation of the published contract is documented together with the structured result a caller receives, and a reader can tell which library capability performs which contract operation — judged by reading the documentation text, operation by operation against the published contract.",
+          "verdict": "pass",
+          "note": "The table lists all 17 contract operations (say, projects, session, use, history, tasks, active, project-for, questions, answer, interrupt, status, task, plan, pause, resume, command) with the client callable (hyphens mapped to underscores), parameters and operation-specific result fields, matching docs/daemon-api.md and OPERATIONS; the common fields ok/kind/text/error and OperationResult behaviour (mapping and attribute access, to_dict(), operation_name) are described alongside."
+        },
+        {
+          "requirement": "**AC-7**: The documentation explains that failures arrive as structured errors and distinguishes daemon-reported failures, failures detected before or without a daemon answer, connection failures and protocol incompatibility, with the information each carries — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Structured errors' has the four required groups with their identifying information: OperationError code/message/details/result/operation and the code-to-class table for daemon failures; the local pre-send checks; ConnectionFailure message plus the FailureCategory table (class and category); and VersionMismatchError with client_version, supported_versions and incompatibility_text()."
+        },
+        {
+          "requirement": "**AC-8**: The documentation explains streaming the partial output of a running operation in real time, without polling, and how the final outcome of that operation is obtained when the stream ends — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Streaming a running operation's output' documents client.stream, OutputPiece fields (channel, text, live, progress), pieces arriving as produced without polling, iteration ending with the single OperationResult, OperationError on failure, StreamInterruptedError when the stream ends early, and close()/context-manager release; this matches OperationStream in sdk/client.py."
+        },
+        {
+          "requirement": "**AC-9**: The documentation explains the live work-event subscription, automatic reconnection after a connection loss, the caller-controlled way to stop waiting and to end the subscription, and that a fresh subscription opens with a fresh snapshot followed by subsequent events — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Live work-event feed' documents the acknowledgement, one ProjectState snapshot per project in scope, then WorkEvent items; automatic reconnection with a fresh acknowledgement and fresh snapshot and no replay; a daemon refusal never retried; DaemonUnavailableFailure on first open and VersionMismatchError on mismatch; and stop()/close() working from another thread, including while waiting for the next event; this matches WorkEventStream in sdk/events.py."
+        },
+        {
+          "requirement": "**AC-10**: The documentation covers owner questions as a client sees them — one or several questions, offered options, free-text answers, and the multi-select variant with more than one selectable option — and states how answers are delivered — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Owner questions and answers' lists the question fields (id, agent, session, prompt, options with label/description, multi_select, free_text, asked_at, status, answer, project), the single-select and multi-select rules, free text, decline, actor/session, delivery with client.answer(...), the decision fields and the OperationFailedError refusals, matching the contract's questions and answer sections."
+        },
+        {
+          "requirement": "**AC-11**: The documentation explains interrupting a running request and states the observable outcome: the request ends as interrupted, distinguishable from a normal completion, and its output stream ends accordingly — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Interrupting a running request' documents client.interrupt, its result fields and reason values, that interrupted is true with the request stopping at its step boundary, that the open output stream ends with OperationInterruptedError (code interrupted) carrying the interrupted result and the text delivered so far, and that repeated, unknown and finished interruptions succeed with interrupted false."
+        },
+        {
+          "requirement": "**AC-12**: The documentation names the protocol version the library implements, explains the compatibility check, and states that an incompatible daemon yields a clear incompatibility error naming the mismatch rather than an unexplained failure — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "'Protocol version compatibility' names API version 1, exposes sdk.API_VERSION and sdk.SUPPORTED_API_VERSIONS, explains that every request carries the version and every reply (result, output frame and work-event frame) is checked, and describes VersionMismatchError with client_version, supported_versions and incompatibility_text() for unsupported, missing or refused versions."
+        },
+        {
+          "requirement": "**AC-13**: The documentation is in English and carries no internal structure, file layout, algorithm steps, waiting times or other runtime bounds, run durations or local environment specifics — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "The text is English and describes behaviour and stable library contracts only: it names no internal files, endpoints, headers, reconnect delay, default timeout value, page or size limits, run durations or local environment specifics. The only timer mentioned is the public sdk.connect timeout argument, described as bounding connection establishment only."
+        },
+        {
+          "requirement": "**AC-14**: A capability-by-capability reading finds every capability of this specification documented — installation of the published package, same-machine automatic access, remote address-and-token access, every contract operation with its structured result and structured error, streaming of a running operation's output, the live work-event feed with reconnection and a fresh snapshot, owner questions and answers, request interruption, and protocol version compatibility — so that no capability is left undocumented — judged by reading the documentation text.",
+          "verdict": "pass",
+          "note": "Every listed capability has its own clearly titled section or table, verified capability by capability against docs/daemon-api.md and the shipped sdk modules; the change is README.md only, no documentation-reading test was added, and no unrelated file accompanies it."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261226141929_document-the-sdk-s-installation-and-ever.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The task's single attributed change rewrites the SDK repository's README.md into complete, English, user-facing documentation of installation, both access modes, every contract operation, structured results and errors, both real-time channels, owner questions and answers, interruption and protocol-version compatibility. Every name, entry point, parameter, result field, error class, code and category in the text was checked against the shipped library (sdk/__init__.py, sdk/client.py, sdk/connection.py, sdk/events.py, pyproject.toml) and every operation, parameter and result field of the 17 operations was checked against the published contract (docs/daemon-api.md): the documented operation table matches the contract and OPERATIONS one-for-one, the installation path uses the published distribution name `sdk`, the documented examples use only existing calls and fields, the daemon-unavailable/no-daemon-start boundary matches the shipped SDK and the specification, and the text carries no volatile internals (no file layout, no endpoints or headers, no waiting times, no run durations, no local environment specifics). The change touches only README.md, adds no test that reads documentation, and includes no unrelated file.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: A reader following only the documentation can install the published package and reach a first successful connection and operation, the documentation names the Python versions the package supports, and the installation path requires no manual preparation beyond a Python runtime — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "README documents `python3 -m pip install sdk` (pyproject declares name `sdk`, requires-python >=3.11, no dependencies), states 'Python 3.11 or newer', explicitly says no environment, dependency or token setup is needed, and gives a working first example using `sdk.connect()`, `sdk.Client(connection)` and `client.projects()`."
+          },
+          {
+            "requirement": "**AC-2**: Every name, example, result shape and error shape in the documentation corresponds to what the shipped library and the published contract provide, and no example refers to a capability, argument or result that does not exist — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "All referenced symbols exist and are exported by sdk/__init__.py (connect, Client, OperationResult, OutputPiece, AnswerInputRequest, ProjectState, WorkEvent, SubscriptionAcknowledgement, FailureCategory, OPERATIONS, COMMON_RESULT_FIELDS, API_VERSION, SUPPORTED_API_VERSIONS, and all error classes). The operations table matches OPERATIONS in sdk/client.py and docs/daemon-api.md exactly, including required markers and operation-specific result fields; examples use existing call signatures and fields, and the claim that an unsupported operation carries the supported names in `details` matches details={'supported_operations': ...}."
+          },
+          {
+            "requirement": "**AC-3**: The documentation states the library's boundary — no runtime dependency beyond the language's standard library, no engine internals, no intermediary through the engine's command line, no daemon life-cycle handling — and states the clear daemon-unavailable failure produced when no daemon answers — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "A dedicated 'The library's boundary' section states exactly this, repeated in Requirements and under same-machine access; it matches the shipped SDK, which raises DaemonUnavailableFailure and never starts a daemon."
+          },
+          {
+            "requirement": "**AC-4**: The documentation describes same-machine access as automatic and trusted for the current operating-system user, with no token configured and no configuration step by the caller, and names that trust boundary — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Same machine: automatic trusted access' states the caller configures no token or connection setting, that the library obtains the local credential without any configuration step, that the trust boundary is the current operating-system user, that the recorded material is used only when private to that user and names a loopback address, and that the listener is confirmed as the daemon before the credential is sent."
+          },
+          {
+            "requirement": "**AC-5**: The documentation describes remote access by an explicit address and access token, states that the token travels only over a protected connection after the remote daemon's identity is verified and never in plaintext, and states the clear failure produced when the address or the token is missing — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Remote daemon: explicit address and token' documents the https://host[:port] address rules, the bearer token rules, certificate and host-name verification before the token is sent and that the token never travels in plaintext, and maps a missing or empty address or token to MissingRemoteSettingFailure (missing_remote_setting); a malformed address, unusable token, unverifiable peer and daemon refusal map to InvalidRemoteAddressFailure, InvalidRemoteTokenFailure, UnverifiedPeerFailure and DaemonRefusedFailure (token redacted), matching sdk/connection.py."
+          },
+          {
+            "requirement": "**AC-6**: Every operation of the published contract is documented together with the structured result a caller receives, and a reader can tell which library capability performs which contract operation — judged by reading the documentation text, operation by operation against the published contract.",
+            "verdict": "pass",
+            "note": "The table lists all 17 contract operations (say, projects, session, use, history, tasks, active, project-for, questions, answer, interrupt, status, task, plan, pause, resume, command) with the client callable (hyphens mapped to underscores), parameters and operation-specific result fields, matching docs/daemon-api.md and OPERATIONS; the common fields ok/kind/text/error and OperationResult behaviour (mapping and attribute access, to_dict(), operation_name) are described alongside."
+          },
+          {
+            "requirement": "**AC-7**: The documentation explains that failures arrive as structured errors and distinguishes daemon-reported failures, failures detected before or without a daemon answer, connection failures and protocol incompatibility, with the information each carries — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Structured errors' has the four required groups with their identifying information: OperationError code/message/details/result/operation and the code-to-class table for daemon failures; the local pre-send checks; ConnectionFailure message plus the FailureCategory table (class and category); and VersionMismatchError with client_version, supported_versions and incompatibility_text()."
+          },
+          {
+            "requirement": "**AC-8**: The documentation explains streaming the partial output of a running operation in real time, without polling, and how the final outcome of that operation is obtained when the stream ends — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Streaming a running operation's output' documents client.stream, OutputPiece fields (channel, text, live, progress), pieces arriving as produced without polling, iteration ending with the single OperationResult, OperationError on failure, StreamInterruptedError when the stream ends early, and close()/context-manager release; this matches OperationStream in sdk/client.py."
+          },
+          {
+            "requirement": "**AC-9**: The documentation explains the live work-event subscription, automatic reconnection after a connection loss, the caller-controlled way to stop waiting and to end the subscription, and that a fresh subscription opens with a fresh snapshot followed by subsequent events — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Live work-event feed' documents the acknowledgement, one ProjectState snapshot per project in scope, then WorkEvent items; automatic reconnection with a fresh acknowledgement and fresh snapshot and no replay; a daemon refusal never retried; DaemonUnavailableFailure on first open and VersionMismatchError on mismatch; and stop()/close() working from another thread, including while waiting for the next event; this matches WorkEventStream in sdk/events.py."
+          },
+          {
+            "requirement": "**AC-10**: The documentation covers owner questions as a client sees them — one or several questions, offered options, free-text answers, and the multi-select variant with more than one selectable option — and states how answers are delivered — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Owner questions and answers' lists the question fields (id, agent, session, prompt, options with label/description, multi_select, free_text, asked_at, status, answer, project), the single-select and multi-select rules, free text, decline, actor/session, delivery with client.answer(...), the decision fields and the OperationFailedError refusals, matching the contract's questions and answer sections."
+          },
+          {
+            "requirement": "**AC-11**: The documentation explains interrupting a running request and states the observable outcome: the request ends as interrupted, distinguishable from a normal completion, and its output stream ends accordingly — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Interrupting a running request' documents client.interrupt, its result fields and reason values, that interrupted is true with the request stopping at its step boundary, that the open output stream ends with OperationInterruptedError (code interrupted) carrying the interrupted result and the text delivered so far, and that repeated, unknown and finished interruptions succeed with interrupted false."
+          },
+          {
+            "requirement": "**AC-12**: The documentation names the protocol version the library implements, explains the compatibility check, and states that an incompatible daemon yields a clear incompatibility error naming the mismatch rather than an unexplained failure — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "'Protocol version compatibility' names API version 1, exposes sdk.API_VERSION and sdk.SUPPORTED_API_VERSIONS, explains that every request carries the version and every reply (result, output frame and work-event frame) is checked, and describes VersionMismatchError with client_version, supported_versions and incompatibility_text() for unsupported, missing or refused versions."
+          },
+          {
+            "requirement": "**AC-13**: The documentation is in English and carries no internal structure, file layout, algorithm steps, waiting times or other runtime bounds, run durations or local environment specifics — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "The text is English and describes behaviour and stable library contracts only: it names no internal files, endpoints, headers, reconnect delay, default timeout value, page or size limits, run durations or local environment specifics. The only timer mentioned is the public sdk.connect timeout argument, described as bounding connection establishment only."
+          },
+          {
+            "requirement": "**AC-14**: A capability-by-capability reading finds every capability of this specification documented — installation of the published package, same-machine automatic access, remote address-and-token access, every contract operation with its structured result and structured error, streaming of a running operation's output, the live work-event feed with reconnection and a fresh snapshot, owner questions and answers, request interruption, and protocol version compatibility — so that no capability is left undocumented — judged by reading the documentation text.",
+            "verdict": "pass",
+            "note": "Every listed capability has its own clearly titled section or table, verified capability by capability against docs/daemon-api.md and the shipped sdk modules; the change is README.md only, no documentation-reading test was added, and no unrelated file accompanies it."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: the documentation-only change covers all 14 acceptance criteria, QA was legitimately skipped with no failed checks, and the returned verdict carries no blocking findings.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A reader following only the documentation can install the published package and reach a first successful connection and operation, the documentation names the Python versions the package supports, and the installation path requires no manual preparation beyond a Python runtime — judged by reading the documentation text.",
+            "**AC-2**: Every name, example, result shape and error shape in the documentation corresponds to what the shipped library and the published contract provide, and no example refers to a capability, argument or result that does not exist — judged by reading the documentation text.",
+            "**AC-3**: The documentation states the library's boundary — no runtime dependency beyond the language's standard library, no engine internals, no intermediary through the engine's command line, no daemon life-cycle handling — and states the clear daemon-unavailable failure produced when no daemon answers — judged by reading the documentation text.",
+            "**AC-4**: The documentation describes same-machine access as automatic and trusted for the current operating-system user, with no token configured and no configuration step by the caller, and names that trust boundary — judged by reading the documentation text.",
+            "**AC-5**: The documentation describes remote access by an explicit address and access token, states that the token travels only over a protected connection after the remote daemon's identity is verified and never in plaintext, and states the clear failure produced when the address or the token is missing — judged by reading the documentation text.",
+            "**AC-6**: Every operation of the published contract is documented together with the structured result a caller receives, and a reader can tell which library capability performs which contract operation — judged by reading the documentation text, operation by operation against the published contract.",
+            "**AC-7**: The documentation explains that failures arrive as structured errors and distinguishes daemon-reported failures, failures detected before or without a daemon answer, connection failures and protocol incompatibility, with the information each carries — judged by reading the documentation text.",
+            "**AC-8**: The documentation explains streaming the partial output of a running operation in real time, without polling, and how the final outcome of that operation is obtained when the stream ends — judged by reading the documentation text.",
+            "**AC-9**: The documentation explains the live work-event subscription, automatic reconnection after a connection loss, the caller-controlled way to stop waiting and to end the subscription, and that a fresh subscription opens with a fresh snapshot followed by subsequent events — judged by reading the documentation text.",
+            "**AC-10**: The documentation covers owner questions as a client sees them — one or several questions, offered options, free-text answers, and the multi-select variant with more than one selectable option — and states how answers are delivered — judged by reading the documentation text.",
+            "**AC-11**: The documentation explains interrupting a running request and states the observable outcome: the request ends as interrupted, distinguishable from a normal completion, and its output stream ends accordingly — judged by reading the documentation text.",
+            "**AC-12**: The documentation names the protocol version the library implements, explains the compatibility check, and states that an incompatible daemon yields a clear incompatibility error naming the mismatch rather than an unexplained failure — judged by reading the documentation text.",
+            "**AC-13**: The documentation is in English and carries no internal structure, file layout, algorithm steps, waiting times or other runtime bounds, run durations or local environment specifics — judged by reading the documentation text.",
+            "**AC-14**: A capability-by-capability reading finds every capability of this specification documented — installation of the published package, same-machine automatic access, remote address-and-token access, every contract operation with its structured result and structured error, streaming of a running operation's output, the live work-event feed with reconnection and a fresh snapshot, owner questions and answers, request interruption, and protocol version compatibility — so that no capability is left undocumented — judged by reading the documentation text."
+          ],
+          "qa_status": "skipped",
+          "checks": []
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A reader following only the documentation can install the published package and reach a first successful connection and operation, the documentation names the Python versions the package supports, and the installation path requires no manual preparation beyond a Python runtime — judged by reading the documentation text.'; '**AC-2**: Every name, example, result shape and error shape in the documentation corresponds to what the shipped library and the published contract provide, and no example refers to a capability, argument or result that does not exist — judged by reading the documentation text.'; \"**AC-3**: The documentation states the library's boundary — no runtime dependency beyond the language's standard library, no engine internals, no intermediary through the engine's command line, no daemon life-cycle handling — and states the clear daemon-unavailable failure produced when no daemon answers — judged by reading the documentation text.\"; '**AC-4**: The documentation describes same-machine access as automatic and trusted for the current operating-system user, with no token configured and no configuration step by the caller, and names that trust boundary — judged by reading the documentation text.'; \"**AC-5**: The documentation describes remote access by an explicit address and access token, states that the token travels only over a protected connection after the remote daemon's identity is verified and never in plaintext, and states the clear failure produced when the address or the token is missing — judged by reading the documentation text.\"; '**AC-6**: Every operation of the published contract is documented together with the structured result a caller receives, and a reader can tell which library capability performs which contract operation — judged by reading the documentation text, operation by operation against the published contract.'; '**AC-7**: The documentation explains that failures arrive as structured errors and distinguishes daemon-reported failures, failures detected before or without a daemon answer, connection failures and protocol incompatibility, with the information each carries — judged by reading the documentation text.'; '**AC-8**: The documentation explains streaming the partial output of a running operation in real time, without polling, and how the final outcome of that operation is obtained when the stream ends — judged by reading the documentation text.'; '**AC-9**: The documentation explains the live work-event subscription, automatic reconnection after a connection loss, the caller-controlled way to stop waiting and to end the subscription, and that a fresh subscription opens with a fresh snapshot followed by subsequent events — judged by reading the documentation text.'; '**AC-10**: The documentation covers owner questions as a client sees them — one or several questions, offered options, free-text answers, and the multi-select variant with more than one selectable option — and states how answers are delivered — judged by reading the documentation text.'; '**AC-11**: The documentation explains interrupting a running request and states the observable outcome: the request ends as interrupted, distinguishable from a normal completion, and its output stream ends accordingly — judged by reading the documentation text.'; '**AC-12**: The documentation names the protocol version the library implements, explains the compatibility check, and states that an incompatible daemon yields a clear incompatibility error naming the mismatch rather than an unexplained failure — judged by reading the documentation text.'; '**AC-13**: The documentation is in English and carries no internal structure, file layout, algorithm steps, waiting times or other runtime bounds, run durations or local environment specifics — judged by reading the documentation text.'; \"**AC-14**: A capability-by-capability reading finds every capability of this specification documented — installation of the published package, same-machine automatic access, remote address-and-token access, every contract operation with its structured result and structured error, streaming of a running operation's output, the live work-event feed with reconnection and a fresh snapshot, owner questions and answers, request interruption, and protocol version compatibility — so that no capability is left undocumented — judged by reading the documentation text.\""
+          ],
+          "at": "2026-12-26T15:41:05+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A reader following only the documentation can install the published package and reach a first successful connection and operation, the documentation names the Python versions the package supports, and the installation path requires no manual preparation beyond a Python runtime — judged by reading the documentation text.",
+              "**AC-2**: Every name, example, result shape and error shape in the documentation corresponds to what the shipped library and the published contract provide, and no example refers to a capability, argument or result that does not exist — judged by reading the documentation text.",
+              "**AC-3**: The documentation states the library's boundary — no runtime dependency beyond the language's standard library, no engine internals, no intermediary through the engine's command line, no daemon life-cycle handling — and states the clear daemon-unavailable failure produced when no daemon answers — judged by reading the documentation text.",
+              "**AC-4**: The documentation describes same-machine access as automatic and trusted for the current operating-system user, with no token configured and no configuration step by the caller, and names that trust boundary — judged by reading the documentation text.",
+              "**AC-5**: The documentation describes remote access by an explicit address and access token, states that the token travels only over a protected connection after the remote daemon's identity is verified and never in plaintext, and states the clear failure produced when the address or the token is missing — judged by reading the documentation text.",
+              "**AC-6**: Every operation of the published contract is documented together with the structured result a caller receives, and a reader can tell which library capability performs which contract operation — judged by reading the documentation text, operation by operation against the published contract.",
+              "**AC-7**: The documentation explains that failures arrive as structured errors and distinguishes daemon-reported failures, failures detected before or without a daemon answer, connection failures and protocol incompatibility, with the information each carries — judged by reading the documentation text.",
+              "**AC-8**: The documentation explains streaming the partial output of a running operation in real time, without polling, and how the final outcome of that operation is obtained when the stream ends — judged by reading the documentation text.",
+              "**AC-9**: The documentation explains the live work-event subscription, automatic reconnection after a connection loss, the caller-controlled way to stop waiting and to end the subscription, and that a fresh subscription opens with a fresh snapshot followed by subsequent events — judged by reading the documentation text.",
+              "**AC-10**: The documentation covers owner questions as a client sees them — one or several questions, offered options, free-text answers, and the multi-select variant with more than one selectable option — and states how answers are delivered — judged by reading the documentation text.",
+              "**AC-11**: The documentation explains interrupting a running request and states the observable outcome: the request ends as interrupted, distinguishable from a normal completion, and its output stream ends accordingly — judged by reading the documentation text.",
+              "**AC-12**: The documentation names the protocol version the library implements, explains the compatibility check, and states that an incompatible daemon yields a clear incompatibility error naming the mismatch rather than an unexplained failure — judged by reading the documentation text.",
+              "**AC-13**: The documentation is in English and carries no internal structure, file layout, algorithm steps, waiting times or other runtime bounds, run durations or local environment specifics — judged by reading the documentation text.",
+              "**AC-14**: A capability-by-capability reading finds every capability of this specification documented — installation of the published package, same-machine automatic access, remote address-and-token access, every contract operation with its structured result and structured error, streaming of a running operation's output, the live work-event feed with reconnection and a fresh snapshot, owner questions and answers, request interruption, and protocol version compatibility — so that no capability is left undocumented — judged by reading the documentation text."
+            ],
+            "qa_status": "skipped",
+            "checks": []
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: the documentation-only change covers all 14 acceptance criteria, QA was legitimately skipped with no failed checks, and the returned verdict carries no blocking findings.",
+          "errors": [],
+          "at": "2026-12-26T15:41:24+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A reader following only the documentation can install the published package and reach a first successful connection and operation, the documentation names the Python versions the package supports, and the installation path requires no manual preparation beyond a Python runtime — judged by reading the documentation text.",
+              "**AC-2**: Every name, example, result shape and error shape in the documentation corresponds to what the shipped library and the published contract provide, and no example refers to a capability, argument or result that does not exist — judged by reading the documentation text.",
+              "**AC-3**: The documentation states the library's boundary — no runtime dependency beyond the language's standard library, no engine internals, no intermediary through the engine's command line, no daemon life-cycle handling — and states the clear daemon-unavailable failure produced when no daemon answers — judged by reading the documentation text.",
+              "**AC-4**: The documentation describes same-machine access as automatic and trusted for the current operating-system user, with no token configured and no configuration step by the caller, and names that trust boundary — judged by reading the documentation text.",
+              "**AC-5**: The documentation describes remote access by an explicit address and access token, states that the token travels only over a protected connection after the remote daemon's identity is verified and never in plaintext, and states the clear failure produced when the address or the token is missing — judged by reading the documentation text.",
+              "**AC-6**: Every operation of the published contract is documented together with the structured result a caller receives, and a reader can tell which library capability performs which contract operation — judged by reading the documentation text, operation by operation against the published contract.",
+              "**AC-7**: The documentation explains that failures arrive as structured errors and distinguishes daemon-reported failures, failures detected before or without a daemon answer, connection failures and protocol incompatibility, with the information each carries — judged by reading the documentation text.",
+              "**AC-8**: The documentation explains streaming the partial output of a running operation in real time, without polling, and how the final outcome of that operation is obtained when the stream ends — judged by reading the documentation text.",
+              "**AC-9**: The documentation explains the live work-event subscription, automatic reconnection after a connection loss, the caller-controlled way to stop waiting and to end the subscription, and that a fresh subscription opens with a fresh snapshot followed by subsequent events — judged by reading the documentation text.",
+              "**AC-10**: The documentation covers owner questions as a client sees them — one or several questions, offered options, free-text answers, and the multi-select variant with more than one selectable option — and states how answers are delivered — judged by reading the documentation text.",
+              "**AC-11**: The documentation explains interrupting a running request and states the observable outcome: the request ends as interrupted, distinguishable from a normal completion, and its output stream ends accordingly — judged by reading the documentation text.",
+              "**AC-12**: The documentation names the protocol version the library implements, explains the compatibility check, and states that an incompatible daemon yields a clear incompatibility error naming the mismatch rather than an unexplained failure — judged by reading the documentation text.",
+              "**AC-13**: The documentation is in English and carries no internal structure, file layout, algorithm steps, waiting times or other runtime bounds, run durations or local environment specifics — judged by reading the documentation text.",
+              "**AC-14**: A capability-by-capability reading finds every capability of this specification documented — installation of the published package, same-machine automatic access, remote address-and-token access, every contract operation with its structured result and structured error, streaming of a running operation's output, the live work-event feed with reconnection and a fresh snapshot, owner questions and answers, request interruption, and protocol version compatibility — so that no capability is left undocumented — judged by reading the documentation text."
+            ],
+            "qa_status": "skipped",
+            "checks": []
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.1.0-alpha.7",
+      "tag": "v0.1.0-alpha.7",
+      "files": [
+        "sdk/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.1.0-alpha.7"
+      },
+      "status": "pushed"
+    }
   }
 }
