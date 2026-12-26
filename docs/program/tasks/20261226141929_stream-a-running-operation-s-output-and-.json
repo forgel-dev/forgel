@@ -1,0 +1,230 @@
+{
+  "id": "20261226141929_stream-a-running-operation-s-output-and-",
+  "title": "Stream a running operation's output and progress as it is produced",
+  "spec": "docs/program/specs/20261226141929_stream-a-running-operation-s-output-and-.md",
+  "summary": "A long-running operation exposes its output and progress pieces to the caller as the daemon produces them, before the operation ends, followed by its single terminal result; the caller reads them incrementally and can stop reading without corrupting the connection state. This gives the client and scripts real-time partial output instead of one final reply.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Streaming delivery of a running operation's output and its single terminal outcome",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Progress records and live-streamed text carried on the operation's output stream",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Caller-controlled early stop and the guarantees that follow from it",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Lost connection, refused requests and failed operations",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Contract version check, long-running streams and an unavailable daemon",
+      "requirements": [
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "The same streaming behaviour over local and remote access",
+      "requirements": [
+        14,
+        15
+      ],
+      "acceptance": [
+        14,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_streaming",
+    "tests.test_operations",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
+  "plan_goal": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T14:19:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T14:44:01+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:50:18+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T14:19:29+00:00",
+  "started_at": "2026-12-26T14:44:01+00:00",
+  "finished_at": "2026-12-26T14:50:18+00:00",
+  "result": {
+    "summary": "Implemented streaming invocation for daemon operations in the SDK.\n\n- Added an incremental HTTP reply reader supporting Content-Length, chunked transfer encoding and connection-delimited bodies; streaming reads after the bounded connection/first-answer wait are unbounded so long-running operations are never cut short.\n- Added `Connection._post_stream`, reusing the existing verified local/remote transport and authorization path, so a remote token is still sent only after TLS peer verification.\n- Added `Client.stream(operation, params, api_version=...)` returning an `OperationStream`. Iteration yields `OutputPiece` items (channel, text, live flag, optional structured progress record) as the daemon produces them and ends with exactly one terminal `OperationResult`; failed operations and refusals raise the existing structured `OperationError` subclasses. Incompatible contract versions raise `VersionMismatchError` naming the carried version and the daemon's supported version(s).\n- Added `StreamInterruptedError` (`code = \"stream_interrupted\"`) for a connection lost before the terminal outcome, distinct from an operation's own failure.\n- Early stop via the context manager or `close()` closes the stream connection immediately and stops iteration; the client keeps working for later calls and the daemon operation is not cancelled.\n- Added tests covering incremental delivery order and channels, terminal-only operations, result parity with non-streaming, structured progress and plain text, live versus whole text, early stop and later calls, lost connections, refusals, failed operations, version mismatches, long-running streams, unavailable daemons, local/remote parity and remote peer verification.\n- Updated the operation-surface test premise to include the new streaming entry point.\n\nVerification: `python3 -m unittest tests.test_streaming tests.test_operations -v` and `python3 -m unittest tests.test_connection` pass.",
+    "files_changed": [
+      "sdk/__init__.py",
+      "sdk/client.py",
+      "sdk/connection.py",
+      "tests/test_operations.py",
+      "tests/test_streaming.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations",
+          "tests.test_connection"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_streaming",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_streaming",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_streaming",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_connection"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_streaming",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome (0.116s)\nFORGEL_TEST_EVENT {\"duration\": 0.115811, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors\npassed tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors (0.108s)\nFORGEL_TEST_EVENT {\"duration\": 0.108188, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_structured_errors\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token\npassed tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token (0.062s)\nFORGEL_TEST_EVENT {\"duration\": 0.061509, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingAccessTests.test_remote_stream_refuses_unverified_peer_before_any_token\", \"type\": \"test_finish\"}\nrunning tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed (0.064s)\nrunning tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel\nFORGEL_TEST_EVENT {\"duration\": 0.063549, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_every_documented_operation_can_be_streamed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053206, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_every_piece_keeps_production_order_and_channel\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end\npassed tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054011, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_first_piece_arrives_before_the_next_is_sent_and_before_the_end\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon\npassed tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon (0.053s)\nrunning tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome\nFORGEL_TEST_EVENT {\"duration\": 0.0526, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_invalid_streaming_invocations_contact_no_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome (0.054s)\nrunning tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply\nFORGEL_TEST_EVENT {\"duration\": 0.054311, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_operation_with_no_output_yields_only_its_terminal_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply (0.053s)\nrunning tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match\nFORGEL_TEST_EVENT {\"duration\": 0.053483, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_stream_over_content_length_reply\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054466, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingDeliveryTests.test_streaming_and_non_streaming_terminal_results_match\", \"type\": \"test_finish\"}\nrunning tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration (0.054s)\nrunning tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply\nFORGEL_TEST_EVENT {\"duration\": 0.054218, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingEarlyStopTests.test_closed_stream_is_idempotent_and_stops_iteration\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply (0.057s)\nFORGEL_TEST_EVENT {\"duration\": 0.056857, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingEarlyStopTests.test_partially_read_stream_never_misreads_the_next_reply\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work\npassed tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.05454, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingEarlyStopTests.test_stopping_early_returns_at_once_and_later_calls_work\", \"type\": \"test_finish\"}\nrunning tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054589, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_failed_operation_is_a_structured_error_after_its_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version\npassed tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version (0.054s)\nrunning tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success\nFORGEL_TEST_EVENT {\"duration\": 0.054091, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_incompatibility_error_names_the_caller_stated_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.104422, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_incompatible_contract_version_is_reported_and_never_success\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait\npassed tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait (0.864s)\nrunning tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable\nFORGEL_TEST_EVENT {\"duration\": 0.86387, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_long_running_stream_outlives_the_bounded_setup_wait\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable (0.106s)\nFORGEL_TEST_EVENT {\"duration\": 0.105567, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_lost_connection_before_terminal_outcome_is_distinct_and_client_stays_usable\", \"type\": \"test_finish\"}\nrunning tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.055918, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_refusal_before_operation_runs_is_a_structured_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing\npassed tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054778, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingFailureTests.test_unavailable_daemon_failure_starts_nothing_and_delivers_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text\", \"type\": \"test_start\"}\npassed tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053318, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingProgressTests.test_live_text_is_distinguished_from_whole_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing\", \"type\": \"test_start\"}\nrunning tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing\npassed tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.055332, \"status\": \"passed\", \"test\": \"tests.test_streaming.StreamingProgressTests.test_structured_progress_and_plain_text_are_exposed_without_parsing\", \"type\": \"test_finish\"}\nrunning tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface (0.000s)\nrunning tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\nFORGEL_TEST_EVENT {\"duration\": 0.000354, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented (0.000s)\nrunning tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\nFORGEL_TEST_EVENT {\"duration\": 0.000104, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters (0.062s)\nrunning tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\nFORGEL_TEST_EVENT {\"duration\": 0.061929, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.7e-05, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations (0.000s)\nrunning tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\npassed tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054691, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\npassed tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000314, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\npassed tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused (0.054s)\nrunning tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.053657, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053471, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\npassed tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.056122, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\", \"type\": \"test_finish\"}\nrunning tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation (0.063s)\nFORGEL_TEST_EVENT {\"duration\": 0.062735, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054845, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054358, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\npassed tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version (0.061s)\nrunning tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.061442, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error (0.105s)\nrunning tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.105106, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054099, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.053821, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\", \"type\": \"test_finish\"}\nrunning tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.055148, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\", \"type\": \"test_finish\"}\nrunning tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.103925, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\npassed tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.05911, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\", \"type\": \"test_finish\"}\nrunning tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.055982, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\npassed tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller (0.055s)\nrunning tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\nFORGEL_TEST_EVENT {\"duration\": 0.055322, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.055155, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\npassed tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result (0.054s)\nrunning tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\nFORGEL_TEST_EVENT {\"duration\": 0.05365, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone (0.055s)\nrunning tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\nFORGEL_TEST_EVENT {\"duration\": 0.055396, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields (0.063s)\nFORGEL_TEST_EVENT {\"duration\": 0.06331, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 47 tests in 3.533s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 47, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Streaming invocations reuse the documented operation POST endpoint and its NDJSON reply stream; the streaming path reads the same frames incrementally rather than changing the non-streaming request format.",
+      "Output frames carry the documented output channel and data fields; optional structured progress is read from a progress field or structured data content, and the live-versus-whole marker is read from a live field with common boolean aliases.",
+      "The public streaming entry point is Client.stream(operation, params, api_version=None), returning an iterator/context manager that yields OutputPiece items and the terminal OperationResult, while structured failures are raised as existing OperationError subclasses.",
+      "Documentation and packaging changes are out of scope for this task as stated in its non-goals."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 27,
+      "estimated_input_tokens": 2279572,
+      "provider_input_tokens": 3277717,
+      "provider_output_tokens": 85833,
+      "cache_hit_tokens": 3179136,
+      "cache_miss_tokens": 98581,
+      "estimated_tokens": 124320,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "9a813d353105b937b67ee6525aea2aae964a06c1",
+      "head": "40b6a0073fa830b0e52778adc41db9367f3335af",
+      "commit": "40b6a0073fa830b0e52778adc41db9367f3335af",
+      "commits": [
+        "40b6a0073fa830b0e52778adc41db9367f3335af"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226141929_stream-a-running-operation-s-output-and-.md"
+  }
+}
