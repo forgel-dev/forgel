@@ -22,17 +22,18 @@ A thin client library in a separate new public project repository, with no runti
 
 ## Tasks
 
-- `20261226141929_carry-owner-questions-answers-and-reques` — Carry owner questions, answers and request interruption over the SDK (sdk, pending)
+- `20261226141929_carry-owner-questions-answers-and-reques` — Carry owner questions, answers and request interruption over the SDK (sdk, done)
 - `20261226141929_document-the-sdk-s-installation-and-ever` — Document the SDK's installation and every capability (sdk, pending)
-- `20261226141929_establish-an-authorized-connection-to-a-` — Establish an authorized connection to a local or a remote daemon (sdk, pending)
-- `20261226141929_invoke-every-contract-operation-with-str` — Invoke every contract operation with structured results, structured errors and version checking (sdk, pending)
+- `20261226141929_establish-an-authorized-connection-to-a-` — Establish an authorized connection to a local or a remote daemon (sdk, done)
+- `20261226141929_invoke-every-contract-operation-with-str` — Invoke every contract operation with structured results, structured errors and version checking (sdk, done)
 - `20261226141929_make-the-sdk-an-installable-dependency-f` — Make the SDK an installable, dependency-free Python package (sdk, pending)
-- `20261226141929_prove-the-sdk-against-a-real-daemon-in-a` — Prove the SDK against a real daemon in a declared end-to-end scenario (main, pending)
-- `20261226141929_stream-a-running-operation-s-output-and-` — Stream a running operation's output and progress as it is produced (sdk, pending)
-- `20261226141929_stream-the-daemon-s-live-work-event-feed` — Stream the daemon's live work-event feed with reconnection and a fresh snapshot (sdk, pending)
+- `20261226141929_prove-the-sdk-against-a-real-daemon-in-a` — Prove the SDK against a real daemon in a declared end-to-end scenario (main, done)
+- `20261226141929_stream-a-running-operation-s-output-and-` — Stream a running operation's output and progress as it is produced (sdk, done)
+- `20261226141929_stream-the-daemon-s-live-work-event-feed` — Stream the daemon's live work-event feed with reconnection and a fresh snapshot (sdk, done)
+- `20261226172151_keep-the-engine-unit-suite-green-and-cle` — Keep the engine unit suite green and cleanly exiting (main, pending)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: fail
+- Report: `docs/program/releases/20261226135117613730_a-thin-client-library-in-a-separate-new-public-p/audit.md`
