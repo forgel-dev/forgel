@@ -919,8 +919,12 @@ class SlowClient:
 
 class WatchedModelClientTest(unittest.TestCase):
     def test_a_hung_model_call_is_stopped(self) -> None:
+        release = threading.Event()
+        self.addCleanup(release.set)
         judge = FakeJudge([Verdict(hung=True, reason="no reply")])
-        client = WatchedModelClient(SlowClient(10.0), diagnoser=judge)
+        client = WatchedModelClient(
+            SlowClient(0.0, until=release), diagnoser=judge
+        )
         with mock.patch.dict(
             os.environ,
             {

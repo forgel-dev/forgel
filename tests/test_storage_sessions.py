@@ -245,6 +245,7 @@ class ThreadSessionTest(unittest.TestCase):
     def test_conversation_work_from_several_threads_is_complete(self) -> None:
         layout = ProjectLayout.detect(self.root / "conversation")
         store = conversation.prepare(layout)
+        self.addCleanup(store.close)
         connections: list[int] = []
 
         def work(index: int) -> None:
@@ -564,6 +565,7 @@ class UpgradeOrderingTest(unittest.TestCase):
         main_ident = threading.get_ident()
         with mock.patch.object(conversation, "_migrate", counting):
             store = conversation.prepare(layout)
+            self.addCleanup(store.close)
             self.assertEqual(calls, [main_ident])
 
             def work(index: int) -> object:
@@ -903,7 +905,7 @@ class DaemonClaimOwnershipTest(unittest.TestCase):
             for index in range(3)
         ]
         for layout in layouts:
-            conversation.prepare(layout)
+            self.addCleanup(conversation.prepare(layout).close)
 
         def work(index: int) -> None:
             self.ledger.append_event(

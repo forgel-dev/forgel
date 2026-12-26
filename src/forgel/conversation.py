@@ -18,7 +18,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from . import storage
 from .layout import ProjectLayout
@@ -453,31 +453,38 @@ class ConversationStore:
         return "\n\n".join(parts)
 
     def close(self) -> None:
-        self._sessions.close_current()
+        self._sessions.close_all()
         state = self._write_log
         self._write_log = None
         if state is not None:
             storage.release_write_log(state)
 
 
-_stores: dict[Path, ConversationStore] = {}
-_stores_lock = threading.Lock()
+def _with_store(
+    layout: ProjectLayout, action: Callable[[ConversationStore], Any]
+) -> Any:
+    """Run one action on the project store and close it when the action ends.
 
+    The store belongs to the work that asked for it: once the action returns
+    or fails, its connections and its share of the write-log maintenance are
+    released, so a store no work is using holds no resource.
+    """
 
-def _store(layout: ProjectLayout) -> ConversationStore:
-    key = db_path(layout).expanduser().resolve()
-    with _stores_lock:
-        store = _stores.get(key)
-        if store is None:
-            store = ConversationStore(layout)
-            _stores[key] = store
-        return store
+    store = ConversationStore(layout)
+    try:
+        return action(store)
+    finally:
+        store.close()
 
 
 def prepare(layout: ProjectLayout) -> ConversationStore:
-    """Upgrade and prepare the project store before worker threads start."""
+    """Upgrade and prepare the project store before worker threads start.
 
-    return _store(layout).prepare()
+    The returned store belongs to the caller, which closes it when its work
+    with it ends.
+    """
+
+    return ConversationStore(layout).prepare()
 
 
 def append(
@@ -499,24 +506,27 @@ def append(
     session; the stream itself is continuous across sessions.
     """
 
-    return _store(layout).append(
-        role,
-        text,
-        actor=actor,
-        session=session,
-        tool=tool,
-        path=path,
-        repo=repo,
-        agent=agent,
-        interrupted=interrupted,
-        state=state,
+    return _with_store(
+        layout,
+        lambda store: store.append(
+            role,
+            text,
+            actor=actor,
+            session=session,
+            tool=tool,
+            path=path,
+            repo=repo,
+            agent=agent,
+            interrupted=interrupted,
+            state=state,
+        ),
     )
 
 
 def history(
     layout: ProjectLayout, limit: int | None = None, session: str = ""
 ) -> list[dict[str, Any]]:
-    return _store(layout).history(limit, session)
+    return _with_store(layout, lambda store: store.history(limit, session))
 
 
 def dialogue(
@@ -524,7 +534,7 @@ def dialogue(
 ) -> list[dict[str, Any]]:
     """The most recent dialogue turns that fit the window, oldest first."""
 
-    return _store(layout).dialogue(chars, session)
+    return _with_store(layout, lambda store: store.dialogue(chars, session))
 
 
 def page(
@@ -532,17 +542,17 @@ def page(
 ) -> tuple[list[dict[str, Any]], int]:
     """One earlier page of the dialogue, oldest first, with its first seq."""
 
-    return _store(layout).page(before_seq, chars)
+    return _with_store(layout, lambda store: store.page(before_seq, chars))
 
 
 def load_state(layout: ProjectLayout, session: str = "") -> dict[str, Any]:
-    return _store(layout).load_state(session)
+    return _with_store(layout, lambda store: store.load_state(session))
 
 
 def save_state(
     layout: ProjectLayout, state: Mapping[str, Any], session: str = ""
 ) -> None:
-    _store(layout).save_state(state, session)
+    _with_store(layout, lambda store: store.save_state(state, session))
 
 
 def page_request(raw: str) -> int | None:
@@ -628,4 +638,4 @@ def context(
 ) -> str:
     """The compacted summary plus the recent dialogue window."""
 
-    return _store(layout).context(chars)
+    return _with_store(layout, lambda store: store.context(chars))

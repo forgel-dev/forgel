@@ -362,6 +362,9 @@ class DaemonRequestServer:
         self._inflight_lock = threading.Lock()
         self._inflight: dict[socket.socket, float] = {}
         self._closed = threading.Event()
+        # Closing wakes the accept loop at once, so the loop and its selector
+        # end with the server instead of waiting out the select timeout.
+        self._wake_in, self._wake_out = socket.socketpair()
         self._accept_thread = threading.Thread(
             target=self._accept_loop,
             name="forgel-daemon-http",
@@ -641,6 +644,7 @@ class DaemonRequestServer:
         selector = selectors.DefaultSelector()
         try:
             selector.register(self._listener, selectors.EVENT_READ)
+            selector.register(self._wake_in, selectors.EVENT_READ)
             while not self._closed.is_set():
                 try:
                     ready = selector.select(0.5)
@@ -648,6 +652,8 @@ class DaemonRequestServer:
                     break
                 if not ready:
                     continue
+                if self._closed.is_set():
+                    break
                 try:
                     # Accept and record the connection under the same lock, so
                     # a step boundary either sees the pending connection on
@@ -1547,6 +1553,7 @@ class DaemonRequestServer:
     def close(self) -> None:
         self._drain_pending_requests()
         self._closed.set()
+        self._stop_accepting()
         self._remove_access_files()
         try:
             self._listener.close()
@@ -1572,6 +1579,32 @@ class DaemonRequestServer:
                     abort()
                 else:
                     connection.close()
+            except OSError:
+                pass
+        with self._inflight_lock:
+            inflight = list(self._inflight)
+        for connection in inflight:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
+                connection.close()
+            except OSError:
+                pass
+
+    def _stop_accepting(self) -> None:
+        """Wake the accept loop and wait for the thread and its sockets to end."""
+
+        try:
+            self._wake_out.send(b"x")
+        except OSError:
+            pass
+        if self._accept_thread is not threading.current_thread():
+            self._accept_thread.join(5.0)
+        for channel in (self._wake_in, self._wake_out):
+            try:
+                channel.close()
             except OSError:
                 pass
 

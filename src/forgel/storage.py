@@ -48,11 +48,60 @@ def storage_busy(
     )
 
 
+class OwnedConnection(sqlite3.Connection):
+    """A connection used only by the thread that opened it.
+
+    The connection may be closed by its store from the thread that closes the
+    store, so a handle is never kept alive after the work that opened it has
+    ended. Use from another thread is still refused, as sqlite refuses a
+    connection shared between threads.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._owner = threading.get_ident()
+
+    def _require_owner(self) -> None:
+        if threading.get_ident() != self._owner:
+            raise sqlite3.ProgrammingError(
+                "SQLite objects created in a thread can only be used in "
+                "that same thread."
+            )
+
+    def execute(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
+        self._require_owner()
+        return super().execute(*args, **kwargs)
+
+    def executemany(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
+        self._require_owner()
+        return super().executemany(*args, **kwargs)
+
+    def executescript(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
+        self._require_owner()
+        return super().executescript(*args, **kwargs)
+
+    def cursor(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
+        self._require_owner()
+        return super().cursor(*args, **kwargs)
+
+    def commit(self) -> None:
+        self._require_owner()
+        return super().commit()
+
+    def rollback(self) -> None:
+        self._require_owner()
+        return super().rollback()
+
+
 def open_writable(path: Path, timeout: float) -> sqlite3.Connection:
     """Open a writable connection with a bounded wait and no auto-checkpoint."""
 
     conn = sqlite3.connect(
-        str(path), timeout=float(timeout), isolation_level=None
+        str(path),
+        timeout=float(timeout),
+        isolation_level=None,
+        check_same_thread=False,
+        factory=OwnedConnection,
     )
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout = {timeout_ms(timeout)}")
@@ -70,7 +119,12 @@ def open_read_only(path: Path, timeout: float) -> sqlite3.Connection:
     if not Path(str(path) + "-wal").exists():
         uri += "&immutable=1"
     conn = sqlite3.connect(
-        uri, uri=True, timeout=float(timeout), isolation_level=None
+        uri,
+        uri=True,
+        timeout=float(timeout),
+        isolation_level=None,
+        check_same_thread=False,
+        factory=OwnedConnection,
     )
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout = {timeout_ms(timeout)}")
@@ -78,8 +132,20 @@ def open_read_only(path: Path, timeout: float) -> sqlite3.Connection:
     return conn
 
 
+def _close_quietly(conn: sqlite3.Connection) -> None:
+    try:
+        conn.close()
+    except sqlite3.Error:
+        pass
+
+
 class StoreSessions:
-    """One SQLite connection per thread and short explicit transactions."""
+    """One SQLite connection per thread and short explicit transactions.
+
+    Every connection the store opened is held here, so closing the store
+    releases all of them and no descriptor outlives the work that opened it.
+    A connection of a thread that has ended is closed instead of kept.
+    """
 
     def __init__(
         self,
@@ -96,26 +162,61 @@ class StoreSessions:
         self._opener = opener
         self._on_write = on_write
         self._local = threading.local()
+        self._lock = threading.Lock()
+        self._held: dict[int, tuple[threading.Thread, sqlite3.Connection]] = {}
 
     def connection(self) -> sqlite3.Connection:
         conn = getattr(self._local, "connection", None)
-        if conn is None:
-            conn = self._opener()
-            self._local.connection = conn
+        if conn is not None:
+            return conn
+        self.close_ended()
+        conn = self._opener()
+        self._local.connection = conn
+        with self._lock:
+            self._held[threading.get_ident()] = (
+                threading.current_thread(),
+                conn,
+            )
         return conn
 
     def has_connection(self) -> bool:
         return getattr(self._local, "connection", None) is not None
+
+    def close_ended(self) -> None:
+        """Close the connections of threads that have already ended."""
+
+        current = threading.current_thread()
+        ended: list[sqlite3.Connection] = []
+        with self._lock:
+            for ident, (thread, conn) in list(self._held.items()):
+                if thread is current or thread.is_alive():
+                    continue
+                ended.append(conn)
+                del self._held[ident]
+        for conn in ended:
+            _close_quietly(conn)
 
     def close_current(self) -> None:
         conn = getattr(self._local, "connection", None)
         if conn is None:
             return
         self._local.connection = None
-        try:
-            conn.close()
-        except sqlite3.Error:
-            pass
+        ident = threading.get_ident()
+        with self._lock:
+            entry = self._held.get(ident)
+            if entry is not None and entry[1] is conn:
+                del self._held[ident]
+        _close_quietly(conn)
+
+    def close_all(self) -> None:
+        """Close every connection this store opened, from any thread."""
+
+        self._local.connection = None
+        with self._lock:
+            held = [conn for _thread, conn in self._held.values()]
+            self._held.clear()
+        for conn in held:
+            _close_quietly(conn)
 
     @contextmanager
     def write(self) -> Iterator[sqlite3.Connection]:
@@ -274,6 +375,10 @@ class WriteLogMaintainer:
     def _run(self) -> None:
         while True:
             with self._lock:
+                if not self._states and not self._draining:
+                    # Nothing to maintain: the thread ends with the last store.
+                    self._thread = None
+                    return
                 now = time.monotonic()
                 ready: list[_WriteLogState] = []
                 wait = 0.5
@@ -290,8 +395,6 @@ class WriteLogMaintainer:
                     else:
                         wait = min(wait, state.interval)
                 ready.extend(self._draining)
-                if not self._states and not self._draining:
-                    wait = 5.0
                 self._wake.clear()
             for state in ready:
                 self._service(state)
@@ -333,6 +436,8 @@ class WriteLogMaintainer:
                     str(state.path),
                     timeout=state.timeout,
                     isolation_level=None,
+                    check_same_thread=False,
+                    factory=OwnedConnection,
                 )
                 conn.row_factory = sqlite3.Row
                 conn.execute(

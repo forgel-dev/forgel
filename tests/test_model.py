@@ -451,10 +451,18 @@ class ModelStreamTest(unittest.TestCase):
                 directory, timeout=5, poll_interval=0.01
             )
             written: dict = {}
+            stop = threading.Event()
 
             def driver() -> None:
-                while not list(directory.glob("*.request.json")):
+                deadline = time.monotonic() + 30
+                while (
+                    not list(directory.glob("*.request.json"))
+                    and not stop.is_set()
+                    and time.monotonic() < deadline
+                ):
                     time.sleep(0.01)
+                if stop.is_set():
+                    return
                 request_path = sorted(
                     directory.glob("*.request.json")
                 )[-1]
@@ -477,12 +485,16 @@ class ModelStreamTest(unittest.TestCase):
                     directory / f"{request['id']}.response.json",
                 )
 
-            worker = threading.Thread(target=driver)
+            worker = threading.Thread(target=driver, daemon=True)
             worker.start()
-            pieces = list(
-                client.stream([ModelMessage("user", "hello")])
-            )
-            worker.join()
+            try:
+                pieces = list(
+                    client.stream([ModelMessage("user", "hello")])
+                )
+            finally:
+                stop.set()
+                worker.join(5)
+                self.assertFalse(worker.is_alive())
 
             self.assertTrue(written["stream"])
             self.assertEqual(pieces, ["part one", " and two"])
@@ -860,10 +872,18 @@ class AnnouncedModelBehaviourTest(unittest.TestCase):
             client = BridgeModelClient(
                 directory, timeout=5, poll_interval=0.01
             )
+            stop = threading.Event()
 
             def driver() -> None:
-                while not list(directory.glob("*.request.json")):
+                deadline = time.monotonic() + 30
+                while (
+                    not list(directory.glob("*.request.json"))
+                    and not stop.is_set()
+                    and time.monotonic() < deadline
+                ):
                     time.sleep(0.01)
+                if stop.is_set():
+                    return
                 request_path = sorted(
                     directory.glob("*.request.json")
                 )[-1]
@@ -877,10 +897,14 @@ class AnnouncedModelBehaviourTest(unittest.TestCase):
                     encoding="utf-8",
                 )
 
-            worker = threading.Thread(target=driver)
+            worker = threading.Thread(target=driver, daemon=True)
             worker.start()
-            answer = client.complete([ModelMessage("user", "hello")])
-            worker.join()
+            try:
+                answer = client.complete([ModelMessage("user", "hello")])
+            finally:
+                stop.set()
+                worker.join(5)
+                self.assertFalse(worker.is_alive())
 
             self.assertEqual(answer, "served outside")
             request = json.loads(

@@ -447,6 +447,11 @@ class _Subscriber:
                 return
             self._closed = True
         self._stop.set()
+        # Wake the sender so it ends now instead of at its next quiet check.
+        try:
+            self._events.put_nowait(None)
+        except queue.Full:
+            pass
         try:
             self.connection.close()
         except OSError:
@@ -456,6 +461,11 @@ class _Subscriber:
         except Exception:  # noqa: BLE001 - closing never stops on a report
             pass
         self._hub.remove(self)
+        if (
+            self._sender.is_alive()
+            and self._sender is not threading.current_thread()
+        ):
+            self._sender.join(5.0)
 
 
 class DaemonEventStream:

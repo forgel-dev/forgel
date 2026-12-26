@@ -35,6 +35,8 @@ class DaemonClaim:
             str(self.path),
             timeout=self.timeout,
             isolation_level=None,
+            check_same_thread=False,
+            factory=storage.OwnedConnection,
         )
         conn.row_factory = sqlite3.Row
         conn.execute(f"PRAGMA busy_timeout = {storage.timeout_ms(self.timeout)}")
@@ -114,4 +116,4 @@ class DaemonClaim:
         return dict(row)
 
     def close(self) -> None:
-        self._sessions.close_current()
+        self._sessions.close_all()

@@ -743,7 +743,7 @@ class Ledger:
         self._claim_store = None
         if claim is not None:
             claim.close()
-        self._sessions.close_current()
+        self._sessions.close_all()
         state = self._write_log
         self._write_log = None
         if state is not None:
