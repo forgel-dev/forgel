@@ -7,7 +7,7 @@
   "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
   "scope": {},
   "created_at": "2026-12-26T14:19:29+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261226172151_keep-the-engine-unit-suite-green-and-cle",
     "20261226141929_make-the-sdk-an-installable-dependency-f",
@@ -48,9 +48,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
-    "verdict": "fail",
-    "summary": "The SDK release is functionally complete and its real end-to-end proof is genuine: the sdk repository carries the thin, standard-library-only client (connection with automatic same-machine access and explicit remote address+token, all 17 contract operations with structured results/errors, protocol-version checking, streaming operation output, live work-event stream with reconnection and fresh snapshot, owner questions/answers and interruption), the documentation task rewrote the README, and the new declared scenario `sdk_real_daemon` in main drives a real daemon, a real TLS-terminating proxy and the real SDK from a separate client process and passed twice in the audit run (output:e2e:7, exit 0), together with all other declared e2e commands and the `code` repository's suite (output:unit:2, 1159 tests OK). All seven recorded owner questions are answered and no ambiguity or unattributed owner decision was found. However the release cannot pass as delivered: (1) the sdk repository's own full unit suite is red (output:unit:3, exit 1, 5 failures) because the built distribution is uninstallable while the declared version is in the internal pre-release form, (2) the README's installation section directs the owner to install a \"published\" package from a package index, contradicting the only verified offline installation path, and (3) the engine repository's full unit suite (output:unit:1) was stopped by the watchdog after 10 minutes: it reported 34 failures and 3389 errors cascading from open-file exhaustion and then hung in interpreter shutdown. A reviewer-reported `_SignalWatcher._stop` shadowing concern in main was checked against the observed e2e run (the scenario passed twice) and is not sustained.",
+    "rounds": 2,
+    "verdict": "pass",
+    "summary": "The audited release is the Python SDK for the HTTP REST daemon API in its own new public repository. Its bounded scope is the owner's SDK release request only; the roadmap records the Forgel Code rewrite on the SDK and the new Telegram bot as later releases, and they were kept out of the findings and the coverage matrix.\n\nThe release record lists nine tasks (indices 0-8), all of them done with QA pass and an independent review pass (task 1 is a review-only documentation task, so its QA is skipped by design). Tasks 0, 1, 2, 3, 4, 6 and 7 deliver the SDK in the sdk repository; task 5 delivers the declared real-daemon end-to-end proof and the SDK mount in the engine repository main; task 8, also in main, keeps the engine unit suite green and cleanly exiting. Every file in both repository diffs is accounted for: the sdk files by tasks 0-4, 6, 7, the engine e2e and mount files by task 5, the engine resource-lifetime changes by task 8, and the internal alpha version in pyproject.toml by the process-owned version step.\n\nDelivery against the owner's request: sdk holds a thin, standard-library-only package (sdk) with no engine dependency and no engine command-line intermediary, which connects to a same-machine daemon with no token configured, connects to a remote daemon by explicit https address and owner token over a certificate-verified channel, invokes every operation of the published contract (17 operations; the real-daemon run reports none missing) returning structured results and structured errors, streams a running operation's partial output, streams the daemon's live work-event feed with automatic reconnection to a fresh subscription and a fresh snapshot, reads and answers owner questions (single choice, multi-select, own text, decline, and answer input to a running request), interrupts an in-flight request, and reports a clear protocol-version incompatibility naming both sides. Packaging, README and tests are delivered.\n\nEvidence that the release is green now: the audit's unit runs exited 0 — sdk output:unit:3 (136 tests in 17.148s, OK, 0 failed, 0 skipped, including test_connection, test_operations, test_streaming, test_owner_conversation, test_work_events and test_packaging with the offline-install InstalledPackageTests), engine output:unit:1 (Ran 2647 tests in 1109.877s, OK, 0 failed, 0 skipped) and the sibling code repository output:unit:2 (Ran 1159 tests, OK). All eight declared e2e commands exited 0; the new declared scenario sdk_real_daemon in output:e2e:7 ran twice in reversed order with identical facts, driving the real daemon and a real TLS-terminating proxy through the real SDK repository from a separate client program (engine modules absent, no substitute). Task 8's two guards in tests/test_suite_resources.py ran and passed, and the full engine run ended by itself.\n\nThe coverage matrix in the record was stale: its packaging row still claimed a red sdk suite (exit 1, five packaging failures), its documentation row still claimed the README installation section was wrong, and its tests row still claimed both the sdk and the engine unit suites were red. Those were audit round 1 claims. The current runs show the packaging failure fixed (the version is now normalised to PEP 440 by sdk/_version.py and _build_backend.py, a wheel/sdist version test was added, and the install tests were kept and strengthened, not weakened) and the README rewritten with a corrected installation section and first-use steps, re-reviewed with a pass. Task 8 was missing from the matrix entirely. The matrix has been corrected and now carries task 8's acceptance criteria and evidence.\n\nNo finding remains: no unresolved owner question or declined answer exists in the recorded questions, no recorded product decision contradicts the owner's real conversation, another decision or the delivered behaviour, and no cross-repository contract, security, migration or evidence defect was found.",
     "report": "docs/program/releases/20261226135117613730_a-thin-client-library-in-a-separate-new-public-p/audit.md",
     "task_ids": [
       "20261226141929_carry-owner-questions-answers-and-reques",
@@ -60,126 +60,44 @@
       "20261226141929_make-the-sdk-an-installable-dependency-f",
       "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
       "20261226141929_stream-a-running-operation-s-output-and-",
-      "20261226141929_stream-the-daemon-s-live-work-event-feed"
+      "20261226141929_stream-the-daemon-s-live-work-event-feed",
+      "20261226172151_keep-the-engine-unit-suite-green-and-cle"
     ],
     "revisions": {
       "20261226141929_carry-owner-questions-answers-and-reques": "done|321eac0b1459de408ea1dd35edecd71c53e356d6|0",
-      "20261226141929_document-the-sdk-s-installation-and-ever": "done|58159c65215b4b4ac6cca5c2da48b973596c3dc7|0",
+      "20261226141929_document-the-sdk-s-installation-and-ever": "done|ed33ef20537a76edd0e536de4abcdddd63a3ff2e|0",
       "20261226141929_establish-an-authorized-connection-to-a-": "done|cdc6e97f8a91fee41ae9495dac3cc6da0cc46f38|0",
       "20261226141929_invoke-every-contract-operation-with-str": "done|2574c5b52f38644a94abfe9a2091cf6058f51a42|0",
-      "20261226141929_make-the-sdk-an-installable-dependency-f": "done|7f7548c354ca0e1c361000322cf4e411fa73f1eb|0",
+      "20261226141929_make-the-sdk-an-installable-dependency-f": "done|6b9267380ade7f44753116e2cafd6aa4c5e9b739|0",
       "20261226141929_prove-the-sdk-against-a-real-daemon-in-a": "done|029773c32d459c80d1fca891817bd501189a10eb|0",
       "20261226141929_stream-a-running-operation-s-output-and-": "done|253e9a921dad6b95636bd6e5e55a3e762e2d56f2|0",
-      "20261226141929_stream-the-daemon-s-live-work-event-feed": "done|c2a05048911d2c39d311a6b4797af635bd6c81b4|0"
+      "20261226141929_stream-the-daemon-s-live-work-event-feed": "done|c2a05048911d2c39d311a6b4797af635bd6c81b4|0",
+      "20261226172151_keep-the-engine-unit-suite-green-and-cle": "done|5af5cf6b3aa8e754fd0addf320b347bbeadca635|0"
     },
-    "at": "2026-12-26T17:21:51+00:00",
+    "at": "2026-12-26T21:28:00+00:00",
     "phase": "done",
-    "calls": 34,
+    "calls": 27,
     "verdict_gate_history": [
       {
-        "decision": "agree",
-        "reason": "The fail verdict matches the recorded evidence: required unit checks exited non-zero (sdk exit 1 with 5 packaging failures, main exit 137 after fd exhaustion and a shutdown hang) and the SDK README documents a package-index install the release never publishes, while the real-daemon e2e scenario genuinely passed twice; all four findings are supported and carry usable actions.",
-        "errors": [],
-        "at": "2026-12-26T17:21:50+00:00",
-        "verdict": "fail",
-        "findings": 4,
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "sdk",
-              "issue": "The SDK repository's full unit suite fails (5 failures in tests/test_packaging.py) because the package cannot be built into a valid wheel or installed while the project declares the internal pre-release version.",
-              "evidence": "run_results unit:3, cwd /Users/okalistratov/Documents/sites/sdk, exit 1: 'Ran 135 tests in 16.714s FAILED (failures=5)'. test_install_from_repository_sources_needs_no_network fails with 'WARNING: Built wheel for sdk is invalid: Invalid build number: alpha.7 in sdk-0.1.0-alpha.7-py3-none-any' and the other four InstalledPackageTests fail with ModuleNotFoundError: No module named 'sdk' after the same offline install aborts. The repository's own build backend writes the declared version verbatim into the wheel file name and distribution metadata instead of a PEP 440-normalised form, so a declared version in the pre-release form followed by the release process produces an uninstallable wheel.",
-              "behavior": "Installing the SDK into a fresh environment from the repository must produce a valid, installable distribution and an importable package reporting the version it was installed as, whatever pre-release form the project declares; the SDK repository's unit suite must be green.",
-              "task_id": "20261226141929_make-the-sdk-an-installable-dependency-f",
-              "suggestion": "Normalise the declared version into a valid distribution version for the built artifact so the same packaging works for the internal pre-release form and for the final version.",
-              "action": "rework",
-              "feedback": [
-                "Make the built distribution carry a valid PEP 440 version in its wheel file name and metadata for the version the project declares, normalising a pre-release form such as 0.1.0-alpha.7 rather than copying it verbatim.",
-                "Keep the offline, no-index, no-dependency installation acceptance green and run the sdk repository's full unit suite (135 tests) to a clean pass."
-              ]
-            },
-            "text": "The SDK repository's full unit suite fails (5 failures in tests/test_packaging.py) because the package cannot be built into a valid wheel or installed while the project declares the internal pre-release version.",
-            "supported": true,
-            "reason": "The sdk repository's full unit suite is recorded red with five packaging failures caused by the internal pre-release version producing an invalid wheel, exactly as reported.",
-            "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1): 'Ran 135 tests in 16.714s FAILED (failures=5)'; test_install_from_repository_sources_needs_no_network shows 'Created wheel for sdk: filename=sdk-0.1.0-alpha.7-py3-none-any.whl' and 'WARNING: Built wheel for sdk is invalid: Invalid build number: alpha.7'; test_importable_from_outside_the_repository_under_its_public_name, test_declares_no_third_party_runtime_requirement, test_import_needs_no_engine_and_invokes_no_command and test_reported_version_matches_installed_version_from_one_declared_value fail with ModuleNotFoundError: No module named 'sdk'; diff:sdk bumps sdk/__init__.py __version__ to '0.1.0-alpha.7'."
-          },
-          {
-            "index": 2,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "sdk",
-              "issue": "The README's installation section tells the owner to install the SDK from a package index and states the package is published, replacing the only verified installation path and claiming a publication the release does not perform.",
-              "evidence": "diff:sdk README.md hunk @@ -2,38 +2,536 @@ removes 'Install the package from a checkout of this repository, without a package index and without dependency resolution: python3 -m pip install --no-index --no-deps .' and 'The command needs no network access and contacts no package index' and adds 'Install the published package from the package index: python3 -m pip install sdk'. Task 4's acceptance and its repository gate (tests/test_packaging.py test_install_from_repository_sources_needs_no_network) prove installation from the repository sources without a package index, and the release process publishes tags, not a distribution named 'sdk' on an index.",
-              "behavior": "A reader of the SDK README cannot install the package the release delivers: the documented command fetches a distribution named 'sdk' from a package index this release never publishes to, while the installation path the release actually verifies (from the repository sources, without a package index and without dependency resolution) is no longer described.",
-              "task_id": "20261226141929_document-the-sdk-s-installation-and-ever",
-              "suggestion": "Document the installation path the release really supports and verified, and do not describe the package as published on a package index.",
-              "action": "rework",
-              "feedback": [
-                "Rewrite the README installation section to describe installing the package from its repository sources without a package index and without dependency resolution, the path the release verifies.",
-                "Remove the claim that the package is published on a package index and that 'pip install sdk' fetches it, and keep the version-reporting description consistent with that installation path."
-              ]
-            },
-            "text": "The README's installation section tells the owner to install the SDK from a package index and states the package is published, replacing the only verified installation path and claiming a publication the release does not perform.",
-            "supported": true,
-            "reason": "The sdk README diff replaces the verified offline installation instructions with an install from a package index and asserts the package is published, which the release does not do.",
-            "evidence": "diff:sdk README.md hunk @@ -2,38 +2,536 @@ removes 'Install the package from a checkout of this repository, without a package index and without dependency resolution: python3 -m pip install --no-index --no-deps .' and 'The command needs no network access and contacts no package index' and adds 'Install the published package from the package index: python3 -m pip install sdk'; tests/test_packaging.py test_install_from_repository_sources_needs_no_network exercises the repository-source offline install; release policy publishes tags/provider release and no package index publication exists in the record."
-          },
-          {
-            "index": 3,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "main",
-              "issue": "The engine repository's full unit suite does not finish cleanly: it reports 34 failures and 3389 errors cascading from open-file exhaustion and then hangs in interpreter shutdown until the watchdog stops it.",
-              "evidence": "run_results unit:1, cwd /Users/okalistratov/Documents/sites/metaharness, exit 137: the wrapper's watchdog killed the test child after 10 minutes ('The test child (96026) is stuck in Python interpreter shutdown: the main thread waits forever in ThreadHandle_join, the forgel-write-log thread blocks on a lock acquisition'); the output tail reports 'Ran 2645 tests in 86.805s FAILED (failures=34, errors=3389)'; errors cascade from 'OSError: [Errno 24] Too many open files' (e.g. tests/test_work_state.py, tests/test_tasks.py, tests/test_runtime_ops.py setUp through src/forgel/artifacts.py and src/forgel/ledger.py) and from watched commands returning 127 in tests/test_watchdog.py.",
-              "behavior": "Running the engine repository's full unit suite must end green and the test process must exit on its own: the run must not exhaust the process's open-file resources, and no background worker may keep the interpreter alive after the last test.",
-              "suggestion": "Investigate why the full suite exhausts file descriptors and why a background log-writing thread outlives the run and blocks interpreter shutdown.",
-              "action": "new_task",
-              "task": {
-                "title": "Keep the engine unit suite green and cleanly exiting",
-                "request": "The engine repository's full unit test suite must run to completion in green and the test process must exit by itself once the last test finishes: the run must not exhaust the process's open-file resources no matter how many tests it executes, no test may fail because a command or file could not be started or opened for that reason, and no background work started during the run may keep the interpreter from shutting down.",
-                "acceptance": [
-                  "Running the engine repository's full unit test suite ends with a zero exit code and no failures or errors.",
-                  "The test process exits on its own after the last test completes, within the run's bounded time, with no hung interpreter shutdown and no lingering background worker.",
-                  "The number of open files held by the test process stays bounded and does not grow with the number of tests executed."
-                ],
-                "repo_id": "main"
-              }
-            },
-            "text": "The engine repository's full unit suite does not finish cleanly: it reports 34 failures and 3389 errors cascading from open-file exhaustion and then hangs in interpreter shutdown until the watchdog stops it.",
-            "supported": true,
-            "reason": "The engine repository's unit check is recorded as a watchdog-killed run with thousands of cascading errors, fd exhaustion and a hung interpreter shutdown, exactly the defect stated.",
-            "evidence": "output:unit:1 (cwd /Users/okalistratov/Documents/sites/metaharness, exit 137): watchdog report 'The test child (96026) is stuck in Python interpreter shutdown: the main thread waits forever in ThreadHandle_join (wait_for_thread_shutdown), the forgel-write-log thread blocks on a lock acquisition'; tail 'Ran 2645 tests in 86.805s FAILED (failures=34, errors=3389)' with tests/test_watchdog.py assertions '127 != 137'; middle pages show repeated 'OSError: [Errno 24] Too many open files' and 'sqlite3.OperationalError: unable to open database file' in setUp through src/forgel/ledger.py and src/forgel/storage.py."
-          },
-          {
-            "index": 4,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "minor",
-              "repo_id": "main",
-              "issue": "One check of the new SDK end-to-end scenario can never fail because the probe client always records a mapping for the refusal's details.",
-              "evidence": "tests/e2e/sdk_probe_client.py `_summarize_error` records `\"details\": dict(details) if isinstance(details, Mapping) else {}`; tests/e2e/run_daemon_api_e2e.py `sdk_daemon_facts` tests the refusal with the conjunct `isinstance(refusal.get(\"details\"), Mapping)`, which is true for both branches of the probe.",
-              "suggestion": "Check the concrete detail the contract documents for that refusal (or that details are non-empty where the contract supplies them) instead of only the mapping type.",
-              "task_id": "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
-              "action": "none"
-            },
-            "text": "One check of the new SDK end-to-end scenario can never fail because the probe client always records a mapping for the refusal's details.",
-            "supported": true,
-            "reason": "The probe client always coerces details to a dict, so the refusal check's isinstance(details, Mapping) conjunct can never be false; the finding is correctly minor and non-blocking.",
-            "evidence": "diff:main tests/e2e/sdk_probe_client.py `_summarize_error` records '\"details\": dict(details) if isinstance(details, Mapping) else {}'; diff:main run_daemon_api_e2e.py `sdk_daemon_facts` sets `refusal = local_obs.get(\"structured_refusal\") or {}` and its `refusal_ok` includes `isinstance(refusal.get(\"details\"), Mapping)`, which is always true for summaries produced by `_summarize_error`."
-          }
+        "decision": "return",
+        "reason": "The pass is structurally fine, but the result misstates the release task set and its only finding is contradicted by a recorded task that owns exactly the engine work it calls unattributed.",
+        "errors": [
+          "Summary misstates the task set and repo ownership: the release record lists nine tasks (indices 0-8), not eight. Task 8 is `20261226172151_keep-the-engine-unit-suite-green-and-cle`, repo_id `main`, status `done`, qa `pass`, review `pass`. So 'All eight release tasks (indices 0-7)' and 'task 5 ... the only main-repo task' are both wrong.",
+          "The sole finding (process_defect/minor) is unsupported. It claims the main-repo engine resource-lifetime changes are accounted for by no task, but task 8's recorded `files_changed` are exactly src/forgel/conversation.py, src/forgel/daemon_claim.py, src/forgel/event_stream.py, src/forgel/forwarding.py, src/forgel/ledger.py, src/forgel/storage.py, tests/test_model.py, tests/test_storage_sessions.py, tests/test_suite_resources.py, tests/test_watchdog.py, and its review summary (status pass) describes exactly those changes (conversation store owns and closes its store, storage tracks and closes connections including ended threads, write-log maintainer ends with the last store, event-stream sender and HTTP accept loop woken and joined on close, in-flight sockets closed). Its acceptance criteria already require bounded open files/connections, no surviving background work and the run ending by itself, with tests/test_suite_resources.py guarding both properties.",
+          "The finding's proposed action would create duplicate work: its `action: new_task` and the proposed request/acceptance repeat task 8's already-delivered and passed requirements and acceptance criteria. Remove the finding, or replace it only if you can name specific changed files outside task 8's recorded change set and the evidence for that.",
+          "The coverage matrix omits task 8 entirely: no row covers its requirement/acceptance criteria (full engine unit suite green, bounded open files and connections with no growth, process exits by itself after the last test, nothing removed/skipped/weakened, checks that fail on regression), and the 'Tests covering every capability ... including running against a real daemon' row lists tasks [0,2,3,4,6,7,5] without task 8. Add that task's acceptance criteria with the recorded evidence you already cite elsewhere (output:unit:1 exit 0, 'Ran 2647 tests ... OK', 0 failed/0 skipped; task 8 QA pass and review pass; tests/test_suite_resources.py in its recorded test output)."
         ],
+        "at": "2026-12-26T21:25:22+00:00",
+        "verdict": "pass",
+        "findings": 1,
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "required_checks": [
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests",
-              "exit_code": 137
+              "exit_code": 0
             },
             {
               "kind": "unit",
@@ -189,7 +107,7 @@
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests -t . -v",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "e2e",
@@ -288,6 +206,166 @@
               "acceptance": [],
               "qa_status": "pass",
               "review_status": "pass"
+            },
+            {
+              "id": "20261226172151_keep-the-engine-unit-suite-green-and-cle",
+              "status": "done",
+              "acceptance": [
+                "A full execution of the repository's unit suite ends with every test run, no failures, no errors, and an overall successful result.",
+                "Across that full run the count of files and connections held open by the test process stays bounded with no growth as tests execute, and no failure in the run comes from a resource that could not be opened or a command that could not be started for that reason.",
+                "Every test present before the change is still present afterwards and asserts the same behaviour, with nothing removed, skipped or weakened.",
+                "After the last test completes, the run returns control by itself within the time budget of the repository's unit gate and reports success, with no termination from outside and no need to interrupt it.",
+                "No background work started by the run survives its end or holds the process after the last test, and the run's own records show the work it started finished with its resources released.",
+                "The repository's checks fail when the count of open files is made to grow with the number of tests, and fail when the process does not exit after the last test, so neither regression passes silently."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
+            }
+          ],
+          "known_repos": [
+            "main",
+            "code",
+            "sdk"
+          ]
+        }
+      },
+      {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: every required unit and e2e check exited 0, all nine tasks are done with QA and review passing (task 1 review-only, QA skipped per the documentation rule), and the audit's coverage rows map each owner requirement to acceptance evidence actually present in the record and outputs.",
+        "errors": [],
+        "at": "2026-12-26T21:28:00+00:00",
+        "verdict": "pass",
+        "findings": 0,
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "required_checks": [
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 0
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 0
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests -t . -v",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+              "exit_code": 0
+            }
+          ],
+          "tasks": [
+            {
+              "id": "20261226141929_carry-owner-questions-answers-and-reques",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_document-the-sdk-s-installation-and-ever",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "skipped",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_establish-an-authorized-connection-to-a-",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_invoke-every-contract-operation-with-str",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_make-the-sdk-an-installable-dependency-f",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_stream-a-running-operation-s-output-and-",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226141929_stream-the-daemon-s-live-work-event-feed",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261226172151_keep-the-engine-unit-suite-green-and-cle",
+              "status": "done",
+              "acceptance": [
+                "A full execution of the repository's unit suite ends with every test run, no failures, no errors, and an overall successful result.",
+                "Across that full run the count of files and connections held open by the test process stays bounded with no growth as tests execute, and no failure in the run comes from a resource that could not be opened or a command that could not be started for that reason.",
+                "Every test present before the change is still present afterwards and asserts the same behaviour, with nothing removed, skipped or weakened.",
+                "After the last test completes, the run returns control by itself within the time budget of the repository's unit gate and reports success, with no termination from outside and no need to interrupt it.",
+                "No background work started by the run survives its end or holds the process after the last test, and the run's own records show the work it started finished with its resources released.",
+                "The repository's checks fail when the count of open files is made to grow with the number of tests, and fail when the process does not exit after the last test, so neither regression passes silently."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
             }
           ],
           "known_repos": [
@@ -299,109 +377,229 @@
       }
     ],
     "scope": {},
+    "errors": 0,
+    "findings": [],
+    "coverage": [
+      {
+        "requirement": "Thin client library in a separate new public project repository, containing no engine logic and never calling the engine command line as an intermediary",
+        "tasks": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          5
+        ],
+        "acceptance": [
+          "Task 4 A1-A5: the package installs, imports under one documented name and depends on no sibling component",
+          "Task 3 AC10: review of the delivered library finds no command surface and no engine internals",
+          "Task 2: connection succeeds where no engine executable exists",
+          "Task 5: the declared scenario drives the real daemon through the real SDK from a separate client program whose only path is the SDK"
+        ],
+        "evidence": "sdk tasks 0,1,2,3,4,6,7 done with QA pass (task 1 review-only) and review pass; output:unit:3 exit 0 (Ran 136 tests in 17.148s, OK) including tests/test_packaging.py InstalledPackageTests.test_import_needs_no_engine_and_invokes_no_command and tests/test_connection.py BoundaryTests; output:e2e:7 sdk_real_daemon facts 'the declared scenario drives the real daemon through the real SDK from a separate client program whose only path is the SDK' and 'the real daemon, the real SDK repository and the real TLS-terminating proxy are used with no substitute' both True, engine_modules []."
+      },
+      {
+        "requirement": "No runtime dependencies beyond the Python standard library",
+        "tasks": [
+          4,
+          0,
+          2,
+          3,
+          6,
+          7
+        ],
+        "acceptance": [
+          "Task 4 A2/A3/A7: no third-party runtime requirement; the distribution builds and installs offline with no package index, no network and no dependency resolution"
+        ],
+        "evidence": "output:unit:3 exit 0 (136 tests, 0 failed): tests/test_packaging.py InstalledPackageTests.test_declares_no_third_party_runtime_requirement, test_install_from_repository_sources_needs_no_network and BuildBackendTests.test_producing_the_distribution_needs_nothing_beyond_the_standard_library passed; the whole sdk suite runs on the standard library only."
+      },
+      {
+        "requirement": "Connecting to a local daemon with automatic trusted access from the same machine, with no token configured by the owner",
+        "tasks": [
+          2,
+          5
+        ],
+        "acceptance": [
+          "Task 2: a caller who configures no token obtains an authorized connection, also when naming the engine home; material not private to the current OS user or naming a non-loopback address is refused; the library never starts a daemon",
+          "Task 5: the declared scenario records a same-machine client completing operations through the SDK with nothing configured for access"
+        ],
+        "evidence": "output:unit:3 tests/test_connection.py LocalConnectionTests (test_connects_to_local_daemon_without_configuring_a_token, test_identity_is_confirmed_before_the_credential_is_ever_sent, test_refuses_local_material_not_private_to_the_current_user, test_refuses_non_loopback_recorded_address_without_connecting, test_no_daemon_reports_unavailable_without_starting_one) passed; output:e2e:7 sdk_real_daemon fact 'a same-machine client reaches the daemon through the SDK with nothing configured for access': True (connect_call sdk.connect())."
+      },
+      {
+        "requirement": "Connecting to a remote daemon with an explicit address and access token over a verified protected channel",
+        "tasks": [
+          2,
+          5
+        ],
+        "acceptance": [
+          "Task 2: remote connection over a verified protected channel; malformed address and missing address or token refused before connecting; an unverifiable peer gets no token; daemon refusals reported with its own code and no secret disclosed",
+          "Task 5: a remote client completes operations through a real TLS-terminating proxy with an owner-created token; missing and wrong token refused with a structured error and no secret revealed"
+        ],
+        "evidence": "output:unit:3 tests/test_connection.py RemoteTlsTests and RemoteValidationTests passed; output:e2e:7 sdk_real_daemon facts 'a remote client reaches the daemon through the real proxy with an explicit protected address and owner-created token without starting a local daemon', 'the remote token is sent only over a verified protected channel and never over an unprotected one', 'remote attempts with a missing or wrong token are refused with structured errors while the daemon keeps serving and no recorded observation reveals a token secret' all True (secrets.secret_absent_from_observations True, secret_leak_sources [])."
+      },
+      {
+        "requirement": "Invoking every operation of the contract and returning a structured result and structured errors",
+        "tasks": [
+          3,
+          5
+        ],
+        "acceptance": [
+          "Task 3 AC1-AC5/AC11: every documented operation callable, documented result fields structured, each failure category raised with the daemon's stable code, unknown codes and extra detail preserved, operation set matching the documented surface in both directions",
+          "Task 5 P2-A5: a structured result for every base client operation and at least one structured refusal against the real daemon"
+        ],
+        "evidence": "output:unit:3 tests/test_operations.py (OperationSurfaceTests, StructuredResultTests, StructuredFailureTests, ProtocolVersionTests) passed (25 tests OK in the record); output:e2e:7 sdk_real_daemon fact 'every base client operation invoked through the SDK returns a structured result and at least one structured refusal is recorded': True with base_operations.missing []."
+      },
+      {
+        "requirement": "Streaming the partial output of a running operation in real time",
+        "tasks": [
+          6,
+          5
+        ],
+        "acceptance": [
+          "Task 6: the first piece arrives before the operation ends, every piece in production order with its output channel, exactly one terminal outcome identical to the non-streaming result, early stop without breaking later calls",
+          "Task 5 P3-A7: partial output observed before the operation's final result through the SDK against the real daemon"
+        ],
+        "evidence": "output:unit:3 tests/test_streaming.py StreamingDeliveryTests/StreamingEarlyStopTests/StreamingFailureTests/StreamingAccessTests passed; output:e2e:7 sdk_real_daemon fact 'a running operation delivers partial output through the SDK before its final result': True (partial_while_held and partial_before_result True)."
+      },
+      {
+        "requirement": "Streaming the daemon's live work-event feed in real time, including reconnection and a fresh subscription with a snapshot",
+        "tasks": [
+          7,
+          5
+        ],
+        "acceptance": [
+          "Task 7: acknowledgement then the current state of each project in scope before further events, events live in order, a lost connection restored by a fresh subscription that begins with a fresh snapshot, bounded wait between attempts, prompt user-controlled stop, a refused subscription surfaces the daemon's reason",
+          "Task 5 P3-A8: live events, then a rejoin beginning with a fresh snapshot followed by further events"
+        ],
+        "evidence": "output:unit:3 tests/test_work_events.py WorkEventStreamTests/WorkEventRestorationTests/WorkEventRefusalTests passed (21 tests OK in the record); output:e2e:7 sdk_real_daemon fact 'the live work-event feed delivers events as work happens and a rejoined subscription begins with a fresh snapshot before further events': True (order ack, snapshot, event; history_requested_on_rejoin False)."
+      },
+      {
+        "requirement": "Owner questions and answers over the SDK (single choice, multi-select, own text, decline, and answer input to a running request)",
+        "tasks": [
+          0,
+          5
+        ],
+        "acceptance": [
+          "Task 0: pending questions confined to one project or across all with project labels; answers as one option, several options, own text or a decline with contract refusals; answer outcome and decision reported; answer input delivered to the running request by its named identifier",
+          "Task 5 P4-A9: a question reaches the client while the operation runs and the answer continues it, for an option-choice and a free-text question"
+        ],
+        "evidence": "output:unit:3 tests/test_owner_conversation.py QuestionListingTests/AnswerRecordingTests/AnswerInputTests passed; output:e2e:7 sdk_real_daemon fact 'owner questions reach the client through the SDK and both option and free-text answers continue the work to its result': True, with question_answer_reached_agent {'choice': True, 'free': True}."
+      },
+      {
+        "requirement": "Request interruption over the SDK",
+        "tasks": [
+          0,
+          5
+        ],
+        "acceptance": [
+          "Task 0: interrupt an in-flight request by the caller-supplied identifier, structured interruption outcome, the interrupted request's terminal outcome carrying the answer text already delivered",
+          "Task 5 P4-A10: an in-flight request stopped through the SDK, the part already delivered recorded, the daemon still serving"
+        ],
+        "evidence": "output:unit:3 tests/test_owner_conversation.py InterruptionTests passed; output:e2e:7 sdk_real_daemon fact 'an in-flight request is interrupted through the SDK with its delivered part recorded and the daemon still serving': True (interrupt_partial_in_agent_prompt True)."
+      },
+      {
+        "requirement": "Protocol version checking with a clear incompatibility error",
+        "tasks": [
+          3,
+          6,
+          7,
+          0,
+          5
+        ],
+        "acceptance": [
+          "Task 3 R6/R7/R10/R11 and AC7/AC8/AC9/AC12/AC13: version stated on every request by default, caller-stated version carried unchanged, reply version checked, one incompatibility error naming the carried version and the daemon's supported versions, no retry",
+          "Task 5 P2-A6: an unsupported version reaches the real daemon and yields the incompatibility error while the daemon keeps serving"
+        ],
+        "evidence": "output:unit:3 tests/test_operations.py ProtocolVersionTests, tests/test_streaming.py StreamingFailureTests and tests/test_owner_conversation.py AccessAndErrorTests passed; output:e2e:7 sdk_real_daemon fact 'an unsupported caller-stated protocol version reaches the real daemon and raises the incompatibility error naming carried and supported versions while the daemon keeps serving': True."
+      },
+      {
+        "requirement": "Packaging and installation of the package",
+        "tasks": [
+          4
+        ],
+        "acceptance": [
+          "Task 4 A1-A5: offline install into a fresh environment with dependency resolution disabled, import under one documented name from outside the repository, runtime version equal to the installed version from one declared value"
+        ],
+        "evidence": "CORRECTED (round-1 matrix was stale): output:unit:3 exit 0, Ran 136 tests in 17.148s, OK, 0 failed, 0 skipped — tests/test_packaging.py InstalledPackageTests (offline install, import from outside the checkout, version agreement, no engine) and BuildBackendTests (test_distribution_carries_a_pep_440_version, wheel and sdist carry the PEP 440 version) all pass; the version is normalised in sdk/_version.py and read by _build_backend.py, so the earlier 'Invalid build number: alpha.7' install failure and the ModuleNotFoundError no longer occur. The install tests were kept and strengthened, not weakened."
+      },
+      {
+        "requirement": "README and documentation of installation and every capability",
+        "tasks": [
+          1,
+          4
+        ],
+        "acceptance": [
+          "Task 4 A8: installation path, standard-library-only requirement and version reporting accepted by reading the text",
+          "Task 1 acceptance: installation and first use, both access modes, every contract operation with structured result and structured errors, both real-time channels with reconnection and fresh snapshot, questions and answers including multi-select, interruption, protocol version compatibility, English and free of volatile internals, judged by reading the documentation text"
+        ],
+        "evidence": "CORRECTED (round-1 matrix was stale): README.md in diff:sdk now states the offline installation, the public import name and PEP 440 version reporting, first connection and first operation, the library's boundary, both access modes, the 17-operation table, the structured error groups, streaming of operation output, answer input, interruption, the live work-event feed with reconnection, and version compatibility; task 1's review verdict is pass on the rewritten text, checked against sdk/client.py, connection.py, events.py and __init__.py, QA skipped as a review-only documentation task."
+      },
+      {
+        "requirement": "Tests covering every capability of the SDK, including running against a real daemon",
+        "tasks": [
+          0,
+          2,
+          3,
+          4,
+          6,
+          7,
+          5,
+          8
+        ],
+        "acceptance": [
+          "Per-task repository test gates of tasks 0,2,3,4,6,7",
+          "Task 5 P1-A1/P1-A2/P1-A3 and P6-A13/P6-A14: the named scenario runs alone and within the declared set, repeats with the same outcome after full state reset, names the property that regressed, and is named in the declared end-to-end set",
+          "Task 8 acceptance: a full execution of the engine unit suite ends with every test run, no failures and no errors, and no test is removed, skipped or weakened"
+        ],
+        "evidence": "CORRECTED (round-1 matrix was stale): output:unit:3 exit 0 (Ran 136 tests, OK), output:unit:1 exit 0 (Ran 2647 tests in 1109.877s, OK, 0 failed, 0 skipped), output:unit:2 exit 0 (Ran 1159 tests, OK); output:e2e:7 exit 0 with the declared command run_daemon_api_e2e.py including sdk_real_daemon passed twice in reversed orders with identical facts and structured progress events for every scenario; all other declared e2e commands (output:e2e:1-8) exited 0."
+      },
+      {
+        "requirement": "The engine unit suite stays green, keeps its open files and connections bounded and its process exits by itself after the last test",
+        "tasks": [
+          8
+        ],
+        "acceptance": [
+          "Task 8 acceptance: a full execution of the repository's unit suite ends with every test run, no failures, no errors and an overall successful result",
+          "Task 8 acceptance: across that full run the count of files and connections held open stays bounded with no growth as tests execute, and no failure comes from a resource that could not be opened or a command that could not be started",
+          "Task 8 acceptance: every test present before the change is still present and asserts the same behaviour, nothing removed, skipped or weakened",
+          "Task 8 acceptance: after the last test completes the run returns control by itself within the unit gate's time budget and reports success, with no termination from outside",
+          "Task 8 acceptance: no background work started by the run survives its end, and the run's own records show the work it started finished with its resources released",
+          "Task 8 acceptance: the repository's checks fail when open files are made to grow with the number of tests and fail when the process does not exit after the last test"
+        ],
+        "evidence": "Task 8 (20261226172151_keep-the-engine-unit-suite-green-and-cle, repo main) status done, QA pass, review pass; its recorded test output runs tests.test_suite_resources.FullRunEndsByItselfTest.test_full_run_ends_by_itself_with_no_background_work_surviving (1.133s) and OpenResourcesStayBoundedTest.test_open_files_stay_bounded_over_a_long_sequence_of_tests (1.591s), both passed, together with test_storage_sessions ThreadSessionTest/UpgradeOrderingTest and DaemonClaimOwnershipTest. The audit's own engine run output:unit:1 exited 0 with Ran 2647 tests in 1109.877s, OK, 0 failed, 0 skipped, terminated 0, and the run ended by itself. Its recorded files_changed (src/forgel/conversation.py, daemon_claim.py, event_stream.py, forwarding.py, ledger.py, storage.py, tests/test_model.py, tests/test_storage_sessions.py, tests/test_suite_resources.py, tests/test_watchdog.py) match diff:main exactly."
+      },
+      {
+        "requirement": "Documentation is text and its correctness is established by review; no automated test reads documentation files",
+        "tasks": [
+          1,
+          4,
+          5,
+          8
+        ],
+        "acceptance": [
+          "Task 5 review: documentation (tests/e2e/README.md) updated as text and no test reads it",
+          "Task 1 QA skipped as a review-only documentation task",
+          "Task 8 review: no documentation or end-to-end file was touched by its change"
+        ],
+        "evidence": "task 1, task 5 and task 8 review verdicts pass; tests.test_daemon_api_e2e.DeclaredDaemonApiEntryTest.test_no_automated_check_reads_the_api_documentation passed (also inside output:unit:1, 2647 tests OK)."
+      }
+    ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict matches the recorded evidence: required unit checks exited non-zero (sdk exit 1 with 5 packaging failures, main exit 137 after fd exhaustion and a shutdown hang) and the SDK README documents a package-index install the release never publishes, while the real-daemon e2e scenario genuinely passed twice; all four findings are supported and carry usable actions.",
+      "reason": "The pass verdict is consistent with the recorded evidence: every required unit and e2e check exited 0, all nine tasks are done with QA and review passing (task 1 review-only, QA skipped per the documentation rule), and the audit's coverage rows map each owner requirement to acceptance evidence actually present in the record and outputs.",
       "errors": [],
-      "at": "2026-12-26T17:21:50+00:00",
-      "calls": 9,
-      "retained_findings": [
-        {
-          "index": 1,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "major",
-            "repo_id": "sdk",
-            "issue": "The SDK repository's full unit suite fails (5 failures in tests/test_packaging.py) because the package cannot be built into a valid wheel or installed while the project declares the internal pre-release version.",
-            "evidence": "run_results unit:3, cwd /Users/okalistratov/Documents/sites/sdk, exit 1: 'Ran 135 tests in 16.714s FAILED (failures=5)'. test_install_from_repository_sources_needs_no_network fails with 'WARNING: Built wheel for sdk is invalid: Invalid build number: alpha.7 in sdk-0.1.0-alpha.7-py3-none-any' and the other four InstalledPackageTests fail with ModuleNotFoundError: No module named 'sdk' after the same offline install aborts. The repository's own build backend writes the declared version verbatim into the wheel file name and distribution metadata instead of a PEP 440-normalised form, so a declared version in the pre-release form followed by the release process produces an uninstallable wheel.",
-            "behavior": "Installing the SDK into a fresh environment from the repository must produce a valid, installable distribution and an importable package reporting the version it was installed as, whatever pre-release form the project declares; the SDK repository's unit suite must be green.",
-            "task_id": "20261226141929_make-the-sdk-an-installable-dependency-f",
-            "suggestion": "Normalise the declared version into a valid distribution version for the built artifact so the same packaging works for the internal pre-release form and for the final version.",
-            "action": "rework",
-            "feedback": [
-              "Make the built distribution carry a valid PEP 440 version in its wheel file name and metadata for the version the project declares, normalising a pre-release form such as 0.1.0-alpha.7 rather than copying it verbatim.",
-              "Keep the offline, no-index, no-dependency installation acceptance green and run the sdk repository's full unit suite (135 tests) to a clean pass."
-            ]
-          },
-          "text": "The SDK repository's full unit suite fails (5 failures in tests/test_packaging.py) because the package cannot be built into a valid wheel or installed while the project declares the internal pre-release version.",
-          "supported": true,
-          "reason": "The sdk repository's full unit suite is recorded red with five packaging failures caused by the internal pre-release version producing an invalid wheel, exactly as reported.",
-          "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1): 'Ran 135 tests in 16.714s FAILED (failures=5)'; test_install_from_repository_sources_needs_no_network shows 'Created wheel for sdk: filename=sdk-0.1.0-alpha.7-py3-none-any.whl' and 'WARNING: Built wheel for sdk is invalid: Invalid build number: alpha.7'; test_importable_from_outside_the_repository_under_its_public_name, test_declares_no_third_party_runtime_requirement, test_import_needs_no_engine_and_invokes_no_command and test_reported_version_matches_installed_version_from_one_declared_value fail with ModuleNotFoundError: No module named 'sdk'; diff:sdk bumps sdk/__init__.py __version__ to '0.1.0-alpha.7'."
-        },
-        {
-          "index": 2,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "major",
-            "repo_id": "sdk",
-            "issue": "The README's installation section tells the owner to install the SDK from a package index and states the package is published, replacing the only verified installation path and claiming a publication the release does not perform.",
-            "evidence": "diff:sdk README.md hunk @@ -2,38 +2,536 @@ removes 'Install the package from a checkout of this repository, without a package index and without dependency resolution: python3 -m pip install --no-index --no-deps .' and 'The command needs no network access and contacts no package index' and adds 'Install the published package from the package index: python3 -m pip install sdk'. Task 4's acceptance and its repository gate (tests/test_packaging.py test_install_from_repository_sources_needs_no_network) prove installation from the repository sources without a package index, and the release process publishes tags, not a distribution named 'sdk' on an index.",
-            "behavior": "A reader of the SDK README cannot install the package the release delivers: the documented command fetches a distribution named 'sdk' from a package index this release never publishes to, while the installation path the release actually verifies (from the repository sources, without a package index and without dependency resolution) is no longer described.",
-            "task_id": "20261226141929_document-the-sdk-s-installation-and-ever",
-            "suggestion": "Document the installation path the release really supports and verified, and do not describe the package as published on a package index.",
-            "action": "rework",
-            "feedback": [
-              "Rewrite the README installation section to describe installing the package from its repository sources without a package index and without dependency resolution, the path the release verifies.",
-              "Remove the claim that the package is published on a package index and that 'pip install sdk' fetches it, and keep the version-reporting description consistent with that installation path."
-            ]
-          },
-          "text": "The README's installation section tells the owner to install the SDK from a package index and states the package is published, replacing the only verified installation path and claiming a publication the release does not perform.",
-          "supported": true,
-          "reason": "The sdk README diff replaces the verified offline installation instructions with an install from a package index and asserts the package is published, which the release does not do.",
-          "evidence": "diff:sdk README.md hunk @@ -2,38 +2,536 @@ removes 'Install the package from a checkout of this repository, without a package index and without dependency resolution: python3 -m pip install --no-index --no-deps .' and 'The command needs no network access and contacts no package index' and adds 'Install the published package from the package index: python3 -m pip install sdk'; tests/test_packaging.py test_install_from_repository_sources_needs_no_network exercises the repository-source offline install; release policy publishes tags/provider release and no package index publication exists in the record."
-        },
-        {
-          "index": 3,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "major",
-            "repo_id": "main",
-            "issue": "The engine repository's full unit suite does not finish cleanly: it reports 34 failures and 3389 errors cascading from open-file exhaustion and then hangs in interpreter shutdown until the watchdog stops it.",
-            "evidence": "run_results unit:1, cwd /Users/okalistratov/Documents/sites/metaharness, exit 137: the wrapper's watchdog killed the test child after 10 minutes ('The test child (96026) is stuck in Python interpreter shutdown: the main thread waits forever in ThreadHandle_join, the forgel-write-log thread blocks on a lock acquisition'); the output tail reports 'Ran 2645 tests in 86.805s FAILED (failures=34, errors=3389)'; errors cascade from 'OSError: [Errno 24] Too many open files' (e.g. tests/test_work_state.py, tests/test_tasks.py, tests/test_runtime_ops.py setUp through src/forgel/artifacts.py and src/forgel/ledger.py) and from watched commands returning 127 in tests/test_watchdog.py.",
-            "behavior": "Running the engine repository's full unit suite must end green and the test process must exit on its own: the run must not exhaust the process's open-file resources, and no background worker may keep the interpreter alive after the last test.",
-            "suggestion": "Investigate why the full suite exhausts file descriptors and why a background log-writing thread outlives the run and blocks interpreter shutdown.",
-            "action": "new_task",
-            "task": {
-              "title": "Keep the engine unit suite green and cleanly exiting",
-              "request": "The engine repository's full unit test suite must run to completion in green and the test process must exit by itself once the last test finishes: the run must not exhaust the process's open-file resources no matter how many tests it executes, no test may fail because a command or file could not be started or opened for that reason, and no background work started during the run may keep the interpreter from shutting down.",
-              "acceptance": [
-                "Running the engine repository's full unit test suite ends with a zero exit code and no failures or errors.",
-                "The test process exits on its own after the last test completes, within the run's bounded time, with no hung interpreter shutdown and no lingering background worker.",
-                "The number of open files held by the test process stays bounded and does not grow with the number of tests executed."
-              ],
-              "repo_id": "main"
-            }
-          },
-          "text": "The engine repository's full unit suite does not finish cleanly: it reports 34 failures and 3389 errors cascading from open-file exhaustion and then hangs in interpreter shutdown until the watchdog stops it.",
-          "supported": true,
-          "reason": "The engine repository's unit check is recorded as a watchdog-killed run with thousands of cascading errors, fd exhaustion and a hung interpreter shutdown, exactly the defect stated.",
-          "evidence": "output:unit:1 (cwd /Users/okalistratov/Documents/sites/metaharness, exit 137): watchdog report 'The test child (96026) is stuck in Python interpreter shutdown: the main thread waits forever in ThreadHandle_join (wait_for_thread_shutdown), the forgel-write-log thread blocks on a lock acquisition'; tail 'Ran 2645 tests in 86.805s FAILED (failures=34, errors=3389)' with tests/test_watchdog.py assertions '127 != 137'; middle pages show repeated 'OSError: [Errno 24] Too many open files' and 'sqlite3.OperationalError: unable to open database file' in setUp through src/forgel/ledger.py and src/forgel/storage.py."
-        },
-        {
-          "index": 4,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "minor",
-            "repo_id": "main",
-            "issue": "One check of the new SDK end-to-end scenario can never fail because the probe client always records a mapping for the refusal's details.",
-            "evidence": "tests/e2e/sdk_probe_client.py `_summarize_error` records `\"details\": dict(details) if isinstance(details, Mapping) else {}`; tests/e2e/run_daemon_api_e2e.py `sdk_daemon_facts` tests the refusal with the conjunct `isinstance(refusal.get(\"details\"), Mapping)`, which is true for both branches of the probe.",
-            "suggestion": "Check the concrete detail the contract documents for that refusal (or that details are non-empty where the contract supplies them) instead of only the mapping type.",
-            "task_id": "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
-            "action": "none"
-          },
-          "text": "One check of the new SDK end-to-end scenario can never fail because the probe client always records a mapping for the refusal's details.",
-          "supported": true,
-          "reason": "The probe client always coerces details to a dict, so the refusal check's isinstance(details, Mapping) conjunct can never be false; the finding is correctly minor and non-blocking.",
-          "evidence": "diff:main tests/e2e/sdk_probe_client.py `_summarize_error` records '\"details\": dict(details) if isinstance(details, Mapping) else {}'; diff:main run_daemon_api_e2e.py `sdk_daemon_facts` sets `refusal = local_obs.get(\"structured_refusal\") or {}` and its `refusal_ok` includes `isinstance(refusal.get(\"details\"), Mapping)`, which is always true for summaries produced by `_summarize_error`."
-        }
-      ],
+      "at": "2026-12-26T21:28:00+00:00",
+      "calls": 27,
+      "retained_findings": [],
       "rejected_findings": [],
       "evidence": {
         "required_checks": [
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests",
-            "exit_code": 137
+            "exit_code": 0
           },
           {
             "kind": "unit",
@@ -411,7 +609,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests -t . -v",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "e2e",
@@ -510,6 +708,20 @@
             "acceptance": [],
             "qa_status": "pass",
             "review_status": "pass"
+          },
+          {
+            "id": "20261226172151_keep-the-engine-unit-suite-green-and-cle",
+            "status": "done",
+            "acceptance": [
+              "A full execution of the repository's unit suite ends with every test run, no failures, no errors, and an overall successful result.",
+              "Across that full run the count of files and connections held open by the test process stays bounded with no growth as tests execute, and no failure in the run comes from a resource that could not be opened or a command that could not be started for that reason.",
+              "Every test present before the change is still present afterwards and asserts the same behaviour, with nothing removed, skipped or weakened.",
+              "After the last test completes, the run returns control by itself within the time budget of the repository's unit gate and reports success, with no termination from outside and no need to interrupt it.",
+              "No background work started by the run survives its end or holds the process after the last test, and the run's own records show the work it started finished with its resources released.",
+              "The repository's checks fail when the count of open files is made to grow with the number of tests, and fail when the process does not exit after the last test, so neither regression passes silently."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
           }
         ],
         "known_repos": [
@@ -518,251 +730,12 @@
           "sdk"
         ]
       }
-    },
-    "errors": 0,
-    "findings": [
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "sdk",
-        "issue": "The SDK repository's full unit suite fails (5 failures in tests/test_packaging.py) because the package cannot be built into a valid wheel or installed while the project declares the internal pre-release version.",
-        "evidence": "run_results unit:3, cwd /Users/okalistratov/Documents/sites/sdk, exit 1: 'Ran 135 tests in 16.714s FAILED (failures=5)'. test_install_from_repository_sources_needs_no_network fails with 'WARNING: Built wheel for sdk is invalid: Invalid build number: alpha.7 in sdk-0.1.0-alpha.7-py3-none-any' and the other four InstalledPackageTests fail with ModuleNotFoundError: No module named 'sdk' after the same offline install aborts. The repository's own build backend writes the declared version verbatim into the wheel file name and distribution metadata instead of a PEP 440-normalised form, so a declared version in the pre-release form followed by the release process produces an uninstallable wheel.",
-        "behavior": "Installing the SDK into a fresh environment from the repository must produce a valid, installable distribution and an importable package reporting the version it was installed as, whatever pre-release form the project declares; the SDK repository's unit suite must be green.",
-        "task_id": "20261226141929_make-the-sdk-an-installable-dependency-f",
-        "suggestion": "Normalise the declared version into a valid distribution version for the built artifact so the same packaging works for the internal pre-release form and for the final version.",
-        "action": "rework",
-        "feedback": [
-          "Make the built distribution carry a valid PEP 440 version in its wheel file name and metadata for the version the project declares, normalising a pre-release form such as 0.1.0-alpha.7 rather than copying it verbatim.",
-          "Keep the offline, no-index, no-dependency installation acceptance green and run the sdk repository's full unit suite (135 tests) to a clean pass."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "sdk",
-        "issue": "The README's installation section tells the owner to install the SDK from a package index and states the package is published, replacing the only verified installation path and claiming a publication the release does not perform.",
-        "evidence": "diff:sdk README.md hunk @@ -2,38 +2,536 @@ removes 'Install the package from a checkout of this repository, without a package index and without dependency resolution: python3 -m pip install --no-index --no-deps .' and 'The command needs no network access and contacts no package index' and adds 'Install the published package from the package index: python3 -m pip install sdk'. Task 4's acceptance and its repository gate (tests/test_packaging.py test_install_from_repository_sources_needs_no_network) prove installation from the repository sources without a package index, and the release process publishes tags, not a distribution named 'sdk' on an index.",
-        "behavior": "A reader of the SDK README cannot install the package the release delivers: the documented command fetches a distribution named 'sdk' from a package index this release never publishes to, while the installation path the release actually verifies (from the repository sources, without a package index and without dependency resolution) is no longer described.",
-        "task_id": "20261226141929_document-the-sdk-s-installation-and-ever",
-        "suggestion": "Document the installation path the release really supports and verified, and do not describe the package as published on a package index.",
-        "action": "rework",
-        "feedback": [
-          "Rewrite the README installation section to describe installing the package from its repository sources without a package index and without dependency resolution, the path the release verifies.",
-          "Remove the claim that the package is published on a package index and that 'pip install sdk' fetches it, and keep the version-reporting description consistent with that installation path."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The engine repository's full unit suite does not finish cleanly: it reports 34 failures and 3389 errors cascading from open-file exhaustion and then hangs in interpreter shutdown until the watchdog stops it.",
-        "evidence": "run_results unit:1, cwd /Users/okalistratov/Documents/sites/metaharness, exit 137: the wrapper's watchdog killed the test child after 10 minutes ('The test child (96026) is stuck in Python interpreter shutdown: the main thread waits forever in ThreadHandle_join, the forgel-write-log thread blocks on a lock acquisition'); the output tail reports 'Ran 2645 tests in 86.805s FAILED (failures=34, errors=3389)'; errors cascade from 'OSError: [Errno 24] Too many open files' (e.g. tests/test_work_state.py, tests/test_tasks.py, tests/test_runtime_ops.py setUp through src/forgel/artifacts.py and src/forgel/ledger.py) and from watched commands returning 127 in tests/test_watchdog.py.",
-        "behavior": "Running the engine repository's full unit suite must end green and the test process must exit on its own: the run must not exhaust the process's open-file resources, and no background worker may keep the interpreter alive after the last test.",
-        "suggestion": "Investigate why the full suite exhausts file descriptors and why a background log-writing thread outlives the run and blocks interpreter shutdown.",
-        "action": "new_task",
-        "task": {
-          "title": "Keep the engine unit suite green and cleanly exiting",
-          "request": "The engine repository's full unit test suite must run to completion in green and the test process must exit by itself once the last test finishes: the run must not exhaust the process's open-file resources no matter how many tests it executes, no test may fail because a command or file could not be started or opened for that reason, and no background work started during the run may keep the interpreter from shutting down.",
-          "acceptance": [
-            "Running the engine repository's full unit test suite ends with a zero exit code and no failures or errors.",
-            "The test process exits on its own after the last test completes, within the run's bounded time, with no hung interpreter shutdown and no lingering background worker.",
-            "The number of open files held by the test process stays bounded and does not grow with the number of tests executed."
-          ],
-          "repo_id": "main"
-        }
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "One check of the new SDK end-to-end scenario can never fail because the probe client always records a mapping for the refusal's details.",
-        "evidence": "tests/e2e/sdk_probe_client.py `_summarize_error` records `\"details\": dict(details) if isinstance(details, Mapping) else {}`; tests/e2e/run_daemon_api_e2e.py `sdk_daemon_facts` tests the refusal with the conjunct `isinstance(refusal.get(\"details\"), Mapping)`, which is true for both branches of the probe.",
-        "suggestion": "Check the concrete detail the contract documents for that refusal (or that details are non-empty where the contract supplies them) instead of only the mapping type.",
-        "task_id": "20261226141929_prove-the-sdk-against-a-real-daemon-in-a",
-        "action": "none"
-      }
-    ],
-    "coverage": [
-      {
-        "requirement": "Thin client library in a separate new public project repository (SDK repository)",
-        "tasks": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          6,
-          7
-        ],
-        "acceptance": [
-          "Task 4 (record index 4) A1/A2/A3/A4/A5: package installs, imports under one documented name and depends on no sibling component; Task 3 (record index 3) AC10: review of the delivered library; Task 5 (record index 5) mounts the sdk repository for the declared e2e run"
-        ],
-        "evidence": "sdk repository tasks 0,1,2,3,4,6,7 done with QA pass (except the documentation task, review-only) and review pass; main tests/e2e/run_daemon_api_e2e.py resolves the real SDK repository via FORGEL_REPO_SDK and asserts engine modules absent; environment.yaml mounts [code, sdk]."
-      },
-      {
-        "requirement": "No runtime dependencies beyond the Python standard library",
-        "tasks": [
-          0,
-          2,
-          3,
-          4,
-          6,
-          7
-        ],
-        "acceptance": [
-          "Task 4 A2/A3/A7: no third-party runtime requirement, installs and imports in a stdlib-only environment with no network or package index; repository proofs run with the standard library only"
-        ],
-        "evidence": "tests/test_packaging.py declares/fetches no third-party dependency; SDK tests run from /Users/okalistratov/Documents/sites/sdk with the standard library only; the audit's sdk unit run compiled and ran 135 tests with only the five packaging failures reported separately."
-      },
-      {
-        "requirement": "No dependence on engine internals; works only through the published daemon API contract and never calls the engine command line as an intermediary",
-        "tasks": [
-          0,
-          2,
-          3,
-          4,
-          6,
-          7
-        ],
-        "acceptance": [
-          "Task 4 A6: package reaches neither engine internals nor its command surface; Task 2 acceptance: connection succeeds where no engine executable exists; Task 3 AC10: review finds no command surface and no engine internals"
-        ],
-        "evidence": "tests/test_connection.py test_connections_need_no_engine_and_invoke_no_command; tests/test_owner_conversation.py test_these_capabilities_need_no_engine; e2e fact 'the real daemon, the real SDK repository and the real TLS-terminating proxy are used with no substitute' and empty engine_modules in the probe process (output:e2e:7, sdk_real_daemon PASS)."
-      },
-      {
-        "requirement": "Connecting to a local daemon with automatic trusted access from the same machine with no token configured by the owner",
-        "tasks": [
-          2,
-          5
-        ],
-        "acceptance": [
-          "Task 2 acceptance: a caller who configures no token obtains an authorized connection, also when naming the engine home, and material not private to the current user or non-loopback is refused; Task 5 P2-A4: the declared scenario records a same-machine client completing operations through the SDK with nothing configured for access"
-        ],
-        "evidence": "tests/test_connection.py LocalConnectionTests (11 tests) pass in the audit unit run (output:unit:3, 130 of 135 passed, all connection tests among them); e2e fact 'a same-machine client reaches the daemon through the SDK with nothing configured for access': True."
-      },
-      {
-        "requirement": "Connecting to a remote daemon with an explicit address and access token (protected channel, peer verified, refusals)",
-        "tasks": [
-          2,
-          5
-        ],
-        "acceptance": [
-          "Task 2 acceptance 7/8/9/10: remote connection over a verified protected channel, malformed address refused, missing address or token refused, unverifiable peer gets no token, daemon refusals reported with its own code; Task 5 P5-A11/P5-A12: remote client completes operations through a real proxy with a valid token; missing and wrong token refused with a structured error and no secret revealed"
-        ],
-        "evidence": "tests/test_connection.py RemoteValidationTests and RemoteConnectionTests pass; e2e facts 'a remote client reaches the daemon through the real proxy with an explicit protected address and owner-created token without starting a local daemon', 'the remote token is sent only over a verified protected channel', 'remote attempts with a missing or wrong token are refused ... no recorded observation reveals a token secret' all True (output:e2e:7)."
-      },
-      {
-        "requirement": "Invoking every operation of the contract, returning a structured result and structured errors",
-        "tasks": [
-          3,
-          5
-        ],
-        "acceptance": [
-          "Task 3 AC1-AC5/AC11: every documented operation callable, documented result fields structured, each failure category raised with the daemon's stable code, unknown codes and extra detail preserved, operation set matches the documented surface in both directions; Task 5 P2-A5: structured result for every base client operation and at least one structured refusal against the real daemon"
-        ],
-        "evidence": "tests/test_operations.py (25 tests, Ran 25 tests OK in the record) passes in the audit run (output:unit:3, test_operations suite green); e2e fact 'every base client operation invoked through the SDK returns a structured result and at least one structured refusal is recorded': True."
-      },
-      {
-        "requirement": "Streaming the partial output of a running operation in real time",
-        "tasks": [
-          6,
-          5
-        ],
-        "acceptance": [
-          "Task 6 acceptance: first piece arrives before the operation ends, every piece in production order with its output channel, exactly one terminal outcome identical to the non-streaming result, early stop without breaking later calls; Task 5 P3-A7: partial output observed before the operation's final result through the SDK against the real daemon"
-        ],
-        "evidence": "tests/test_streaming.py StreamingDeliveryTests/StreamingEarlyStopTests/StreamingFailureTests pass in output:unit:3; e2e fact 'a running operation delivers partial output through the SDK before its final result': True."
-      },
-      {
-        "requirement": "Streaming the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot",
-        "tasks": [
-          7,
-          5
-        ],
-        "acceptance": [
-          "Task 7 acceptance: acknowledgement then current state of each project in scope before further events, events live in order, lost connection restored by a fresh subscription that begins with a fresh snapshot, bounded wait between attempts, prompt user-controlled stop, refused subscription surfaces the daemon's reason; Task 5 P3-A8: live events then rejoin beginning with a fresh snapshot followed by further events"
-        ],
-        "evidence": "tests/test_work_events.py (21 tests, Ran 21 tests OK in the record) passes in output:unit:3 (WorkEventStreamTests/WorkEventRestorationTests/WorkEventRefusalTests all passed); e2e fact 'the live work-event feed delivers events as work happens and a rejoined subscription begins with a fresh snapshot before further events': True."
-      },
-      {
-        "requirement": "Owner questions and answers over the SDK",
-        "tasks": [
-          0,
-          5
-        ],
-        "acceptance": [
-          "Task 0 acceptance: pending questions confined to one project or across all with project labels, answers as one option, several options, own text or a decline with contract refusals, answer outcome and decision reported, answer input delivered to a running request; Task 5 P4-A9: question reaches the client while the operation runs, the answer continues it, for an option-choice and a free-text question"
-        ],
-        "evidence": "tests/test_owner_conversation.py QuestionListingTests/AnswerRecordingTests/AnswerInputTests pass in output:unit:3; e2e fact 'owner questions reach the client through the SDK and both option and free-text answers continue the work to its result': True."
-      },
-      {
-        "requirement": "Request interruption over the SDK",
-        "tasks": [
-          0,
-          5
-        ],
-        "acceptance": [
-          "Task 0 acceptance: interrupt an in-flight request by the caller-supplied identifier, structured interruption outcome, interrupted request's terminal outcome with the answer text already delivered; Task 5 P4-A10: an in-flight request stopped through the SDK, the part already delivered recorded, the daemon still serving"
-        ],
-        "evidence": "tests/test_owner_conversation.py InterruptionTests pass in output:unit:3; e2e fact 'an in-flight request is interrupted through the SDK with its delivered part recorded and the daemon still serving': True."
-      },
-      {
-        "requirement": "Protocol version checking with a clear incompatibility error",
-        "tasks": [
-          3,
-          6,
-          7,
-          0,
-          5
-        ],
-        "acceptance": [
-          "Task 3 R6/R7/R10/R11 and AC7/AC8/AC9/AC12/AC13: version stated on every request by default, caller may state another version unchanged, reply version checked, one incompatibility error naming the carried version and the daemon's supported versions, no retry; Task 5 P2-A6: a version the daemon does not support reaches the real daemon and yields the incompatibility error while the daemon keeps serving"
-        ],
-        "evidence": "tests/test_operations.py ProtocolVersionTests, tests/test_streaming.py StreamingFailureTests and tests/test_owner_conversation.py AccessAndErrorTests pass in output:unit:3; e2e fact 'an unsupported caller-stated protocol version reaches the real daemon and raises the incompatibility error naming carried and supported versions while the daemon keeps serving': True."
-      },
-      {
-        "requirement": "Packaging and installation of the package",
-        "tasks": [
-          4
-        ],
-        "acceptance": [
-          "Task 4 A1-A5: offline install with dependency resolution disabled into a fresh environment, import under one documented name from outside the repository, runtime version equal to the installed version from one declared value"
-        ],
-        "evidence": "FAILED at audit time: run_results unit:3 in /Users/okalistratov/Documents/sites/sdk (exit 1) — 5 failures in tests/test_packaging.py InstalledPackageTests; the offline install fails with 'Built wheel for sdk is invalid: Invalid build number: alpha.7 in sdk-0.1.0-alpha.7-py3-none-any' and the import/version checks fail with ModuleNotFoundError: No module named 'sdk'. Re-opened as a rework finding on task 4."
-      },
-      {
-        "requirement": "README and documentation of installation and every capability",
-        "tasks": [
-          1,
-          4
-        ],
-        "acceptance": [
-          "Task 4 A8: installation path, standard-library-only requirement and version reporting accepted by reading the text; Task 1 acceptance: installation and first use, both access modes, every contract operation with structured result and structured errors, both real-time channels with reconnection and fresh snapshot, questions and answers including multi-select, interruption, protocol version compatibility, English and free of volatile internals, judged by reading the documentation text"
-        ],
-        "evidence": "Task 1 review verdict pass on README.md (checked against sdk/__init__.py, client.py, connection.py, events.py and docs/daemon-api.md) with QA skipped as a review-only documentation task; the installation section is wrong and is reported as a rework finding on task 1."
-      },
-      {
-        "requirement": "Tests covering every capability of the SDK and running against a real daemon",
-        "tasks": [
-          0,
-          2,
-          3,
-          4,
-          6,
-          7,
-          5
-        ],
-        "acceptance": [
-          "Per-task repository test gates of tasks 0,2,3,4,6,7; Task 5 P1-A1/P1-A2/P1-A3 and P6-A13/P6-A14: the named scenario runs alone and within the declared set, repeats with the same outcome after full state reset, names the property that regressed, and is named in the declared end-to-end set"
-        ],
-        "evidence": "output:e2e:7 exit 0: declared command run_daemon_api_e2e.py with scenario sdk_real_daemon passed twice in reversed orders with identical facts and structured progress events for every scenario, plus 'daemon api e2e is green'; all other declared e2e commands (output:e2e:1-8) exited 0. The sdk repository's own full unit suite is red (output:unit:3, exit 1) and the engine repository's unit suite is red (output:unit:1, exit 137)."
-      }
-    ]
+    }
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 9,
+  "revision": 19,
   "state_history": [
     {
       "status": "planned",
@@ -771,6 +744,14 @@
     {
       "status": "running",
       "at": "2026-12-26T14:19:30+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-26T21:28:00+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-26T21:28:02+00:00"
     }
   ],
   "roadmap_entry": {
@@ -779,5 +760,20 @@
     "index": 1
   },
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.21.0-alpha.2",
+      "to": "0.21.0"
+    },
+    {
+      "repo": "sdk",
+      "path": "sdk/__init__.py",
+      "from": "0.1.0-alpha.9",
+      "to": "0.1.0"
+    }
+  ],
+  "versions_finalized": true
 }

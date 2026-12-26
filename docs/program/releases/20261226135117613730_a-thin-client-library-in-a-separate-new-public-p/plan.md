@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Python SDK for the HTTP REST daemon API in its own new public repository
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-26T14:19:29+00:00
 - Plan: `20261226135237_a-thin-client-library-in-a-separate-new-`
 
@@ -23,17 +23,17 @@ A thin client library in a separate new public project repository, with no runti
 ## Tasks
 
 - `20261226141929_carry-owner-questions-answers-and-reques` — Carry owner questions, answers and request interruption over the SDK (sdk, done)
-- `20261226141929_document-the-sdk-s-installation-and-ever` — Document the SDK's installation and every capability (sdk, pending)
+- `20261226141929_document-the-sdk-s-installation-and-ever` — Document the SDK's installation and every capability (sdk, done)
 - `20261226141929_establish-an-authorized-connection-to-a-` — Establish an authorized connection to a local or a remote daemon (sdk, done)
 - `20261226141929_invoke-every-contract-operation-with-str` — Invoke every contract operation with structured results, structured errors and version checking (sdk, done)
 - `20261226141929_make-the-sdk-an-installable-dependency-f` — Make the SDK an installable, dependency-free Python package (sdk, done)
 - `20261226141929_prove-the-sdk-against-a-real-daemon-in-a` — Prove the SDK against a real daemon in a declared end-to-end scenario (main, done)
 - `20261226141929_stream-a-running-operation-s-output-and-` — Stream a running operation's output and progress as it is produced (sdk, done)
 - `20261226141929_stream-the-daemon-s-live-work-event-feed` — Stream the daemon's live work-event feed with reconnection and a fresh snapshot (sdk, done)
-- `20261226172151_keep-the-engine-unit-suite-green-and-cle` — Keep the engine unit suite green and cleanly exiting (main, pending)
+- `20261226172151_keep-the-engine-unit-suite-green-and-cle` — Keep the engine unit suite green and cleanly exiting (main, done)
 
 ## Audit
 
-- Rounds: 1
-- Verdict: fail
+- Rounds: 2
+- Verdict: pass
 - Report: `docs/program/releases/20261226135117613730_a-thin-client-library-in-a-separate-new-public-p/audit.md`
