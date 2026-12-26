@@ -101,7 +101,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -138,11 +138,15 @@
     {
       "status": "running",
       "at": "2026-12-26T14:55:04+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:57:23+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T14:53:23+00:00",
-  "finished_at": "2026-12-26T14:55:04+00:00",
+  "finished_at": "2026-12-26T14:57:23+00:00",
   "result": {
     "summary": "Fixed streaming progress parsing to follow the published daemon API contract and updated the streaming tests accordingly.\n\n- sdk/client.py: output frames are now read as the contract defines them: only `stream` and a string `data`. A `data` string that is a JSON object carrying a `kind` field is exposed as a structured progress record via `OutputPiece.progress`, its `text` field becomes the piece text, and its `live` boolean becomes `OutputPiece.live`. Plain text, malformed JSON and JSON objects without a `kind` field are delivered unchanged as text with `progress=None` and `live=False`. Undocumented top-level frame fields (`progress`, `live`, `streamed`, `partial`, `chunk`, `final`) and object `data` handling were removed; non-textual `data` is rejected as a malformed reply.\n- tests/test_streaming.py: fake contract endpoints now emit output frames with only `stream` and string `data`; progress records are carried as JSON text inside `data` (including `{\"kind\": \"text\", \"text\": ..., \"live\": ...}` for live/whole text and a structured progress record on stderr), and tests cover records with extra fields, trailing newline, plain JSON without `kind`, malformed JSON, and unchanged plain text.\n\nVerification: `python3 -m unittest tests.test_streaming tests.test_operations -v` (47 tests passed).",
     "files_changed": [
