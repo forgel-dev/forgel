@@ -133,7 +133,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -185,6 +185,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-26T10:34:11+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-26T10:34:11+00:00"
     }
   ],
@@ -2288,221 +2292,231 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change turns the daemon's request server into a supervising surface: global operations (projects, session, use, status, subscribe) are answered by the supervisor itself; project-addressed operations are queued per project and served only by that project's own work (its worker at step boundaries, or its internal lane holding the same per-project gate); an interruption is routed by the named project, by the owning running request, or by the remembered project of a not-yet-started request. A per-project re-entrant gate serializes a project's operations with its worker while another project proceeds, worker scopes carry the project id, the daemon cycle keeps serving supervisor requests while waiting on workers, JSON artifacts are written atomically so the supervisor's live reads are coherent, and the addressing helper is shared with event attribution so request activity is attributed from the request itself rather than a shared pointer. The new unit module exercises every work package deterministically (held steps, real HTTP server, real project gate, real ledger, real event stream, real daemon lock); no test was removed or weakened, no documentation file was touched, no per-project listener/daemon/endpoint was introduced, and no result/error shape, operation set or direct daemon life-cycle operation changed. QA and the environment e2e gate passed. Only non-blocking observations remain: the slot fallback in Controller.current_project() could in principle let a supervisor-served operation take up a project queue without that project's gate (no supervisor-served operation today can push a project slot, since project actions require a session-selected project that is routed to that project), _route_project fails open to the supervisor if the ledger cannot be read, the project lane polls the gate every 50 ms while a worker holds it, and write_json now creates 0600 files via mkstemp.",
+      "summary": "The change implements the supervising routing the specification asks for inside the one existing daemon API surface. `DaemonRequestServer` keeps its single loopback listener and one event stream, routes a request that names a project (directly, by a project flag or positional command argument, or through its session) into that project's own queue, and answers global operations (projects, session, use, status, subscribe) plus unresolvable requests in the supervisor queue served by the daemon loop itself. Per-project work is serialized by one gate per project held by both the project worker and the project lane thread that drains the queue, so a project's operations and owner messages never overlap while another project proceeds; the worker takes its project's queued operations at its step boundaries through the existing preemption checkpoint, so owner-message preemption and step-boundary interruption keep their semantics and stay scoped to the addressed project. `Registry.project_of` and the accepted-request map let an interruption that names only a request reach the owning project before its own work starts it, and `resolve_request_project`/`request_project_target` give routing, event attribution and execution one resolution of the addressed project. Supporting changes (per-thread working directory, environment and output streams, a request-scoped result sink reused by the release watcher thread, atomic JSON artifacts) are required to serve requests from several threads without disturbing other work, and are exercised by tests. The new `tests/test_supervisor_routing.py` drives the real HTTP server, real threads, real ledger and real project files, holding a project at a controlled step instead of depending on machine timing, and covers every acceptance criterion. No existing test was weakened or deleted, no documentation-reading test was added, and the declared daemon end-to-end scenarios are untouched and pass. Non-blocking observations: `_route_project` falls back to the supervisor when the ledger cannot be read (such a request then resolves no project and is refused), a request id that loses the in-flight conflict check keeps its entry in the accepted-request map, and atomic JSON writes land with 0600 permissions.",
       "requirements": [
         {
           "requirement": "**AC-1**: One daemon answers operations addressed to two different projects through its single API surface, and no per-project API, per-project listener or per-project daemon exists for either project.",
           "verdict": "pass",
-          "note": "One DaemonRequestServer with one HTTP listener and one endpoint record serves both projects; project requests are queued per project in a dict and served by the project's worker or internal lane, with no second listener, endpoint or daemon. test_an_operation_addressed_to_a_project_is_its_own_work asserts one endpoint record and no daemon.sock."
+          "note": "DaemonRequestServer keeps one socket listener, one endpoint record and one stream; project-addressed operations are queued per project and served by that project's own work. `test_an_operation_addressed_to_a_project_is_its_own_work` serves an operation for beta while alpha is held, over the same single listener, and asserts the listener address, the single endpoint record and that no per-project socket exists."
         },
         {
           "requirement": "**AC-2**: A stream subscription with no project restriction delivers the work events of both projects as they happen, while a subscription restricted to one project delivers only that project's events.",
           "verdict": "pass",
-          "note": "subscribe stays a supervisor operation; DaemonEventStream uses AllProjectsWatch without a filter and ProgressWatch for a filtered one. test_shared_stream_attributes_concurrent_projects_events asserts the unfiltered stream carries both projects' activity frames and the filtered stream carries only alpha's."
+          "note": "`event_stream.subscribe` opens an all-project watch for an unfiltered subscription and a single-project watch for a filtered one. `test_shared_stream_attributes_concurrent_projects_events` reads both concurrently and asserts all four concurrent work events on the shared stream and no beta event on the alpha-restricted stream."
         },
         {
           "requirement": "**AC-3**: Review of the change confirms that no project-specific entry point and no per-project daemon were introduced.",
           "verdict": "pass",
-          "note": "Review of forwarding.py, daemon.py, preemption.py and project_resolution.py confirms a single acceptance path and one live-event hub; the per-project dict entries are internal request queues and transient lane threads on the same API surface, not entry points, listeners or daemons."
+          "note": "The change adds per-project queues, lanes and gates inside the one daemon; `_route_http` still serves every project through the same endpoint and no new listener, port or process is created per project."
         },
         {
           "requirement": "**AC-4**: An operation addressed to one project completes while another project is held in a long-running step, and is never carried out by another project's work.",
           "verdict": "pass",
-          "note": "_route_project queues the request for the addressed project, where its worker takes it at a step boundary or its lane serves it under that project's gate. The test holds alpha, sends a beta operation, and asserts it is served on beta's thread with alpha still running."
+          "note": "The addressed project is resolved before queueing and the operation is served only by that project's worker at a step boundary or by its own lane thread holding that project's gate. `test_an_operation_addressed_to_a_project_is_its_own_work` holds alpha at a controlled step, completes a beta operation, and asserts the serving thread belongs to beta, not alpha, while alpha's task stays running."
         },
         {
           "requirement": "**AC-5**: Within one project operations and owner messages are handled one at a time in arrival order and never overlap, while a second project proceeds at the same time.",
           "verdict": "pass",
-          "note": "A per-project re-entrant gate (preemption.project_work / acquire_project) is held by the worker for its iteration and by the lane around one operation; the per-project queue is FIFO. test_operations_of_one_project_are_serial_and_another_proceeds asserts alpha's start/end order and beta finishing while alpha is held."
+          "note": "One gate per project is held by both the worker and the lane thread, and the queue is FIFO with a single consumer at a time. `test_operations_of_one_project_are_serial_and_another_proceeds` asserts alpha's start/end, start/end sequence in arrival order with no second alpha start while the first is held, and that beta completes in between."
         },
         {
           "requirement": "**AC-6**: An owner message addressed to one project preempts only that project's background work after the step in progress, while the other project's work completes unaffected.",
           "verdict": "pass",
-          "note": "A say is queued on the addressed project and taken at that project's own step checkpoint through the project-scoped worker controller. test_an_owner_message_preempts_only_the_addressed_project asserts alpha resumes at step two while beta completes while alpha's answer is held."
+          "note": "A `say` is queued for its project and taken by that project's worker at a checkpoint or by its lane; other projects' controllers take only their own queue. `test_an_owner_message_preempts_only_the_addressed_project` asserts beta finishes, alpha's steps stay [step1] while the message is handled, then [step1, step2]."
         },
         {
           "requirement": "**AC-7**: An interruption naming a request running in one project ends that request at the next step boundary while a request running in another project finishes normally.",
           "verdict": "pass",
-          "note": "Interrupt routing resolves the named project, else the registry's owning request, else the remembered project of an accepted request; the registry also scopes interruption by project. test_interruption_stops_only_the_named_projects_request asserts alpha's say ends as interrupted while beta's say answers normally."
+          "note": "`Registry.project_of` and the accepted-request map route an interruption to the project owning the named request, and the stop flag is checked at the step boundary. `test_interruption_stops_only_the_named_projects_request` asserts the alpha request ends with the `interrupted` code while beta's finishes as an answer, and repeats the check for an interruption naming only a request id."
         },
         {
           "requirement": "**AC-8**: A question raised in one project appears with that project; a list restricted to another project does not contain it; an answer reaches and unblocks only the project the question belongs to.",
           "verdict": "pass",
-          "note": "questions and answer are routed by the request's project or session and stay project-scoped. test_question_listing_and_answer_reach_only_the_addressed_project asserts per-project attribution, scoping, and that beta's question stays pending after alpha's answer."
+          "note": "Question operations keep their project and session scope and are routed to the addressed project's queue. `test_question_listing_and_answer_reach_only_the_addressed_project` asserts per-project attribution, filtered lists, the unrestricted list carrying both, and that answering alpha leaves beta's question pending and unanswered."
         },
         {
           "requirement": "**AC-9**: An answer or an interruption sent from a second client is acted on by the addressed project while the daemon keeps serving other clients and projects.",
           "verdict": "pass",
-          "note": "Each HTTP connection is accepted on its own thread and dispatched to the addressed queue; the interruption test sends interrupt from a second connection while alpha's and beta's work runs and both requests still return their contract outcomes."
+          "note": "Each request takes its own HTTP connection and is dispatched independently; the interruption is sent from a separate client connection while another request is in flight, and the daemon keeps serving global and per-project operations meanwhile."
         },
         {
           "requirement": "**AC-10**: Listing projects, reading the daemon status, selecting a project and listing sessions are answered while a project is held in a long-running step.",
           "verdict": "pass",
-          "note": "SUPERVISOR_OPERATIONS (projects, session, use, status, subscribe) bypass project routing and are served by serve_pending, which the daemon cycle keeps calling while it waits for workers. test_global_operations_answer_while_projects_are_held asserts all four answer while both projects are held."
+          "note": "`SUPERVISOR_OPERATIONS` covers projects, session, use, status and subscribe; they go to the supervisor queue served by the daemon loop, including through `serve_pending` polling inside a running cycle. `test_global_operations_answer_while_projects_are_held` asserts the answers arrive within a bounded time while both projects are held in a controlled step."
         },
         {
           "requirement": "**AC-11**: Those answers reflect the current state at the moment they are served, including projects whose work is in progress.",
           "verdict": "pass",
-          "note": "status reads live task state and reports the held task as running with state 'task running'; write_json is now atomic so a concurrent reader sees a complete record (test_task_state_writes_stay_readable_for_concurrent_readers)."
+          "note": "The supervisor answers from the live ledger and task records at the moment of service; the same test asserts the reported project status carries the running task of the held project."
         },
         {
           "requirement": "**AC-12**: The daemon lock stays with the daemon across several working projects: a second daemon cannot serve the same home, project work neither acquires nor releases the lock, and the direct start, stop and status operations behave as before.",
           "verdict": "pass",
-          "note": "acquire_daemon/release_daemon remain only around run_daemon; workers and lanes never touch the lock, and the direct daemon commands are unchanged (DIRECT_COMMANDS). test_the_daemon_lock_stays_with_the_supervisor_while_projects_work asserts the same owner and started_at across a served operation and that a second daemon starts nothing."
+          "note": "No project path touches the claim; `run_daemon` holds it for its whole life. `test_the_daemon_lock_stays_with_the_supervisor_while_projects_work` asserts the owner pid and start time are unchanged after a served global operation, that a second `run_daemon` returns 0, and that the lock is released only at daemon exit."
         },
         {
           "requirement": "**AC-13**: A malformed request, an unknown operation, an incompatible contract version and a request naming an unknown or unavailable project are refused with the existing structured error codes before any project work runs, leaving running work and every project's state unchanged.",
           "verdict": "pass",
-          "note": "Body parsing, version checking and validation stay on the HTTP thread in _accept_operation; an unresolvable project stays with the supervisor and is refused there. test_refusals_change_nothing_while_a_project_step_is_held covers all four cases and asserts the held projects and their task records are untouched."
+          "note": "Validation runs in `_accept_operation` and `validate_request` before dispatch, and an unresolvable project stays with the supervisor and is refused there. `test_refusals_change_nothing_while_a_project_step_is_held` asserts `malformed_request`, `unsupported_operation`, `version_mismatch` and `operation_failed` for an unknown project, with task records and the held step unchanged."
         },
         {
           "requirement": "**AC-14**: Contract version checking, the result and error shapes and the error codes behave exactly as before, and an incompatible version is refused before any project work runs.",
           "verdict": "pass",
-          "note": "daemon_api's version check, frames, operation set and error codes are unchanged; the change only adds routing around them and reuses the existing validation. The mismatch case returns VERSION_MISMATCH from the refusing path."
+          "note": "`daemon_api` and the frame shapes are unchanged; the change only decides where an already validated request executes. The declared daemon end-to-end contract-error and lifecycle scenarios pass against the real daemon."
         },
         {
           "requirement": "**AC-15**: While two projects work at the same time, every delivered event carries the project it belongs to and no event is delivered under another project's identity.",
           "verdict": "pass",
-          "note": "_Attribution keeps per-project caches keyed by the layout root and derives attribution from the producing record; operation activity is attributed from the request itself via begin_operation and the shared targeting helper. Tests assert each activity frame's project matches the project that produced it."
+          "note": "Events are derived from each project's own activity journal and attributed from the work that produced them, with no shared current-work pointer. `test_shared_stream_attributes_concurrent_projects_events` asserts every one of the four concurrent events carries its own project."
         },
         {
           "requirement": "**AC-16**: Every delivered event carries its release, task and work stage, and that attribution stays correct while the two projects change task and stage independently.",
           "verdict": "pass",
-          "note": "Activity and progress frames are attributed from work id, task release and stage of the record that produced them; the tests assert task, release and stage (execution then verification) per project while both work at once."
+          "note": "The same test asserts each event's task id, release id and stage (execution then verification) per project while both projects change task and stage concurrently."
         },
         {
           "requirement": "**AC-17**: Events of one project arrive in the order the work happens with none lost and none duplicated, and no order is asserted between events of different projects.",
           "verdict": "pass",
-          "note": "Each project's journal is read forward with records offsets; the test asserts one occurrence per action and step-one before step-two within each project, with no cross-project order assertion."
+          "note": "The test asserts each expected action appears exactly once and that each project's step one precedes its step two, without asserting any cross-project order."
         },
         {
           "requirement": "**AC-18**: A subscriber joining while work runs first receives the current state of that work and then the subsequent events; a slow or disconnecting subscriber neither delays the work nor affects another subscriber, for either project.",
           "verdict": "pass",
-          "note": "subscribe attaches the watcher before emitting the snapshot, each subscriber has its own bounded queue and sender thread with a send timeout, and enqueue never blocks. Tests assert snapshot-then-live for a late subscriber with a third slow stream open and a disconnecting one."
+          "note": "`test_a_late_subscriber_receives_state_then_live_events` joins mid-work and asserts the snapshots precede the live events and carry the right projects; the concurrency test opens an unread subscriber, closes it, and asserts the work and the other subscribers are unaffected. Delivery keeps its bounded per-subscriber queue and sender thread."
         },
         {
           "requirement": "**AC-19**: A failing or refused request addressed to one project leaves another project's running work, records and state unchanged.",
           "verdict": "pass",
-          "note": "test_a_failing_request_changes_nothing_in_another_project asserts the internal_error outcome for alpha, a healthy beta operation, and alpha's task record unchanged; the refusal test covers the same for held workers."
+          "note": "`test_a_failing_request_changes_nothing_in_another_project` asserts the alpha failure returns `internal_error` while a beta operation succeeds, with both projects' task records unchanged; the refusal test additionally shows a held step and its task records untouched."
         },
         {
           "requirement": "**AC-20**: The declared daemon end-to-end scenarios affected by this change — the daemon life cycle and global operations, contract errors, live delivery, questions and answers, and interruption in flight — hold their checked behaviour against the real daemon and fail when that behaviour regresses.",
           "verdict": "pass",
-          "note": "The declared daemon end-to-end scenarios (tests/e2e/run_daemon_api_e2e.py and siblings) ran through the environment e2e gate and passed (exit 0, QA verdict pass); no scenario was skipped, narrowed or weakened, and the route logic keeps the contract's frame shapes so they remain meaningful regressions."
+          "note": "Those scenarios exist in `tests/e2e/run_daemon_api_e2e.py`, were not weakened or narrowed by this change, and the environment end-to-end check passed (exit 0)."
+        },
+        {
+          "requirement": "Scope and quality: one coherent change, every needed file present, no unrequested feature, no documentation-reading test, no deleted or weakened test, no temporary or generated file.",
+          "verdict": "pass",
+          "note": "All attributed files serve the routing work; the supporting changes (per-thread process state, request-scoped result sink for the release watcher, atomic JSON writes) are needed to serve requests from several threads without disturbing other work and are covered by tests. No documentation file is read by any test, no existing test was removed or weakened, and the attributed set contains no debug or generated artifact."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261225151842_serve-all-projects-from-one-supervisor-w.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The attributed change turns the daemon's request server into a supervising surface: global operations (projects, session, use, status, subscribe) are answered by the supervisor itself; project-addressed operations are queued per project and served only by that project's own work (its worker at step boundaries, or its internal lane holding the same per-project gate); an interruption is routed by the named project, by the owning running request, or by the remembered project of a not-yet-started request. A per-project re-entrant gate serializes a project's operations with its worker while another project proceeds, worker scopes carry the project id, the daemon cycle keeps serving supervisor requests while waiting on workers, JSON artifacts are written atomically so the supervisor's live reads are coherent, and the addressing helper is shared with event attribution so request activity is attributed from the request itself rather than a shared pointer. The new unit module exercises every work package deterministically (held steps, real HTTP server, real project gate, real ledger, real event stream, real daemon lock); no test was removed or weakened, no documentation file was touched, no per-project listener/daemon/endpoint was introduced, and no result/error shape, operation set or direct daemon life-cycle operation changed. QA and the environment e2e gate passed. Only non-blocking observations remain: the slot fallback in Controller.current_project() could in principle let a supervisor-served operation take up a project queue without that project's gate (no supervisor-served operation today can push a project slot, since project actions require a session-selected project that is routed to that project), _route_project fails open to the supervisor if the ledger cannot be read, the project lane polls the gate every 50 ms while a worker holds it, and write_json now creates 0600 files via mkstemp.",
+        "summary": "The change implements the supervising routing the specification asks for inside the one existing daemon API surface. `DaemonRequestServer` keeps its single loopback listener and one event stream, routes a request that names a project (directly, by a project flag or positional command argument, or through its session) into that project's own queue, and answers global operations (projects, session, use, status, subscribe) plus unresolvable requests in the supervisor queue served by the daemon loop itself. Per-project work is serialized by one gate per project held by both the project worker and the project lane thread that drains the queue, so a project's operations and owner messages never overlap while another project proceeds; the worker takes its project's queued operations at its step boundaries through the existing preemption checkpoint, so owner-message preemption and step-boundary interruption keep their semantics and stay scoped to the addressed project. `Registry.project_of` and the accepted-request map let an interruption that names only a request reach the owning project before its own work starts it, and `resolve_request_project`/`request_project_target` give routing, event attribution and execution one resolution of the addressed project. Supporting changes (per-thread working directory, environment and output streams, a request-scoped result sink reused by the release watcher thread, atomic JSON artifacts) are required to serve requests from several threads without disturbing other work, and are exercised by tests. The new `tests/test_supervisor_routing.py` drives the real HTTP server, real threads, real ledger and real project files, holding a project at a controlled step instead of depending on machine timing, and covers every acceptance criterion. No existing test was weakened or deleted, no documentation-reading test was added, and the declared daemon end-to-end scenarios are untouched and pass. Non-blocking observations: `_route_project` falls back to the supervisor when the ledger cannot be read (such a request then resolves no project and is refused), a request id that loses the in-flight conflict check keeps its entry in the accepted-request map, and atomic JSON writes land with 0600 permissions.",
         "requirements": [
           {
             "requirement": "**AC-1**: One daemon answers operations addressed to two different projects through its single API surface, and no per-project API, per-project listener or per-project daemon exists for either project.",
             "verdict": "pass",
-            "note": "One DaemonRequestServer with one HTTP listener and one endpoint record serves both projects; project requests are queued per project in a dict and served by the project's worker or internal lane, with no second listener, endpoint or daemon. test_an_operation_addressed_to_a_project_is_its_own_work asserts one endpoint record and no daemon.sock."
+            "note": "DaemonRequestServer keeps one socket listener, one endpoint record and one stream; project-addressed operations are queued per project and served by that project's own work. `test_an_operation_addressed_to_a_project_is_its_own_work` serves an operation for beta while alpha is held, over the same single listener, and asserts the listener address, the single endpoint record and that no per-project socket exists."
           },
           {
             "requirement": "**AC-2**: A stream subscription with no project restriction delivers the work events of both projects as they happen, while a subscription restricted to one project delivers only that project's events.",
             "verdict": "pass",
-            "note": "subscribe stays a supervisor operation; DaemonEventStream uses AllProjectsWatch without a filter and ProgressWatch for a filtered one. test_shared_stream_attributes_concurrent_projects_events asserts the unfiltered stream carries both projects' activity frames and the filtered stream carries only alpha's."
+            "note": "`event_stream.subscribe` opens an all-project watch for an unfiltered subscription and a single-project watch for a filtered one. `test_shared_stream_attributes_concurrent_projects_events` reads both concurrently and asserts all four concurrent work events on the shared stream and no beta event on the alpha-restricted stream."
           },
           {
             "requirement": "**AC-3**: Review of the change confirms that no project-specific entry point and no per-project daemon were introduced.",
             "verdict": "pass",
-            "note": "Review of forwarding.py, daemon.py, preemption.py and project_resolution.py confirms a single acceptance path and one live-event hub; the per-project dict entries are internal request queues and transient lane threads on the same API surface, not entry points, listeners or daemons."
+            "note": "The change adds per-project queues, lanes and gates inside the one daemon; `_route_http` still serves every project through the same endpoint and no new listener, port or process is created per project."
           },
           {
             "requirement": "**AC-4**: An operation addressed to one project completes while another project is held in a long-running step, and is never carried out by another project's work.",
             "verdict": "pass",
-            "note": "_route_project queues the request for the addressed project, where its worker takes it at a step boundary or its lane serves it under that project's gate. The test holds alpha, sends a beta operation, and asserts it is served on beta's thread with alpha still running."
+            "note": "The addressed project is resolved before queueing and the operation is served only by that project's worker at a step boundary or by its own lane thread holding that project's gate. `test_an_operation_addressed_to_a_project_is_its_own_work` holds alpha at a controlled step, completes a beta operation, and asserts the serving thread belongs to beta, not alpha, while alpha's task stays running."
           },
           {
             "requirement": "**AC-5**: Within one project operations and owner messages are handled one at a time in arrival order and never overlap, while a second project proceeds at the same time.",
             "verdict": "pass",
-            "note": "A per-project re-entrant gate (preemption.project_work / acquire_project) is held by the worker for its iteration and by the lane around one operation; the per-project queue is FIFO. test_operations_of_one_project_are_serial_and_another_proceeds asserts alpha's start/end order and beta finishing while alpha is held."
+            "note": "One gate per project is held by both the worker and the lane thread, and the queue is FIFO with a single consumer at a time. `test_operations_of_one_project_are_serial_and_another_proceeds` asserts alpha's start/end, start/end sequence in arrival order with no second alpha start while the first is held, and that beta completes in between."
           },
           {
             "requirement": "**AC-6**: An owner message addressed to one project preempts only that project's background work after the step in progress, while the other project's work completes unaffected.",
             "verdict": "pass",
-            "note": "A say is queued on the addressed project and taken at that project's own step checkpoint through the project-scoped worker controller. test_an_owner_message_preempts_only_the_addressed_project asserts alpha resumes at step two while beta completes while alpha's answer is held."
+            "note": "A `say` is queued for its project and taken by that project's worker at a checkpoint or by its lane; other projects' controllers take only their own queue. `test_an_owner_message_preempts_only_the_addressed_project` asserts beta finishes, alpha's steps stay [step1] while the message is handled, then [step1, step2]."
           },
           {
             "requirement": "**AC-7**: An interruption naming a request running in one project ends that request at the next step boundary while a request running in another project finishes normally.",
             "verdict": "pass",
-            "note": "Interrupt routing resolves the named project, else the registry's owning request, else the remembered project of an accepted request; the registry also scopes interruption by project. test_interruption_stops_only_the_named_projects_request asserts alpha's say ends as interrupted while beta's say answers normally."
+            "note": "`Registry.project_of` and the accepted-request map route an interruption to the project owning the named request, and the stop flag is checked at the step boundary. `test_interruption_stops_only_the_named_projects_request` asserts the alpha request ends with the `interrupted` code while beta's finishes as an answer, and repeats the check for an interruption naming only a request id."
           },
           {
             "requirement": "**AC-8**: A question raised in one project appears with that project; a list restricted to another project does not contain it; an answer reaches and unblocks only the project the question belongs to.",
             "verdict": "pass",
-            "note": "questions and answer are routed by the request's project or session and stay project-scoped. test_question_listing_and_answer_reach_only_the_addressed_project asserts per-project attribution, scoping, and that beta's question stays pending after alpha's answer."
+            "note": "Question operations keep their project and session scope and are routed to the addressed project's queue. `test_question_listing_and_answer_reach_only_the_addressed_project` asserts per-project attribution, filtered lists, the unrestricted list carrying both, and that answering alpha leaves beta's question pending and unanswered."
           },
           {
             "requirement": "**AC-9**: An answer or an interruption sent from a second client is acted on by the addressed project while the daemon keeps serving other clients and projects.",
             "verdict": "pass",
-            "note": "Each HTTP connection is accepted on its own thread and dispatched to the addressed queue; the interruption test sends interrupt from a second connection while alpha's and beta's work runs and both requests still return their contract outcomes."
+            "note": "Each request takes its own HTTP connection and is dispatched independently; the interruption is sent from a separate client connection while another request is in flight, and the daemon keeps serving global and per-project operations meanwhile."
           },
           {
             "requirement": "**AC-10**: Listing projects, reading the daemon status, selecting a project and listing sessions are answered while a project is held in a long-running step.",
             "verdict": "pass",
-            "note": "SUPERVISOR_OPERATIONS (projects, session, use, status, subscribe) bypass project routing and are served by serve_pending, which the daemon cycle keeps calling while it waits for workers. test_global_operations_answer_while_projects_are_held asserts all four answer while both projects are held."
+            "note": "`SUPERVISOR_OPERATIONS` covers projects, session, use, status and subscribe; they go to the supervisor queue served by the daemon loop, including through `serve_pending` polling inside a running cycle. `test_global_operations_answer_while_projects_are_held` asserts the answers arrive within a bounded time while both projects are held in a controlled step."
           },
           {
             "requirement": "**AC-11**: Those answers reflect the current state at the moment they are served, including projects whose work is in progress.",
             "verdict": "pass",
-            "note": "status reads live task state and reports the held task as running with state 'task running'; write_json is now atomic so a concurrent reader sees a complete record (test_task_state_writes_stay_readable_for_concurrent_readers)."
+            "note": "The supervisor answers from the live ledger and task records at the moment of service; the same test asserts the reported project status carries the running task of the held project."
           },
           {
             "requirement": "**AC-12**: The daemon lock stays with the daemon across several working projects: a second daemon cannot serve the same home, project work neither acquires nor releases the lock, and the direct start, stop and status operations behave as before.",
             "verdict": "pass",
-            "note": "acquire_daemon/release_daemon remain only around run_daemon; workers and lanes never touch the lock, and the direct daemon commands are unchanged (DIRECT_COMMANDS). test_the_daemon_lock_stays_with_the_supervisor_while_projects_work asserts the same owner and started_at across a served operation and that a second daemon starts nothing."
+            "note": "No project path touches the claim; `run_daemon` holds it for its whole life. `test_the_daemon_lock_stays_with_the_supervisor_while_projects_work` asserts the owner pid and start time are unchanged after a served global operation, that a second `run_daemon` returns 0, and that the lock is released only at daemon exit."
           },
           {
             "requirement": "**AC-13**: A malformed request, an unknown operation, an incompatible contract version and a request naming an unknown or unavailable project are refused with the existing structured error codes before any project work runs, leaving running work and every project's state unchanged.",
             "verdict": "pass",
-            "note": "Body parsing, version checking and validation stay on the HTTP thread in _accept_operation; an unresolvable project stays with the supervisor and is refused there. test_refusals_change_nothing_while_a_project_step_is_held covers all four cases and asserts the held projects and their task records are untouched."
+            "note": "Validation runs in `_accept_operation` and `validate_request` before dispatch, and an unresolvable project stays with the supervisor and is refused there. `test_refusals_change_nothing_while_a_project_step_is_held` asserts `malformed_request`, `unsupported_operation`, `version_mismatch` and `operation_failed` for an unknown project, with task records and the held step unchanged."
           },
           {
             "requirement": "**AC-14**: Contract version checking, the result and error shapes and the error codes behave exactly as before, and an incompatible version is refused before any project work runs.",
             "verdict": "pass",
-            "note": "daemon_api's version check, frames, operation set and error codes are unchanged; the change only adds routing around them and reuses the existing validation. The mismatch case returns VERSION_MISMATCH from the refusing path."
+            "note": "`daemon_api` and the frame shapes are unchanged; the change only decides where an already validated request executes. The declared daemon end-to-end contract-error and lifecycle scenarios pass against the real daemon."
           },
           {
             "requirement": "**AC-15**: While two projects work at the same time, every delivered event carries the project it belongs to and no event is delivered under another project's identity.",
             "verdict": "pass",
-            "note": "_Attribution keeps per-project caches keyed by the layout root and derives attribution from the producing record; operation activity is attributed from the request itself via begin_operation and the shared targeting helper. Tests assert each activity frame's project matches the project that produced it."
+            "note": "Events are derived from each project's own activity journal and attributed from the work that produced them, with no shared current-work pointer. `test_shared_stream_attributes_concurrent_projects_events` asserts every one of the four concurrent events carries its own project."
           },
           {
             "requirement": "**AC-16**: Every delivered event carries its release, task and work stage, and that attribution stays correct while the two projects change task and stage independently.",
             "verdict": "pass",
-            "note": "Activity and progress frames are attributed from work id, task release and stage of the record that produced them; the tests assert task, release and stage (execution then verification) per project while both work at once."
+            "note": "The same test asserts each event's task id, release id and stage (execution then verification) per project while both projects change task and stage concurrently."
           },
           {
             "requirement": "**AC-17**: Events of one project arrive in the order the work happens with none lost and none duplicated, and no order is asserted between events of different projects.",
             "verdict": "pass",
-            "note": "Each project's journal is read forward with records offsets; the test asserts one occurrence per action and step-one before step-two within each project, with no cross-project order assertion."
+            "note": "The test asserts each expected action appears exactly once and that each project's step one precedes its step two, without asserting any cross-project order."
           },
           {
             "requirement": "**AC-18**: A subscriber joining while work runs first receives the current state of that work and then the subsequent events; a slow or disconnecting subscriber neither delays the work nor affects another subscriber, for either project.",
             "verdict": "pass",
-            "note": "subscribe attaches the watcher before emitting the snapshot, each subscriber has its own bounded queue and sender thread with a send timeout, and enqueue never blocks. Tests assert snapshot-then-live for a late subscriber with a third slow stream open and a disconnecting one."
+            "note": "`test_a_late_subscriber_receives_state_then_live_events` joins mid-work and asserts the snapshots precede the live events and carry the right projects; the concurrency test opens an unread subscriber, closes it, and asserts the work and the other subscribers are unaffected. Delivery keeps its bounded per-subscriber queue and sender thread."
           },
           {
             "requirement": "**AC-19**: A failing or refused request addressed to one project leaves another project's running work, records and state unchanged.",
             "verdict": "pass",
-            "note": "test_a_failing_request_changes_nothing_in_another_project asserts the internal_error outcome for alpha, a healthy beta operation, and alpha's task record unchanged; the refusal test covers the same for held workers."
+            "note": "`test_a_failing_request_changes_nothing_in_another_project` asserts the alpha failure returns `internal_error` while a beta operation succeeds, with both projects' task records unchanged; the refusal test additionally shows a held step and its task records untouched."
           },
           {
             "requirement": "**AC-20**: The declared daemon end-to-end scenarios affected by this change — the daemon life cycle and global operations, contract errors, live delivery, questions and answers, and interruption in flight — hold their checked behaviour against the real daemon and fail when that behaviour regresses.",
             "verdict": "pass",
-            "note": "The declared daemon end-to-end scenarios (tests/e2e/run_daemon_api_e2e.py and siblings) ran through the environment e2e gate and passed (exit 0, QA verdict pass); no scenario was skipped, narrowed or weakened, and the route logic keeps the contract's frame shapes so they remain meaningful regressions."
+            "note": "Those scenarios exist in `tests/e2e/run_daemon_api_e2e.py`, were not weakened or narrowed by this change, and the environment end-to-end check passed (exit 0)."
+          },
+          {
+            "requirement": "Scope and quality: one coherent change, every needed file present, no unrequested feature, no documentation-reading test, no deleted or weakened test, no temporary or generated file.",
+            "verdict": "pass",
+            "note": "All attributed files serve the routing work; the supporting changes (per-thread process state, request-scoped result sink for the release watcher, atomic JSON writes) are needed to serve requests from several threads without disturbing other work and are covered by tests. No documentation file is read by any test, no existing test was removed or weakened, and the attributed set contains no debug or generated artifact."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both recorded checks (environment e2e exit 0 and tests.test_supervisor_routing exit 0) passed, and the verdict's per-criterion notes match the attributed change (single listener, per-project queues/gates, supervisor bypass, atomic writes, shared routing/attribution helper) with no blocking findings contradicting the record.",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both recorded checks exited 0, every acceptance criterion is reported met, and no blocking finding contradicts the evidence.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -2555,7 +2569,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: One daemon answers operations addressed to two different projects through its single API surface, and no per-project API, per-project listener or per-project daemon exists for either project.'; \"**AC-2**: A stream subscription with no project restriction delivers the work events of both projects as they happen, while a subscription restricted to one project delivers only that project's events.\"; '**AC-3**: Review of the change confirms that no project-specific entry point and no per-project daemon were introduced.'; \"**AC-4**: An operation addressed to one project completes while another project is held in a long-running step, and is never carried out by another project's work.\"; '**AC-5**: Within one project operations and owner messages are handled one at a time in arrival order and never overlap, while a second project proceeds at the same time.'; \"**AC-6**: An owner message addressed to one project preempts only that project's background work after the step in progress, while the other project's work completes unaffected.\"; '**AC-7**: An interruption naming a request running in one project ends that request at the next step boundary while a request running in another project finishes normally.'; '**AC-8**: A question raised in one project appears with that project; a list restricted to another project does not contain it; an answer reaches and unblocks only the project the question belongs to.'; '**AC-9**: An answer or an interruption sent from a second client is acted on by the addressed project while the daemon keeps serving other clients and projects.'; '**AC-10**: Listing projects, reading the daemon status, selecting a project and listing sessions are answered while a project is held in a long-running step.'; '**AC-11**: Those answers reflect the current state at the moment they are served, including projects whose work is in progress.'; '**AC-12**: The daemon lock stays with the daemon across several working projects: a second daemon cannot serve the same home, project work neither acquires nor releases the lock, and the direct start, stop and status operations behave as before.'; \"**AC-13**: A malformed request, an unknown operation, an incompatible contract version and a request naming an unknown or unavailable project are refused with the existing structured error codes before any project work runs, leaving running work and every project's state unchanged.\"; '**AC-14**: Contract version checking, the result and error shapes and the error codes behave exactly as before, and an incompatible version is refused before any project work runs.'; \"**AC-15**: While two projects work at the same time, every delivered event carries the project it belongs to and no event is delivered under another project's identity.\"; '**AC-16**: Every delivered event carries its release, task and work stage, and that attribution stays correct while the two projects change task and stage independently.'; '**AC-17**: Events of one project arrive in the order the work happens with none lost and none duplicated, and no order is asserted between events of different projects.'; '**AC-18**: A subscriber joining while work runs first receives the current state of that work and then the subsequent events; a slow or disconnecting subscriber neither delays the work nor affects another subscriber, for either project.'; \"**AC-19**: A failing or refused request addressed to one project leaves another project's running work, records and state unchanged.\"; '**AC-20**: The declared daemon end-to-end scenarios affected by this change — the daemon life cycle and global operations, contract errors, live delivery, questions and answers, and interruption in flight — hold their checked behaviour against the real daemon and fail when that behaviour regresses.'"
           ],
-          "at": "2026-12-25T18:21:22+00:00",
+          "at": "2026-12-26T10:39:15+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -2602,9 +2616,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both recorded checks (environment e2e exit 0 and tests.test_supervisor_routing exit 0) passed, and the verdict's per-criterion notes match the attributed change (single listener, per-project queues/gates, supervisor bypass, atomic writes, shared routing/attribution helper) with no blocking findings contradicting the record.",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both recorded checks exited 0, every acceptance criterion is reported met, and no blocking finding contradicts the evidence.",
           "errors": [],
-          "at": "2026-12-25T18:21:34+00:00",
+          "at": "2026-12-26T10:39:27+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -2652,15 +2666,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.20.0-alpha.5",
-      "tag": "v0.20.0-alpha.5",
+      "version": "0.20.0-alpha.9",
+      "tag": "v0.20.0-alpha.9",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.20.0-alpha.5"
+        "tag": "v0.20.0-alpha.9"
       },
       "status": "pushed"
     },
