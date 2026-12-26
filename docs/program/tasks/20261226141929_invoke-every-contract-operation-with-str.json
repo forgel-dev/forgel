@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -110,11 +110,15 @@
     {
       "status": "running",
       "at": "2026-12-26T14:41:58+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:43:53+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T14:36:01+00:00",
-  "finished_at": "2026-12-26T14:41:57+00:00",
+  "finished_at": "2026-12-26T14:43:53+00:00",
   "result": {
     "summary": "Implemented the documented daemon operation surface in the SDK and added repository tests proving operation coverage, structured results, structured failures and protocol version agreement.\n\nWhat changed:\n- Added `sdk/client.py` with `Client`, which invokes every documented daemon operation (`say`, `projects`, `session`, `use`, `history`, `tasks`, `active`, `project-for`, `questions`, `answer`, `interrupt`, `status`, `task`, `plan`, `pause`, `resume`, `command`) through `POST /v1/operations/{operation}` over the existing `Connection`. It validates operation names and documented parameter names/types locally, sends supplied parameters, and returns the terminal result frame's structured result envelope (common `ok`/`kind`/`text`/`error` plus all operation-specific fields) as `OperationResult`.\n- Added structured failures: `OperationError` carrying the daemon's stable `code`, unchanged `message`, attached extra `details` and the operation's own failure `result`. Known documented codes map to typed subclasses (`malformed_request`, `unsupported_operation`, `invalid_params`, `operation_failed`, `interrupted`, `forbidden`, `internal_error`, `unauthorized`, `untrusted_peer`, `remote_access_disabled`, `unprotected_channel`); unknown codes stay unchanged on the base error. `version_mismatch` and reply version mismatches raise `VersionMismatchError` naming the carried/library version and the daemon's supported versions.\n- Protocol version agreement: every operation request carries `X-Forgel-Api-Version` (library version `1` by default, or the caller-stated `api_version` carried unchanged and not validated); every reply frame/body is checked for a supported `api_version` before its outcome is used, and a missing or unsupported version produces one incompatibility error with no outcome and no retry. Daemon `version_mismatch` refusals are turned into the same error.\n- Extended `sdk/connection.py` with a bounded-connect, untruncated operation POST helper (`Connection._post`) and `deadline=None` support in the HTTP helpers; existing handshake and connection behavior is unchanged.\n- Exported the invocation surface from `sdk/__init__.py`.\n- Added `tests/test_operations.py` (25 tests) against a locally served contract-speaking daemon covering AC1–AC9 and AC11–AC14.\n\nVerification: `python3 -m unittest tests.test_operations` passes (25 tests); the affected existing module `tests.test_connection` also passes alongside it.",
     "files_changed": [
