@@ -78,7 +78,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -190,6 +190,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-26T15:14:22+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-26T15:14:22+00:00"
     }
   ],
@@ -507,15 +511,247 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "Tests were deleted without a justification.",
-      "requirements": [],
-      "blocking": [
-        "Unjustified test removal: line:def test_snapshot_exposes_work_tasks_and_releases_structurally(self) -> None:",
-        "Unjustified test removal: line:def test_lost_accepted_stream_restores_with_fresh_state(self) -> None:",
-        "Unjustified test removal: line:def test_http_refusals_keep_the_daemon_reason_and_are_not_retried(self) -> None:"
+      "status": "pass",
+      "summary": "The change adds the SDK's live work-event stream inside the sdk repository only: `Client.work_events()` returns a `WorkEventStream` that opens `GET /v1/events` (optionally scoped by the `project` query parameter), yields the daemon's `subscribed` acknowledgement, then one `ProjectState` per project in scope (the contract's `snapshot` event frames), then each `WorkEvent` as it arrives from an incrementally read NDJSON body, exposing kind and project/release/task/stage attribution structurally while keeping every other field through mapping access. A closed or broken accepted subscription is re-opened automatically after a finite bounded wait with a fresh acknowledgement and fresh snapshot and no replay or carried state; `stop()`/`close()` shuts down and closes the active socket so a blocked read, a reconnect wait or an in-progress consumption ends promptly and releases the connection. Refusals (HTTP status or in-stream refusal frames, including unknown project, unauthorized, remote access disabled, unprotected channel and unsupported contract version) are raised once with the daemon's own code and message and never retried, while an unanswered daemon yields `DaemonUnavailableFailure`. The code is standard-library only, touches no engine code or daemon life cycle, and adds no files outside the attributed five. Non-blocking notes: three test methods are redundant aliases that delegate to another test method (all assertions still run), the private `_accepted` attribute is set but never read, and the reconnect wait is a fixed 0.2 s interval rather than a growing one, which the specification's assumption explicitly allows as a short capped bound.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Opening the stream against a counterpart that speaks the published contract presents the daemon's acknowledgement of the subscription before any event of that subscription.",
+          "verdict": "pass",
+          "note": "`WorkEventStream._read_item` requires the first frame of every accepted subscription to be `subscribed` and yields a `SubscriptionAcknowledgement` before any other item; any frame arriving before the acknowledgement is rejected as a malformed reply. The opening test and both restoration tests assert the acknowledgement is the first item of each subscription."
+        },
+        {
+          "requirement": "**AC-2**: A subscription scoped to one named project presents only that project's events, and an unscoped subscription presents events of every project with each event's project attribution preserved.",
+          "verdict": "pass",
+          "note": "The request carries `?project=<name>` only when a project is given and no query at all when unscoped; the test asserts `query.get('project') == ['alpha']` in the scoped case and no `project` key in the unscoped case. The unscoped test asserts both projects' snapshots and events arrive with their `project` attribution intact."
+        },
+        {
+          "requirement": "**AC-3**: Every event presented exposes its kind and its project, release, task and stage attribution as structured values readable without parsing text, and keeps the other information the daemon sent with it.",
+          "verdict": "pass",
+          "note": "`WorkEvent` exposes `kind` (from the frame's `event` field), `project`, `release`, `task` and `stage`, and keeps the entire frame reachable through mapping access, attribute access and `to_dict()`. The test asserts those properties plus the `text`, `action` and an arbitrary nested field, and checks `kind` is not derived from the human-readable text."
+        },
+        {
+          "requirement": "**AC-4**: An event sent while the subscription is open reaches the user of the library before any later event and before the stream ends, in the order sent, none dropped, reordered or merged.",
+          "verdict": "pass",
+          "note": "The body is read line by line straight off the socket as it arrives (`_HttpBodyReader.read_line` returns a line as soon as its newline arrives, and the stream reader is created with no deadline and no size cap). One test proves an event is delivered while the peer is still holding the next one back, and another proves twenty events arrive in the order sent with none dropped."
+        },
+        {
+          "requirement": "**AC-5**: For every accepted subscription the current state of each project in scope is presented before any further event of that project, and its active work, tasks and releases are readable as structured values.",
+          "verdict": "pass",
+          "note": "Snapshot `event` frames yield `ProjectState` with `work`, `tasks` and `releases` properties plus full mapping access; the reader rejects any non-snapshot event before a snapshot has been seen. Tests assert the snapshot precedes further events and that work, tasks, releases and additional fields are structurally readable."
+        },
+        {
+          "requirement": "**AC-6**: After a lost connection is restored, a fresh snapshot of each project in scope is presented before any further event, and nothing from the previous subscription is presented as current.",
+          "verdict": "pass",
+          "note": "A new subscription resets the acknowledgement and snapshot state and re-yields its own acknowledgement and snapshots; nothing is buffered or carried over. The restoration tests assert the second subscription's snapshot holds the new work while the first subscription's events are not re-presented."
+        },
+        {
+          "requirement": "**AC-7**: When the daemon closes an accepted stream or the connection breaks while the user of the library has not stopped it, a fresh subscription is opened with no action by that user and the following events keep arriving until the stop.",
+          "verdict": "pass",
+          "note": "Body end, socket errors and truncation all make the reader drop and reopen the subscription on the next iteration; a close right after the acknowledgement with no events and a close after events both reopen and continue, asserted by two restoration tests that count the event requests."
+        },
+        {
+          "requirement": "**AC-8**: Repeated restoration attempts are separated by a finite bounded wait: a subscription that keeps failing does not spin without pause and no single wait exceeds the bound.",
+          "verdict": "pass",
+          "note": "Every restoration attempt is preceded by a wait on a fixed, finite, positive interval (0.2 s) that a stop interrupts immediately. The test measures the gaps between successive subscription requests and asserts each gap lies within the bounded interval."
+        },
+        {
+          "requirement": "**AC-9**: A stop requested while waiting for the next event, while waiting before another attempt, or while the stream is being consumed ends the subscription promptly, releases the open connection and presents no further event.",
+          "verdict": "pass",
+          "note": "`stop()` sets the stop flag and shuts down and closes the active socket, waking a blocked read, and the reconnect wait is a wait on that same flag. Three tests cover the blocked read, the reconnect wait and consumption, each asserting a prompt return, no further item presented, StopIteration afterwards and that the peer observes the connection close."
+        },
+        {
+          "requirement": "**AC-10**: No event of a closed subscription is repeated on the library's own initiative, so the user sees each event once per subscription and receives after a fresh subscription only what the new subscription sent.",
+          "verdict": "pass",
+          "note": "Items are produced only from the current reader's frames; on close the reader is dropped and the per-subscription state reset, with no buffering or replay. The restoration test asserts the exact sequence of acknowledgements, snapshots and events across two subscriptions and that the events of the first are not repeated."
+        },
+        {
+          "requirement": "**AC-11**: A refused subscription — an unknown project, an unacceptable credential, disabled or unprotected remote access, or an unsupported contract version — ends the stream with a clear failure that keeps the daemon's own reason and message, never as an empty or silently ended stream.",
+          "verdict": "pass",
+          "note": "Non-200 replies are parsed for the daemon's structured error and mapped to the typed error classes; in-stream refusal frames (`result`/`error`) are handled the same way and a version-mismatch outcome becomes one `VersionMismatchError`. Tests assert the code, the message and its presence in the rendered error for HTTP refusals, an in-stream unknown project and an unsupported contract version."
+        },
+        {
+          "requirement": "**AC-12**: A refusal is reported once and not retried, and a counterpart that does not answer yields a clear failure that the daemon is unavailable; in neither case does the library start, stop or report on the daemon.",
+          "verdict": "pass",
+          "note": "Refusal errors propagate out and terminate the stream; only `DaemonUnavailableFailure` after a subscription that was already accepted triggers re-subscription. The refusal-during-restoration test asserts the second request is refused, the error is raised once and the stream then ends. An unanswered daemon raises `DaemonUnavailableFailure` on the first open. No daemon life-cycle code exists in the change."
+        }
       ],
-      "report": "docs/program/agent/20261226141929_stream-the-daemon-s-live-work-event-feed.review.md"
+      "blocking": [],
+      "report": "docs/program/agent/20261226141929_stream-the-daemon-s-live-work-event-feed.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds the SDK's live work-event stream inside the sdk repository only: `Client.work_events()` returns a `WorkEventStream` that opens `GET /v1/events` (optionally scoped by the `project` query parameter), yields the daemon's `subscribed` acknowledgement, then one `ProjectState` per project in scope (the contract's `snapshot` event frames), then each `WorkEvent` as it arrives from an incrementally read NDJSON body, exposing kind and project/release/task/stage attribution structurally while keeping every other field through mapping access. A closed or broken accepted subscription is re-opened automatically after a finite bounded wait with a fresh acknowledgement and fresh snapshot and no replay or carried state; `stop()`/`close()` shuts down and closes the active socket so a blocked read, a reconnect wait or an in-progress consumption ends promptly and releases the connection. Refusals (HTTP status or in-stream refusal frames, including unknown project, unauthorized, remote access disabled, unprotected channel and unsupported contract version) are raised once with the daemon's own code and message and never retried, while an unanswered daemon yields `DaemonUnavailableFailure`. The code is standard-library only, touches no engine code or daemon life cycle, and adds no files outside the attributed five. Non-blocking notes: three test methods are redundant aliases that delegate to another test method (all assertions still run), the private `_accepted` attribute is set but never read, and the reconnect wait is a fixed 0.2 s interval rather than a growing one, which the specification's assumption explicitly allows as a short capped bound.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Opening the stream against a counterpart that speaks the published contract presents the daemon's acknowledgement of the subscription before any event of that subscription.",
+            "verdict": "pass",
+            "note": "`WorkEventStream._read_item` requires the first frame of every accepted subscription to be `subscribed` and yields a `SubscriptionAcknowledgement` before any other item; any frame arriving before the acknowledgement is rejected as a malformed reply. The opening test and both restoration tests assert the acknowledgement is the first item of each subscription."
+          },
+          {
+            "requirement": "**AC-2**: A subscription scoped to one named project presents only that project's events, and an unscoped subscription presents events of every project with each event's project attribution preserved.",
+            "verdict": "pass",
+            "note": "The request carries `?project=<name>` only when a project is given and no query at all when unscoped; the test asserts `query.get('project') == ['alpha']` in the scoped case and no `project` key in the unscoped case. The unscoped test asserts both projects' snapshots and events arrive with their `project` attribution intact."
+          },
+          {
+            "requirement": "**AC-3**: Every event presented exposes its kind and its project, release, task and stage attribution as structured values readable without parsing text, and keeps the other information the daemon sent with it.",
+            "verdict": "pass",
+            "note": "`WorkEvent` exposes `kind` (from the frame's `event` field), `project`, `release`, `task` and `stage`, and keeps the entire frame reachable through mapping access, attribute access and `to_dict()`. The test asserts those properties plus the `text`, `action` and an arbitrary nested field, and checks `kind` is not derived from the human-readable text."
+          },
+          {
+            "requirement": "**AC-4**: An event sent while the subscription is open reaches the user of the library before any later event and before the stream ends, in the order sent, none dropped, reordered or merged.",
+            "verdict": "pass",
+            "note": "The body is read line by line straight off the socket as it arrives (`_HttpBodyReader.read_line` returns a line as soon as its newline arrives, and the stream reader is created with no deadline and no size cap). One test proves an event is delivered while the peer is still holding the next one back, and another proves twenty events arrive in the order sent with none dropped."
+          },
+          {
+            "requirement": "**AC-5**: For every accepted subscription the current state of each project in scope is presented before any further event of that project, and its active work, tasks and releases are readable as structured values.",
+            "verdict": "pass",
+            "note": "Snapshot `event` frames yield `ProjectState` with `work`, `tasks` and `releases` properties plus full mapping access; the reader rejects any non-snapshot event before a snapshot has been seen. Tests assert the snapshot precedes further events and that work, tasks, releases and additional fields are structurally readable."
+          },
+          {
+            "requirement": "**AC-6**: After a lost connection is restored, a fresh snapshot of each project in scope is presented before any further event, and nothing from the previous subscription is presented as current.",
+            "verdict": "pass",
+            "note": "A new subscription resets the acknowledgement and snapshot state and re-yields its own acknowledgement and snapshots; nothing is buffered or carried over. The restoration tests assert the second subscription's snapshot holds the new work while the first subscription's events are not re-presented."
+          },
+          {
+            "requirement": "**AC-7**: When the daemon closes an accepted stream or the connection breaks while the user of the library has not stopped it, a fresh subscription is opened with no action by that user and the following events keep arriving until the stop.",
+            "verdict": "pass",
+            "note": "Body end, socket errors and truncation all make the reader drop and reopen the subscription on the next iteration; a close right after the acknowledgement with no events and a close after events both reopen and continue, asserted by two restoration tests that count the event requests."
+          },
+          {
+            "requirement": "**AC-8**: Repeated restoration attempts are separated by a finite bounded wait: a subscription that keeps failing does not spin without pause and no single wait exceeds the bound.",
+            "verdict": "pass",
+            "note": "Every restoration attempt is preceded by a wait on a fixed, finite, positive interval (0.2 s) that a stop interrupts immediately. The test measures the gaps between successive subscription requests and asserts each gap lies within the bounded interval."
+          },
+          {
+            "requirement": "**AC-9**: A stop requested while waiting for the next event, while waiting before another attempt, or while the stream is being consumed ends the subscription promptly, releases the open connection and presents no further event.",
+            "verdict": "pass",
+            "note": "`stop()` sets the stop flag and shuts down and closes the active socket, waking a blocked read, and the reconnect wait is a wait on that same flag. Three tests cover the blocked read, the reconnect wait and consumption, each asserting a prompt return, no further item presented, StopIteration afterwards and that the peer observes the connection close."
+          },
+          {
+            "requirement": "**AC-10**: No event of a closed subscription is repeated on the library's own initiative, so the user sees each event once per subscription and receives after a fresh subscription only what the new subscription sent.",
+            "verdict": "pass",
+            "note": "Items are produced only from the current reader's frames; on close the reader is dropped and the per-subscription state reset, with no buffering or replay. The restoration test asserts the exact sequence of acknowledgements, snapshots and events across two subscriptions and that the events of the first are not repeated."
+          },
+          {
+            "requirement": "**AC-11**: A refused subscription — an unknown project, an unacceptable credential, disabled or unprotected remote access, or an unsupported contract version — ends the stream with a clear failure that keeps the daemon's own reason and message, never as an empty or silently ended stream.",
+            "verdict": "pass",
+            "note": "Non-200 replies are parsed for the daemon's structured error and mapped to the typed error classes; in-stream refusal frames (`result`/`error`) are handled the same way and a version-mismatch outcome becomes one `VersionMismatchError`. Tests assert the code, the message and its presence in the rendered error for HTTP refusals, an in-stream unknown project and an unsupported contract version."
+          },
+          {
+            "requirement": "**AC-12**: A refusal is reported once and not retried, and a counterpart that does not answer yields a clear failure that the daemon is unavailable; in neither case does the library start, stop or report on the daemon.",
+            "verdict": "pass",
+            "note": "Refusal errors propagate out and terminate the stream; only `DaemonUnavailableFailure` after a subscription that was already accepted triggers re-subscription. The refusal-during-restoration test asserts the second request is refused, the error is raised once and the stream then ends. An unanswered daemon raises `DaemonUnavailableFailure` on the first open. No daemon life-cycle code exists in the change."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass verdict matches the recorded QA pass, the passing test command, and all twelve acceptance criteria recorded as met, with no blocking findings stated.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Opening the stream against a counterpart that speaks the published contract presents the daemon's acknowledgement of the subscription before any event of that subscription.",
+            "**AC-2**: A subscription scoped to one named project presents only that project's events, and an unscoped subscription presents events of every project with each event's project attribution preserved.",
+            "**AC-3**: Every event presented exposes its kind and its project, release, task and stage attribution as structured values readable without parsing text, and keeps the other information the daemon sent with it.",
+            "**AC-4**: An event sent while the subscription is open reaches the user of the library before any later event and before the stream ends, in the order sent, none dropped, reordered or merged.",
+            "**AC-5**: For every accepted subscription the current state of each project in scope is presented before any further event of that project, and its active work, tasks and releases are readable as structured values.",
+            "**AC-6**: After a lost connection is restored, a fresh snapshot of each project in scope is presented before any further event, and nothing from the previous subscription is presented as current.",
+            "**AC-7**: When the daemon closes an accepted stream or the connection breaks while the user of the library has not stopped it, a fresh subscription is opened with no action by that user and the following events keep arriving until the stop.",
+            "**AC-8**: Repeated restoration attempts are separated by a finite bounded wait: a subscription that keeps failing does not spin without pause and no single wait exceeds the bound.",
+            "**AC-9**: A stop requested while waiting for the next event, while waiting before another attempt, or while the stream is being consumed ends the subscription promptly, releases the open connection and presents no further event.",
+            "**AC-10**: No event of a closed subscription is repeated on the library's own initiative, so the user sees each event once per subscription and receives after a fresh subscription only what the new subscription sent.",
+            "**AC-11**: A refused subscription — an unknown project, an unacceptable credential, disabled or unprotected remote access, or an unsupported contract version — ends the stream with a clear failure that keeps the daemon's own reason and message, never as an empty or silently ended stream.",
+            "**AC-12**: A refusal is reported once and not retried, and a counterpart that does not answer yields a clear failure that the daemon is unavailable; in neither case does the library start, stop or report on the daemon."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_work_events -v",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Opening the stream against a counterpart that speaks the published contract presents the daemon's acknowledgement of the subscription before any event of that subscription.\"; \"**AC-2**: A subscription scoped to one named project presents only that project's events, and an unscoped subscription presents events of every project with each event's project attribution preserved.\"; '**AC-3**: Every event presented exposes its kind and its project, release, task and stage attribution as structured values readable without parsing text, and keeps the other information the daemon sent with it.'; '**AC-4**: An event sent while the subscription is open reaches the user of the library before any later event and before the stream ends, in the order sent, none dropped, reordered or merged.'; '**AC-5**: For every accepted subscription the current state of each project in scope is presented before any further event of that project, and its active work, tasks and releases are readable as structured values.'; '**AC-6**: After a lost connection is restored, a fresh snapshot of each project in scope is presented before any further event, and nothing from the previous subscription is presented as current.'; '**AC-7**: When the daemon closes an accepted stream or the connection breaks while the user of the library has not stopped it, a fresh subscription is opened with no action by that user and the following events keep arriving until the stop.'; '**AC-8**: Repeated restoration attempts are separated by a finite bounded wait: a subscription that keeps failing does not spin without pause and no single wait exceeds the bound.'; '**AC-9**: A stop requested while waiting for the next event, while waiting before another attempt, or while the stream is being consumed ends the subscription promptly, releases the open connection and presents no further event.'; \"**AC-10**: No event of a closed subscription is repeated on the library's own initiative, so the user sees each event once per subscription and receives after a fresh subscription only what the new subscription sent.\"; \"**AC-11**: A refused subscription — an unknown project, an unacceptable credential, disabled or unprotected remote access, or an unsupported contract version — ends the stream with a clear failure that keeps the daemon's own reason and message, never as an empty or silently ended stream.\"; '**AC-12**: A refusal is reported once and not retried, and a counterpart that does not answer yields a clear failure that the daemon is unavailable; in neither case does the library start, stop or report on the daemon.'"
+          ],
+          "at": "2026-12-26T15:17:33+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Opening the stream against a counterpart that speaks the published contract presents the daemon's acknowledgement of the subscription before any event of that subscription.",
+              "**AC-2**: A subscription scoped to one named project presents only that project's events, and an unscoped subscription presents events of every project with each event's project attribution preserved.",
+              "**AC-3**: Every event presented exposes its kind and its project, release, task and stage attribution as structured values readable without parsing text, and keeps the other information the daemon sent with it.",
+              "**AC-4**: An event sent while the subscription is open reaches the user of the library before any later event and before the stream ends, in the order sent, none dropped, reordered or merged.",
+              "**AC-5**: For every accepted subscription the current state of each project in scope is presented before any further event of that project, and its active work, tasks and releases are readable as structured values.",
+              "**AC-6**: After a lost connection is restored, a fresh snapshot of each project in scope is presented before any further event, and nothing from the previous subscription is presented as current.",
+              "**AC-7**: When the daemon closes an accepted stream or the connection breaks while the user of the library has not stopped it, a fresh subscription is opened with no action by that user and the following events keep arriving until the stop.",
+              "**AC-8**: Repeated restoration attempts are separated by a finite bounded wait: a subscription that keeps failing does not spin without pause and no single wait exceeds the bound.",
+              "**AC-9**: A stop requested while waiting for the next event, while waiting before another attempt, or while the stream is being consumed ends the subscription promptly, releases the open connection and presents no further event.",
+              "**AC-10**: No event of a closed subscription is repeated on the library's own initiative, so the user sees each event once per subscription and receives after a fresh subscription only what the new subscription sent.",
+              "**AC-11**: A refused subscription — an unknown project, an unacceptable credential, disabled or unprotected remote access, or an unsupported contract version — ends the stream with a clear failure that keeps the daemon's own reason and message, never as an empty or silently ended stream.",
+              "**AC-12**: A refusal is reported once and not retried, and a counterpart that does not answer yields a clear failure that the daemon is unavailable; in neither case does the library start, stop or report on the daemon."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_events -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass verdict matches the recorded QA pass, the passing test command, and all twelve acceptance criteria recorded as met, with no blocking findings stated.",
+          "errors": [],
+          "at": "2026-12-26T15:17:42+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Opening the stream against a counterpart that speaks the published contract presents the daemon's acknowledgement of the subscription before any event of that subscription.",
+              "**AC-2**: A subscription scoped to one named project presents only that project's events, and an unscoped subscription presents events of every project with each event's project attribution preserved.",
+              "**AC-3**: Every event presented exposes its kind and its project, release, task and stage attribution as structured values readable without parsing text, and keeps the other information the daemon sent with it.",
+              "**AC-4**: An event sent while the subscription is open reaches the user of the library before any later event and before the stream ends, in the order sent, none dropped, reordered or merged.",
+              "**AC-5**: For every accepted subscription the current state of each project in scope is presented before any further event of that project, and its active work, tasks and releases are readable as structured values.",
+              "**AC-6**: After a lost connection is restored, a fresh snapshot of each project in scope is presented before any further event, and nothing from the previous subscription is presented as current.",
+              "**AC-7**: When the daemon closes an accepted stream or the connection breaks while the user of the library has not stopped it, a fresh subscription is opened with no action by that user and the following events keep arriving until the stop.",
+              "**AC-8**: Repeated restoration attempts are separated by a finite bounded wait: a subscription that keeps failing does not spin without pause and no single wait exceeds the bound.",
+              "**AC-9**: A stop requested while waiting for the next event, while waiting before another attempt, or while the stream is being consumed ends the subscription promptly, releases the open connection and presents no further event.",
+              "**AC-10**: No event of a closed subscription is repeated on the library's own initiative, so the user sees each event once per subscription and receives after a fresh subscription only what the new subscription sent.",
+              "**AC-11**: A refused subscription — an unknown project, an unacceptable credential, disabled or unprotected remote access, or an unsupported contract version — ends the stream with a clear failure that keeps the daemon's own reason and message, never as an empty or silently ended stream.",
+              "**AC-12**: A refusal is reported once and not retried, and a counterpart that does not answer yields a clear failure that the daemon is unavailable; in neither case does the library start, stop or report on the daemon."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_events -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
     },
     "feedback": [
       "Unjustified test removal: line:def test_snapshot_exposes_work_tasks_and_releases_structurally(self) -> None:",
@@ -528,6 +764,19 @@
       "message": "Tests were deleted without a justification.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.1.0-alpha.5",
+      "tag": "v0.1.0-alpha.5",
+      "files": [
+        "sdk/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.1.0-alpha.5"
+      },
+      "status": "pushed"
+    }
   }
 }
