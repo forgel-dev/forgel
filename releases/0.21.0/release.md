@@ -6,7 +6,7 @@
 - Release train: `20261226135117613730_a-thin-client-library-in-a-separate-new-public-p`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.21.0
 
 ## Tasks
 
