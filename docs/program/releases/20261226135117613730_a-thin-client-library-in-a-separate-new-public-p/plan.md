@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Python SDK for the HTTP REST daemon API in its own new public repository
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-26T14:19:29+00:00
 - Plan: `20261226135237_a-thin-client-library-in-a-separate-new-`
 
@@ -17,8 +17,8 @@ A thin client library in a separate new public project repository, with no runti
 
 ## Repositories
 
-- `sdk` — pending, preset python, releases 0.1.0
-- `main` — pending, preset python, base 0.20.0, releases 0.21.0
+- `sdk` — released, preset python, releases 0.1.0
+- `main` — released, preset python, base 0.20.0, releases 0.21.0
 
 ## Tasks
 

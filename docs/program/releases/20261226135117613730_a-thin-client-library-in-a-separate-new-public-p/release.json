@@ -7,7 +7,7 @@
   "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
   "scope": {},
   "created_at": "2026-12-26T14:19:29+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261226172151_keep-the-engine-unit-suite-green-and-cle",
     "20261226141929_make-the-sdk-an-installable-dependency-f",
@@ -27,11 +27,13 @@
       "preset": "python",
       "planned_version": "0.1.0",
       "version": "0.1.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.1.0",
+      "sha": "6a45c5cbc72445145ba9fdd5fbf24eaa849b97ec",
+      "release": "https://github.com/forgel-dev/sdk/releases/tag/v0.1.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     },
     "main": {
       "base_sha": "19dcb1a45d3c386e010194994eae922de74dd6f4",
@@ -40,11 +42,13 @@
       "preset": "python",
       "planned_version": "0.21.0",
       "version": "0.21.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.21.0",
+      "sha": "65b99960891e2bca5906d15d6438c004d04cde8c",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.21.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -733,9 +737,9 @@
     }
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-26T21:29:34+00:00",
   "detail": "",
-  "revision": 19,
+  "revision": 21,
   "state_history": [
     {
       "status": "planned",
@@ -752,6 +756,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-26T21:28:02+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-26T21:29:34+00:00"
     }
   ],
   "roadmap_entry": {
