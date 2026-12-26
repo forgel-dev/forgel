@@ -33,16 +33,16 @@ Not in scope: rewriting Forgel Code, the SDK, the Telegram bot and the web inter
 
 ## Tasks
 
-- `20261225151842_build-and-pin-libsqlite3-from-sources-in` — Build and pin libsqlite3 from sources in the Docker images with a build-time version check (main, done)
+- `20261225151842_build-and-pin-libsqlite3-from-sources-in` — Build and pin libsqlite3 from sources in the Docker images with a build-time version check (main, pending)
 - `20261225151842_give-every-project-worker-its-own-sqlite` — Give every project worker its own SQLite connection with short transactions and a single checkpointer (main, done)
-- `20261225151842_prove-parallel-projects-preserved-invari` — Prove parallel projects, preserved invariants and the SQLite version check in a declared end-to-end run (main, pending)
+- `20261225151842_prove-parallel-projects-preserved-invari` — Prove parallel projects, preserved invariants and the SQLite version check in a declared end-to-end run (main, done)
 - `20261225151842_require-a-minimum-sqlite-version-at-engi` — Require a minimum SQLite version at engine start and in the doctor (main, done)
-- `20261225151842_run-each-project-in-its-own-synchronous-` — Run each project in its own synchronous worker thread inside one daemon (main, pending)
+- `20261225151842_run-each-project-in-its-own-synchronous-` — Run each project in its own synchronous worker thread inside one daemon (main, done)
 - `20261225151842_serve-all-projects-from-one-supervisor-w` — Serve all projects from one supervisor with routed operations, messages and events (main, pending)
 - `20261225151842_update-the-documented-daemon-api-orderin` — Update the documented daemon API ordering and concurrency semantics (main, done)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261225142259498236_parallel-work-on-several-projects-in-one-daemon-/audit.md`

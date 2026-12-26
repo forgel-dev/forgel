@@ -93,7 +93,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -125,6 +125,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-26T12:12:53+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-26T12:12:53+00:00"
     }
   ],
@@ -385,91 +389,91 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change adds a single shared pin and accept-or-reject decision in `environment/sqlite_version.py` (pinned 3.55.0, minimum 3.51.3; 3.55.0 was confirmed on sqlite.org as a published release and the 2026 source archive URL resolves), a build-only stage in both `Dockerfile` and `environment/Dockerfile` that compiles that release via `environment/build_sqlite.sh`, and a produced-image stage that copies the compiled shared library over the base image's copy, refreshes the linker cache and then queries the image's own Python runtime (`sqlite3.sqlite_version`) and aborts the build through the checker, naming the found, pinned and required-minimum versions. The deploy build context in `src/forgel/deploy.py` now carries the two new build files so the root image still builds remotely, existing image capabilities and existing environment tests are untouched, and `tests/test_image_sqlite.py` exercises the accept/reject decision (below minimum, above minimum but not the pin, exact pin, pin below minimum, malformed version), the image definitions (one builder stage per image, no hardcoded release, install-then-verify ordering in the produced stage, no toolchain or source tree at runtime) and the deploy context. QA and the task test gate passed, no test was removed and no documentation-reading test was added; every acceptance criterion is met.",
+      "summary": "The change compiles the pinned SQLite release (3.55.0, at or above the required 3.51.3 floor) from its official source archive in a build-only stage of both container images (Dockerfile and environment/Dockerfile), verifies the downloaded archive against a recorded SHA-256 digest before extracting it, installs the resulting shared library into the produced image ahead of the base image's copy, and then asks the produced image's own Python runtime which SQLite version it actually loaded, aborting the build with the found, pinned and required-minimum versions when the version is below the floor or not the pin. One shared file (environment/sqlite_version.py) holds the pin and the accept-or-reject decision that both builds use, and tests/test_image_sqlite.py exercises that decision through both the module and the command line: the exact pin accepted, below-minimum versions rejected, an above-minimum-but-not-pinned version rejected, a pin below the minimum rejected, and malformed versions rejected; it also asserts that both image definitions compile the pinned release in a build-only stage, copy the compiled library into the produced image, run ldconfig, verify the runtime-loaded version after installing, keep no toolchain or source tree in the produced image, and hardcode no release of their own. The deploy build context now carries the two new build inputs so the remote image build works. The second commit also builds the pinned older release (3.46.1) beside the compliant library in the check-environment image; this is not spare scope, because the release's already declared sqlite_version_refusal end-to-end scenario (declared in environment.yaml, implemented in tests/e2e/run_daemon_api_e2e.py) imports environment/sqlite_version.py for OLD_VERSION, runs `build_sqlite.sh old`, and loads the older library from that exact image path, so removing it would leave a declared end-to-end command red; the SQLite version in force in both images stays the pinned 3.55.0 and is proven by the runtime probe at build time. Existing image capabilities and existing tests are untouched, no test reads a documentation file, and the attributed change contains no temporary, debug or generated file. QA's deterministic gate passed; no blocking defect found.",
       "requirements": [
         {
           "requirement": "**AC-1**: Both produced images obtain their SQLite library by compiling the pinned source release during the image build and installing it into the image, so the library in force is the compiled pinned one and not the base image's — judged by the project test gate and by review of how the images are built.",
           "verdict": "pass",
-          "note": "Both Dockerfiles add a build-only `sqlite-builder` stage that fetches and compiles the pinned sqlite-autoconf release through `environment/build_sqlite.sh`, and the produced stage copies `/opt/sqlite/lib/libsqlite3.so*` over the base image's library, runs `ldconfig`, removes `/opt/sqlite`, and then queries the runtime, so the compiled pinned library is the one in force; the test gate asserts the builder stage, the `COPY --from=sqlite-builder .../libsqlite3.so*`, `ldconfig` and the runtime version query in the produced stage."
+          "note": "Dockerfile and environment/Dockerfile each add a build-only `AS sqlite-builder` stage that copies and runs environment/build_sqlite.sh, which fetches the pinned sqlite-autoconf archive derived from the pin in environment/sqlite_version.py, verifies its digest, and compiles it with `--enable-shared`; the produced image then COPYs the built `libsqlite3.so*` from that stage and runs `ldconfig`, and the last RUN step queries `python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'` in the produced image to prove the compiled library is the one in force. tests/test_image_sqlite.py asserts the builder stage, the COPY/ldconfig in the produced image, and the runtime probe ordering."
         },
         {
           "requirement": "**AC-2**: The same pinned version at or above 3.51.3 is required for both images, and the project test gate fails when either image pins a version below 3.51.3 or when the two images pin different versions.",
           "verdict": "pass",
-          "note": "The pin lives in one shared `environment/sqlite_version.py` that both image builds copy in; one test asserts `MINIMUM_VERSION == 3.51.3` and that the pin is at or above it, another asserts neither Dockerfile hardcodes a release and both take their pin from the shared file, so a too-low or divergent pin fails the gate."
+          "note": "Both image builds read the single pin PINNED_VERSION = 3.55.0 (>= MINIMUM_VERSION 3.51.3) from environment/sqlite_version.py, and the build script hardcodes no release of its own. tests/test_image_sqlite.py asserts the pin is at or above the minimum, that each image definition takes its pin from the shared file, that any version literal either image declares equals the shared pin and is at or above the minimum, and that neither image hardcodes a release (so a below-minimum or divergent pin fails the gate)."
         },
         {
           "requirement": "**AC-3**: A version below 3.51.3 is rejected, a version above 3.51.3 that differs from the pin is rejected, and the exact pinned version is accepted — judged by the project test gate exercising that decision with those values.",
           "verdict": "pass",
-          "note": "`tests/test_image_sqlite.py` exercises `decision` and the CLI with versions below the minimum (3.51.2, 3.46.1, 3.40.1), a version above the minimum but not the pin (3.51.4) and pin+1, plus the exact pin, asserting the found, pinned and required-minimum values appear in the message and that the exact pin is accepted."
+          "note": "decision() and the `check` command implement exactly that decision, naming the found, pinned and required-minimum versions on every rejection. tests/test_image_sqlite.py exercises it with the exact pin (accepted), 3.51.2 / 3.46.1 / 3.40.1 below the minimum and a 3.51.4-style above-minimum-but-not-pinned value (rejected), a pin below the minimum (rejected) and a malformed version, both in-process and through the command line with its exit code checked."
         },
         {
           "requirement": "**AC-4**: An image whose runtime would still load the base image's older SQLite library fails its own build, naming the version found, the pinned version and the required minimum, instead of being produced — judged by review of what the build verifies and at which point of the build it runs.",
           "verdict": "pass",
-          "note": "The verification runs in the produced image stage after the library is installed and the linker cache refreshed, and it interrogates the runtime itself (`python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'`) before calling the checker inside the same layer; a stale base-image library still loaded would report the old version and abort the build with the three values named. The image-definition test also asserts the check runs after the install and reads the runtime's version rather than source text."
+          "note": "In both image definitions the verification is the last step of the produced image's build RUN: after the compiled library is installed and ldconfig is run, `found` comes from the produced image's own Python runtime (`import sqlite3; print(sqlite3.sqlite_version)`) and is passed to `sqlite_version.py check`, which exits non-zero with the found, pinned and required-minimum versions; `set -eu` aborts the build, so no image is produced. A version reported in source text is never taken as evidence, and test_each_image_verifies_the_version_its_runtime_loads pins the copy -> runtime query -> check ordering."
         },
         {
           "requirement": "**AC-5**: The existing checks that assert the check environment's capabilities, including its display, terminal and input support, and the existing assertions about the project's environment pass unchanged — judged by the project test gate.",
           "verdict": "pass",
-          "note": "No existing test file was modified; `tests/test_environment.py` still finds xvfb, xterm, libx11 and libxtst in `environment/Dockerfile` and still validates the environment contract, and the QA run against environment.yaml passed."
+          "note": "environment/Dockerfile keeps the `git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6` installation and the WORKDIR unchanged; the new work only adds a builder stage and a library replacement/verification step. The attributed change edits or deletes no existing test, and QA reports the environment.yaml gate passing; the only added test file is tests/test_image_sqlite.py, which does not read documentation."
         },
         {
           "requirement": "**AC-6**: Neither produced image needs a compilation toolchain or SQLite sources at runtime, and the engine's behaviour outside the images is unchanged — judged by review and by the project test gate passing unchanged.",
           "verdict": "pass",
-          "note": "The compiler, the downloaded archive and the extracted source exist only in the build-only stage, and the produced stage copies only the shared library and then deletes the build and check directories; the only engine-file change is adding the two new build files to the deploy image build context in `src/forgel/deploy.py`, which changes no runtime behaviour, and the task test gate passed."
+          "note": "The compiler, the downloaded archive and the source tree stay in the build-only sqlite-builder stage; only the shared library is copied into the produced images and /opt/sqlite is deleted in the same RUN that installs it. test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime asserts no `build-essential`, `sqlite-autoconf`, `./configure` or `make install` in the produced stage. The only engine-side edit is src/forgel/deploy.py adding the two new build inputs to the remote deploy build context, which the image build needs and which changes no runtime behaviour."
         },
         {
-          "requirement": "Scope and process constraints: one coherent change, every file the task needs, no unrelated, temporary, debug or generated file, no documentation-reading test, no e2e scenario added, changed or removed.",
+          "requirement": "Scope: the attributed change contains no unrequested feature, and every file it includes is needed for the change to work.",
           "verdict": "pass",
-          "note": "All attributed files serve the task (two image definitions, the build script, the shared pin/decision module, the deploy build-context entries required by the new COPY instructions, and the new test); no documentation file was modified and no test reads documentation, and environment.yaml's declared e2e commands and scenarios are unchanged."
+          "note": "Commit 8a5b7c1 adds SHA-256 verification of the downloaded official source archives and builds the pinned older release (3.46.1) into the check-environment image at /opt/forgel-e2e/sqlite-old/lib, verified with LD_LIBRARY_PATH at build time. That is not spare scope: the release's declared, already-committed sqlite_version_refusal end-to-end scenario (environment.yaml scenario list, implemented in tests/e2e/run_daemon_api_e2e.py) reads OLD_VERSION from environment/sqlite_version.py, invokes `build_sqlite.sh old`, and expects the older library at that exact image path, so the task's image change must supply it or the declared e2e command fails. It neither changes the SQLite version in force (still the pinned 3.55.0, runtime-verified) nor adds runtime tooling, and it adds or removes no declared scenario."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261225151842_build-and-pin-libsqlite3-from-sources-in.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The change adds a single shared pin and accept-or-reject decision in `environment/sqlite_version.py` (pinned 3.55.0, minimum 3.51.3; 3.55.0 was confirmed on sqlite.org as a published release and the 2026 source archive URL resolves), a build-only stage in both `Dockerfile` and `environment/Dockerfile` that compiles that release via `environment/build_sqlite.sh`, and a produced-image stage that copies the compiled shared library over the base image's copy, refreshes the linker cache and then queries the image's own Python runtime (`sqlite3.sqlite_version`) and aborts the build through the checker, naming the found, pinned and required-minimum versions. The deploy build context in `src/forgel/deploy.py` now carries the two new build files so the root image still builds remotely, existing image capabilities and existing environment tests are untouched, and `tests/test_image_sqlite.py` exercises the accept/reject decision (below minimum, above minimum but not the pin, exact pin, pin below minimum, malformed version), the image definitions (one builder stage per image, no hardcoded release, install-then-verify ordering in the produced stage, no toolchain or source tree at runtime) and the deploy context. QA and the task test gate passed, no test was removed and no documentation-reading test was added; every acceptance criterion is met.",
+        "summary": "The change compiles the pinned SQLite release (3.55.0, at or above the required 3.51.3 floor) from its official source archive in a build-only stage of both container images (Dockerfile and environment/Dockerfile), verifies the downloaded archive against a recorded SHA-256 digest before extracting it, installs the resulting shared library into the produced image ahead of the base image's copy, and then asks the produced image's own Python runtime which SQLite version it actually loaded, aborting the build with the found, pinned and required-minimum versions when the version is below the floor or not the pin. One shared file (environment/sqlite_version.py) holds the pin and the accept-or-reject decision that both builds use, and tests/test_image_sqlite.py exercises that decision through both the module and the command line: the exact pin accepted, below-minimum versions rejected, an above-minimum-but-not-pinned version rejected, a pin below the minimum rejected, and malformed versions rejected; it also asserts that both image definitions compile the pinned release in a build-only stage, copy the compiled library into the produced image, run ldconfig, verify the runtime-loaded version after installing, keep no toolchain or source tree in the produced image, and hardcode no release of their own. The deploy build context now carries the two new build inputs so the remote image build works. The second commit also builds the pinned older release (3.46.1) beside the compliant library in the check-environment image; this is not spare scope, because the release's already declared sqlite_version_refusal end-to-end scenario (declared in environment.yaml, implemented in tests/e2e/run_daemon_api_e2e.py) imports environment/sqlite_version.py for OLD_VERSION, runs `build_sqlite.sh old`, and loads the older library from that exact image path, so removing it would leave a declared end-to-end command red; the SQLite version in force in both images stays the pinned 3.55.0 and is proven by the runtime probe at build time. Existing image capabilities and existing tests are untouched, no test reads a documentation file, and the attributed change contains no temporary, debug or generated file. QA's deterministic gate passed; no blocking defect found.",
         "requirements": [
           {
             "requirement": "**AC-1**: Both produced images obtain their SQLite library by compiling the pinned source release during the image build and installing it into the image, so the library in force is the compiled pinned one and not the base image's — judged by the project test gate and by review of how the images are built.",
             "verdict": "pass",
-            "note": "Both Dockerfiles add a build-only `sqlite-builder` stage that fetches and compiles the pinned sqlite-autoconf release through `environment/build_sqlite.sh`, and the produced stage copies `/opt/sqlite/lib/libsqlite3.so*` over the base image's library, runs `ldconfig`, removes `/opt/sqlite`, and then queries the runtime, so the compiled pinned library is the one in force; the test gate asserts the builder stage, the `COPY --from=sqlite-builder .../libsqlite3.so*`, `ldconfig` and the runtime version query in the produced stage."
+            "note": "Dockerfile and environment/Dockerfile each add a build-only `AS sqlite-builder` stage that copies and runs environment/build_sqlite.sh, which fetches the pinned sqlite-autoconf archive derived from the pin in environment/sqlite_version.py, verifies its digest, and compiles it with `--enable-shared`; the produced image then COPYs the built `libsqlite3.so*` from that stage and runs `ldconfig`, and the last RUN step queries `python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'` in the produced image to prove the compiled library is the one in force. tests/test_image_sqlite.py asserts the builder stage, the COPY/ldconfig in the produced image, and the runtime probe ordering."
           },
           {
             "requirement": "**AC-2**: The same pinned version at or above 3.51.3 is required for both images, and the project test gate fails when either image pins a version below 3.51.3 or when the two images pin different versions.",
             "verdict": "pass",
-            "note": "The pin lives in one shared `environment/sqlite_version.py` that both image builds copy in; one test asserts `MINIMUM_VERSION == 3.51.3` and that the pin is at or above it, another asserts neither Dockerfile hardcodes a release and both take their pin from the shared file, so a too-low or divergent pin fails the gate."
+            "note": "Both image builds read the single pin PINNED_VERSION = 3.55.0 (>= MINIMUM_VERSION 3.51.3) from environment/sqlite_version.py, and the build script hardcodes no release of its own. tests/test_image_sqlite.py asserts the pin is at or above the minimum, that each image definition takes its pin from the shared file, that any version literal either image declares equals the shared pin and is at or above the minimum, and that neither image hardcodes a release (so a below-minimum or divergent pin fails the gate)."
           },
           {
             "requirement": "**AC-3**: A version below 3.51.3 is rejected, a version above 3.51.3 that differs from the pin is rejected, and the exact pinned version is accepted — judged by the project test gate exercising that decision with those values.",
             "verdict": "pass",
-            "note": "`tests/test_image_sqlite.py` exercises `decision` and the CLI with versions below the minimum (3.51.2, 3.46.1, 3.40.1), a version above the minimum but not the pin (3.51.4) and pin+1, plus the exact pin, asserting the found, pinned and required-minimum values appear in the message and that the exact pin is accepted."
+            "note": "decision() and the `check` command implement exactly that decision, naming the found, pinned and required-minimum versions on every rejection. tests/test_image_sqlite.py exercises it with the exact pin (accepted), 3.51.2 / 3.46.1 / 3.40.1 below the minimum and a 3.51.4-style above-minimum-but-not-pinned value (rejected), a pin below the minimum (rejected) and a malformed version, both in-process and through the command line with its exit code checked."
           },
           {
             "requirement": "**AC-4**: An image whose runtime would still load the base image's older SQLite library fails its own build, naming the version found, the pinned version and the required minimum, instead of being produced — judged by review of what the build verifies and at which point of the build it runs.",
             "verdict": "pass",
-            "note": "The verification runs in the produced image stage after the library is installed and the linker cache refreshed, and it interrogates the runtime itself (`python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'`) before calling the checker inside the same layer; a stale base-image library still loaded would report the old version and abort the build with the three values named. The image-definition test also asserts the check runs after the install and reads the runtime's version rather than source text."
+            "note": "In both image definitions the verification is the last step of the produced image's build RUN: after the compiled library is installed and ldconfig is run, `found` comes from the produced image's own Python runtime (`import sqlite3; print(sqlite3.sqlite_version)`) and is passed to `sqlite_version.py check`, which exits non-zero with the found, pinned and required-minimum versions; `set -eu` aborts the build, so no image is produced. A version reported in source text is never taken as evidence, and test_each_image_verifies_the_version_its_runtime_loads pins the copy -> runtime query -> check ordering."
           },
           {
             "requirement": "**AC-5**: The existing checks that assert the check environment's capabilities, including its display, terminal and input support, and the existing assertions about the project's environment pass unchanged — judged by the project test gate.",
             "verdict": "pass",
-            "note": "No existing test file was modified; `tests/test_environment.py` still finds xvfb, xterm, libx11 and libxtst in `environment/Dockerfile` and still validates the environment contract, and the QA run against environment.yaml passed."
+            "note": "environment/Dockerfile keeps the `git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6` installation and the WORKDIR unchanged; the new work only adds a builder stage and a library replacement/verification step. The attributed change edits or deletes no existing test, and QA reports the environment.yaml gate passing; the only added test file is tests/test_image_sqlite.py, which does not read documentation."
           },
           {
             "requirement": "**AC-6**: Neither produced image needs a compilation toolchain or SQLite sources at runtime, and the engine's behaviour outside the images is unchanged — judged by review and by the project test gate passing unchanged.",
             "verdict": "pass",
-            "note": "The compiler, the downloaded archive and the extracted source exist only in the build-only stage, and the produced stage copies only the shared library and then deletes the build and check directories; the only engine-file change is adding the two new build files to the deploy image build context in `src/forgel/deploy.py`, which changes no runtime behaviour, and the task test gate passed."
+            "note": "The compiler, the downloaded archive and the source tree stay in the build-only sqlite-builder stage; only the shared library is copied into the produced images and /opt/sqlite is deleted in the same RUN that installs it. test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime asserts no `build-essential`, `sqlite-autoconf`, `./configure` or `make install` in the produced stage. The only engine-side edit is src/forgel/deploy.py adding the two new build inputs to the remote deploy build context, which the image build needs and which changes no runtime behaviour."
           },
           {
-            "requirement": "Scope and process constraints: one coherent change, every file the task needs, no unrelated, temporary, debug or generated file, no documentation-reading test, no e2e scenario added, changed or removed.",
+            "requirement": "Scope: the attributed change contains no unrequested feature, and every file it includes is needed for the change to work.",
             "verdict": "pass",
-            "note": "All attributed files serve the task (two image definitions, the build script, the shared pin/decision module, the deploy build-context entries required by the new COPY instructions, and the new test); no documentation file was modified and no test reads documentation, and environment.yaml's declared e2e commands and scenarios are unchanged."
+            "note": "Commit 8a5b7c1 adds SHA-256 verification of the downloaded official source archives and builds the pinned older release (3.46.1) into the check-environment image at /opt/forgel-e2e/sqlite-old/lib, verified with LD_LIBRARY_PATH at build time. That is not spare scope: the release's declared, already-committed sqlite_version_refusal end-to-end scenario (environment.yaml scenario list, implemented in tests/e2e/run_daemon_api_e2e.py) reads OLD_VERSION from environment/sqlite_version.py, invokes `build_sqlite.sh old`, and expects the older library at that exact image path, so the task's image change must supply it or the declared e2e command fails. It neither changes the SQLite version in force (still the pinned 3.55.0, runtime-verified) nor adds runtime tooling, and it adds or removes no declared scenario."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned pass matches the recorded evidence: the diff adds one shared pin at 3.55.0 (>= 3.51.3) read by both image definitions, a build-only stage compiling the pinned source, a produced-stage install plus runtime version query that aborts the build via the checker naming found/pinned/minimum, and tests exercising accept/reject and image structure; qa_status is pass, the task test command exited 0, no existing tests were modified, and the verdict states no blocking findings.",
+        "reason": "The returned pass is consistent with the recorded evidence: QA passed and the task test command exited 0, and the attributed diff meets every acceptance criterion (both images compile and install the pinned 3.55.0 SQLite from source in a build-only stage and verify the runtime-loaded version after ldconfig; the shared pin is >= 3.51.3 and the accept/reject decision is tested; no toolchain or sources remain in produced images; existing environment capabilities are untouched), and the verdict carries no blocking findings.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -502,7 +506,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing \"**AC-1**: Both produced images obtain their SQLite library by compiling the pinned source release during the image build and installing it into the image, so the library in force is the compiled pinned one and not the base image's — judged by the project test gate and by review of how the images are built.\"; '**AC-2**: The same pinned version at or above 3.51.3 is required for both images, and the project test gate fails when either image pins a version below 3.51.3 or when the two images pin different versions.'; '**AC-3**: A version below 3.51.3 is rejected, a version above 3.51.3 that differs from the pin is rejected, and the exact pinned version is accepted — judged by the project test gate exercising that decision with those values.'; \"**AC-4**: An image whose runtime would still load the base image's older SQLite library fails its own build, naming the version found, the pinned version and the required minimum, instead of being produced — judged by review of what the build verifies and at which point of the build it runs.\"; \"**AC-5**: The existing checks that assert the check environment's capabilities, including its display, terminal and input support, and the existing assertions about the project's environment pass unchanged — judged by the project test gate.\"; \"**AC-6**: Neither produced image needs a compilation toolchain or SQLite sources at runtime, and the engine's behaviour outside the images is unchanged — judged by review and by the project test gate passing unchanged.\""
           ],
-          "at": "2026-12-25T15:23:44+00:00",
+          "at": "2026-12-26T12:14:46+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -529,9 +533,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned pass matches the recorded evidence: the diff adds one shared pin at 3.55.0 (>= 3.51.3) read by both image definitions, a build-only stage compiling the pinned source, a produced-stage install plus runtime version query that aborts the build via the checker naming found/pinned/minimum, and tests exercising accept/reject and image structure; qa_status is pass, the task test command exited 0, no existing tests were modified, and the verdict states no blocking findings.",
+          "reason": "The returned pass is consistent with the recorded evidence: QA passed and the task test command exited 0, and the attributed diff meets every acceptance criterion (both images compile and install the pinned 3.55.0 SQLite from source in a build-only stage and verify the runtime-loaded version after ldconfig; the shared pin is >= 3.51.3 and the accept/reject decision is tested; no toolchain or sources remain in produced images; existing environment capabilities are untouched), and the verdict carries no blocking findings.",
           "errors": [],
-          "at": "2026-12-25T15:24:11+00:00",
+          "at": "2026-12-26T12:15:19+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -559,15 +563,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.20.0-alpha.1",
-      "tag": "v0.20.0-alpha.1",
+      "version": "0.20.0-alpha.11",
+      "tag": "v0.20.0-alpha.11",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.20.0-alpha.1"
+        "tag": "v0.20.0-alpha.11"
       },
       "status": "pushed"
     },

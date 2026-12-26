@@ -33,9 +33,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "The change set delivers the release's functionality on paper — one daemon with a synchronous worker thread per project, supervisor routing with a configurable limit, per-thread SQLite sessions with a single checkpointer, the 3.51.3 minimum check at start and in the doctor, the pinned libsqlite3 builds, the updated daemon API contract and the new declared daemon end-to-end scenarios — and the parallel scenarios (parallel_projects, parallel_invariants) passed in both orders. But three required gates are red in the audited state and therefore unverified/regressed: (1) the engine unit suite (python3 -m unittest discover -s tests in main, exit 1, 6 failures + 5 errors) fails in the new supervisor-routing proofs, the interactive-channel version case and the existing owner-message interruption tests; (2) the declared daemon API end-to-end gate (exit 1) fails its sqlite_version_refusal scenario because no genuinely older SQLite library is present in the stack the declared command runs in; (3) the declared client terminal end-to-end gate (exit 1) fails its live_activity scenario: the task status transition is repeated and the release stage transition is never shown. The client repository is unchanged and its 1159 unit tests pass, so the live-activity regression comes from the engine's changed live event/activity delivery. All recorded owner questions are answered and consistent with the owner's conversation; all changed files map to the release's seven tasks, so no ambiguity, attribution or process finding is raised. The release record's coverage matrix claims a pass with no findings; the coverage below corrects the evidence for the affected rows.",
+    "summary": "The audited release \"Parallel work on several projects inside one daemon\" delivers every functional requirement the owner asked for in its scope: one synchronous worker thread per project with everything inside a project unchanged, one supervisor API/event stream with routed operations, messages and interruptions and separately served global operations, a configurable concurrency limit (default 4), no asyncio model and no per-project daemon, the documented ordering and concurrency semantics, the SQLite 3.51.3 floor (engine start, doctor, install doc), both container images compiling a pinned SQLite 3.55.0 in a separate build stage with a build-time version check, the thread-private connection / short-transaction / busy-timeout / migration-before-threads / supervisor-owned daemon claim / single-checkpointer storage discipline, and unit plus real end-to-end proofs. Every recorded gate is green in the audit run: main unit suite 2626 tests OK (output:unit:1 exit 0), client suite 1159 tests OK (output:unit:2 exit 0), and all eight declared e2e gates exit 0, including the new parallel_projects, parallel_invariants and sqlite_version_refusal scenarios run in two orders against the real daemon and a genuinely loaded older SQLite library (output:e2e:7, 30 passed). All recorded owner questions are answered; no ambiguity is unresolved and no owner decision is misattributed. The coverage matrix's round-1 red claims are stale and are corrected below. The audit fails on two concrete defects in the delivered code that are worth fixing before publication: a process-global stdout/stderr swap made inside the now multi-threaded daemon that can swallow concurrent threads' output and permanently corrupt the daemon's standard streams, and a container image build that compiles a downloaded SQLite source archive into the shipped product without any integrity check. Six further minor defects (request working-directory semantics, store/ledger teardown, waiting-project classification, artifact permissions, unbounded maintainer error list, and a self-contradictory passage in the rewritten API contract) are reported as minor code defects to rework in their owning tasks.",
     "report": "docs/program/releases/20261225142259498236_parallel-work-on-several-projects-in-one-daemon-/audit.md",
     "task_ids": [
       "20261225151842_build-and-pin-libsqlite3-from-sources-in",
@@ -49,23 +49,23 @@
     "revisions": {
       "20261225151842_build-and-pin-libsqlite3-from-sources-in": "done|4f781c3f00846e1332f82aac9828466f5db9ae64|0",
       "20261225151842_give-every-project-worker-its-own-sqlite": "done|76ba61b5b7d346f28231311a093a84c0196fe448|0",
-      "20261225151842_prove-parallel-projects-preserved-invari": "done|1f3d0b162bbf120b7ec9715de60330324d373f4d|1",
+      "20261225151842_prove-parallel-projects-preserved-invari": "done|f21d27283cdc62ffd73c92c96288da44d135ef1a|0",
       "20261225151842_require-a-minimum-sqlite-version-at-engi": "done|0d70d9d1725e03657b1788eadf06fb4670dfbe75|0",
-      "20261225151842_run-each-project-in-its-own-synchronous-": "done|4d456c7ed717b60a246cf2e55b5e217ed88cc192|0",
-      "20261225151842_serve-all-projects-from-one-supervisor-w": "done|2ddcd2b85813957858bff295d0f9f468937b6578|0",
+      "20261225151842_run-each-project-in-its-own-synchronous-": "done|9e7f2ac6dc89d2ab9421c70e951fc13c4f5a1189|0",
+      "20261225151842_serve-all-projects-from-one-supervisor-w": "done|40fcd3a8808b76843ed920fa90799a172cf4d8f9|0",
       "20261225151842_update-the-documented-daemon-api-orderin": "done|57d38a2c03543a63a848a7281b909689682cca38|0"
     },
-    "at": "2026-12-25T23:04:22+00:00",
+    "at": "2026-12-26T12:05:01+00:00",
     "phase": "done",
-    "calls": 27,
+    "calls": 34,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict is consistent with the recorded gates (unit exit 1, daemon API e2e exit 1, client terminal e2e exit 1) and all four findings cite failures actually present in those outputs.",
+        "reason": "The fail verdict is consistent with the recorded evidence: both major findings and all seven minor findings are supported by the delivered diff, and the blocking findings carry usable rework actions while every recorded unit and e2e gate exited 0.",
         "errors": [],
-        "at": "2026-12-25T23:04:21+00:00",
+        "at": "2026-12-26T12:05:00+00:00",
         "verdict": "fail",
-        "findings": 4,
+        "findings": 9,
         "retained_findings": [
           {
             "index": 1,
@@ -73,23 +73,20 @@
               "kind": "code_defect",
               "severity": "major",
               "repo_id": "main",
-              "issue": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
-              "behavior": "The daemon's own unit proofs for supervisor routing, event attribution and protocol-version refusal do not pass: the daemon closes the event stream before the expected event arrives, an interruption and a serialized operation get no result, and an unsupported-version operation returns a frame without the documented outcome.",
               "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
-              "evidence": "output:unit:1 (python3 -m unittest discover -s tests, exit 1, Ran 2618 tests, FAILED failures=6 errors=5). Failures in tests/test_supervisor_routing.py: test_operations_of_one_project_are_serial_and_another_proceeds (line 694: first_result is None), test_interruption_stops_only_the_named_projects_request (line 904: interrupt_result is None), test_a_late_subscriber_receives_state_then_live_events (line 1564: 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388: 'the daemon closed the stream'). Error in tests/test_interactive_channel.py line 513 test_an_unsupported_version_on_an_operation_leaves_running_work_alone: KeyError 'ok' on served.frames[0].",
-              "suggestion": "Restore the routing answers and the stream delivery so the task's own proofs pass unchanged.",
+              "issue": "Parsing a forwarded engine command line swaps the process-global sys.stdout/sys.stderr through contextlib.redirect_stdout/redirect_stderr while the daemon serves requests and runs project workers in parallel threads.",
+              "behavior": "A client command sent to the running daemon that names no project (or names it positionally) temporarily replaces the process-wide standard output, so concurrent threads of other projects and other clients lose the output they are writing at that moment — including a concurrent request's own reply output, because stdout is routed per thread through the process-wide stream — and two overlapping parsings can restore a discarded StringIO as sys.stdout, silently swallowing all later output of the daemon.",
+              "evidence": "src/forgel/project_resolution.py new function _command_project_id (diff:main page 23): `with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()): parsed = cli.build_parser().parse_args(list(argv))`. It is called from request_project_target, hence from resolve_request_project (forwarding.DaemonRequestServer._route_project on each connection thread) and from event_stream._operation_project. src/forgel/process_state.py replaces sys.stdout/sys.stderr with a process-global _RoutingStream that dispatches by thread (diff:main page 22), so the global swap reaches every thread, while daemon.py _run_once_in_scope now starts one worker thread per project alongside request threads (diff:main pages 10-11).",
+              "suggestion": "Determine the project a command line names without replacing the process-wide standard streams, so resolving one request never touches another thread's output.",
               "action": "rework",
               "feedback": [
-                "The engine unit suite fails in tests/test_supervisor_routing.py: an operation addressed to a project gets no result (test_operations_of_one_project_are_serial_and_another_proceeds), an interruption naming a running request gets no result (test_interruption_stops_only_the_named_projects_request), and a subscriber's stream is closed before the expected events arrive (test_a_late_subscriber_receives_state_then_live_events, test_shared_stream_attributes_concurrent_projects_events).",
-                "tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors because the first served frame carries no documented outcome field (KeyError 'ok').",
-                "Make the supervisor routing, the per-project operation serving and the event stream deliver the documented outcomes reliably while a project's step is held, and keep every existing test in these modules green (no test may be weakened or removed).",
-                "Run the full engine unit suite and confirm it exits 0 before returning the task."
+                "Resolving the project of a client command line (project_resolution._command_project_id, reached from request_project_target, resolve_request_project and event_stream._operation_project) must not replace the process-global sys.stdout/sys.stderr while other request threads and project workers may be writing; remove the redirect-based parsing and obtain the parsed arguments without swapping global streams."
               ]
             },
-            "text": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+            "text": "Parsing a forwarded engine command line swaps the process-global sys.stdout/sys.stderr through contextlib.redirect_stdout/redirect_stderr while the daemon serves requests and runs project workers in parallel threads.",
             "supported": true,
-            "reason": "The engine unit gate is red in the supervisor-routing proofs and the interactive-channel version case, exactly as the finding states, so the routing/stream contract of the release is not verified.",
-            "evidence": "output:unit:1 (exit 1, Ran 2618 tests, FAILED failures=6 errors=5): test_supervisor_routing test_operations_of_one_project_are_serial_and_another_proceeds (line 694, None is not true), test_interruption_stops_only_the_named_projects_request (line 904, None is not true), test_a_late_subscriber_receives_state_then_live_events (line 1564, 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388, stream closed); test_interactive_channel line 513 KeyError: 'ok' on served.frames[0]."
+            "reason": "Confirmed: resolving a forwarded command's project swaps the process-global standard streams through contextlib.redirect_stdout/redirect_stderr inside a daemon that now runs request threads and one worker thread per project in parallel. The swap is visible to every thread, and overlapping redirects can leave a discarded StringIO installed as sys.stdout.",
+            "evidence": "diff:main page 23 (project_resolution._command_project_id: `with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()): parsed = cli.build_parser().parse_args(...)`, called from request_project_target); diff:main pages 13-14 (_route_project -> resolve_request_project on each accepted request thread); diff:main page 22 (process_state replaces sys.stdout/sys.stderr with a process-global _RoutingStream dispatching by thread); diff:main pages 10-11 (_run_once_in_scope starts one worker thread per project)."
           },
           {
             "index": 2,
@@ -97,69 +94,166 @@
               "kind": "code_defect",
               "severity": "major",
               "repo_id": "main",
-              "issue": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
-              "behavior": "An owner message sent while a project is being worked on (a question, a task requirement change, a new request recorded on the roadmap, or a release replan request) no longer receives its reply, so the message appears unanswered even though message preemption is required to keep working exactly as before inside a project.",
-              "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
-              "evidence": "output:unit:1 (exit 1). Failures: tests/test_owner_message_interruption.py test_a_command_agent_yields_after_its_step_and_continues (line 270: 'no reply arrived') and test_a_release_change_message_replans_the_running_release_at_the_boundary (line 270: 'no reply arrived'). Errors: test_a_new_request_during_a_release_is_recorded_on_the_roadmap (line 1263: KeyError 'reply'), test_a_respecified_queued_task_runs_under_its_new_requirements (line 2235: KeyError 'reply'), test_current_task_requirements_change_continues_the_same_task (line 1150: KeyError 'reply'), test_queued_task_requirements_change_leaves_it_queued_and_resumes (line 2057: KeyError 'reply'). These tests are unchanged by this release.",
-              "suggestion": "Keep the owner-message answer path working for a project whose worker thread holds its work, exactly as it did in the single-loop daemon.",
+              "task_id": "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+              "issue": "The SQLite source archive downloaded during the container image build is compiled and installed into the shipped product image with no integrity verification.",
+              "behavior": "Whatever bytes the network serves for the pinned URL become the SQLite library the engine loads in the product image and in the end-to-end stack; a tampered or substituted archive is compiled and shipped without detection.",
+              "evidence": "environment/build_sqlite.sh (diff:main page 4): `curl -fsSL \"$url\" -o \"$work/$name\"` followed directly by `tar -xzf \"$work/$name\" -C \"$work\"`, `./configure`, `make`, `make install`, with no digest or signature check anywhere; environment/sqlite_version.py pins only version strings and URLs (diff:main pages 4-5); Dockerfile and environment/Dockerfile run the script in the sqlite-builder stage and copy the compiled libsqlite3.so* over the base image's library (diff:main pages 1 and 3-4).",
+              "suggestion": "Record a fixed digest for each pinned source archive and refuse to extract it when the downloaded file does not match, so the image build fails instead of shipping an unverified library.",
               "action": "rework",
               "feedback": [
-                "tests/test_owner_message_interruption.py fails on six cases after this task changed the daemon cycle and thread-scoped preemption: the message reply is missing ('no reply arrived', KeyError 'reply').",
-                "The behaviour to restore is unchanged: an owner message sent while a project works is answered after the step in progress, and the answer keeps the documented reply shape, regardless of whether the message is a question, a requirement change, a release replan or a new request recorded on the roadmap.",
-                "Fix the serving so these existing tests pass again without weakening them, and confirm the full engine unit suite exits 0."
+                "Verify the downloaded SQLite source archive against a fixed, recorded digest before extracting and compiling it; fail both image builds when the digest does not match, for the compliant pin and for the older release built into the end-to-end stack."
               ]
             },
-            "text": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+            "text": "The SQLite source archive downloaded during the container image build is compiled and installed into the shipped product image with no integrity verification.",
             "supported": true,
-            "reason": "Six owner-message interruption unit tests fail with a missing reply, matching the finding that message preemption/handling in a working project is regressed.",
-            "evidence": "output:unit:1 pages 195-196: test_owner_message_interruption failures 'no reply arrived' at line 270 (test_a_command_agent_yields_after_its_step_and_continues, test_a_release_change_message_replans_the_running_release_at_the_boundary) and KeyError: 'reply' at lines 1150, 1263, 2057 and 2235 (current/queued requirements change, respec, new request recorded on roadmap)."
+            "reason": "Confirmed: the pinned SQLite archive is fetched by curl and immediately extracted, configured, compiled and installed with no digest or signature check anywhere in the build path; only version strings and URLs are pinned.",
+            "evidence": "diff:main page 4 (environment/build_sqlite.sh: `curl -fsSL \"$url\" -o \"$work/$name\"` then `tar -xzf`, `./configure`, `make`, `make install`); diff:main pages 4-5 (environment/sqlite_version.py pins only versions/URLs); diff:main pages 1 and 3-4 (Dockerfile and environment/Dockerfile run build_sqlite.sh in the sqlite-builder stage and copy the compiled library into the produced image)."
           },
           {
             "index": 3,
             "finding": {
               "kind": "code_defect",
-              "severity": "major",
+              "severity": "minor",
               "repo_id": "main",
-              "issue": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
-              "behavior": "When the declared end-to-end command is run, the scenario that must show the real engine start and the installation diagnostic refusing to run on a genuinely older SQLite library fails instead, reporting that no older SQLite library is present in the declared end-to-end stack; the gate therefore ends red and the SQLite version check is not proven end to end.",
-              "task_id": "20261225151842_prove-parallel-projects-preserved-invari",
-              "evidence": "output:e2e:7 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py, exit 1, 28 passed / 2 failed). FAIL 'the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]', with the same failure reported for both orderings.",
-              "suggestion": "The declared run must be executable as declared and green, exercising the refusal with a genuinely older library that the stack it runs in really carries; a missing capability makes the gate red and may not be skipped or satisfied by a reported version.",
+              "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+              "issue": "The per-thread request view no longer reproduces the caller's working directory for relative filesystem access, and its os.chdir silently accepts an invalid target.",
+              "behavior": "A command carried out inside the running daemon that opens, stats, lists or creates a relative path outside the few compensated call sites resolves it against the daemon's own process directory instead of the directory the client ran in, whereas the previous implementation really changed into the caller's directory for the duration of the request; and a request that changes into a folder that does not exist or is not a directory proceeds instead of failing as a real chdir would.",
+              "evidence": "src/forgel/forwarding.py execute_request replaced `old_cwd = os.getcwd(); ... os.chdir(cwd) ... os.chdir(old_cwd)` with `process_state.request_view(cwd=cwd, environ=environment, stdout=..., stderr=...)` (diff:main page 16); src/forgel/process_state.py routes only os.getcwd, os.chdir, subprocess.Popen and os.environ — open(), os.stat(), Path.exists()/read_text() and os.listdir() are untouched (diff:main page 22); only cli._cwd_path (deploy, control extract, scenario) and adopt._local_directory compensate (diff:main pages 5-6); process_state._chdir stores any path with no existence or is-directory check (diff:main page 22).",
+              "suggestion": "Make the caller's directory authoritative for every relative path a daemon-served request touches, with the same error behaviour as a real change of directory, instead of compensating individual call sites.",
               "action": "rework",
               "feedback": [
-                "The declared daemon API end-to-end command now ends red because the sqlite_version_refusal scenario reports that the genuinely older SQLite library is missing from the stack the command runs in (output:e2e:7, exit 1, 2 failed of 30).",
-                "The scenario must show, in the environment the declared end-to-end command actually runs in, the unmodified engine start and installation diagnostic refusing on a real older SQLite library loaded by the runtime, and a compliant library starting the engine and passing the diagnostic.",
-                "Do not skip the scenario, do not substitute a reported version, and do not mark it passed when the older library is absent; the declared run must be green with the facts of this scenario true.",
-                "Confirm the whole declared daemon API end-to-end gate exits 0."
+                "A request served inside the daemon must see the caller's working directory for all relative filesystem accesses (open, stat, exists, listdir, path resolution), as it did when the daemon chdir'ed into the caller's directory; audit the request-served paths that build file paths from client arguments beyond deploy, control, scenario and local repository adoption.",
+                "When a request view is active, os.chdir must raise the same error as the real os.chdir for a path that does not exist or is not a directory instead of recording it as the request's working directory."
               ]
             },
-            "text": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+            "text": "The per-thread request view no longer reproduces the caller's working directory for relative filesystem access, and its os.chdir silently accepts an invalid target.",
             "supported": true,
-            "reason": "The declared daemon API end-to-end gate is red precisely because the older SQLite library is absent from the stack the declared command runs in, so the end-to-end SQLite version refusal is unproven.",
-            "evidence": "output:e2e:7 (exit 1, 28 passed / 2 failed): 'FAIL the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]' reported twice, and fact value False in both orderings."
+            "reason": "Confirmed: execute_request replaced the real os.chdir into the caller's directory with a per-thread request_view that only intercepts os.getcwd, os.chdir, subprocess.Popen and os.environ, so open/stat/exists/listdir still resolve against the daemon's own directory except at the few compensated call sites; and _chdir records any path without checking existence or directory-ness.",
+            "evidence": "diff:main page 16 (forwarding execute_request now uses process_state.request_view(cwd=cwd, ...) instead of os.chdir); diff:main pages 22-23 (process_state routes only getcwd/chdir/Popen/environ; _chdir stores os.path.normpath(target) with no check); diff:main pages 5-6 and 5 (only cli._cwd_path for deploy/control/scenario and adopt._local_directory compensate)."
           },
           {
             "index": 4,
             "finding": {
               "kind": "code_defect",
-              "severity": "major",
+              "severity": "minor",
               "repo_id": "main",
-              "issue": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
-              "behavior": "In the real terminal session of the unchanged client, live activity during running work shows the task status transition over and over and never shows the release stage transition, so the daemon's live activity reporting has regressed for existing behaviour.",
-              "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
-              "evidence": "output:e2e:6 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py, exit 1, 45 passed / 1 failed). Scenario live_activity failed with: 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... ]'. The client repository is unchanged (1159 unit tests OK, output:unit:2) and the scenario drives the engine's live events changed by this release.",
-              "suggestion": "Keep the live activity of the shared event stream equivalent to the previous single-loop reporting: one entry per real transition and the release stage transition reported as it happens.",
+              "task_id": "20261225151842_give-every-project-worker-its-own-sqlite",
+              "issue": "Closing a conversation store leaves it marked prepared with no write-log state, and closing a ledger closes only the calling thread's connection while releasing the write-log state other threads still rely on.",
+              "behavior": "After a project's conversation store is closed, further conversation activity on that store silently writes through connections opened with checkpointing disabled and with no maintainer state to request consolidation, so the write-ahead log of that database is never consolidated; and a closed ledger whose other worker threads' connections are still open keeps accepting writes that no longer request consolidation.",
+              "evidence": "src/forgel/conversation.py ConversationStore.close() sets `self._write_log = None` and calls `self._sessions.close_current()` but leaves `self._prepared = True` and the store in the module-level `_stores` cache; prepare() begins with `if self._prepared: return self`, and `_notify_write_log` does nothing when the state is None (diff:main pages 7-8). src/forgel/ledger.py close(): `self._sessions.close_current()` then `storage.release_write_log(state)` (diff:main page 20), while storage.open_writable sets `PRAGMA wal_autocheckpoint = 0` (diff:main page 24).",
+              "suggestion": "Make close() tear the store down completely so a later use re-prepares and re-attaches write-log maintenance, and make a closed ledger either close every thread's connection or refuse further use.",
               "action": "rework",
               "feedback": [
-                "The declared client terminal end-to-end gate fails its live_activity scenario after this release changed the daemon's live event and activity delivery: the same task transition ('running → done') is drawn many times and the release stage transition is never shown.",
-                "Restore the live activity reporting of the daemon's event stream so each transition appears once and release stage transitions reach the subscribed client while the request is in flight, as they did before this release.",
-                "Confirm the declared client terminal end-to-end gate exits 0, in addition to the daemon API gate."
+                "In src/forgel/conversation.py, ConversationStore.close() must reset its prepared state and release its cache entry so a later use re-runs preparation and re-acquires write-log maintenance instead of writing with checkpointing disabled and no maintainer.",
+                "In src/forgel/ledger.py, Ledger.close() must not release the write-log state while other threads' SQLite connections remain open and usable; close every thread's session or make the closed ledger reject further use."
               ]
             },
-            "text": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+            "text": "Closing a conversation store leaves it marked prepared with no write-log state, and closing a ledger closes only the calling thread's connection while releasing the write-log state other threads still rely on.",
             "supported": true,
-            "reason": "The declared client terminal end-to-end gate is red in live_activity, with the task transition repeated and the release stage transition never shown, so live activity reporting is regressed while the client repository itself passes its unit suite.",
-            "evidence": "output:e2e:6 (exit 1, 45 passed / 1 failed): 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... release stage entries none]'; output:unit:2 (cwd code) ran 1159 tests OK."
+            "reason": "Confirmed: ConversationStore.close sets _write_log to None but leaves _prepared True and the store in the module cache, so prepare() returns early and later writes never request consolidation while connections use wal_autocheckpoint=0; Ledger.close closes only the calling thread's session and then releases the write-log state even though other threads' connections remain usable.",
+            "evidence": "diff:main pages 6-8 (ConversationStore: _prepared stays True, _notify_write_log no-ops when state is None, prepare() early-returns on _prepared, close() sets _write_log=None and keeps the _stores cache entry); diff:main page 20 (Ledger.close: `self._sessions.close_current()` then `storage.release_write_log(state)`); diff:main page 24 (open_writable sets PRAGMA wal_autocheckpoint = 0); diff:main page 25 (StoreSessions.close_current closes only the thread-local connection)."
+          },
+          {
+            "index": 5,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
+              "issue": "_project_has_work classifies a project with pending owner questions or only blocked pending tasks as having no work, yet the iteration it then runs does not stop there and is started outside the configured project limit.",
+              "behavior": "Projects waiting for an owner answer or holding only blocked tasks are counted as idle and started without taking one of the places set by the configured maximum number of simultaneously active projects, while they still run a full iteration up to the orchestrator, so the concurrency limit does not bound every project the daemon actually works on.",
+              "evidence": "src/forgel/daemon.py (diff:main pages 9-11): _project_has_work returns False on `questions.pending(layout)` and on `tasks.blocked_pending(layout)`; _run_once_in_scope then starts every such project via `for project in waiting: start(project, False)`; _run_project_once early-returns only for tasks.waiting_pending, stopped_release, a paused task, brownfield, awaits_approval and has_blocking_reconciliation, so these projects fall through to `Orchestrator(settings, ledger).run(project_id)`.",
+              "suggestion": "Make the classification that decides the working/waiting split agree with what one iteration actually does, so a project counted as waiting really performs no work and the configured limit bounds every project that runs an iteration.",
+              "action": "rework",
+              "feedback": [
+                "Align _project_has_work with _run_project_once in src/forgel/daemon.py: a project classified as waiting (pending owner questions, only blocked pending tasks) must not run a full iteration, or it must take a place under daemon.max_projects like the other working projects."
+              ]
+            },
+            "text": "_project_has_work classifies a project with pending owner questions or only blocked pending tasks as having no work, yet the iteration it then runs does not stop there and is started outside the configured project limit.",
+            "supported": true,
+            "reason": "Confirmed: projects with pending owner questions or only blocked pending tasks are classified by _project_has_work as waiting and started uncounted (`start(project, False)`), yet _run_project_once has no early return for either state and falls through to Orchestrator(settings, ledger).run(project_id), so a project that runs an iteration is not bounded by the configured maximum.",
+            "evidence": "diff:main pages 9-10 (_project_has_work returns False on questions.pending(layout) and tasks.blocked_pending(layout)); diff:main page 11 (`for project in waiting: start(project, False)` vs `while working and running < limit`); diff:main pages 9-11 (_run_project_once early-returns only for tasks.waiting_pending, stopped release, paused task, brownfield, awaits_approval and blocking reconciliation, then calls Orchestrator.run)."
+          },
+          {
+            "index": 6,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+              "issue": "JSON artifacts written atomically now receive the temporary file's 0600 mode and an existing artifact is tightened to it.",
+              "behavior": "Control and state JSON artifacts become readable only by the account running the daemon, and overwriting a JSON artifact changes the permissions it had, unlike the text artifacts written beside them.",
+              "evidence": "src/forgel/artifacts.py write_json (diff:main page 5): tempfile.mkstemp creates the file with 0600 and os.replace moves it over the target without applying the target's former mode or the process umask; the previous implementation used write_text (plain open, umask-derived mode).",
+              "suggestion": "Keep JSON artifacts readable with the same permissions as before: give the temporary file the target's existing mode, or the umask-derived mode for a new file, before replacing it.",
+              "action": "rework",
+              "feedback": [
+                "In src/forgel/artifacts.py write_json, preserve the permissions the artifact had (existing file mode, or the umask-derived mode for a new file) when replacing it atomically, so JSON artifacts match the other project artifacts."
+              ]
+            },
+            "text": "JSON artifacts written atomically now receive the temporary file's 0600 mode and an existing artifact is tightened to it.",
+            "supported": true,
+            "reason": "Confirmed: write_json now writes through tempfile.mkstemp (mode 0600) and os.replace without applying the target's former mode or the umask-derived mode, so newly written and overwritten JSON artifacts become 0600 whereas the previous write_text path used ordinary open().",
+            "evidence": "diff:main page 5 (src/forgel/artifacts.py write_json: mkstemp then os.replace, no chmod; previous implementation returned write_text(path, json.dumps(...)))."
+          },
+          {
+            "index": 7,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261225151842_give-every-project-worker-its-own-sqlite",
+              "issue": "The write-log maintainer appends every busy or failed checkpoint message to a per-store list that is never trimmed.",
+              "behavior": "A long-running daemon whose write-ahead-log checkpoints keep finding the database busy (for example because a reader holds a snapshot) accumulates checkpoint error strings in memory without bound.",
+              "evidence": "src/forgel/storage.py (diff:main pages 25-26): `_WriteLogState.errors: list[str] = []` and WriteLogMaintainer._service appends 'write-ahead log checkpoint busy' or str(exc) on each attempt; request_write_log sets the request flag after every write so checkpoints are attempted repeatedly, and the list is never truncated or reset.",
+              "suggestion": "Keep only a bounded recent list of checkpoint errors or a counter so continuous checkpoint failures cannot grow memory without limit.",
+              "action": "rework",
+              "feedback": [
+                "In src/forgel/storage.py, bound or clear _WriteLogState.errors instead of appending indefinitely on every busy or failed checkpoint performed by WriteLogMaintainer._service."
+              ]
+            },
+            "text": "The write-log maintainer appends every busy or failed checkpoint message to a per-store list that is never trimmed.",
+            "supported": true,
+            "reason": "Confirmed: _WriteLogState.errors is an unbounded list and WriteLogMaintainer._service appends an entry on every busy checkpoint and every sqlite3.Error, with no trimming or reset anywhere.",
+            "evidence": "diff:main page 25 (`self.errors: list[str] = []`); diff:main page 26 (`state.errors.append(\"write-ahead log checkpoint busy\")` and `state.errors.append(str(exc))` in _service, never cleared)."
+          },
+          {
+            "index": 8,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261225151842_update-the-documented-daemon-api-orderin",
+              "issue": "The rewritten ordering and concurrency section of the API contract contradicts itself about what waits behind a project's running work.",
+              "behavior": "A client author cannot tell from the contract whether a read or a session-scoped operation waits behind its project's running operation: one rule says operations of a project never overlap and run in arrival order, another says a read is not ordered relative to a project's running operation, and operations that name a project through their session are said to run in that project's order while reading a session's conversation is listed among the operations that address no project.",
+              "evidence": "docs/daemon-api.md, Ordering and concurrency (diff:main pages 1-2): 'Client operations addressed to the same project are carried out one at a time, in the order they arrive, and never overlap one another' versus 'A read is not ordered relative to a project's running operation'; 'An operation that names a project — by its project parameter or through the session it belongs to — is carried out in that project's order and against that project' versus the no-project list containing 'reading a session's conversation (`history`)'.",
+              "suggestion": "Narrow the serialization rule to the operations that change a project's state and make the list of operations answered without waiting consistent with the read rule and with the session rule.",
+              "action": "rework",
+              "feedback": [
+                "In docs/daemon-api.md, remove the contradiction between per-project serialization, the rule that a read is not ordered relative to running work, and the list of operations that address no project; state one consistent rule for project-scoped reads and for operations that reach a project through their session."
+              ]
+            },
+            "text": "The rewritten ordering and concurrency section of the API contract contradicts itself about what waits behind a project's running work.",
+            "supported": true,
+            "reason": "Confirmed: the rewritten Ordering and concurrency section states both that same-project operations run one at a time in arrival order and never overlap, and that a read is not ordered relative to a project's running operation; it also says an operation reaching a project through its session is carried out in that project's order while listing `history` (a session's conversation read) among operations that address no project.",
+            "evidence": "diff:main pages 1-2 (docs/daemon-api.md: 'Client operations addressed to the same project are carried out one at a time, in the order they arrive, and never overlap one another' vs 'A read is not ordered relative to a project's running operation'; 'An operation that names a project — by its project parameter or through the session it belongs to — is carried out in that project's order' vs the no-project list item 'reading a session's conversation (`history`)')."
+          },
+          {
+            "index": 9,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "task_id": "20261225151842_require-a-minimum-sqlite-version-at-engi",
+              "issue": "The SQLite refusal at the command entry point is decided from the raw first argument, so invocations whose first token is an option and invocations with no argument skip the check.",
+              "behavior": "A command line whose first token is an option (for example an option written before the subcommand) or an invocation with no arguments is not refused on an unsupported SQLite library and reaches dispatch, where work touching a database could begin.",
+              "evidence": "src/forgel/entry.py (diff:main pages 12-13): main() checks `if (arguments and not sqlite_requirement.is_supported() and str(arguments[0]) in sqlite_requirement.EXEMPT_COMMANDS)` and execute() checks `if arguments and not sqlite_requirement.is_supported(): command = str(arguments[0]); if command not in EXEMPT_COMMANDS and not command.startswith(\"-\"): return sqlite_requirement.refuse(arguments)`.",
+              "suggestion": "Decide the refusal from the subcommand the invocation actually resolves to rather than from the raw first token or a leading-dash heuristic, and cover the no-argument invocation.",
+              "action": "none"
+            },
+            "text": "The SQLite refusal at the command entry point is decided from the raw first argument, so invocations whose first token is an option and invocations with no argument skip the check.",
+            "supported": true,
+            "reason": "Confirmed: the refusal decision keys on raw str(arguments[0]) with `if arguments` and a `not command.startswith(\"-\")` filter, so a no-argument invocation and an invocation whose first token is an option bypass the refusal and reach _dispatch.",
+            "evidence": "diff:main pages 12-13 (src/forgel/entry.py: main() exempts only when `arguments and ... arguments[0] in EXEMPT_COMMANDS`; execute() refuses only when `arguments and ... command not in EXEMPT_COMMANDS and not command.startswith(\"-\")`, otherwise calls _dispatch(arguments))."
           }
         ],
         "rejected_findings": [],
@@ -168,7 +262,7 @@
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "unit",
@@ -203,12 +297,12 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "e2e",
@@ -275,12 +369,264 @@
       }
     ],
     "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+        "issue": "Parsing a forwarded engine command line swaps the process-global sys.stdout/sys.stderr through contextlib.redirect_stdout/redirect_stderr while the daemon serves requests and runs project workers in parallel threads.",
+        "behavior": "A client command sent to the running daemon that names no project (or names it positionally) temporarily replaces the process-wide standard output, so concurrent threads of other projects and other clients lose the output they are writing at that moment — including a concurrent request's own reply output, because stdout is routed per thread through the process-wide stream — and two overlapping parsings can restore a discarded StringIO as sys.stdout, silently swallowing all later output of the daemon.",
+        "evidence": "src/forgel/project_resolution.py new function _command_project_id (diff:main page 23): `with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()): parsed = cli.build_parser().parse_args(list(argv))`. It is called from request_project_target, hence from resolve_request_project (forwarding.DaemonRequestServer._route_project on each connection thread) and from event_stream._operation_project. src/forgel/process_state.py replaces sys.stdout/sys.stderr with a process-global _RoutingStream that dispatches by thread (diff:main page 22), so the global swap reaches every thread, while daemon.py _run_once_in_scope now starts one worker thread per project alongside request threads (diff:main pages 10-11).",
+        "suggestion": "Determine the project a command line names without replacing the process-wide standard streams, so resolving one request never touches another thread's output.",
+        "action": "rework",
+        "feedback": [
+          "Resolving the project of a client command line (project_resolution._command_project_id, reached from request_project_target, resolve_request_project and event_stream._operation_project) must not replace the process-global sys.stdout/sys.stderr while other request threads and project workers may be writing; remove the redirect-based parsing and obtain the parsed arguments without swapping global streams."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "task_id": "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+        "issue": "The SQLite source archive downloaded during the container image build is compiled and installed into the shipped product image with no integrity verification.",
+        "behavior": "Whatever bytes the network serves for the pinned URL become the SQLite library the engine loads in the product image and in the end-to-end stack; a tampered or substituted archive is compiled and shipped without detection.",
+        "evidence": "environment/build_sqlite.sh (diff:main page 4): `curl -fsSL \"$url\" -o \"$work/$name\"` followed directly by `tar -xzf \"$work/$name\" -C \"$work\"`, `./configure`, `make`, `make install`, with no digest or signature check anywhere; environment/sqlite_version.py pins only version strings and URLs (diff:main pages 4-5); Dockerfile and environment/Dockerfile run the script in the sqlite-builder stage and copy the compiled libsqlite3.so* over the base image's library (diff:main pages 1 and 3-4).",
+        "suggestion": "Record a fixed digest for each pinned source archive and refuse to extract it when the downloaded file does not match, so the image build fails instead of shipping an unverified library.",
+        "action": "rework",
+        "feedback": [
+          "Verify the downloaded SQLite source archive against a fixed, recorded digest before extracting and compiling it; fail both image builds when the digest does not match, for the compliant pin and for the older release built into the end-to-end stack."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+        "issue": "The per-thread request view no longer reproduces the caller's working directory for relative filesystem access, and its os.chdir silently accepts an invalid target.",
+        "behavior": "A command carried out inside the running daemon that opens, stats, lists or creates a relative path outside the few compensated call sites resolves it against the daemon's own process directory instead of the directory the client ran in, whereas the previous implementation really changed into the caller's directory for the duration of the request; and a request that changes into a folder that does not exist or is not a directory proceeds instead of failing as a real chdir would.",
+        "evidence": "src/forgel/forwarding.py execute_request replaced `old_cwd = os.getcwd(); ... os.chdir(cwd) ... os.chdir(old_cwd)` with `process_state.request_view(cwd=cwd, environ=environment, stdout=..., stderr=...)` (diff:main page 16); src/forgel/process_state.py routes only os.getcwd, os.chdir, subprocess.Popen and os.environ — open(), os.stat(), Path.exists()/read_text() and os.listdir() are untouched (diff:main page 22); only cli._cwd_path (deploy, control extract, scenario) and adopt._local_directory compensate (diff:main pages 5-6); process_state._chdir stores any path with no existence or is-directory check (diff:main page 22).",
+        "suggestion": "Make the caller's directory authoritative for every relative path a daemon-served request touches, with the same error behaviour as a real change of directory, instead of compensating individual call sites.",
+        "action": "rework",
+        "feedback": [
+          "A request served inside the daemon must see the caller's working directory for all relative filesystem accesses (open, stat, exists, listdir, path resolution), as it did when the daemon chdir'ed into the caller's directory; audit the request-served paths that build file paths from client arguments beyond deploy, control, scenario and local repository adoption.",
+          "When a request view is active, os.chdir must raise the same error as the real os.chdir for a path that does not exist or is not a directory instead of recording it as the request's working directory."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_give-every-project-worker-its-own-sqlite",
+        "issue": "Closing a conversation store leaves it marked prepared with no write-log state, and closing a ledger closes only the calling thread's connection while releasing the write-log state other threads still rely on.",
+        "behavior": "After a project's conversation store is closed, further conversation activity on that store silently writes through connections opened with checkpointing disabled and with no maintainer state to request consolidation, so the write-ahead log of that database is never consolidated; and a closed ledger whose other worker threads' connections are still open keeps accepting writes that no longer request consolidation.",
+        "evidence": "src/forgel/conversation.py ConversationStore.close() sets `self._write_log = None` and calls `self._sessions.close_current()` but leaves `self._prepared = True` and the store in the module-level `_stores` cache; prepare() begins with `if self._prepared: return self`, and `_notify_write_log` does nothing when the state is None (diff:main pages 7-8). src/forgel/ledger.py close(): `self._sessions.close_current()` then `storage.release_write_log(state)` (diff:main page 20), while storage.open_writable sets `PRAGMA wal_autocheckpoint = 0` (diff:main page 24).",
+        "suggestion": "Make close() tear the store down completely so a later use re-prepares and re-attaches write-log maintenance, and make a closed ledger either close every thread's connection or refuse further use.",
+        "action": "rework",
+        "feedback": [
+          "In src/forgel/conversation.py, ConversationStore.close() must reset its prepared state and release its cache entry so a later use re-runs preparation and re-acquires write-log maintenance instead of writing with checkpointing disabled and no maintainer.",
+          "In src/forgel/ledger.py, Ledger.close() must not release the write-log state while other threads' SQLite connections remain open and usable; close every thread's session or make the closed ledger reject further use."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
+        "issue": "_project_has_work classifies a project with pending owner questions or only blocked pending tasks as having no work, yet the iteration it then runs does not stop there and is started outside the configured project limit.",
+        "behavior": "Projects waiting for an owner answer or holding only blocked tasks are counted as idle and started without taking one of the places set by the configured maximum number of simultaneously active projects, while they still run a full iteration up to the orchestrator, so the concurrency limit does not bound every project the daemon actually works on.",
+        "evidence": "src/forgel/daemon.py (diff:main pages 9-11): _project_has_work returns False on `questions.pending(layout)` and on `tasks.blocked_pending(layout)`; _run_once_in_scope then starts every such project via `for project in waiting: start(project, False)`; _run_project_once early-returns only for tasks.waiting_pending, stopped_release, a paused task, brownfield, awaits_approval and has_blocking_reconciliation, so these projects fall through to `Orchestrator(settings, ledger).run(project_id)`.",
+        "suggestion": "Make the classification that decides the working/waiting split agree with what one iteration actually does, so a project counted as waiting really performs no work and the configured limit bounds every project that runs an iteration.",
+        "action": "rework",
+        "feedback": [
+          "Align _project_has_work with _run_project_once in src/forgel/daemon.py: a project classified as waiting (pending owner questions, only blocked pending tasks) must not run a full iteration, or it must take a place under daemon.max_projects like the other working projects."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+        "issue": "JSON artifacts written atomically now receive the temporary file's 0600 mode and an existing artifact is tightened to it.",
+        "behavior": "Control and state JSON artifacts become readable only by the account running the daemon, and overwriting a JSON artifact changes the permissions it had, unlike the text artifacts written beside them.",
+        "evidence": "src/forgel/artifacts.py write_json (diff:main page 5): tempfile.mkstemp creates the file with 0600 and os.replace moves it over the target without applying the target's former mode or the process umask; the previous implementation used write_text (plain open, umask-derived mode).",
+        "suggestion": "Keep JSON artifacts readable with the same permissions as before: give the temporary file the target's existing mode, or the umask-derived mode for a new file, before replacing it.",
+        "action": "rework",
+        "feedback": [
+          "In src/forgel/artifacts.py write_json, preserve the permissions the artifact had (existing file mode, or the umask-derived mode for a new file) when replacing it atomically, so JSON artifacts match the other project artifacts."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_give-every-project-worker-its-own-sqlite",
+        "issue": "The write-log maintainer appends every busy or failed checkpoint message to a per-store list that is never trimmed.",
+        "behavior": "A long-running daemon whose write-ahead-log checkpoints keep finding the database busy (for example because a reader holds a snapshot) accumulates checkpoint error strings in memory without bound.",
+        "evidence": "src/forgel/storage.py (diff:main pages 25-26): `_WriteLogState.errors: list[str] = []` and WriteLogMaintainer._service appends 'write-ahead log checkpoint busy' or str(exc) on each attempt; request_write_log sets the request flag after every write so checkpoints are attempted repeatedly, and the list is never truncated or reset.",
+        "suggestion": "Keep only a bounded recent list of checkpoint errors or a counter so continuous checkpoint failures cannot grow memory without limit.",
+        "action": "rework",
+        "feedback": [
+          "In src/forgel/storage.py, bound or clear _WriteLogState.errors instead of appending indefinitely on every busy or failed checkpoint performed by WriteLogMaintainer._service."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_update-the-documented-daemon-api-orderin",
+        "issue": "The rewritten ordering and concurrency section of the API contract contradicts itself about what waits behind a project's running work.",
+        "behavior": "A client author cannot tell from the contract whether a read or a session-scoped operation waits behind its project's running operation: one rule says operations of a project never overlap and run in arrival order, another says a read is not ordered relative to a project's running operation, and operations that name a project through their session are said to run in that project's order while reading a session's conversation is listed among the operations that address no project.",
+        "evidence": "docs/daemon-api.md, Ordering and concurrency (diff:main pages 1-2): 'Client operations addressed to the same project are carried out one at a time, in the order they arrive, and never overlap one another' versus 'A read is not ordered relative to a project's running operation'; 'An operation that names a project — by its project parameter or through the session it belongs to — is carried out in that project's order and against that project' versus the no-project list containing 'reading a session's conversation (`history`)'.",
+        "suggestion": "Narrow the serialization rule to the operations that change a project's state and make the list of operations answered without waiting consistent with the read rule and with the session rule.",
+        "action": "rework",
+        "feedback": [
+          "In docs/daemon-api.md, remove the contradiction between per-project serialization, the rule that a read is not ordered relative to running work, and the list of operations that address no project; state one consistent rule for project-scoped reads and for operations that reach a project through their session."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "task_id": "20261225151842_require-a-minimum-sqlite-version-at-engi",
+        "issue": "The SQLite refusal at the command entry point is decided from the raw first argument, so invocations whose first token is an option and invocations with no argument skip the check.",
+        "behavior": "A command line whose first token is an option (for example an option written before the subcommand) or an invocation with no arguments is not refused on an unsupported SQLite library and reaches dispatch, where work touching a database could begin.",
+        "evidence": "src/forgel/entry.py (diff:main pages 12-13): main() checks `if (arguments and not sqlite_requirement.is_supported() and str(arguments[0]) in sqlite_requirement.EXEMPT_COMMANDS)` and execute() checks `if arguments and not sqlite_requirement.is_supported(): command = str(arguments[0]); if command not in EXEMPT_COMMANDS and not command.startswith(\"-\"): return sqlite_requirement.refuse(arguments)`.",
+        "suggestion": "Decide the refusal from the subcommand the invocation actually resolves to rather than from the raw first token or a leading-dash heuristic, and cover the no-argument invocation.",
+        "action": "none"
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "One daemon with one synchronous worker thread per project; inside a project everything stays as it was (sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions, request interruption)",
+        "tasks": [
+          4,
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 4: a project's own steps never overlap and keep their order while another project runs alongside; owner preemption, questions and interruption stay confined to their project. Task 5: operations and owner messages of one project are handled one at a time in arrival order, preemption and interruption act only on the addressed project. Task 2: ordering inside a project, questions of every form, interruption and step-level preemption proven under concurrent project work."
+        ],
+        "evidence": "output:unit:1 exit 0 (2626 tests OK, includes tests/test_parallel_projects.py, tests/test_supervisor_routing.py, tests/test_owner_message_interruption.py); output:e2e:7 exit 0: parallel_projects and parallel_invariants green in both orders (the two projects run at once under shipped defaults; questions of every supported form, in-flight interruption and step-level preemption each leave the other project undisturbed). Open minor defect in _project_has_work/_run_project_once reported below; concurrent stdout swap in project_resolution reported below."
+      },
+      {
+        "requirement": "Different projects run in parallel: a long unit or end-to-end command in one project never blocks the other projects",
+        "tasks": [
+          4,
+          2
+        ],
+        "acceptance": [
+          "Task 4: while one project's step is held the other advances and finishes its work, and the held project then completes with the same recorded outcome. Task 2: the declared run holds a long command in one project and shows the other accepting, completing and reporting its work."
+        ],
+        "evidence": "output:unit:1 exit 0: tests/test_parallel_projects.py test_a_held_step_in_one_project_does_not_delay_another OK; output:e2e:7 exit 0: parallel_projects facts 'a long-running command held in one project does not block the other project' and 'the held command ends only when the scenario releases it and both projects reach their own outcome' in both orders."
+      },
+      {
+        "requirement": "Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions routed to the addressed project; global operations (project list, status, project selection, sessions) served separately",
+        "tasks": [
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 5: one API surface serves operations for two projects; global operations answer while a project is held; operations of one project are serial while another proceeds; message/interruption reach only the addressed project; every event carries its project, release, task and stage. Task 2: events of both projects on one stream with per-project attribution and global operations answered while a held command still runs."
+        ],
+        "evidence": "output:unit:1 exit 0: tests/test_supervisor_routing.py 14 tests OK (routing, late subscriber snapshot then live events, shared-stream attribution, daemon lock with the supervisor); tests/test_parallel_projects.py 19 tests OK; output:e2e:7 exit 0: parallel_projects shows attribution, global operations while held, routed interruption and preemption in both orders."
+      },
+      {
+        "requirement": "The number of simultaneously active projects is configurable, with a sensible default",
+        "tasks": [
+          4,
+          2
+        ],
+        "acceptance": [
+          "Task 4: at most the configured number of projects in progress, the rest start as places free, the default allows more than one project at a time, a value of one serializes, an unusable value is refused with a clear message. Task 2: two projects are active at once under the shipped defaults with no configuration change."
+        ],
+        "evidence": "src/forgel/daemon_config.py daemon.max_projects default 4, validated at daemon start (diff:main page 12); output:unit:1 exit 0: tests/test_parallel_projects.py tests for the limit, limit of one, default > 1, bad values refused and unusable configured limit refused OK; output:e2e:7 exit 0: parallel_projects under shipped defaults shows two projects running at the same time."
+      },
+      {
+        "requirement": "The engine is not rewritten to an asynchronous model and no separate daemon per project is started; synchronous threads inside one daemon remain",
+        "tasks": [
+          4,
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 4: exactly one daemon serves the projects, no second daemon and no daemon per project, synchronous execution model kept. Task 5: one daemon with no per-project API, per-project listener or per-project daemon, confirmed by review."
+        ],
+        "evidence": "diff:main pages 9-11: _run_once_in_scope starts one daemon-owned threading.Thread per project inside one process, no asyncio import added; tests/test_parallel_projects.py test_one_daemon_serves_both_projects_in_worker_threads OK in output:unit:1; task 4 and task 5 review verdicts pass; output:e2e:7 runs against the real daemon."
+      },
+      {
+        "requirement": "API contract updated: operations of one project serialized, operations of different projects may run simultaneously, relative order between projects undefined; existing guarantees for events, versions, errors, interruption and preemption preserved",
+        "tasks": [
+          6
+        ],
+        "acceptance": [
+          "Task 6: review of the contract states per-project serialization, cross-project concurrency and undefined cross-project order, separates operations that address a project from global operations answered without waiting, and confirms error outcomes, version compatibility, questions, interruption and preemption remain stated and unweakened."
+        ],
+        "evidence": "docs/daemon-api.md rewritten ordering and concurrency section (diff:main pages 1-2: per-project serialization, cross-project concurrency, undefined cross-project order, global operations answered without waiting, per-project event order and attribution, version 1 unchanged); task 6 review verdict pass, review-only (no automated test reads the document, D-123). Minor internal contradiction in the rewritten text reported below."
+      },
+      {
+        "requirement": "Require a minimum SQLite version of 3.51.3: check at engine start and in the doctor, report a clear error with instructions, and prove it in a real end-to-end run",
+        "tasks": [
+          3,
+          2
+        ],
+        "acceptance": [
+          "Task 3: refusal before any database is created or opened, message naming the version found, the minimum and the next action, numeric comparison boundaries, refusal on relayed paths; doctor storage-library check passes with the version in use and fails with the same message on an older library without touching a database. Task 2: the declared run shows the real engine start and the real installation diagnostic failing on a genuinely loaded older library and passing on the compliant one."
+        ],
+        "evidence": "output:unit:1 exit 0: tests/test_sqlite_requirement.py 21 tests OK; output:e2e:7 exit 0: sqlite_version_refusal green in both orders with the facts that the stack carries a real library below the minimum at the pinned older release, the unmodified engine start and diagnostic refuse it naming the loaded version, the minimum and how to obtain a compliant library, no daemon or project data is left, and the compliant library starts the engine and passes the diagnostic."
+      },
+      {
+        "requirement": "Document the minimum SQLite version in the installation requirements",
+        "tasks": [
+          3
+        ],
+        "acceptance": [
+          "Task 3: installation requirements state the minimum 3.51.3, judged by review of the text."
+        ],
+        "evidence": "docs/install.md now states the minimum supported SQLite library version 3.51.3, the refusal at start and in the health report and the upgrade instruction (diff:main page 2); task 3 review verdict pass; documentation is review-only, no automated check reads it (D-123)."
+      },
+      {
+        "requirement": "Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from a pinned fresh source release in a separate build stage and verify at build time that the version is at least 3.51.3 and matches the pin",
+        "tasks": [
+          0
+        ],
+        "acceptance": [
+          "Task 0: both produced images obtain their SQLite library by compiling the pinned release during the build; the project test gate fails when either image pins below 3.51.3 or the two images pin different versions; an image whose runtime would still load the base image's older library fails its own build; existing image capabilities pass unchanged."
+        ],
+        "evidence": "diff:main pages 1 and 3-4: sqlite-builder stage in both Dockerfiles compiling sqlite-autoconf-3550000 (pinned 3.55.0, minimum 3.51.3) through environment/build_sqlite.sh, produced-image stage replacing the base library and verifying with the produced image's own runtime through environment/sqlite_version.py check, old 3.46.1 built alongside for the e2e stack; output:unit:1 exit 0: tests/test_image_sqlite.py 18 tests OK; task 0 review verdict pass. Missing integrity verification of the downloaded archive reported as a major finding below."
+      },
+      {
+        "requirement": "SQLite storage discipline for parallel projects: one connection per project worker thread, never shared between threads, short transactions, busy timeout, schema migrations before threads start, daemon lock with the supervisor, single checkpointer",
+        "tasks": [
+          1,
+          5
+        ],
+        "acceptance": [
+          "Task 1: thread-private sessions, concurrent integrity, read-only non-mutation, short writes, bounded wait and its error, upgrade ordering, single maintainer consolidation, claim ownership over its own sessions. Task 5: the single daemon claim is owned by the supervising part and a second daemon is refused while it lives."
+        ],
+        "evidence": "src/forgel/storage.py (StoreSessions, BEGIN IMMEDIATE transactions, WRITE_TIMEOUT_SECONDS, wal_autocheckpoint=0, one WriteLogMaintainer thread, TRUNCATE checkpoint), DaemonClaim in src/forgel/daemon_claim.py, prepare() before worker threads in ledger.py and conversation.py (diff:main pages 11-26); output:unit:1 exit 0: tests/test_storage_sessions.py 21 tests OK, tests/test_supervisor_routing.py test_the_daemon_lock_stays_with_the_supervisor_while_projects_work OK; task 1 review verdict pass. Minor teardown and error-list defects reported below."
+      },
+      {
+        "requirement": "Prove with unit and end-to-end tests that two projects work in parallel, that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented",
+        "tasks": [
+          2,
+          4,
+          3,
+          6
+        ],
+        "acceptance": [
+          "Task 2: the declared run shows parallel projects, preserved per-project invariants, the refusal of a genuinely older loaded SQLite library and acceptance of a compliant one, with deterministic order-independent outcomes; the declared scenarios match what the gate offers. Task 4/5: unit proofs of routing, ordering, owner messages and interruption under concurrent work."
+        ],
+        "evidence": "output:unit:1 exit 0 (2626 tests OK), output:unit:2 exit 0 (1159 tests OK), output:e2e:1..8 all exit 0; output:e2e:7 exit 0: 15 scenarios run in two orders, parallel_projects, parallel_invariants and sqlite_version_refusal green in both orders with every regression fact test and state reset within budget; environment.yaml and tests/e2e/README.md updated (diff:main pages 3, 26)."
+      }
+    ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict is consistent with the recorded gates (unit exit 1, daemon API e2e exit 1, client terminal e2e exit 1) and all four findings cite failures actually present in those outputs.",
+      "reason": "The fail verdict is consistent with the recorded evidence: both major findings and all seven minor findings are supported by the delivered diff, and the blocking findings carry usable rework actions while every recorded unit and e2e gate exited 0.",
       "errors": [],
-      "at": "2026-12-25T23:04:21+00:00",
-      "calls": 8,
+      "at": "2026-12-26T12:05:00+00:00",
+      "calls": 6,
       "retained_findings": [
         {
           "index": 1,
@@ -288,23 +634,20 @@
             "kind": "code_defect",
             "severity": "major",
             "repo_id": "main",
-            "issue": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
-            "behavior": "The daemon's own unit proofs for supervisor routing, event attribution and protocol-version refusal do not pass: the daemon closes the event stream before the expected event arrives, an interruption and a serialized operation get no result, and an unsupported-version operation returns a frame without the documented outcome.",
             "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
-            "evidence": "output:unit:1 (python3 -m unittest discover -s tests, exit 1, Ran 2618 tests, FAILED failures=6 errors=5). Failures in tests/test_supervisor_routing.py: test_operations_of_one_project_are_serial_and_another_proceeds (line 694: first_result is None), test_interruption_stops_only_the_named_projects_request (line 904: interrupt_result is None), test_a_late_subscriber_receives_state_then_live_events (line 1564: 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388: 'the daemon closed the stream'). Error in tests/test_interactive_channel.py line 513 test_an_unsupported_version_on_an_operation_leaves_running_work_alone: KeyError 'ok' on served.frames[0].",
-            "suggestion": "Restore the routing answers and the stream delivery so the task's own proofs pass unchanged.",
+            "issue": "Parsing a forwarded engine command line swaps the process-global sys.stdout/sys.stderr through contextlib.redirect_stdout/redirect_stderr while the daemon serves requests and runs project workers in parallel threads.",
+            "behavior": "A client command sent to the running daemon that names no project (or names it positionally) temporarily replaces the process-wide standard output, so concurrent threads of other projects and other clients lose the output they are writing at that moment — including a concurrent request's own reply output, because stdout is routed per thread through the process-wide stream — and two overlapping parsings can restore a discarded StringIO as sys.stdout, silently swallowing all later output of the daemon.",
+            "evidence": "src/forgel/project_resolution.py new function _command_project_id (diff:main page 23): `with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()): parsed = cli.build_parser().parse_args(list(argv))`. It is called from request_project_target, hence from resolve_request_project (forwarding.DaemonRequestServer._route_project on each connection thread) and from event_stream._operation_project. src/forgel/process_state.py replaces sys.stdout/sys.stderr with a process-global _RoutingStream that dispatches by thread (diff:main page 22), so the global swap reaches every thread, while daemon.py _run_once_in_scope now starts one worker thread per project alongside request threads (diff:main pages 10-11).",
+            "suggestion": "Determine the project a command line names without replacing the process-wide standard streams, so resolving one request never touches another thread's output.",
             "action": "rework",
             "feedback": [
-              "The engine unit suite fails in tests/test_supervisor_routing.py: an operation addressed to a project gets no result (test_operations_of_one_project_are_serial_and_another_proceeds), an interruption naming a running request gets no result (test_interruption_stops_only_the_named_projects_request), and a subscriber's stream is closed before the expected events arrive (test_a_late_subscriber_receives_state_then_live_events, test_shared_stream_attributes_concurrent_projects_events).",
-              "tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors because the first served frame carries no documented outcome field (KeyError 'ok').",
-              "Make the supervisor routing, the per-project operation serving and the event stream deliver the documented outcomes reliably while a project's step is held, and keep every existing test in these modules green (no test may be weakened or removed).",
-              "Run the full engine unit suite and confirm it exits 0 before returning the task."
+              "Resolving the project of a client command line (project_resolution._command_project_id, reached from request_project_target, resolve_request_project and event_stream._operation_project) must not replace the process-global sys.stdout/sys.stderr while other request threads and project workers may be writing; remove the redirect-based parsing and obtain the parsed arguments without swapping global streams."
             ]
           },
-          "text": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
+          "text": "Parsing a forwarded engine command line swaps the process-global sys.stdout/sys.stderr through contextlib.redirect_stdout/redirect_stderr while the daemon serves requests and runs project workers in parallel threads.",
           "supported": true,
-          "reason": "The engine unit gate is red in the supervisor-routing proofs and the interactive-channel version case, exactly as the finding states, so the routing/stream contract of the release is not verified.",
-          "evidence": "output:unit:1 (exit 1, Ran 2618 tests, FAILED failures=6 errors=5): test_supervisor_routing test_operations_of_one_project_are_serial_and_another_proceeds (line 694, None is not true), test_interruption_stops_only_the_named_projects_request (line 904, None is not true), test_a_late_subscriber_receives_state_then_live_events (line 1564, 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388, stream closed); test_interactive_channel line 513 KeyError: 'ok' on served.frames[0]."
+          "reason": "Confirmed: resolving a forwarded command's project swaps the process-global standard streams through contextlib.redirect_stdout/redirect_stderr inside a daemon that now runs request threads and one worker thread per project in parallel. The swap is visible to every thread, and overlapping redirects can leave a discarded StringIO installed as sys.stdout.",
+          "evidence": "diff:main page 23 (project_resolution._command_project_id: `with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()): parsed = cli.build_parser().parse_args(...)`, called from request_project_target); diff:main pages 13-14 (_route_project -> resolve_request_project on each accepted request thread); diff:main page 22 (process_state replaces sys.stdout/sys.stderr with a process-global _RoutingStream dispatching by thread); diff:main pages 10-11 (_run_once_in_scope starts one worker thread per project)."
         },
         {
           "index": 2,
@@ -312,69 +655,166 @@
             "kind": "code_defect",
             "severity": "major",
             "repo_id": "main",
-            "issue": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
-            "behavior": "An owner message sent while a project is being worked on (a question, a task requirement change, a new request recorded on the roadmap, or a release replan request) no longer receives its reply, so the message appears unanswered even though message preemption is required to keep working exactly as before inside a project.",
-            "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
-            "evidence": "output:unit:1 (exit 1). Failures: tests/test_owner_message_interruption.py test_a_command_agent_yields_after_its_step_and_continues (line 270: 'no reply arrived') and test_a_release_change_message_replans_the_running_release_at_the_boundary (line 270: 'no reply arrived'). Errors: test_a_new_request_during_a_release_is_recorded_on_the_roadmap (line 1263: KeyError 'reply'), test_a_respecified_queued_task_runs_under_its_new_requirements (line 2235: KeyError 'reply'), test_current_task_requirements_change_continues_the_same_task (line 1150: KeyError 'reply'), test_queued_task_requirements_change_leaves_it_queued_and_resumes (line 2057: KeyError 'reply'). These tests are unchanged by this release.",
-            "suggestion": "Keep the owner-message answer path working for a project whose worker thread holds its work, exactly as it did in the single-loop daemon.",
+            "task_id": "20261225151842_build-and-pin-libsqlite3-from-sources-in",
+            "issue": "The SQLite source archive downloaded during the container image build is compiled and installed into the shipped product image with no integrity verification.",
+            "behavior": "Whatever bytes the network serves for the pinned URL become the SQLite library the engine loads in the product image and in the end-to-end stack; a tampered or substituted archive is compiled and shipped without detection.",
+            "evidence": "environment/build_sqlite.sh (diff:main page 4): `curl -fsSL \"$url\" -o \"$work/$name\"` followed directly by `tar -xzf \"$work/$name\" -C \"$work\"`, `./configure`, `make`, `make install`, with no digest or signature check anywhere; environment/sqlite_version.py pins only version strings and URLs (diff:main pages 4-5); Dockerfile and environment/Dockerfile run the script in the sqlite-builder stage and copy the compiled libsqlite3.so* over the base image's library (diff:main pages 1 and 3-4).",
+            "suggestion": "Record a fixed digest for each pinned source archive and refuse to extract it when the downloaded file does not match, so the image build fails instead of shipping an unverified library.",
             "action": "rework",
             "feedback": [
-              "tests/test_owner_message_interruption.py fails on six cases after this task changed the daemon cycle and thread-scoped preemption: the message reply is missing ('no reply arrived', KeyError 'reply').",
-              "The behaviour to restore is unchanged: an owner message sent while a project works is answered after the step in progress, and the answer keeps the documented reply shape, regardless of whether the message is a question, a requirement change, a release replan or a new request recorded on the roadmap.",
-              "Fix the serving so these existing tests pass again without weakening them, and confirm the full engine unit suite exits 0."
+              "Verify the downloaded SQLite source archive against a fixed, recorded digest before extracting and compiling it; fail both image builds when the digest does not match, for the compliant pin and for the older release built into the end-to-end stack."
             ]
           },
-          "text": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
+          "text": "The SQLite source archive downloaded during the container image build is compiled and installed into the shipped product image with no integrity verification.",
           "supported": true,
-          "reason": "Six owner-message interruption unit tests fail with a missing reply, matching the finding that message preemption/handling in a working project is regressed.",
-          "evidence": "output:unit:1 pages 195-196: test_owner_message_interruption failures 'no reply arrived' at line 270 (test_a_command_agent_yields_after_its_step_and_continues, test_a_release_change_message_replans_the_running_release_at_the_boundary) and KeyError: 'reply' at lines 1150, 1263, 2057 and 2235 (current/queued requirements change, respec, new request recorded on roadmap)."
+          "reason": "Confirmed: the pinned SQLite archive is fetched by curl and immediately extracted, configured, compiled and installed with no digest or signature check anywhere in the build path; only version strings and URLs are pinned.",
+          "evidence": "diff:main page 4 (environment/build_sqlite.sh: `curl -fsSL \"$url\" -o \"$work/$name\"` then `tar -xzf`, `./configure`, `make`, `make install`); diff:main pages 4-5 (environment/sqlite_version.py pins only versions/URLs); diff:main pages 1 and 3-4 (Dockerfile and environment/Dockerfile run build_sqlite.sh in the sqlite-builder stage and copy the compiled library into the produced image)."
         },
         {
           "index": 3,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "minor",
             "repo_id": "main",
-            "issue": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
-            "behavior": "When the declared end-to-end command is run, the scenario that must show the real engine start and the installation diagnostic refusing to run on a genuinely older SQLite library fails instead, reporting that no older SQLite library is present in the declared end-to-end stack; the gate therefore ends red and the SQLite version check is not proven end to end.",
-            "task_id": "20261225151842_prove-parallel-projects-preserved-invari",
-            "evidence": "output:e2e:7 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py, exit 1, 28 passed / 2 failed). FAIL 'the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]', with the same failure reported for both orderings.",
-            "suggestion": "The declared run must be executable as declared and green, exercising the refusal with a genuinely older library that the stack it runs in really carries; a missing capability makes the gate red and may not be skipped or satisfied by a reported version.",
+            "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+            "issue": "The per-thread request view no longer reproduces the caller's working directory for relative filesystem access, and its os.chdir silently accepts an invalid target.",
+            "behavior": "A command carried out inside the running daemon that opens, stats, lists or creates a relative path outside the few compensated call sites resolves it against the daemon's own process directory instead of the directory the client ran in, whereas the previous implementation really changed into the caller's directory for the duration of the request; and a request that changes into a folder that does not exist or is not a directory proceeds instead of failing as a real chdir would.",
+            "evidence": "src/forgel/forwarding.py execute_request replaced `old_cwd = os.getcwd(); ... os.chdir(cwd) ... os.chdir(old_cwd)` with `process_state.request_view(cwd=cwd, environ=environment, stdout=..., stderr=...)` (diff:main page 16); src/forgel/process_state.py routes only os.getcwd, os.chdir, subprocess.Popen and os.environ — open(), os.stat(), Path.exists()/read_text() and os.listdir() are untouched (diff:main page 22); only cli._cwd_path (deploy, control extract, scenario) and adopt._local_directory compensate (diff:main pages 5-6); process_state._chdir stores any path with no existence or is-directory check (diff:main page 22).",
+            "suggestion": "Make the caller's directory authoritative for every relative path a daemon-served request touches, with the same error behaviour as a real change of directory, instead of compensating individual call sites.",
             "action": "rework",
             "feedback": [
-              "The declared daemon API end-to-end command now ends red because the sqlite_version_refusal scenario reports that the genuinely older SQLite library is missing from the stack the command runs in (output:e2e:7, exit 1, 2 failed of 30).",
-              "The scenario must show, in the environment the declared end-to-end command actually runs in, the unmodified engine start and installation diagnostic refusing on a real older SQLite library loaded by the runtime, and a compliant library starting the engine and passing the diagnostic.",
-              "Do not skip the scenario, do not substitute a reported version, and do not mark it passed when the older library is absent; the declared run must be green with the facts of this scenario true.",
-              "Confirm the whole declared daemon API end-to-end gate exits 0."
+              "A request served inside the daemon must see the caller's working directory for all relative filesystem accesses (open, stat, exists, listdir, path resolution), as it did when the daemon chdir'ed into the caller's directory; audit the request-served paths that build file paths from client arguments beyond deploy, control, scenario and local repository adoption.",
+              "When a request view is active, os.chdir must raise the same error as the real os.chdir for a path that does not exist or is not a directory instead of recording it as the request's working directory."
             ]
           },
-          "text": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
+          "text": "The per-thread request view no longer reproduces the caller's working directory for relative filesystem access, and its os.chdir silently accepts an invalid target.",
           "supported": true,
-          "reason": "The declared daemon API end-to-end gate is red precisely because the older SQLite library is absent from the stack the declared command runs in, so the end-to-end SQLite version refusal is unproven.",
-          "evidence": "output:e2e:7 (exit 1, 28 passed / 2 failed): 'FAIL the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]' reported twice, and fact value False in both orderings."
+          "reason": "Confirmed: execute_request replaced the real os.chdir into the caller's directory with a per-thread request_view that only intercepts os.getcwd, os.chdir, subprocess.Popen and os.environ, so open/stat/exists/listdir still resolve against the daemon's own directory except at the few compensated call sites; and _chdir records any path without checking existence or directory-ness.",
+          "evidence": "diff:main page 16 (forwarding execute_request now uses process_state.request_view(cwd=cwd, ...) instead of os.chdir); diff:main pages 22-23 (process_state routes only getcwd/chdir/Popen/environ; _chdir stores os.path.normpath(target) with no check); diff:main pages 5-6 and 5 (only cli._cwd_path for deploy/control/scenario and adopt._local_directory compensate)."
         },
         {
           "index": 4,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "minor",
             "repo_id": "main",
-            "issue": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
-            "behavior": "In the real terminal session of the unchanged client, live activity during running work shows the task status transition over and over and never shows the release stage transition, so the daemon's live activity reporting has regressed for existing behaviour.",
-            "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
-            "evidence": "output:e2e:6 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py, exit 1, 45 passed / 1 failed). Scenario live_activity failed with: 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... ]'. The client repository is unchanged (1159 unit tests OK, output:unit:2) and the scenario drives the engine's live events changed by this release.",
-            "suggestion": "Keep the live activity of the shared event stream equivalent to the previous single-loop reporting: one entry per real transition and the release stage transition reported as it happens.",
+            "task_id": "20261225151842_give-every-project-worker-its-own-sqlite",
+            "issue": "Closing a conversation store leaves it marked prepared with no write-log state, and closing a ledger closes only the calling thread's connection while releasing the write-log state other threads still rely on.",
+            "behavior": "After a project's conversation store is closed, further conversation activity on that store silently writes through connections opened with checkpointing disabled and with no maintainer state to request consolidation, so the write-ahead log of that database is never consolidated; and a closed ledger whose other worker threads' connections are still open keeps accepting writes that no longer request consolidation.",
+            "evidence": "src/forgel/conversation.py ConversationStore.close() sets `self._write_log = None` and calls `self._sessions.close_current()` but leaves `self._prepared = True` and the store in the module-level `_stores` cache; prepare() begins with `if self._prepared: return self`, and `_notify_write_log` does nothing when the state is None (diff:main pages 7-8). src/forgel/ledger.py close(): `self._sessions.close_current()` then `storage.release_write_log(state)` (diff:main page 20), while storage.open_writable sets `PRAGMA wal_autocheckpoint = 0` (diff:main page 24).",
+            "suggestion": "Make close() tear the store down completely so a later use re-prepares and re-attaches write-log maintenance, and make a closed ledger either close every thread's connection or refuse further use.",
             "action": "rework",
             "feedback": [
-              "The declared client terminal end-to-end gate fails its live_activity scenario after this release changed the daemon's live event and activity delivery: the same task transition ('running → done') is drawn many times and the release stage transition is never shown.",
-              "Restore the live activity reporting of the daemon's event stream so each transition appears once and release stage transitions reach the subscribed client while the request is in flight, as they did before this release.",
-              "Confirm the declared client terminal end-to-end gate exits 0, in addition to the daemon API gate."
+              "In src/forgel/conversation.py, ConversationStore.close() must reset its prepared state and release its cache entry so a later use re-runs preparation and re-acquires write-log maintenance instead of writing with checkpointing disabled and no maintainer.",
+              "In src/forgel/ledger.py, Ledger.close() must not release the write-log state while other threads' SQLite connections remain open and usable; close every thread's session or make the closed ledger reject further use."
             ]
           },
-          "text": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
+          "text": "Closing a conversation store leaves it marked prepared with no write-log state, and closing a ledger closes only the calling thread's connection while releasing the write-log state other threads still rely on.",
           "supported": true,
-          "reason": "The declared client terminal end-to-end gate is red in live_activity, with the task transition repeated and the release stage transition never shown, so live activity reporting is regressed while the client repository itself passes its unit suite.",
-          "evidence": "output:e2e:6 (exit 1, 45 passed / 1 failed): 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... release stage entries none]'; output:unit:2 (cwd code) ran 1159 tests OK."
+          "reason": "Confirmed: ConversationStore.close sets _write_log to None but leaves _prepared True and the store in the module cache, so prepare() returns early and later writes never request consolidation while connections use wal_autocheckpoint=0; Ledger.close closes only the calling thread's session and then releases the write-log state even though other threads' connections remain usable.",
+          "evidence": "diff:main pages 6-8 (ConversationStore: _prepared stays True, _notify_write_log no-ops when state is None, prepare() early-returns on _prepared, close() sets _write_log=None and keeps the _stores cache entry); diff:main page 20 (Ledger.close: `self._sessions.close_current()` then `storage.release_write_log(state)`); diff:main page 24 (open_writable sets PRAGMA wal_autocheckpoint = 0); diff:main page 25 (StoreSessions.close_current closes only the thread-local connection)."
+        },
+        {
+          "index": 5,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
+            "issue": "_project_has_work classifies a project with pending owner questions or only blocked pending tasks as having no work, yet the iteration it then runs does not stop there and is started outside the configured project limit.",
+            "behavior": "Projects waiting for an owner answer or holding only blocked tasks are counted as idle and started without taking one of the places set by the configured maximum number of simultaneously active projects, while they still run a full iteration up to the orchestrator, so the concurrency limit does not bound every project the daemon actually works on.",
+            "evidence": "src/forgel/daemon.py (diff:main pages 9-11): _project_has_work returns False on `questions.pending(layout)` and on `tasks.blocked_pending(layout)`; _run_once_in_scope then starts every such project via `for project in waiting: start(project, False)`; _run_project_once early-returns only for tasks.waiting_pending, stopped_release, a paused task, brownfield, awaits_approval and has_blocking_reconciliation, so these projects fall through to `Orchestrator(settings, ledger).run(project_id)`.",
+            "suggestion": "Make the classification that decides the working/waiting split agree with what one iteration actually does, so a project counted as waiting really performs no work and the configured limit bounds every project that runs an iteration.",
+            "action": "rework",
+            "feedback": [
+              "Align _project_has_work with _run_project_once in src/forgel/daemon.py: a project classified as waiting (pending owner questions, only blocked pending tasks) must not run a full iteration, or it must take a place under daemon.max_projects like the other working projects."
+            ]
+          },
+          "text": "_project_has_work classifies a project with pending owner questions or only blocked pending tasks as having no work, yet the iteration it then runs does not stop there and is started outside the configured project limit.",
+          "supported": true,
+          "reason": "Confirmed: projects with pending owner questions or only blocked pending tasks are classified by _project_has_work as waiting and started uncounted (`start(project, False)`), yet _run_project_once has no early return for either state and falls through to Orchestrator(settings, ledger).run(project_id), so a project that runs an iteration is not bounded by the configured maximum.",
+          "evidence": "diff:main pages 9-10 (_project_has_work returns False on questions.pending(layout) and tasks.blocked_pending(layout)); diff:main page 11 (`for project in waiting: start(project, False)` vs `while working and running < limit`); diff:main pages 9-11 (_run_project_once early-returns only for tasks.waiting_pending, stopped release, paused task, brownfield, awaits_approval and blocking reconciliation, then calls Orchestrator.run)."
+        },
+        {
+          "index": 6,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
+            "issue": "JSON artifacts written atomically now receive the temporary file's 0600 mode and an existing artifact is tightened to it.",
+            "behavior": "Control and state JSON artifacts become readable only by the account running the daemon, and overwriting a JSON artifact changes the permissions it had, unlike the text artifacts written beside them.",
+            "evidence": "src/forgel/artifacts.py write_json (diff:main page 5): tempfile.mkstemp creates the file with 0600 and os.replace moves it over the target without applying the target's former mode or the process umask; the previous implementation used write_text (plain open, umask-derived mode).",
+            "suggestion": "Keep JSON artifacts readable with the same permissions as before: give the temporary file the target's existing mode, or the umask-derived mode for a new file, before replacing it.",
+            "action": "rework",
+            "feedback": [
+              "In src/forgel/artifacts.py write_json, preserve the permissions the artifact had (existing file mode, or the umask-derived mode for a new file) when replacing it atomically, so JSON artifacts match the other project artifacts."
+            ]
+          },
+          "text": "JSON artifacts written atomically now receive the temporary file's 0600 mode and an existing artifact is tightened to it.",
+          "supported": true,
+          "reason": "Confirmed: write_json now writes through tempfile.mkstemp (mode 0600) and os.replace without applying the target's former mode or the umask-derived mode, so newly written and overwritten JSON artifacts become 0600 whereas the previous write_text path used ordinary open().",
+          "evidence": "diff:main page 5 (src/forgel/artifacts.py write_json: mkstemp then os.replace, no chmod; previous implementation returned write_text(path, json.dumps(...)))."
+        },
+        {
+          "index": 7,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261225151842_give-every-project-worker-its-own-sqlite",
+            "issue": "The write-log maintainer appends every busy or failed checkpoint message to a per-store list that is never trimmed.",
+            "behavior": "A long-running daemon whose write-ahead-log checkpoints keep finding the database busy (for example because a reader holds a snapshot) accumulates checkpoint error strings in memory without bound.",
+            "evidence": "src/forgel/storage.py (diff:main pages 25-26): `_WriteLogState.errors: list[str] = []` and WriteLogMaintainer._service appends 'write-ahead log checkpoint busy' or str(exc) on each attempt; request_write_log sets the request flag after every write so checkpoints are attempted repeatedly, and the list is never truncated or reset.",
+            "suggestion": "Keep only a bounded recent list of checkpoint errors or a counter so continuous checkpoint failures cannot grow memory without limit.",
+            "action": "rework",
+            "feedback": [
+              "In src/forgel/storage.py, bound or clear _WriteLogState.errors instead of appending indefinitely on every busy or failed checkpoint performed by WriteLogMaintainer._service."
+            ]
+          },
+          "text": "The write-log maintainer appends every busy or failed checkpoint message to a per-store list that is never trimmed.",
+          "supported": true,
+          "reason": "Confirmed: _WriteLogState.errors is an unbounded list and WriteLogMaintainer._service appends an entry on every busy checkpoint and every sqlite3.Error, with no trimming or reset anywhere.",
+          "evidence": "diff:main page 25 (`self.errors: list[str] = []`); diff:main page 26 (`state.errors.append(\"write-ahead log checkpoint busy\")` and `state.errors.append(str(exc))` in _service, never cleared)."
+        },
+        {
+          "index": 8,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261225151842_update-the-documented-daemon-api-orderin",
+            "issue": "The rewritten ordering and concurrency section of the API contract contradicts itself about what waits behind a project's running work.",
+            "behavior": "A client author cannot tell from the contract whether a read or a session-scoped operation waits behind its project's running operation: one rule says operations of a project never overlap and run in arrival order, another says a read is not ordered relative to a project's running operation, and operations that name a project through their session are said to run in that project's order while reading a session's conversation is listed among the operations that address no project.",
+            "evidence": "docs/daemon-api.md, Ordering and concurrency (diff:main pages 1-2): 'Client operations addressed to the same project are carried out one at a time, in the order they arrive, and never overlap one another' versus 'A read is not ordered relative to a project's running operation'; 'An operation that names a project — by its project parameter or through the session it belongs to — is carried out in that project's order and against that project' versus the no-project list containing 'reading a session's conversation (`history`)'.",
+            "suggestion": "Narrow the serialization rule to the operations that change a project's state and make the list of operations answered without waiting consistent with the read rule and with the session rule.",
+            "action": "rework",
+            "feedback": [
+              "In docs/daemon-api.md, remove the contradiction between per-project serialization, the rule that a read is not ordered relative to running work, and the list of operations that address no project; state one consistent rule for project-scoped reads and for operations that reach a project through their session."
+            ]
+          },
+          "text": "The rewritten ordering and concurrency section of the API contract contradicts itself about what waits behind a project's running work.",
+          "supported": true,
+          "reason": "Confirmed: the rewritten Ordering and concurrency section states both that same-project operations run one at a time in arrival order and never overlap, and that a read is not ordered relative to a project's running operation; it also says an operation reaching a project through its session is carried out in that project's order while listing `history` (a session's conversation read) among operations that address no project.",
+          "evidence": "diff:main pages 1-2 (docs/daemon-api.md: 'Client operations addressed to the same project are carried out one at a time, in the order they arrive, and never overlap one another' vs 'A read is not ordered relative to a project's running operation'; 'An operation that names a project — by its project parameter or through the session it belongs to — is carried out in that project's order' vs the no-project list item 'reading a session's conversation (`history`)')."
+        },
+        {
+          "index": 9,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "task_id": "20261225151842_require-a-minimum-sqlite-version-at-engi",
+            "issue": "The SQLite refusal at the command entry point is decided from the raw first argument, so invocations whose first token is an option and invocations with no argument skip the check.",
+            "behavior": "A command line whose first token is an option (for example an option written before the subcommand) or an invocation with no arguments is not refused on an unsupported SQLite library and reaches dispatch, where work touching a database could begin.",
+            "evidence": "src/forgel/entry.py (diff:main pages 12-13): main() checks `if (arguments and not sqlite_requirement.is_supported() and str(arguments[0]) in sqlite_requirement.EXEMPT_COMMANDS)` and execute() checks `if arguments and not sqlite_requirement.is_supported(): command = str(arguments[0]); if command not in EXEMPT_COMMANDS and not command.startswith(\"-\"): return sqlite_requirement.refuse(arguments)`.",
+            "suggestion": "Decide the refusal from the subcommand the invocation actually resolves to rather than from the raw first token or a leading-dash heuristic, and cover the no-argument invocation.",
+            "action": "none"
+          },
+          "text": "The SQLite refusal at the command entry point is decided from the raw first argument, so invocations whose first token is an option and invocations with no argument skip the check.",
+          "supported": true,
+          "reason": "Confirmed: the refusal decision keys on raw str(arguments[0]) with `if arguments` and a `not command.startswith(\"-\")` filter, so a no-argument invocation and an invocation whose first token is an option bypass the refusal and reach _dispatch.",
+          "evidence": "diff:main pages 12-13 (src/forgel/entry.py: main() exempts only when `arguments and ... arguments[0] in EXEMPT_COMMANDS`; execute() refuses only when `arguments and ... command not in EXEMPT_COMMANDS and not command.startswith(\"-\")`, otherwise calls _dispatch(arguments))."
         }
       ],
       "rejected_findings": [],
@@ -383,7 +823,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "unit",
@@ -418,12 +858,12 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "e2e",
@@ -487,221 +927,12 @@
           "code"
         ]
       }
-    },
-    "errors": 0,
-    "findings": [
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The engine unit gate is red: the new supervisor-routing proofs and the interactive-channel protocol-version case fail against the changed request serving, so the routing contract of this release is not verified.",
-        "behavior": "The daemon's own unit proofs for supervisor routing, event attribution and protocol-version refusal do not pass: the daemon closes the event stream before the expected event arrives, an interruption and a serialized operation get no result, and an unsupported-version operation returns a frame without the documented outcome.",
-        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
-        "evidence": "output:unit:1 (python3 -m unittest discover -s tests, exit 1, Ran 2618 tests, FAILED failures=6 errors=5). Failures in tests/test_supervisor_routing.py: test_operations_of_one_project_are_serial_and_another_proceeds (line 694: first_result is None), test_interruption_stops_only_the_named_projects_request (line 904: interrupt_result is None), test_a_late_subscriber_receives_state_then_live_events (line 1564: 'the daemon closed the stream'), test_shared_stream_attributes_concurrent_projects_events (line 1388: 'the daemon closed the stream'). Error in tests/test_interactive_channel.py line 513 test_an_unsupported_version_on_an_operation_leaves_running_work_alone: KeyError 'ok' on served.frames[0].",
-        "suggestion": "Restore the routing answers and the stream delivery so the task's own proofs pass unchanged.",
-        "action": "rework",
-        "feedback": [
-          "The engine unit suite fails in tests/test_supervisor_routing.py: an operation addressed to a project gets no result (test_operations_of_one_project_are_serial_and_another_proceeds), an interruption naming a running request gets no result (test_interruption_stops_only_the_named_projects_request), and a subscriber's stream is closed before the expected events arrive (test_a_late_subscriber_receives_state_then_live_events, test_shared_stream_attributes_concurrent_projects_events).",
-          "tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors because the first served frame carries no documented outcome field (KeyError 'ok').",
-          "Make the supervisor routing, the per-project operation serving and the event stream deliver the documented outcomes reliably while a project's step is held, and keep every existing test in these modules green (no test may be weakened or removed).",
-          "Run the full engine unit suite and confirm it exits 0 before returning the task."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "Existing owner-message handling is regressed by the worker-thread change: a message sent to a working project gets no reply or an empty reply record in six unit tests.",
-        "behavior": "An owner message sent while a project is being worked on (a question, a task requirement change, a new request recorded on the roadmap, or a release replan request) no longer receives its reply, so the message appears unanswered even though message preemption is required to keep working exactly as before inside a project.",
-        "task_id": "20261225151842_run-each-project-in-its-own-synchronous-",
-        "evidence": "output:unit:1 (exit 1). Failures: tests/test_owner_message_interruption.py test_a_command_agent_yields_after_its_step_and_continues (line 270: 'no reply arrived') and test_a_release_change_message_replans_the_running_release_at_the_boundary (line 270: 'no reply arrived'). Errors: test_a_new_request_during_a_release_is_recorded_on_the_roadmap (line 1263: KeyError 'reply'), test_a_respecified_queued_task_runs_under_its_new_requirements (line 2235: KeyError 'reply'), test_current_task_requirements_change_continues_the_same_task (line 1150: KeyError 'reply'), test_queued_task_requirements_change_leaves_it_queued_and_resumes (line 2057: KeyError 'reply'). These tests are unchanged by this release.",
-        "suggestion": "Keep the owner-message answer path working for a project whose worker thread holds its work, exactly as it did in the single-loop daemon.",
-        "action": "rework",
-        "feedback": [
-          "tests/test_owner_message_interruption.py fails on six cases after this task changed the daemon cycle and thread-scoped preemption: the message reply is missing ('no reply arrived', KeyError 'reply').",
-          "The behaviour to restore is unchanged: an owner message sent while a project works is answered after the step in progress, and the answer keeps the documented reply shape, regardless of whether the message is a question, a requirement change, a release replan or a new request recorded on the roadmap.",
-          "Fix the serving so these existing tests pass again without weakening them, and confirm the full engine unit suite exits 0."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The declared daemon API end-to-end gate is red: its sqlite_version_refusal scenario runs in a stack that does not carry the genuinely older SQLite library it requires, so the release's end-to-end proof of the SQLite version check is missing.",
-        "behavior": "When the declared end-to-end command is run, the scenario that must show the real engine start and the installation diagnostic refusing to run on a genuinely older SQLite library fails instead, reporting that no older SQLite library is present in the declared end-to-end stack; the gate therefore ends red and the SQLite version check is not proven end to end.",
-        "task_id": "20261225151842_prove-parallel-projects-preserved-invari",
-        "evidence": "output:e2e:7 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py, exit 1, 28 passed / 2 failed). FAIL 'the declared end-to-end stack carries a real SQLite library below the required minimum at the pinned older version [missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3]', with the same failure reported for both orderings.",
-        "suggestion": "The declared run must be executable as declared and green, exercising the refusal with a genuinely older library that the stack it runs in really carries; a missing capability makes the gate red and may not be skipped or satisfied by a reported version.",
-        "action": "rework",
-        "feedback": [
-          "The declared daemon API end-to-end command now ends red because the sqlite_version_refusal scenario reports that the genuinely older SQLite library is missing from the stack the command runs in (output:e2e:7, exit 1, 2 failed of 30).",
-          "The scenario must show, in the environment the declared end-to-end command actually runs in, the unmodified engine start and installation diagnostic refusing on a real older SQLite library loaded by the runtime, and a compliant library starting the engine and passing the diagnostic.",
-          "Do not skip the scenario, do not substitute a reported version, and do not mark it passed when the older library is absent; the declared run must be green with the facts of this scenario true.",
-          "Confirm the whole declared daemon API end-to-end gate exits 0."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The declared client terminal end-to-end gate is red: live activity no longer shows the release stage transition while work runs and repeats the same task status transition many times.",
-        "behavior": "In the real terminal session of the unchanged client, live activity during running work shows the task status transition over and over and never shows the release stage transition, so the daemon's live activity reporting has regressed for existing behaviour.",
-        "task_id": "20261225151842_serve-all-projects-from-one-supervisor-w",
-        "evidence": "output:e2e:6 (python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py, exit 1, 45 passed / 1 failed). Scenario live_activity failed with: 'FAIL live activity: a release stage transition is shown without the owner asking' and 'FAIL live activity: the task status change and release stage transition appeared while the request was in flight [ ... ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done | ▸ task 20260101000104_tern-task tern: running → done ... ]'. The client repository is unchanged (1159 unit tests OK, output:unit:2) and the scenario drives the engine's live events changed by this release.",
-        "suggestion": "Keep the live activity of the shared event stream equivalent to the previous single-loop reporting: one entry per real transition and the release stage transition reported as it happens.",
-        "action": "rework",
-        "feedback": [
-          "The declared client terminal end-to-end gate fails its live_activity scenario after this release changed the daemon's live event and activity delivery: the same task transition ('running → done') is drawn many times and the release stage transition is never shown.",
-          "Restore the live activity reporting of the daemon's event stream so each transition appears once and release stage transitions reach the subscribed client while the request is in flight, as they did before this release.",
-          "Confirm the declared client terminal end-to-end gate exits 0, in addition to the daemon API gate."
-        ]
-      }
-    ],
-    "coverage": [
-      {
-        "requirement": "One daemon with one synchronous worker thread per project; inside a project everything stays as it was (sequential, one task or operation at a time, strict ordering, step-level interruption, owner questions, request interruption)",
-        "tasks": [
-          4,
-          5,
-          2
-        ],
-        "acceptance": [
-          "Task 4: a project's own steps never overlap and keep their order while another project runs alongside; owner message preemption, questions and interruption stay confined to their project",
-          "Task 5: operations and owner messages of one project are handled one at a time in arrival order, preemption and interruption act only on the addressed project",
-          "Task 2: ordering inside a project, questions of every form, interruption and step-level preemption proven under concurrent project work"
-        ],
-        "evidence": "tests/test_parallel_projects.py 18 tests OK and declared end-to-end scenarios parallel_projects / parallel_invariants passed in both orders (output:e2e:7); unit proofs of routing and owner-message handling are RED: tests/test_supervisor_routing.py 4 failures, tests/test_owner_message_interruption.py 3 failures + 4 errors in output:unit:1 (exit 1)"
-      },
-      {
-        "requirement": "Different projects run in parallel: a long unit or end-to-end command in one project never blocks the other projects",
-        "tasks": [
-          4,
-          2
-        ],
-        "acceptance": [
-          "Task 4: while one project's step is held the other advances and finishes its work, and the held project then completes with the same recorded outcome",
-          "Task 2: the declared run holds a long command in one project and shows the other accepting, completing and reporting its work"
-        ],
-        "evidence": "tests/test_parallel_projects.py test_a_held_step_in_one_project_does_not_delay_another OK; declared end-to-end scenario parallel_projects passed in both orders with facts 'a long-running command held in one project does not block the other project' and 'the held command ends only when the scenario releases it and both projects reach their own outcome' (output:e2e:7)"
-      },
-      {
-        "requirement": "Daemon as supervisor: one API and one event stream for all projects; client operations, owner messages and interruptions routed to the addressed project; global operations (project list, status, project selection, sessions) served separately",
-        "tasks": [
-          5,
-          2
-        ],
-        "acceptance": [
-          "Task 5: one API surface serves operations for two projects; global operations answer while a project is held; operations of one project are serial while another proceeds; message/interruption reach only the addressed project",
-          "Task 5: every delivered event carries its project, release, task and stage while two projects work at once",
-          "Task 2: events of both projects on one stream with per-project attribution and global operations answered while a held command still runs"
-        ],
-        "evidence": "Declared end-to-end scenarios parallel_projects and parallel_invariants passed (attribution, global operations while held, routed interruption and preemption) in output:e2e:7; the unit proofs of this task are RED: tests/test_supervisor_routing.py test_operations_of_one_project_are_serial_and_another_proceeds, test_interruption_stops_only_the_named_projects_request, test_a_late_subscriber_receives_state_then_live_events and test_shared_stream_attributes_concurrent_projects_events fail in output:unit:1, plus tests/test_interactive_channel.py test_an_unsupported_version_on_an_operation_leaves_running_work_alone errors"
-      },
-      {
-        "requirement": "The number of simultaneously active projects is configurable, with a sensible default",
-        "tasks": [
-          4,
-          2
-        ],
-        "acceptance": [
-          "Task 4: at most the configured number of projects in progress, the rest start as places free, the default allows more than one project at a time, a value of one serializes, an unusable value is refused with a clear message",
-          "Task 2: two projects are active at once under the shipped defaults with no configuration change"
-        ],
-        "evidence": "tests/test_parallel_projects.py (limit bounds projects, limit of one, default > 1 and bad values refused, unusable configured limit refused) OK; declared end-to-end scenario parallel_projects under shipped defaults shows 'two projects run at the same time under the shipped default settings'"
-      },
-      {
-        "requirement": "The engine is not rewritten to an asynchronous model and no separate daemon per project is started; synchronous threads inside one daemon remain",
-        "tasks": [
-          4,
-          5,
-          2
-        ],
-        "acceptance": [
-          "Task 4: exactly one daemon serves the projects, no second daemon and no daemon per project, synchronous execution model kept",
-          "Task 5: one daemon with no per-project API, per-project listener or per-project daemon, confirmed by review"
-        ],
-        "evidence": "tests/test_parallel_projects.py test_one_daemon_serves_both_projects_in_worker_threads OK; task 4 and task 5 review verdicts pass; declared end-to-end scenarios run against the real daemon"
-      },
-      {
-        "requirement": "API contract updated: operations of one project serialized, operations of different projects may run simultaneously, relative order between projects undefined; existing guarantees for events, versions, errors, interruption and preemption preserved",
-        "tasks": [
-          6
-        ],
-        "acceptance": [
-          "Task 6: review of the contract states per-project serialization, cross-project concurrency and undefined cross-project order, and separates operations addressing a project from global operations answered without waiting",
-          "Task 6: review confirms error outcomes, compatibility versioning, live events, questions and answers, preemption and interruption remain stated and unweakened",
-          "Task 6: review confirms no passage still claims one global sequential order and the text is standalone with no volatile implementation detail"
-        ],
-        "evidence": "Review verdict pass on docs/daemon-api.md (ordering and concurrency section rewritten, event ordering per project, version 1 unchanged); review-only, no automated check reads documentation (D-123)"
-      },
-      {
-        "requirement": "Require a minimum SQLite version of 3.51.3: check at engine start and in the doctor, report a clear error with instructions, and prove it in a real end-to-end run",
-        "tasks": [
-          3,
-          2
-        ],
-        "acceptance": [
-          "Task 3: refusal before any database is created or opened, message naming version found, minimum and next action, numeric comparison boundaries, refusal surfacing on relayed paths",
-          "Task 3: doctor storage-library check passed with the version in use and failed with the same message on an older library, no database created or opened while failing",
-          "Task 2: the declared run shows the real engine start and the real installation diagnostic failing on a genuinely loaded older library and passing on the compliant one"
-        ],
-        "evidence": "tests/test_sqlite_requirement.py 21 tests OK in the task record; the declared end-to-end scenario sqlite_version_refusal is RED in the audited run: FAIL 'missing capability: no genuinely older SQLite library is present in the declared end-to-end stack at /opt/forgel-e2e/sqlite-old/lib; the stack image must build and carry the pinned older release below 3.51.3' (output:e2e:7 exit 1)"
-      },
-      {
-        "requirement": "Document the minimum SQLite version in the installation requirements",
-        "tasks": [
-          3
-        ],
-        "acceptance": [
-          "Task 3 WP3-AC1: installation requirements state the minimum 3.51.3, judged by review of the text"
-        ],
-        "evidence": "docs/install.md now carries the paragraph 'The minimum supported SQLite library version is 3.51.3 ...' (reviewed in diff:main page 2; review verdict pass); no automated test reads the document (D-123)"
-      },
-      {
-        "requirement": "Docker images (Dockerfile and environment/Dockerfile) build and install libsqlite3 from a pinned fresh source release in a separate build stage and verify at build time that the version is at least 3.51.3 and matches the pin",
-        "tasks": [
-          0
-        ],
-        "acceptance": [
-          "Task 0: both produced images obtain their SQLite library by compiling the pinned release during the build",
-          "Task 0: the project test gate fails when either image pins below 3.51.3 or the two images pin different versions",
-          "Task 0: an image whose runtime would still load the base image's older library fails its own build; existing image capabilities pass unchanged"
-        ],
-        "evidence": "tests/test_image_sqlite.py 18 tests OK in the task record (accept/reject decision, image definitions, deploy build context); separate sqlite-builder stage and runtime version verification in Dockerfile and environment/Dockerfile (diff:main pages 1 and 3); review verdict pass"
-      },
-      {
-        "requirement": "SQLite storage discipline for parallel projects: one connection per project worker thread, never shared between threads, short transactions, busy timeout, schema migrations before threads start, daemon lock with the supervisor, single checkpointer",
-        "tasks": [
-          1,
-          5
-        ],
-        "acceptance": [
-          "Task 2 (storage): thread-private sessions, concurrent integrity, read-only non-mutation, short writes, bounded wait and its error, upgrade ordering, single maintainer consolidation, claim ownership",
-          "Task 5: the single daemon claim is owned by the supervising part and a second daemon is refused while it lives"
-        ],
-        "evidence": "tests/test_storage_sessions.py 21 tests OK in the task record; tests/test_supervisor_routing.py test_the_daemon_lock_stays_with_the_supervisor_while_projects_work passed in the task record; review verdict pass"
-      },
-      {
-        "requirement": "Prove with unit and end-to-end tests that two projects work in parallel, that all previous invariants hold, that the SQLite version check works, and that the behaviour is documented",
-        "tasks": [
-          2,
-          4,
-          3,
-          6
-        ],
-        "acceptance": [
-          "Task 2: the declared run shows parallel projects, preserved per-project invariants, the refusal of a genuinely older loaded SQLite library and acceptance of a compliant one, with deterministic order-independent outcomes",
-          "Task 2: the end-to-end contract declares the new named scenarios and what it declares matches the scenarios the gate offers, with repository checks green",
-          "Task 2: each new scenario is red and names the broken property, reports progress and never passes or skips when a property is missing"
-        ],
-        "evidence": "parallel_projects and parallel_invariants green in both orders; sqlite_version_refusal red (output:e2e:7 exit 1); engine unit gate red (output:unit:1 exit 1, 11 failures/errors); client terminal gate red on live_activity (output:e2e:6 exit 1); docs/daemon-api.md and tests/e2e/README.md reviewed"
-      }
-    ]
+    }
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 8,
+  "revision": 13,
   "state_history": [
     {
       "status": "planned",
