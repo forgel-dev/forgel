@@ -89,7 +89,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -126,11 +126,15 @@
     {
       "status": "running",
       "at": "2026-12-26T17:27:23+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T17:30:33+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T17:26:42+00:00",
-  "finished_at": "2026-12-26T17:27:22+00:00",
+  "finished_at": "2026-12-26T17:30:33+00:00",
   "result": {
     "summary": "The README already carried the installation section rewritten per review: it documents installing the `sdk` package from this repository's sources with `python3 -m pip install --no-index --no-deps .`, stating that the build and install need no network access, no package index and no dependency resolution, and it no longer claims the package is published on a package index or fetched by `pip install sdk`. I re-checked the whole README for any remaining index/publication claim and none exists. I aligned the version-reporting paragraph with that installation path: `sdk.__version__` reports the installed package's version in PEP 440 form and matches the version recorded for the installed `sdk` distribution (removing the internal single-declaration detail). Documentation-only change; no tests added or changed, per the documentation rule. I ran the packaging tests, which exercise the documented repository-source offline install command and the version match, and all 9 passed.; reverted temporary files: README.md",
     "files_changed": [
