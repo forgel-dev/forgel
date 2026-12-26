@@ -7,9 +7,11 @@ controlled step instead of relying on machine speed, and waits on events.
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -827,6 +829,17 @@ class SupervisorRoutingTest(unittest.TestCase):
                     {"project": alpha_id, "text": "ALPHA-TAG status?"},
                 )
                 self.addCleanup(connection.close)
+
+                def queued() -> bool:
+                    with server._project_condition:
+                        return bool(
+                            server._project_incoming.get(alpha_id)
+                        )
+
+                self.assertTrue(
+                    wait_for(queued),
+                    "the owner message was not addressed to its project",
+                )
                 message_sent.set()
                 self.assertTrue(
                     answer_started.wait(10),
@@ -1604,6 +1617,61 @@ class SupervisorRoutingTest(unittest.TestCase):
         )
         self.assertEqual(str(events[after_beta].get("project")), beta_id)
         self.assertTrue(snapshot_index > 0)
+
+    def test_a_request_thread_watcher_reports_to_the_request_stream(
+        self,
+    ) -> None:
+        from forgel import process_state
+
+        class Stream:
+            def __init__(self) -> None:
+                self.text = ""
+
+            def write(self, data: str) -> int:
+                self.text += data
+                return len(data)
+
+            def flush(self) -> None:
+                return None
+
+        stream = Stream()
+        captured = None
+        with process_state.request_view(
+            cwd=str(self.home), environ={}, stdout=stream, stderr=stream
+        ):
+            captured = process_state.capture_view()
+
+        def report() -> None:
+            with process_state.use_view(captured):
+                print("release stage", file=sys.stdout)
+
+        worker = threading.Thread(target=report)
+        worker.start()
+        worker.join(20)
+        self.assertFalse(worker.is_alive())
+        self.assertIn("release stage", stream.text)
+
+    def test_runtime_warnings_stay_out_of_a_request_output_stream(
+        self,
+    ) -> None:
+        import warnings
+
+        from forgel import process_state
+
+        request = io.StringIO()
+        captured = io.StringIO()
+        with contextlib.redirect_stderr(captured):
+            with warnings.catch_warnings():
+                warnings.simplefilter("always")
+                with process_state.request_view(
+                    cwd=str(self.home),
+                    environ={},
+                    stdout=request,
+                    stderr=request,
+                ):
+                    warnings.warn("runtime warning probe", ResourceWarning)
+        self.assertEqual(request.getvalue(), "")
+        self.assertIn("runtime warning probe", captured.getvalue())
 
     def test_task_state_writes_stay_readable_for_concurrent_readers(
         self,

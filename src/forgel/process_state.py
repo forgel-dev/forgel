@@ -40,7 +40,21 @@ class _RoutingStream:
         return self._fallback
 
     def write(self, text: str) -> int:
-        return self._target().write(text)
+        target = self._target()
+        if target is not self._fallback:
+            try:
+                caller = sys._getframe(1)
+            except ValueError:
+                caller = None
+            if (
+                caller is not None
+                and caller.f_globals.get("__name__")
+                in {"warnings", "_py_warnings"}
+            ):
+                # Runtime warnings are process diagnostics, not output of the
+                # operation a request thread is carrying out.
+                target = self._fallback
+        return target.write(text)
 
     def writelines(self, lines: Any) -> None:
         return self._target().writelines(lines)
@@ -185,6 +199,62 @@ def _ensure_routers() -> None:
         if isinstance(current, _RoutingStream):
             continue
         setattr(sys, name, _RoutingStream(name, current))
+
+
+def capture_view() -> tuple[str, dict[str, str], dict[str, Any]] | None:
+    """The calling thread's own request view, for a thread it starts to use."""
+
+    view = getattr(_state, "view", None)
+    if view is None:
+        return None
+    environ = getattr(_state, "environ", None)
+    if not isinstance(environ, dict):
+        environ = view.get("environ")
+    streams = getattr(_state, "streams", None)
+    return (
+        str(view.get("cwd") or _getcwd()),
+        dict(environ) if isinstance(environ, Mapping) else {},
+        dict(streams) if isinstance(streams, Mapping) else {},
+    )
+
+
+@contextlib.contextmanager
+def use_view(
+    captured: tuple[str, dict[str, str], dict[str, Any]] | None,
+) -> Iterator[None]:
+    """Give this thread a request view captured from the thread that started it."""
+
+    if captured is None:
+        yield
+        return
+    _install()
+    _ensure_routers()
+    previous_view = getattr(_state, "view", None)
+    previous_environ = getattr(_state, "environ", None)
+    previous_streams = getattr(_state, "streams", None)
+    cwd, environ, streams = captured
+    thread_environ = dict(environ)
+    _state.view = {"cwd": str(cwd), "environ": thread_environ}
+    _state.environ = thread_environ
+    _state.streams = dict(streams)
+    try:
+        yield
+    finally:
+        if previous_view is None:
+            if hasattr(_state, "view"):
+                del _state.view
+        else:
+            _state.view = previous_view
+        if previous_environ is None:
+            if hasattr(_state, "environ"):
+                del _state.environ
+        else:
+            _state.environ = previous_environ
+        if previous_streams is None:
+            if hasattr(_state, "streams"):
+                del _state.streams
+        else:
+            _state.streams = previous_streams
 
 
 @contextlib.contextmanager

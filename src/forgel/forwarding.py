@@ -22,7 +22,7 @@ import io
 import json
 import os
 import secrets
-import select
+import selectors
 import socket
 import stat
 import sys
@@ -638,21 +638,40 @@ class DaemonRequestServer:
     # ------------------------------------------------------------- listener
 
     def _accept_loop(self) -> None:
-        while not self._closed.is_set():
+        selector = selectors.DefaultSelector()
+        try:
+            selector.register(self._listener, selectors.EVENT_READ)
+            while not self._closed.is_set():
+                try:
+                    ready = selector.select(0.5)
+                except (OSError, ValueError):
+                    break
+                if not ready:
+                    continue
+                try:
+                    # Accept and record the connection under the same lock, so
+                    # a step boundary either sees the pending connection on
+                    # the listener or the accepted one it is routing.
+                    with self._inflight_lock:
+                        connection, _address = self._listener.accept()
+                        self._inflight[connection] = time.monotonic()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    if self._closed.is_set():
+                        break
+                    continue
+                threading.Thread(
+                    target=self._serve_and_track,
+                    args=(connection,),
+                    name="forgel-daemon-http-request",
+                    daemon=True,
+                ).start()
+        finally:
             try:
-                connection, _address = self._listener.accept()
-            except socket.timeout:
-                continue
+                selector.close()
             except OSError:
-                break
-            with self._inflight_lock:
-                self._inflight[connection] = time.monotonic()
-            threading.Thread(
-                target=self._serve_and_track,
-                args=(connection,),
-                name="forgel-daemon-http-request",
-                daemon=True,
-            ).start()
+                pass
 
     def _serve_and_track(self, connection: socket.socket) -> None:
         try:
@@ -1061,11 +1080,17 @@ class DaemonRequestServer:
         with self._inflight_lock:
             if any(now - started <= 0.5 for started in self._inflight.values()):
                 return True
+        selector = selectors.DefaultSelector()
         try:
-            ready, _write, _error = select.select([self._listener], [], [], 0)
+            selector.register(self._listener, selectors.EVENT_READ)
+            return bool(selector.select(0))
         except (OSError, ValueError):
             return False
-        return bool(ready)
+        finally:
+            try:
+                selector.close()
+            except OSError:
+                pass
 
     def take_pending_request(
         self,
@@ -1515,12 +1540,17 @@ class DaemonRequestServer:
                     now - started <= ROUTING_GRACE_SECONDS
                     for started in self._inflight.values()
                 )
+            selector = selectors.DefaultSelector()
             try:
-                ready, _writable, _error = select.select(
-                    [self._listener], [], [], 0
-                )
+                selector.register(self._listener, selectors.EVENT_READ)
+                ready = bool(selector.select(0))
             except (OSError, ValueError):
-                ready = []
+                ready = False
+            finally:
+                try:
+                    selector.close()
+                except OSError:
+                    pass
             if not pending and not active and not routing and not ready:
                 return
             time.sleep(0.005)

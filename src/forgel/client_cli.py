@@ -247,6 +247,10 @@ class _ReleaseStageWatcher(threading.Thread):
         super().__init__(daemon=True)
         self.layout = layout
         self.report = report
+        # The request thread's own view, so reports reach the request's caller.
+        from . import process_state
+
+        self._view = process_state.capture_view()
         self._stop_event = threading.Event()
         self._known: dict[str, tuple[str, str]] = {}
         self._primed = False
@@ -292,11 +296,14 @@ class _ReleaseStageWatcher(threading.Thread):
                 continue
 
     def run(self) -> None:
-        while not self._stop_event.wait(0.2):
-            try:
-                self.poll()
-            except Exception:  # noqa: BLE001 - observation never stops the work
-                continue
+        from . import process_state
+
+        with process_state.use_view(self._view):
+            while not self._stop_event.wait(0.2):
+                try:
+                    self.poll()
+                except Exception:  # noqa: BLE001 - observation never stops the work
+                    continue
 
     def stop(self) -> None:
         self._stop_event.set()

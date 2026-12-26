@@ -569,17 +569,21 @@ class HttpReply:
         return None
 
     def peer_gone(self) -> bool:
-        try:
-            import select as _select
+        import selectors as _selectors
 
-            ready, _write, _error = _select.select(
-                [self._connection], [], [], 0
-            )
-            if not ready:
+        selector = _selectors.DefaultSelector()
+        try:
+            selector.register(self._connection, _selectors.EVENT_READ)
+            if not selector.select(0):
                 return False
             return self._connection.recv(1, socket.MSG_PEEK) == b""
         except (OSError, ValueError):
             return True
+        finally:
+            try:
+                selector.close()
+            except OSError:
+                pass
 
     def _run_hook(self) -> None:
         hook = self.on_finish
