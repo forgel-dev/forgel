@@ -1,0 +1,330 @@
+{
+  "id": "20261226141929_invoke-every-contract-operation-with-str",
+  "title": "Invoke every contract operation with structured results, structured errors and version checking",
+  "spec": "docs/program/specs/20261226141929_invoke-every-contract-operation-with-str.md",
+  "summary": "Every operation of the published daemon API contract is callable through the SDK and returns a structured result carrying the contract's common and operation-specific fields, while every failure is raised as a structured error carrying the daemon's stable error code — refusal, unsupported operation, invalid parameters, operation failure, interrupted, forbidden, internal error and the access refusals — so a caller never parses free text. Every request states the contract version the library speaks, every reply's version is checked, and a version the library does not support produces one clear incompatibility error naming the client version and the versions the daemon supports.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Documented operation surface and parity",
+      "requirements": [
+        0,
+        7
+      ],
+      "acceptance": [
+        0,
+        10
+      ]
+    },
+    {
+      "title": "Structured result of a successful operation",
+      "requirements": [
+        1,
+        2
+      ],
+      "acceptance": [
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Structured failures and their fidelity",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Protocol version agreement on every request and reply",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Caller-stated protocol version and the daemon's refusal",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "title": "Documented-surface-only boundary",
+      "requirements": [
+        8
+      ],
+      "acceptance": [
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_operations",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226135237_a-thin-client-library-in-a-separate-new-",
+  "plan_goal": "A thin client library in a separate new public project repository, with no runtime dependencies beyond the Python standard library and no dependence on the engine's internals; it works only through the published daemon API contract and never calls the engine's command line as an intermediary. The SDK covers: connecting to a local daemon with automatic trusted access from the same machine with no token configured by the user, and connecting to a remote daemon with an explicit address and access token; invoking every operation of the contract and returning a structured result and structured errors; streaming the partial output of a running operation and the daemon's live work event stream in real time, including reconnection and a fresh subscription with a snapshot; owner questions and answers, and request interruption; protocol version checking with a clear incompatibility error. It also delivers packaging and installation of the package, README and documentation, and tests covering every capability, including running against a real daemon.",
+  "release_id": "20261226135117613730_a-thin-client-library-in-a-separate-new-public-p",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T14:19:29+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-26T14:36:01+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T14:41:57+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T14:19:29+00:00",
+  "started_at": "2026-12-26T14:36:01+00:00",
+  "finished_at": "2026-12-26T14:41:57+00:00",
+  "result": {
+    "summary": "Implemented the documented daemon operation surface in the SDK and added repository tests proving operation coverage, structured results, structured failures and protocol version agreement.\n\nWhat changed:\n- Added `sdk/client.py` with `Client`, which invokes every documented daemon operation (`say`, `projects`, `session`, `use`, `history`, `tasks`, `active`, `project-for`, `questions`, `answer`, `interrupt`, `status`, `task`, `plan`, `pause`, `resume`, `command`) through `POST /v1/operations/{operation}` over the existing `Connection`. It validates operation names and documented parameter names/types locally, sends supplied parameters, and returns the terminal result frame's structured result envelope (common `ok`/`kind`/`text`/`error` plus all operation-specific fields) as `OperationResult`.\n- Added structured failures: `OperationError` carrying the daemon's stable `code`, unchanged `message`, attached extra `details` and the operation's own failure `result`. Known documented codes map to typed subclasses (`malformed_request`, `unsupported_operation`, `invalid_params`, `operation_failed`, `interrupted`, `forbidden`, `internal_error`, `unauthorized`, `untrusted_peer`, `remote_access_disabled`, `unprotected_channel`); unknown codes stay unchanged on the base error. `version_mismatch` and reply version mismatches raise `VersionMismatchError` naming the carried/library version and the daemon's supported versions.\n- Protocol version agreement: every operation request carries `X-Forgel-Api-Version` (library version `1` by default, or the caller-stated `api_version` carried unchanged and not validated); every reply frame/body is checked for a supported `api_version` before its outcome is used, and a missing or unsupported version produces one incompatibility error with no outcome and no retry. Daemon `version_mismatch` refusals are turned into the same error.\n- Extended `sdk/connection.py` with a bounded-connect, untruncated operation POST helper (`Connection._post`) and `deadline=None` support in the HTTP helpers; existing handshake and connection behavior is unchanged.\n- Exported the invocation surface from `sdk/__init__.py`.\n- Added `tests/test_operations.py` (25 tests) against a locally served contract-speaking daemon covering AC1–AC9 and AC11–AC14.\n\nVerification: `python3 -m unittest tests.test_operations` passes (25 tests); the affected existing module `tests.test_connection` also passes alongside it.",
+    "files_changed": [
+      "sdk/__init__.py",
+      "sdk/client.py",
+      "sdk/connection.py",
+      "tests/test_operations.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "../main/docs"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          ".."
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites",
+          "-maxdepth",
+          "5",
+          "-name",
+          "daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "pwd"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "/Users/okalistratov/Documents/sites/metaharness/docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-200",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR>=200 && NR<=320",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR>=321 && NR<=440",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR>=441 && NR<=560",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR>=681 && NR<=800",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR>=801 && NR<=884",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "awk",
+          "NR>=561 && NR<=680",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations",
+          "tests.test_connection"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000238, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\npassed tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented (0.000s)\nrunning tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\nFORGEL_TEST_EVENT {\"duration\": 0.000115, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters (0.064s)\nrunning tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\nFORGEL_TEST_EVENT {\"duration\": 0.063948, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.8e-05, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations (0.000s)\nrunning tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\npassed tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054174, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\npassed tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000248, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\npassed tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused (0.053s)\nrunning tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.053283, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053375, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\npassed tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053198, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\npassed tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation (0.061s)\nFORGEL_TEST_EVENT {\"duration\": 0.060825, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054914, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error (0.053s)\nrunning tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\nFORGEL_TEST_EVENT {\"duration\": 0.053296, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version (0.062s)\nrunning tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.061506, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error (0.105s)\nrunning tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.104998, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053455, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error (0.054s)\nrunning tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\nFORGEL_TEST_EVENT {\"duration\": 0.053844, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact (0.055s)\nrunning tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.055276, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error (0.104s)\nrunning tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\nFORGEL_TEST_EVENT {\"duration\": 0.10354, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message (0.058s)\nrunning tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\nFORGEL_TEST_EVENT {\"duration\": 0.057883, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured (0.055s)\nrunning tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\nFORGEL_TEST_EVENT {\"duration\": 0.05487, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052901, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\nFORGEL_TEST_EVENT {\"duration\": 0.054776, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays (0.055s)\nrunning tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\npassed tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.05335, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\npassed tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.05417, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\npassed tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields (0.063s)\nFORGEL_TEST_EVENT {\"duration\": 0.062755, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 25 tests in 1.273s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 25, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Operations are invoked through a new Client constructed over the existing authorized Connection (sdk.Client(connection)); the documented operation 'project-for' is exposed as the 'project_for' method and the exact operation name remains in the OPERATIONS manifest and request path.",
+      "The returned structured result is the result envelope of the terminal result frame unchanged; OperationResult supports mapping and attribute access and exposes the invoked operation name as operation_name to avoid shadowing the documented interrupt result field 'operation'.",
+      "The library validates operation names and documented parameter names/types locally and raises the documented structured errors unsupported_operation or invalid_params without contacting the daemon; unsupplied optional parameters are omitted so the daemon applies its documented defaults.",
+      "Transport failures while invoking an operation raise the existing connection-layer DaemonUnavailableFailure.",
+      "The library speaks the existing API_VERSION (1), exposed as SUPPORTED_API_VERSIONS; a caller-stated version is carried in the request header as given.",
+      "For a reply reporting an unsupported version, the reported daemon version is recorded as the daemon's supported version set; a reply reporting no version has an empty supported version set."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 42,
+      "estimated_input_tokens": 2654441,
+      "provider_input_tokens": 3839033,
+      "provider_output_tokens": 81641,
+      "cache_hit_tokens": 3765248,
+      "cache_miss_tokens": 73785,
+      "estimated_tokens": 102541,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "bf2410e60fa46807e1fe0570c57fb59b4de7ed60",
+      "head": "2574c5b52f38644a94abfe9a2091cf6058f51a42",
+      "commit": "2574c5b52f38644a94abfe9a2091cf6058f51a42",
+      "commits": [
+        "2574c5b52f38644a94abfe9a2091cf6058f51a42"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226141929_invoke-every-contract-operation-with-str.md"
+  }
+}
