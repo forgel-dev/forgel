@@ -85,7 +85,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -102,11 +102,15 @@
     {
       "status": "running",
       "at": "2026-12-26T20:17:10+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T20:22:58+00:00"
     }
   ],
   "created_at": "2026-12-26T17:21:51+00:00",
   "started_at": "2026-12-26T17:30:41+00:00",
-  "finished_at": "2026-12-26T20:17:10+00:00",
+  "finished_at": "2026-12-26T20:22:58+00:00",
   "result": {
     "summary": "Made the engine's full unit suite green and cleanly exiting without losing coverage.\n\nRoot causes found and fixed:\n1. `src/forgel/conversation.py` kept a process-wide cache of `ConversationStore` objects that were never closed, so every project store it opened kept SQLite connections and write-log maintenance alive forever. The module-level API now runs each action on a store that is closed when the action ends, and `prepare()` returns a store owned by the caller.\n2. `src/forgel/storage.py`'s `StoreSessions` only closed the calling thread's connection, so connections opened by worker threads stayed open and grew with the number of daemon cycles/tests. Connections are now tracked per thread, connections of ended threads are closed on the next store use, and a full store close (`Ledger.close`, `ConversationStore.close`, `DaemonClaim.close`) releases every connection. To allow a store to close a worker thread's connection while preserving sqlite's per-thread usage contract, connections use `OwnedConnection` (owning thread enforced in Python, close permitted from the closing thread).\n3. The write-log maintainer thread now ends once it holds no store and is restarted on demand, so it never outlives the work that used it.\n4. `src/forgel/forwarding.py`'s `DaemonRequestServer` accept loop now has a wakeup socket pair, and closing the server wakes and joins the accept thread, closes its wakeup sockets and aborts in-flight connections; `src/forgel/event_stream.py`'s stream subscriber wakes and joins its sender on close. This removed leaked sockets, selectors and lingering `forgel-daemon-http`/`forgel-stream-send` threads.\n5. Test-side background work released when its test ends: the hung watchdog model-call test and the two model-bridge driver threads now stop and join within their tests (assertions unchanged); three prepared conversation stores in `test_storage_sessions` are closed at test end.\n\nAdded checks (`tests/test_suite_resources.py`):\n- `OpenResourcesStayBoundedTest` runs 40 units of real engine work (ledger, conversation store, worker threads, daemon HTTP server) and asserts open descriptors return to their baseline, do not grow with the number of executed units, and no background thread survives the work.\n- `FullRunEndsByItselfTest` runs a full unittest process over a module that starts real engine background work (daemon cycle, live session, watched command) and asserts the process exits by itself within 60 s with a successful report and no surviving threads.\nBoth were verified to fail when descriptors grow per unit or when background work survives the run.\n\nVerification: `python3 -m unittest discover -s tests` ran 2647 tests, OK, exit code 0, ending by itself; open descriptors stayed at 3–6 across the whole run. `make lint` passes.",
     "files_changed": [
@@ -1275,6 +1279,15 @@
         "tag": "v0.21.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
