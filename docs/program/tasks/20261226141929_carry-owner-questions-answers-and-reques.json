@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -128,6 +128,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-26T15:29:23+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-26T15:29:23+00:00"
     }
   ],
@@ -396,6 +400,425 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261226141929_carry-owner-questions-answers-and-reques.md"
+    "report": "docs/program/agent/20261226141929_carry-owner-questions-answers-and-reques.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261226141929_carry-owner-questions-answers-and-reques.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "sdk",
+          "workdir": "/Users/okalistratov/Documents/sites/sdk"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "sdk",
+          "workdir": "/Users/okalistratov/Documents/sites/sdk",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change delivers the owner-conversation capabilities of the thin SDK over the published daemon API contract: every request is now named while in flight (the caller's identifier or one the library generates, readable from the running stream), the stream surfaces the contract's need_stdin frame as an AnswerInputRequest with that identifier, Client.answer_input and Client.end_answer_input send the contract's stdin / stdin_eof frames to the answer-input endpoint and return the daemon's structured acknowledgement, and a missing or empty request identifier is refused as invalid_params before any work changes on the input path and on interrupt. The existing questions, answer and interrupt operations are exercised through the public surface (Client.call / Client.stream / Client.questions / Client.answer / Client.interrupt) against a locally served implementation of the contract built on plain standard-library sockets, covering project scoping, oldest-first ordering, every question field, refusals leaving state unchanged, decline and settle semantics, input acknowledgement and ordering (including from another thread), interruption outcomes (unknown, finished, not interruptible, already interrupted, stopped at the step boundary, project-confined), the interrupted terminal outcome with delivered text, both local and remote access paths, structured errors, protocol-version incompatibility and absence of any engine dependency. The new public names are exported from sdk/__init__.py and added to the public-surface assertion in tests/test_operations.py; no test was removed or weakened. Documentation updates and the real-daemon e2e proof are declared non-goals of this task. One non-blocking observation: the locally served contract daemon in the tests reports a structured error for input addressed to an identifier with no running request, while the engine's current input route acknowledges such input; the library passes the daemon's answer through unchanged and the spec assigns the real-daemon proof, and the divergence risk it covers, to the separate declared end-to-end task.",
+      "requirements": [
+        {
+          "requirement": "Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.",
+          "verdict": "pass",
+          "note": "QuestionListingTests.test_project_scope_returns_only_that_projects_waiting_questions and test_no_project_scope_returns_every_projects_questions_oldest_first drive Client.questions through the public surface and assert scope filtering, oldest-first ordering and per-question project labelling."
+        },
+        {
+          "requirement": "Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.",
+          "verdict": "pass",
+          "note": "test_each_question_carries_every_documented_field asserts id, agent, session, prompt, ordered options with label and description, multi_select, free_text, asked_at, status, null answer and project."
+        },
+        {
+          "requirement": "Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.",
+          "verdict": "pass",
+          "note": "test_reading_questions_changes_nothing compares the daemon's question snapshot before and after three listings and asserts only the questions operation was invoked; the engine-side exclusion of gates is covered by the contract the library passes through."
+        },
+        {
+          "requirement": "A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.",
+          "verdict": "pass",
+          "note": "test_empty_scope_succeeds_and_states_no_decision_is_waiting asserts the plain-words text and empty list for both scopes; test_unresolvable_project_is_a_structured_failure asserts an OperationFailedError with code operation_failed naming the unknown project."
+        },
+        {
+          "requirement": "Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.",
+          "verdict": "pass",
+          "note": "AnswerRecordingTests.test_single_choice_answer_records_the_chosen_option, test_single_choice_question_accepts_the_owners_own_text, test_multiple_choice_answer_takes_options_and_own_text and test_decline_settles_the_question_and_it_stays_answerable cover all four paths and verify the question leaves the pending list."
+        },
+        {
+          "requirement": "Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.",
+          "verdict": "pass",
+          "note": "test_each_refused_answer_leaves_the_question_unchanged enumerates the listed refusals and asserts the message states the reason and the daemon snapshot is unchanged; cross-project refusal is covered by test_explicit_project_confines_answering_to_that_project and a second decline in the decline test."
+        },
+        {
+          "requirement": "The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.",
+          "verdict": "pass",
+          "note": "The decision fields are asserted field by field in the single-choice, multiple-choice and decline tests, including ordered choices with label and description and the own_text flag."
+        },
+        {
+          "requirement": "After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.",
+          "verdict": "pass",
+          "note": "test_settled_answer_is_the_same_for_every_client uses a second client on the same daemon and checks a single agent delivery, the refused second answer and the unchanged state; test_decline_settles_the_question_and_it_stays_answerable records a later answer successfully."
+        },
+        {
+          "requirement": "The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.",
+          "verdict": "pass",
+          "note": "test_each_piece_of_input_is_acknowledged_and_keeps_the_order asserts the acknowledged OperationResult with type input, the exact answer-input paths and the stdin / stdin_eof bodies; test_identifier_addresses_the_request_through_its_path checks percent-encoding of the identifier."
+        },
+        {
+          "requirement": "When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.",
+          "verdict": "pass",
+          "note": "test_library_names_the_request_when_the_caller_supplies_none checks that stream.request_id is a generated non-empty identifier, that it equals the AnswerInputRequest identifier, that it is the request body identifier and input path, and that an interrupt addressed by that same identifier stops the request."
+        },
+        {
+          "requirement": "While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.",
+          "verdict": "pass",
+          "note": "test_each_piece_of_input_is_acknowledged_and_keeps_the_order and test_input_from_another_thread_leaves_the_stream_ordered assert output order and the terminal outcome with input delivered, including cross-thread; test_input_to_an_unknown_request_is_a_structured_error asserts the structured OperationFailedError for both answer_input and end_answer_input."
+        },
+        {
+          "requirement": "An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.",
+          "verdict": "pass",
+          "note": "test_interrupt_reports_the_structured_outcome asserts request_id, interrupted, reason, operation, project and the text stating the interruption; test_unknown_finished_and_repeated_interruptions_succeed asserts the reported reasons."
+        },
+        {
+          "requirement": "Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.",
+          "verdict": "pass",
+          "note": "test_unknown_finished_and_repeated_interruptions_succeed asserts ok true for unknown, finished and already_interrupted with the matching reasons and the state unchanged after the second call."
+        },
+        {
+          "requirement": "An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.",
+          "verdict": "pass",
+          "note": "test_interrupted_request_reports_its_outcome_and_delivered_text, test_interrupted_request_without_delivered_text_is_empty and test_interruption_leaves_waiting_questions_and_confirmations assert the OperationInterruptedError code interrupted with its result, delivered/empty text, the untouched question and confirmation, and the later successful answer."
+        },
+        {
+          "requirement": "With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.",
+          "verdict": "pass",
+          "note": "test_project_scope_confines_interruption asserts the unknown reading and the operation_failed scope error; test_invalid_request_identifier_is_refused_before_any_request asserts local invalid_params refusals for a missing, empty and wrongly typed identifier with no request sent."
+        },
+        {
+          "requirement": "Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.",
+          "verdict": "pass",
+          "note": "test_answers_questions_input_and_interruption_match_on_both_paths runs the same questions/answer/answer-input/interrupt scenario over a loopback client and a TLS address-and-token client, comparing every observation, the authorization headers and the carried API version."
+        },
+        {
+          "requirement": "Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.",
+          "verdict": "pass",
+          "note": "test_refused_access_is_a_structured_error_for_every_capability, test_success_is_read_from_the_structured_indication_alone and test_unsupported_reply_version_is_an_incompatibility_error cover structured errors on the operation and answer-input paths and a clear VersionMismatchError naming both versions."
+        },
+        {
+          "requirement": "The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.",
+          "verdict": "pass",
+          "note": "pyproject.toml declares no dependencies; the new code uses only json, uuid and urllib.parse; test_these_capabilities_need_no_engine asserts no engine module is loaded while these capabilities run."
+        },
+        {
+          "requirement": "The repository's own tests exercise each behaviour above through the library's public surface and pass.",
+          "verdict": "pass",
+          "note": "tests/test_owner_conversation.py drives only the sdk public surface; the recorded task test command passed with exit 0, and no existing test was deleted or weakened (tests/test_operations.py only extends the public-surface assertion with the new methods)."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261226141929_carry-owner-questions-answers-and-reques.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change delivers the owner-conversation capabilities of the thin SDK over the published daemon API contract: every request is now named while in flight (the caller's identifier or one the library generates, readable from the running stream), the stream surfaces the contract's need_stdin frame as an AnswerInputRequest with that identifier, Client.answer_input and Client.end_answer_input send the contract's stdin / stdin_eof frames to the answer-input endpoint and return the daemon's structured acknowledgement, and a missing or empty request identifier is refused as invalid_params before any work changes on the input path and on interrupt. The existing questions, answer and interrupt operations are exercised through the public surface (Client.call / Client.stream / Client.questions / Client.answer / Client.interrupt) against a locally served implementation of the contract built on plain standard-library sockets, covering project scoping, oldest-first ordering, every question field, refusals leaving state unchanged, decline and settle semantics, input acknowledgement and ordering (including from another thread), interruption outcomes (unknown, finished, not interruptible, already interrupted, stopped at the step boundary, project-confined), the interrupted terminal outcome with delivered text, both local and remote access paths, structured errors, protocol-version incompatibility and absence of any engine dependency. The new public names are exported from sdk/__init__.py and added to the public-surface assertion in tests/test_operations.py; no test was removed or weakened. Documentation updates and the real-daemon e2e proof are declared non-goals of this task. One non-blocking observation: the locally served contract daemon in the tests reports a structured error for input addressed to an identifier with no running request, while the engine's current input route acknowledges such input; the library passes the daemon's answer through unchanged and the spec assigns the real-daemon proof, and the divergence risk it covers, to the separate declared end-to-end task.",
+        "requirements": [
+          {
+            "requirement": "Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.",
+            "verdict": "pass",
+            "note": "QuestionListingTests.test_project_scope_returns_only_that_projects_waiting_questions and test_no_project_scope_returns_every_projects_questions_oldest_first drive Client.questions through the public surface and assert scope filtering, oldest-first ordering and per-question project labelling."
+          },
+          {
+            "requirement": "Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.",
+            "verdict": "pass",
+            "note": "test_each_question_carries_every_documented_field asserts id, agent, session, prompt, ordered options with label and description, multi_select, free_text, asked_at, status, null answer and project."
+          },
+          {
+            "requirement": "Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.",
+            "verdict": "pass",
+            "note": "test_reading_questions_changes_nothing compares the daemon's question snapshot before and after three listings and asserts only the questions operation was invoked; the engine-side exclusion of gates is covered by the contract the library passes through."
+          },
+          {
+            "requirement": "A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.",
+            "verdict": "pass",
+            "note": "test_empty_scope_succeeds_and_states_no_decision_is_waiting asserts the plain-words text and empty list for both scopes; test_unresolvable_project_is_a_structured_failure asserts an OperationFailedError with code operation_failed naming the unknown project."
+          },
+          {
+            "requirement": "Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.",
+            "verdict": "pass",
+            "note": "AnswerRecordingTests.test_single_choice_answer_records_the_chosen_option, test_single_choice_question_accepts_the_owners_own_text, test_multiple_choice_answer_takes_options_and_own_text and test_decline_settles_the_question_and_it_stays_answerable cover all four paths and verify the question leaves the pending list."
+          },
+          {
+            "requirement": "Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.",
+            "verdict": "pass",
+            "note": "test_each_refused_answer_leaves_the_question_unchanged enumerates the listed refusals and asserts the message states the reason and the daemon snapshot is unchanged; cross-project refusal is covered by test_explicit_project_confines_answering_to_that_project and a second decline in the decline test."
+          },
+          {
+            "requirement": "The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.",
+            "verdict": "pass",
+            "note": "The decision fields are asserted field by field in the single-choice, multiple-choice and decline tests, including ordered choices with label and description and the own_text flag."
+          },
+          {
+            "requirement": "After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.",
+            "verdict": "pass",
+            "note": "test_settled_answer_is_the_same_for_every_client uses a second client on the same daemon and checks a single agent delivery, the refused second answer and the unchanged state; test_decline_settles_the_question_and_it_stays_answerable records a later answer successfully."
+          },
+          {
+            "requirement": "The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.",
+            "verdict": "pass",
+            "note": "test_each_piece_of_input_is_acknowledged_and_keeps_the_order asserts the acknowledged OperationResult with type input, the exact answer-input paths and the stdin / stdin_eof bodies; test_identifier_addresses_the_request_through_its_path checks percent-encoding of the identifier."
+          },
+          {
+            "requirement": "When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.",
+            "verdict": "pass",
+            "note": "test_library_names_the_request_when_the_caller_supplies_none checks that stream.request_id is a generated non-empty identifier, that it equals the AnswerInputRequest identifier, that it is the request body identifier and input path, and that an interrupt addressed by that same identifier stops the request."
+          },
+          {
+            "requirement": "While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.",
+            "verdict": "pass",
+            "note": "test_each_piece_of_input_is_acknowledged_and_keeps_the_order and test_input_from_another_thread_leaves_the_stream_ordered assert output order and the terminal outcome with input delivered, including cross-thread; test_input_to_an_unknown_request_is_a_structured_error asserts the structured OperationFailedError for both answer_input and end_answer_input."
+          },
+          {
+            "requirement": "An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.",
+            "verdict": "pass",
+            "note": "test_interrupt_reports_the_structured_outcome asserts request_id, interrupted, reason, operation, project and the text stating the interruption; test_unknown_finished_and_repeated_interruptions_succeed asserts the reported reasons."
+          },
+          {
+            "requirement": "Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.",
+            "verdict": "pass",
+            "note": "test_unknown_finished_and_repeated_interruptions_succeed asserts ok true for unknown, finished and already_interrupted with the matching reasons and the state unchanged after the second call."
+          },
+          {
+            "requirement": "An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.",
+            "verdict": "pass",
+            "note": "test_interrupted_request_reports_its_outcome_and_delivered_text, test_interrupted_request_without_delivered_text_is_empty and test_interruption_leaves_waiting_questions_and_confirmations assert the OperationInterruptedError code interrupted with its result, delivered/empty text, the untouched question and confirmation, and the later successful answer."
+          },
+          {
+            "requirement": "With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.",
+            "verdict": "pass",
+            "note": "test_project_scope_confines_interruption asserts the unknown reading and the operation_failed scope error; test_invalid_request_identifier_is_refused_before_any_request asserts local invalid_params refusals for a missing, empty and wrongly typed identifier with no request sent."
+          },
+          {
+            "requirement": "Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.",
+            "verdict": "pass",
+            "note": "test_answers_questions_input_and_interruption_match_on_both_paths runs the same questions/answer/answer-input/interrupt scenario over a loopback client and a TLS address-and-token client, comparing every observation, the authorization headers and the carried API version."
+          },
+          {
+            "requirement": "Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.",
+            "verdict": "pass",
+            "note": "test_refused_access_is_a_structured_error_for_every_capability, test_success_is_read_from_the_structured_indication_alone and test_unsupported_reply_version_is_an_incompatibility_error cover structured errors on the operation and answer-input paths and a clear VersionMismatchError naming both versions."
+          },
+          {
+            "requirement": "The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.",
+            "verdict": "pass",
+            "note": "pyproject.toml declares no dependencies; the new code uses only json, uuid and urllib.parse; test_these_capabilities_need_no_engine asserts no engine module is loaded while these capabilities run."
+          },
+          {
+            "requirement": "The repository's own tests exercise each behaviour above through the library's public surface and pass.",
+            "verdict": "pass",
+            "note": "tests/test_owner_conversation.py drives only the sdk public surface; the recorded task test command passed with exit 0, and no existing test was deleted or weakened (tests/test_operations.py only extends the public-surface assertion with the new methods)."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command exited 0, all nineteen acceptance criteria are marked met with test-backed notes, and the review carries no blocking findings to assess.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.",
+            "**AC-2**: Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.",
+            "**AC-3**: Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.",
+            "**AC-4**: A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.",
+            "**AC-5**: Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.",
+            "**AC-6**: Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.",
+            "**AC-7**: The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.",
+            "**AC-8**: After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.",
+            "**AC-9**: The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.",
+            "**AC-10**: When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.",
+            "**AC-11**: While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.",
+            "**AC-12**: An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.",
+            "**AC-13**: Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.",
+            "**AC-14**: An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.",
+            "**AC-15**: With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.",
+            "**AC-16**: Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.",
+            "**AC-17**: Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.",
+            "**AC-18**: The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.",
+            "**AC-19**: The repository's own tests exercise each behaviour above through the library's public surface and pass."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.\"; \"**AC-2**: Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.\"; '**AC-3**: Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.'; '**AC-4**: A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.'; '**AC-5**: Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.'; '**AC-6**: Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.'; \"**AC-7**: The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.\"; '**AC-8**: After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.'; \"**AC-9**: The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.\"; '**AC-10**: When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.'; \"**AC-11**: While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.\"; '**AC-12**: An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.'; '**AC-13**: Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.'; '**AC-14**: An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.'; '**AC-15**: With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.'; '**AC-16**: Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.'; \"**AC-17**: Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.\"; '**AC-18**: The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.'; \"**AC-19**: The repository's own tests exercise each behaviour above through the library's public surface and pass.\""
+          ],
+          "at": "2026-12-26T15:32:34+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.",
+              "**AC-2**: Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.",
+              "**AC-3**: Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.",
+              "**AC-4**: A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.",
+              "**AC-5**: Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.",
+              "**AC-6**: Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.",
+              "**AC-7**: The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.",
+              "**AC-8**: After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.",
+              "**AC-9**: The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.",
+              "**AC-10**: When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.",
+              "**AC-11**: While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.",
+              "**AC-12**: An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.",
+              "**AC-13**: Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.",
+              "**AC-14**: An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.",
+              "**AC-15**: With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.",
+              "**AC-16**: Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.",
+              "**AC-17**: Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.",
+              "**AC-18**: The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.",
+              "**AC-19**: The repository's own tests exercise each behaviour above through the library's public surface and pass."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.\"; \"**AC-2**: Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.\"; '**AC-3**: Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.'; '**AC-4**: A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.'; '**AC-5**: Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.'; '**AC-6**: Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.'; \"**AC-7**: The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.\"; '**AC-8**: After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.'; \"**AC-9**: The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.\"; '**AC-10**: When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.'; \"**AC-11**: While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.\"; '**AC-12**: An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.'; '**AC-13**: Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.'; '**AC-14**: An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.'; '**AC-15**: With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.'; '**AC-16**: Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.'; \"**AC-17**: Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.\"; '**AC-18**: The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.'; \"**AC-19**: The repository's own tests exercise each behaviour above through the library's public surface and pass.\""
+          ],
+          "at": "2026-12-26T15:32:53+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.",
+              "**AC-2**: Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.",
+              "**AC-3**: Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.",
+              "**AC-4**: A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.",
+              "**AC-5**: Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.",
+              "**AC-6**: Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.",
+              "**AC-7**: The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.",
+              "**AC-8**: After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.",
+              "**AC-9**: The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.",
+              "**AC-10**: When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.",
+              "**AC-11**: While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.",
+              "**AC-12**: An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.",
+              "**AC-13**: Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.",
+              "**AC-14**: An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.",
+              "**AC-15**: With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.",
+              "**AC-16**: Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.",
+              "**AC-17**: Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.",
+              "**AC-18**: The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.",
+              "**AC-19**: The repository's own tests exercise each behaviour above through the library's public surface and pass."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command exited 0, all nineteen acceptance criteria are marked met with test-backed notes, and the review carries no blocking findings to assess.",
+          "errors": [],
+          "at": "2026-12-26T15:33:09+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Asking for pending questions with a project set returns only that project's waiting questions, and asking with no project set returns every project's waiting questions as one oldest-first list with each question labelled by its project; no question of one project is ever attributed to another.",
+              "**AC-2**: Each returned question shows its identifier, asking agent, session, text, offered options in the offered order with label and description, whether several choices are allowed, that the owner's own typed answer is always available, when it was asked, its status and its project, and a waiting question shows no answer.",
+              "**AC-3**: Reading pending questions leaves every question exactly as it was — nothing answered, declined, withdrawn or advanced — and no engine approval or staging gate appears as an agent question.",
+              "**AC-4**: A scope with no waiting question succeeds and states in plain words that no decision is waiting, while a project that cannot be resolved fails with a structured error and is never reported as an empty list.",
+              "**AC-5**: Choosing one offered option on a single-choice question, choosing several options optionally with own text on a multiple-choice question, giving own text alone, and declining a question each record the expected settled state, and the answered or declined question no longer appears in the pending list.",
+              "**AC-6**: Each refused answer leaves the question unchanged and returns a structured failure stating the reason: nothing chosen and no text, an unknown option, two options for a single-choice question, an option together with own text for a single-choice question, an unknown identifier, a second answer to an already answered question, and a second decline.",
+              "**AC-7**: The answer outcome carries the asking agent, the question text, whether several choices were allowed, whether it was declined, the chosen options with their labels and descriptions in the offered order, the owner's text, and whether the text was the owner's own answer.",
+              "**AC-8**: After an answer is recorded, a further answer or decline against that question is refused and the recorded answer stays unchanged, the settled question is the same for every client of that daemon, and a declined question becomes answerable again later.",
+              "**AC-9**: The caller supplies answer input to a running request by that request's identifier and states when no more input follows, and each accepted piece of input is acknowledged.",
+              "**AC-10**: When the caller supplied no identifier for a request it issued, the library names the request itself and makes that identifier readable to the caller, and the same identifier addresses the request for answer input and for interruption.",
+              "**AC-11**: While answer input is supplied the running request's streamed output and terminal outcome still arrive in order, and an input addressed to an identifier that names no running request fails with a structured error.",
+              "**AC-12**: An interruption names the identifier the caller supplied and reports whether the request was stopped, the reason when nothing was stopped, and the operation of the stopped request when known.",
+              "**AC-13**: Interrupting a request that already finished, interrupting an unknown identifier and interrupting the same running request twice each succeed as an operation while stating why nothing was stopped, and no second stop takes effect.",
+              "**AC-14**: An interrupted request reports its own interruption as a failure carrying the answer text already delivered, empty when none, and the interruption error, while a waiting question and a pending file-change confirmation stay untouched and a later answer still settles its question.",
+              "**AC-15**: With a project set, a running request of another project is not interruptible and reads as unknown, a request scope that cannot be resolved fails with a structured error, and a missing or empty request identifier is refused before any work changes.",
+              "**AC-16**: Each capability of this task behaves the same over a local connection with automatic trusted access and over a remote connection made by an explicit address and access token.",
+              "**AC-17**: Every failure of these capabilities reaches the caller as a structured error with the contract's failure kind and message without relying on free-form text, and a protocol version the library does not support produces a clear incompatibility error.",
+              "**AC-18**: The library adds no runtime dependency beyond the Python standard library and depends on nothing inside the engine.",
+              "**AC-19**: The repository's own tests exercise each behaviour above through the library's public surface and pass."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_owner_conversation tests.test_operations tests.test_streaming",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.1.0-alpha.6",
+      "tag": "v0.1.0-alpha.6",
+      "files": [
+        "sdk/__init__.py"
+      ],
+      "push": {
+        "status": "failed",
+        "detail": "tag push: tag push failed: fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+      },
+      "status": "failed"
+    }
   }
 }
