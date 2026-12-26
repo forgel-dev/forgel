@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -116,11 +116,15 @@
     {
       "status": "running",
       "at": "2026-12-26T17:24:29+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-26T17:26:33+00:00"
     }
   ],
   "created_at": "2026-12-26T14:19:29+00:00",
   "started_at": "2026-12-26T17:21:51+00:00",
-  "finished_at": "2026-12-26T17:24:29+00:00",
+  "finished_at": "2026-12-26T17:26:33+00:00",
   "result": {
     "summary": "Normalised the declared pre-release version into PEP 440 form so the built distribution and the runtime version agree, and restored the offline installation documentation.\n\n- Added `sdk/_version.py`, a standard-library-only PEP 440 normaliser shared by the package and the build backend; it maps forms such as `0.1.0-alpha.7` to `0.1.0a7` (and beta/rc/post/dev/local forms).\n- `_build_backend.py` now reads the single declared `__version__` literal and emits the normalised PEP 440 value in the wheel file name, `.dist-info` name, METADATA `Version`, sdist name and PKG-INFO, so the wheel is accepted by pip and installs offline.\n- `sdk/__init__.py` keeps the one declared version literal and exposes its PEP 440 normalised form as `__version__`, so run-time reporting equals the installed metadata version.\n- `tests/test_packaging.py` derives the expected installed/runtime version from the declared value through the normaliser and adds a proof that the wheel and sdist names and metadata carry the PEP 440 form (`0.1.0-alpha.7` maps to `0.1.0a7`).\n- `README.md` installation section now documents installing from repository sources without a package index (`--no-index --no-deps`), the standard-library-only requirement and reading the PEP 440 reported version.\n\nVerification: `python3 -m unittest discover -s tests -t .` — 136 tests, all passing, including the offline no-index/no-deps installation proof.",
     "files_changed": [
