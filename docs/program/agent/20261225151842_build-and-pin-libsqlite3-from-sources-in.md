@@ -3,8 +3,8 @@
 - Task: `20261225151842_build-and-pin-libsqlite3-from-sources-in`
 - Status: `done`
 - Repository: `main`
-- Steps: 21
-- Finished: 2026-12-25T15:22:04+00:00
+- Steps: 44
+- Finished: 2026-12-26T12:12:53+00:00
 
 ## Requirements
 
@@ -20,11 +20,8 @@
 
 ## Assumptions
 
-- Pinned release chosen is SQLite 3.55.0 (published source archive https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz, confirmed reachable), which is at or above the 3.51.3 floor.
-- The pin and the accept-or-reject decision live in one shared file under environment/ because the check-environment image build context is environment/ while the engine image build context is the repository root, so a single file must be reachable from both builds.
-- The compiled shared library replaces the base image's libsqlite3.so in its multiarch library directory (falling back to /usr/local/lib), which is deterministic across amd64 and arm64 where ld.so.conf directory ordering differs.
-- The verification queries the produced image's own Python runtime after the library is installed and ldconfig has run, so it observes the library actually in force rather than the source version string.
-- Deploy build contexts are built from an explicit file list in src/forgel/deploy.py, so the two new environment/ files were added to that list to keep the deployed engine image buildable.
+- The recorded digests were computed from the official archives fetched from sqlite.org over HTTPS: 3.55.0 -> 1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8, 3.46.1 -> 67d3fe6d268e6eaddcae3727fce58fcc8e9c53869bdd07a0c61e38ddf2965071.
+- No container build was run in this task (the sandbox allows only docker compose); the build definitions and the placement of the digest verification are judged by review, while the digest command behaviour and the build script's failure on a mismatch for both variants are proven by the test gate.
 
 ## Test Removals
 
@@ -35,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 21
-- Estimated input tokens (all calls): 1171043
-- Provider input/output tokens: 1574674 / 40028
-- Provider cache hit/miss tokens: 1514368 / 60306
-- Estimated prompt at the end: 73628 tokens
+- Model calls: 44
+- Estimated input tokens (all calls): 2510323
+- Provider input/output tokens: 3114114 / 54880
+- Provider cache hit/miss tokens: 2994944 / 119170
+- Estimated prompt at the end: 73026 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261225151842_build-and-pin-libsqlite3-from-sources-in.md`)
@@ -223,16 +220,16 @@ Whoever builds the Forgel image gets exactly the pinned SQLite version in the pr
 
 ## Summary
 
-Both Forgel container images now compile a single pinned SQLite source release during their build and verify, inside the produced image, the SQLite version the image's own runtime loads.
+Addressed the review feedback by recording fixed SHA-256 digests for both SQLite source archives and failing the builds before extraction when a download does not match.
 
-What changed:
-- Added `environment/sqlite_version.py`: the single shared pin (`PINNED_VERSION = "3.55.0"`, `MINIMUM_VERSION = "3.51.3"`), the official source archive name/URL derived from the pin (SQLite numbering, sqlite.org year directory), and the accept-or-reject decision exposed both as a function (`decision(found, pinned, minimum)`) and as a command (`pin`, `source-id`, `archive-name`, `archive-url`, `check FOUND`). The decision accepts only the exact pinned version, rejects a version below 3.51.3, rejects a version above 3.51.3 that differs from the pin, rejects a pin below the minimum, and every rejection names the version found, the pinned version and the required minimum.
-- Added `environment/build_sqlite.sh`: downloads the pinned `sqlite-autoconf` source archive using the checker, configures and compiles it with a shared library and installs it under `/opt/sqlite`. It runs only in a build-only stage.
-- `Dockerfile` (engine image) and `environment/Dockerfile` (check-environment image): each gained a `python:3.12-slim AS sqlite-builder` stage that installs the toolchain and runs `build_sqlite.sh`, and the produced image copies only `libsqlite3.so*` from that stage, replaces the base image's library in its multiarch library directory (falling back to `/usr/local/lib`), runs `ldconfig`, and then asks the produced image's own runtime (`python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'`) for the loaded version and runs `sqlite_version.py check` on it. Both images load the pin and the decision from the same shared file; neither produced image keeps a compiler, headers, sources or the checker. Everything the images already provided (pip install with optional sets, Docker CLI, unprivileged user, entrypoint, git, Xvfb/xterm/fonts/libx11/libxtst) is unchanged.
-- `src/forgel/deploy.py`: the deploy build context now uploads the two new `environment/` files the engine Dockerfile copies, so remote and local deploy builds of the engine image keep working.
-- Added `tests/test_image_sqlite.py`: proves the decision (below minimum rejected, above minimum but not the pin rejected, exact pin accepted, pin below minimum rejected, malformed rejected), proves the CLI behaviour used by the builds (accept with exit 0, reject with non-zero and a message naming found/pinned/minimum), proves the pin is at or above 3.51.3 and the archive numbering, and checks both image definitions: a single builder stage compiles from source, the produced stage installs the compiled shared library and then verifies the version its runtime loaded, no toolchain or source tree survives in the produced stage, both images take the pin from the shared file with no hardcoded release, and the deploy build context carries every non-`FROM` copy source of the engine Dockerfile.
+Changes in this retry:
+- environment/sqlite_version.py: recorded PINNED_SHA256 (3.55.0 archive) and OLD_SHA256 (3.46.1 archive), added file hashing, a digest decision that names the found and expected digests, a file verifier, and the commands archive-sha256, old-archive-sha256, verify-archive PATH and old-verify-archive PATH.
+- environment/build_sqlite.sh: after downloading the archive and before extracting or compiling it, runs the recorded-digest verifier for the selected variant (verify-archive for the compliant pin, old-verify-archive for the older release built into the end-to-end stack); a mismatch stops the build with a non-zero exit and a message naming the found and expected digests.
+- tests/test_image_sqlite.py: added tests for the recorded digests, the digest accept/reject decision, the CLI digest rejection for both archives, the order of verify-before-extract in the shared build script, and an execution test that runs build_sqlite.sh with a tampering download stub for both the pinned and old variants and confirms the build fails without creating the install prefix.
 
-Tests: `python3 -m unittest tests.test_image_sqlite tests.test_environment tests.test_deploy` — 79 tests, all pass (existing environment and deploy assertions unchanged). `compileall` on `src` and `tests` passes and `sh -n environment/build_sqlite.sh` is clean. No container build was run in this task (the sandbox allows only `docker compose`), matching the specification's assumption that the build definitions and the placement of the verification are judged by review while the decision itself is proven by the test gate.
+The previously completed image definitions (Dockerfile, environment/Dockerfile), the deploy build context (src/forgel/deploy.py) and the shared pin/version decision remain in place unchanged.
+
+Tests: python3 -m unittest tests.test_image_sqlite (32 tests, pass); python3 -m unittest tests.test_image_sqlite tests.test_environment tests.test_deploy (93 tests, pass); sh -n environment/build_sqlite.sh passes.
 
 ## Files Changed
 
@@ -257,126 +254,205 @@ This task's own work only; work another task recorded is not part of it.
 - `["env", "PYTHONPATH=src", "python3", "-m", "unittest", "tests.test_image_sqlite", "tests.test_environment", "tests.test_deploy"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_image_sqlite"]` → exit 0
+- `["curl", "-fsSL", "-o", "tmp/sqlite-autoconf-3550000.tar.gz", "https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz"]` → exit 0
+- `["curl", "-fsSL", "-o", "tmp/sqlite-autoconf-3460100.tar.gz", "https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz"]` → exit 0
+- `["python3", "tmp/compute_digest.py"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "-m", "unittest", "tests.test_image_sqlite", "-v"]` → exit 1
+- `["sh", "-n", "environment/build_sqlite.sh"]` → exit 0
+- `["env", "PYTHONPATH=src", "python3", "-m", "unittest", "tests.test_image_sqlite", "tests.test_environment", "tests.test_deploy"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_image_sqlite"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_image_sqlite"]` → exit 0
 
 ## Final Test Output
 
 ```
+running tests.test_image_sqlite.BuildScriptDigestTest.test_each_build_stops_when_the_downloaded_archive_does_not_match
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.BuildScriptDigestTest.test_each_build_stops_when_the_downloaded_archive_does_not_match", "type": "test_start"}
+passed tests.test_image_sqlite.BuildScriptDigestTest.test_each_build_stops_when_the_downloaded_archive_does_not_match (0.786s)
+FORGEL_TEST_EVENT {"duration": 0.785672, "status": "passed", "test": "tests.test_image_sqlite.BuildScriptDigestTest.test_each_build_stops_when_the_downloaded_archive_does_not_match", "type": "test_finish"}
 running tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source", "type": "test_start"}
-passed tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source (0.025s)
+passed tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source (0.028s)
+FORGEL_TEST_EVENT {"duration": 0.02751, "status": "passed", "test": "tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source", "type": "test_finish"}
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release
-FORGEL_TEST_EVENT {"duration": 0.025464, "status": "passed", "test": "tests.test_image_sqlite.DeployContextTest.test_the_deploy_build_context_carries_every_image_copy_source", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release (0.001s)
+passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release (0.002s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image
-FORGEL_TEST_EVENT {"duration": 0.001387, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002338, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_compiles_the_pinned_source_release", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image (0.001s)
+passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image (0.002s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version
-FORGEL_TEST_EVENT {"duration": 0.001344, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002202, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_installs_the_compiled_library_in_the_produced_image", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version (0.001s)
+passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version (0.002s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads
-FORGEL_TEST_EVENT {"duration": 0.001435, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002071, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_pins_the_shared_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads (0.001s)
-running tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime
-FORGEL_TEST_EVENT {"duration": 0.001146, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads", "type": "test_finish"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001969, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_each_image_verifies_the_version_its_runtime_loads", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime (0.001s)
+running tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime
+passed tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002082, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime", "type": "test_finish"}
+running tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release", "type": "test_start"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release (0.002s)
 running tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive
-FORGEL_TEST_EVENT {"duration": 0.001108, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_no_image_keeps_the_toolchain_or_the_source_tree_at_runtime", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002157, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_can_build_the_older_release", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive", "type": "test_start"}
-passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00116, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive", "type": "test_finish"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive (0.002s)
+running tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_verifies_each_archive_before_extracting
+FORGEL_TEST_EVENT {"duration": 0.001884, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_fetches_the_pinned_archive", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_verifies_each_archive_before_extracting", "type": "test_start"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_verifies_each_archive_before_extracting (0.002s)
+running tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library
+FORGEL_TEST_EVENT {"duration": 0.001931, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_build_script_verifies_each_archive_before_extracting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library", "type": "test_start"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library (0.002s)
+running tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library
+FORGEL_TEST_EVENT {"duration": 0.002096, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_end_to_end_stack_carries_the_older_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library", "type": "test_start"}
+passed tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001964, "status": "passed", "test": "tests.test_image_sqlite.ImageDefinitionTest.test_the_engine_image_does_not_carry_the_older_library", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.041732, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version (0.048s)
+FORGEL_TEST_EVENT {"duration": 0.048083, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_accepts_the_pinned_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_downloaded_archive_with_another_digest", "type": "test_start"}
+running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_downloaded_archive_with_another_digest
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_downloaded_archive_with_another_digest (0.099s)
+FORGEL_TEST_EVENT {"duration": 0.098797, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_downloaded_archive_with_another_digest", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three (0.121s)
-FORGEL_TEST_EVENT {"duration": 0.121287, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three (0.142s)
+FORGEL_TEST_EVENT {"duration": 0.142457, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_rejects_a_wrong_version_and_names_the_three", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version", "type": "test_start"}
+running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version (0.233s)
+FORGEL_TEST_EVENT {"duration": 0.233195, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_old_pin_and_checks_the_old_version", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile
-passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile (0.080s)
-FORGEL_TEST_EVENT {"duration": 0.080034, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile (0.100s)
+FORGEL_TEST_EVENT {"duration": 0.099925, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_pin_the_images_compile", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_recorded_archive_digests", "type": "test_start"}
+running tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_recorded_archive_digests
+passed tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_recorded_archive_digests (0.127s)
+FORGEL_TEST_EVENT {"duration": 0.126816, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionCheckCommandTest.test_the_command_reports_the_recorded_archive_digests", "type": "test_finish"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected (0.001s)
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected (0.003s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.001393, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002662, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_pin_below_the_minimum_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected (0.001s)
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected (0.002s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.001015, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001974, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_minimum_but_not_the_pin_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected (0.001s)
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected (0.002s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.001035, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001934, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_above_the_pinned_one_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected (0.001s)
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected (0.002s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected
-FORGEL_TEST_EVENT {"duration": 0.001432, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002033, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_below_the_minimum_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected (0.001s)
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected (0.002s)
+running tests.test_image_sqlite.SqliteVersionDecisionTest.test_each_source_archive_has_a_recorded_digest
+FORGEL_TEST_EVENT {"duration": 0.001882, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_each_source_archive_has_a_recorded_digest", "type": "test_start"}
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_each_source_archive_has_a_recorded_digest (0.002s)
+running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_digest_decision_accepts_only_the_recorded_digest
+FORGEL_TEST_EVENT {"duration": 0.002228, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_each_source_archive_has_a_recorded_digest", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_digest_decision_accepts_only_the_recorded_digest", "type": "test_start"}
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_digest_decision_accepts_only_the_recorded_digest (0.002s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted
-FORGEL_TEST_EVENT {"duration": 0.001324, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_a_version_that_is_not_a_release_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001934, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_digest_decision_accepts_only_the_recorded_digest", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000996, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001971, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_exact_pinned_version_is_accepted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering", "type": "test_start"}
+running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002043, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_archive_follows_sqlite_numbering", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version", "type": "test_start"}
+running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.00217, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_decision_accepts_only_the_pinned_older_version", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct", "type": "test_start"}
+running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002193, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_old_pin_is_below_the_minimum_and_distinct", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_start"}
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum (0.001s)
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum (0.002s)
 running tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering
-FORGEL_TEST_EVENT {"duration": 0.000975, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00212, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_pinned_version_is_at_or_above_the_minimum", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering", "type": "test_start"}
-passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000992, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering", "type": "test_finish"}
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering (0.002s)
+running tests.test_image_sqlite.SqliteVersionDecisionTest.test_verify_archive_reads_the_downloaded_file
+FORGEL_TEST_EVENT {"duration": 0.001874, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_the_source_archive_follows_sqlite_numbering", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_verify_archive_reads_the_downloaded_file", "type": "test_start"}
+passed tests.test_image_sqlite.SqliteVersionDecisionTest.test_verify_archive_reads_the_downloaded_file (0.004s)
+FORGEL_TEST_EVENT {"duration": 0.003602, "status": "passed", "test": "tests.test_image_sqlite.SqliteVersionDecisionTest.test_verify_archive_reads_the_downloaded_file", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 18 tests in 0.286s
+Ran 32 tests in 1.616s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 18, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 32, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_files: 5 file(s) — Inspect both container image definitions and their existing tests
-- search_files: sqlite3|libsqlite @ . — Locate existing SQLite references in the repository
-- read_file: tests/test_container.py — Read the container image tests
-- read_file: environment.yaml — Read the rest of environment.yaml
-- search_files: environment/Dockerfile|Dockerfile|xvfb|xterm|libxtst @ tests — Find existing assertions about the container images
-- search_files: Dockerfile @ . — Find all references to the image definitions
-- read_file: tests/test_environment.py — Read the existing environment image assertions
-- read_file: tests/test_container.py — Read the rest of test_container.py
-- read_files: 4 file(s) — See how the images are built and what the entrypoint does
-- search_files: sqlite|SQLite @ docs — Check existing docs mentions of SQLite
-- bash: curl -fsSI https://www.sqlite.org/download.html | head -20; echo "---"; curl -fsS https://www.sqlite.org/download.html | grep -o 'sqlite-autoconf-[0-9]*\.tar\.gz' | sort -u | tail -20 — Check current published SQLite releases and archive URLs
-- run: ['curl', '-fsS', 'https://www.sqlite.org/download.html'] — Check published SQLite source archive URLs
-- run: ['curl', '-fsSI', 'https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz'] — Verify the pinned source archive URL is published
-- run: ['curl', '-fsSI', 'https://www.sqlite.org/2026/sqlite-autoconf-3510300.tar.gz'] — Check the floor release archive location
-- read_file: src/forgel/deploy.py — Check whether the deploy code inspects the repository Dockerfile
-- search_files: environment/|sqlite_version|build_sqlite @ tests — See where tests reference the environment directory contents
-- read_file: tests/test_deploy.py — Check deploy context assertions
-- search_files: _context_files|context/ @ src/forgel/deploy.py — Find all places building the deploy Docker build context
-- write_file: environment/sqlite_version.py — Add the shared SQLite pin and accept-or-reject decision
-- write_file: environment/build_sqlite.sh — Add the shared script that compiles the pinned SQLite release
-- edit_file: Dockerfile — Add the SQLite build stage to the engine image
-- edit_file: Dockerfile — Install the compiled SQLite library and verify the loaded version in the engine image
-- edit_file: environment/Dockerfile — Add the SQLite build stage and build-time version verification to the check-environment image
-- edit_file: src/forgel/deploy.py — Include the SQLite pin and build script in the deploy Docker build context
-- write_file: tests/test_image_sqlite.py — Add tests for the SQLite pin rules, the accept-or-reject decision and both image definitions
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'unittest', 'tests.test_image_sqlite', '-v'] — Run the new tests
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'unittest', 'tests.test_environment', 'tests.test_deploy'] — Confirm existing environment and deploy tests still pass
-- run: ['docker', 'version'] — Check whether a container build can be exercised locally
-- edit_file: Dockerfile — Target the multiarch library directory only when it is known and present
-- edit_file: environment/Dockerfile — Target the multiarch library directory only when it is known and present
-- run: ['sh', '-n', 'environment/build_sqlite.sh'] — Validate the build script shell syntax
-- run: ['python3', '-c', 'import os, sysconfig; m = sysconfig.get_config_var("MULTIARCH") or ""; d = os.path.join("/usr/lib", m) if m else ""; print(d if d and os.path.isdir(d) else "/usr/local/lib")'] — Check the library directory selection one-liner evaluates cleanly
-- read_file: Dockerfile — Review the final engine image definition
-- read_file: environment/Dockerfile — Review the final check-environment image definition
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'unittest', 'tests.test_image_sqlite', 'tests.test_environment', 'tests.test_deploy'] — Re-run the affected tests after edits
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Verify the changed Python files compile
+- read_files: 4 file(s) — Inspect the current implementation to address the review feedback.
+- search_files: sqlite|SQLite @ tests/e2e — Find the older SQLite release built into the end-to-end stack.
+- read_file: tests/test_image_sqlite.py — Inspect the tests to extend for checksum verification.
+- read_file: environment/build_sqlite.sh — Read the full build script to add checksum verification.
+- read_file: Dockerfile — Read the engine image definition.
+- read_file: environment/Dockerfile — Read the check-environment image definition.
+- read_file: environment/sqlite_version.py — Read the tail of the checker.
+- read_file: tests/test_image_sqlite.py — Read the rest of the test file to extend it.
+- read_file: tests/test_image_sqlite.py — Read the remainder of the test file.
+- read_file: tests/e2e/run_daemon_api_e2e.py — Inspect how the e2e stack builds the older SQLite release.
+- run: ['sh', '-c', 'curl -fsSL https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz | shasum -a 256'] — Compute the fixed digest of the pinned SQLite source archive.
+- run: ['sh', '-c', 'curl -fsSL https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz | shasum -a 256'] — Compute the fixed digest of the older SQLite source archive built into the e2e stack.
+- bash: curl -fsSL https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz | shasum -a 256 — Compute the fixed digest of the pinned SQLite source archive.
+- bash: curl -fsSL https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz | shasum -a 256 — Compute the fixed digest of the older SQLite source archive built into the e2e stack.
+- run: ['python3', '-c', "import hashlib,urllib.request; d=urllib.request.urlopen('https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz').read(); print(len(d), hashlib.sha256(d).hexdigest())"] — Compute the fixed digest of the pinned SQLite source archive.
+- run: ['python3', '-c', "import hashlib,urllib.request; d=urllib.request.urlopen('https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz').read(); print(len(d), hashlib.sha256(d).hexdigest())"] — Compute the fixed digest of the older SQLite source archive built into the e2e stack.
+- search_files: 3460100|3550000|sha256|shasum|sha256sum @ . — Look for an already recorded digest of either SQLite archive in the repository.
+- read_file: tmp/forgel-e2e/sqlite-old/build.log — Check the local older SQLite build log for the source archive digest.
+- run: ['curl', '-fsSL', '-o', 'tmp/sqlite-autoconf-3550000.tar.gz', 'https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz'] — Download the pinned SQLite source archive to compute and record its digest.
+- run: ['curl', '-fsSL', '-o', 'tmp/sqlite-autoconf-3460100.tar.gz', 'https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz'] — Download the older SQLite source archive to compute and record its digest.
+- run: ['shasum', '-a', '256', 'tmp/sqlite-autoconf-3550000.tar.gz'] — Compute the digest of the pinned archive.
+- run: ['shasum', '-a', '256', 'tmp/sqlite-autoconf-3460100.tar.gz'] — Compute the digest of the older archive.
+- run: ['python3', '-c', "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('tmp/sqlite-autoconf-3550000.tar.gz').read_bytes()).hexdigest())"] — Compute the digest of the downloaded pinned archive.
+- run: ['python3', '-c', "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('tmp/sqlite-autoconf-3460100.tar.gz').read_bytes()).hexdigest())"] — Compute the digest of the downloaded older archive.
+- run: ['openssl', 'dgst', '-sha256', 'tmp/sqlite-autoconf-3550000.tar.gz'] — Compute the digest of the downloaded pinned archive.
+- run: ['openssl', 'dgst', '-sha256', 'tmp/sqlite-autoconf-3460100.tar.gz'] — Compute the digest of the downloaded older archive.
+- write_file: tmp/compute_digest.py — Temporary local helper to compute archive digests before recording them.
+- run: ['python3', 'tmp/compute_digest.py'] — Compute both SQLite archive digests.
+- edit_file: environment/sqlite_version.py — Add hashlib for archive digest verification.
+- edit_file: environment/sqlite_version.py — Record fixed digests for both SQLite source archives.
+- edit_file: environment/sqlite_version.py — Add digest computation and the archive digest decision.
+- edit_file: environment/sqlite_version.py — Document the digest commands in the checker usage.
+- edit_file: environment/sqlite_version.py — Expose the pinned archive digest and its verifier as commands.
+- edit_file: environment/sqlite_version.py — Expose the older archive digest and its verifier as commands.
+- edit_file: environment/sqlite_version.py — Describe digest verification in the shared checker's docstring.
+- edit_file: environment/build_sqlite.sh — State the digest verification in the build script header.
+- edit_file: environment/build_sqlite.sh — Select the recorded digest verifier for each build variant.
+- edit_file: environment/build_sqlite.sh — Verify the downloaded archive digest before extracting or compiling it.
+- edit_file: tests/test_image_sqlite.py — Import helpers needed for the digest tests.
+- edit_file: tests/test_image_sqlite.py — Prove the recorded digests and both digest decisions.
+- edit_file: tests/test_image_sqlite.py — Prove the digest CLI rejects a mismatching download for both archives.
+- edit_file: tests/test_image_sqlite.py — Check the shared build script verifies the archive before extraction for both variants.
+- edit_file: tests/test_image_sqlite.py — Prove both image build variants fail on a mismatching archive digest.
+- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'unittest', 'tests.test_image_sqlite', '-v'] — Run the task's tests including the digest verification.
+- run: ['sh', '-n', 'environment/build_sqlite.sh'] — Check the shell script syntax.
+- delete_file: tmp/compute_digest.py — Remove the temporary digest helper.
+- delete_file: tmp/sqlite-autoconf-3550000.tar.gz — Remove the downloaded archive after recording its digest.
+- delete_file: tmp/sqlite-autoconf-3460100.tar.gz — Remove the downloaded archive after recording its digest.
+- edit_file: environment/sqlite_version.py — Name both digests consistently in the rejection message.
+- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'unittest', 'tests.test_image_sqlite', 'tests.test_environment', 'tests.test_deploy'] — Re-run the task tests and related existing suites.
+- run: ['python3', '-m', 'unittest', 'tests.test_image_sqlite'] — Confirm the task test command works as declared.
