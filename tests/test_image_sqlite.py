@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -95,6 +98,48 @@ class SqliteVersionDecisionTest(unittest.TestCase):
         pinned = self.checker.parse_version(self.checker.PINNED_VERSION)
         self.assertLess(old, minimum)
         self.assertNotEqual(old, pinned)
+
+    def test_each_source_archive_has_a_recorded_digest(self) -> None:
+        for name in ("PINNED_SHA256", "OLD_SHA256"):
+            with self.subTest(digest=name):
+                value = getattr(self.checker, name)
+                self.assertRegex(value, r"\A[0-9a-f]{64}\Z")
+        self.assertNotEqual(
+            self.checker.PINNED_SHA256, self.checker.OLD_SHA256
+        )
+
+    def test_the_digest_decision_accepts_only_the_recorded_digest(self) -> None:
+        recorded = self.checker.PINNED_SHA256
+        accepted, message = self.checker.digest_decision(
+            recorded, recorded, "archive.tar.gz"
+        )
+        self.assertTrue(accepted, message)
+        self.assertIn(recorded, message)
+        tampered = "0" * 64
+        accepted, message = self.checker.digest_decision(
+            tampered, recorded, "archive.tar.gz"
+        )
+        self.assertFalse(accepted)
+        self.assertIn(f"found sha256 {tampered}", message)
+        self.assertIn(f"expected sha256 {recorded}", message)
+
+    def test_verify_archive_reads_the_downloaded_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "archive.tar.gz"
+            archive.write_bytes(b"source archive bytes")
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            accepted, message = self.checker.verify_archive(
+                str(archive), digest
+            )
+            self.assertTrue(accepted, message)
+            accepted, message = self.checker.verify_archive(
+                str(archive), self.checker.PINNED_SHA256
+            )
+            self.assertFalse(accepted)
+            self.assertIn(f"found sha256 {digest}", message)
+            self.assertIn(
+                f"expected sha256 {self.checker.PINNED_SHA256}", message
+            )
 
     def test_the_old_archive_follows_sqlite_numbering(self) -> None:
         self.assertEqual(
@@ -242,6 +287,41 @@ class SqliteVersionCheckCommandTest(unittest.TestCase):
                     result.stderr,
                 )
 
+    def test_the_command_reports_the_recorded_archive_digests(self) -> None:
+        checker = load_checker()
+        for command, recorded in (
+            ("archive-sha256", checker.PINNED_SHA256),
+            ("old-archive-sha256", checker.OLD_SHA256),
+        ):
+            with self.subTest(command=command):
+                result = self.run_checker(command)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), recorded)
+
+    def test_the_command_rejects_a_downloaded_archive_with_another_digest(
+        self,
+    ) -> None:
+        checker = load_checker()
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "archive.tar.gz"
+            archive.write_bytes(b"tampered sqlite source archive")
+            found = hashlib.sha256(archive.read_bytes()).hexdigest()
+            for command, recorded in (
+                ("verify-archive", checker.PINNED_SHA256),
+                ("old-verify-archive", checker.OLD_SHA256),
+            ):
+                with self.subTest(command=command):
+                    result = self.run_checker(command, str(archive))
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(
+                        "sqlite source archive digest check failed",
+                        result.stderr,
+                    )
+                    self.assertIn(f"found sha256 {found}", result.stderr)
+                    self.assertIn(
+                        f"expected sha256 {recorded}", result.stderr
+                    )
+
     def test_the_command_reports_the_old_pin_and_checks_the_old_version(
         self,
     ) -> None:
@@ -305,6 +385,29 @@ class ImageDefinitionTest(unittest.TestCase):
         self.assertIsNone(
             re.search(r"sqlite-autoconf-\d", script),
             "the older build must not hardcode a SQLite release",
+        )
+
+    def test_the_build_script_verifies_each_archive_before_extracting(
+        self,
+    ) -> None:
+        script = BUILD_SCRIPT_PATH.read_text(encoding="utf-8")
+        self.assertIn('verify="verify-archive"', script)
+        self.assertIn('verify="old-verify-archive"', script)
+        download_at = script.find("curl -fsSL")
+        verify_at = script.find('"$python" "$checker" "$verify"')
+        extract_at = script.find("tar -xzf")
+        self.assertNotEqual(download_at, -1)
+        self.assertNotEqual(verify_at, -1)
+        self.assertNotEqual(extract_at, -1)
+        self.assertLess(
+            download_at,
+            verify_at,
+            "the digest is verified before the archive is downloaded",
+        )
+        self.assertLess(
+            verify_at,
+            extract_at,
+            "the archive is extracted before its digest is verified",
         )
 
     def test_the_end_to_end_stack_carries_the_older_library(self) -> None:
@@ -410,6 +513,66 @@ class ImageDefinitionTest(unittest.TestCase):
             set(),
             "an image hardcodes a SQLite release instead of the shared pin",
         )
+
+
+class BuildScriptDigestTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.checker = load_checker()
+
+    def test_each_build_stops_when_the_downloaded_archive_does_not_match(
+        self,
+    ) -> None:
+        for variant, recorded in (
+            ("pinned", self.checker.PINNED_SHA256),
+            ("old", self.checker.OLD_SHA256),
+        ):
+            with self.subTest(variant=variant):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    stub = root / "bin"
+                    stub.mkdir()
+                    curl = stub / "curl"
+                    curl.write_text(
+                        "#!/bin/sh\n"
+                        "for last do :; done\n"
+                        "printf 'tampered sqlite source archive' > \"$last\"\n",
+                        encoding="utf-8",
+                    )
+                    curl.chmod(0o755)
+                    prefix = root / "prefix"
+                    environment = dict(os.environ)
+                    environment["PATH"] = (
+                        str(stub)
+                        + os.pathsep
+                        + environment.get("PATH", "")
+                    )
+                    environment["PYTHON"] = sys.executable
+                    completed = subprocess.run(
+                        [
+                            "sh",
+                            str(BUILD_SCRIPT_PATH),
+                            variant,
+                            str(prefix),
+                        ],
+                        cwd=str(REPO_ROOT),
+                        env=environment,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertNotEqual(completed.returncode, 0)
+                    self.assertIn(
+                        "sqlite source archive digest check failed",
+                        completed.stderr,
+                    )
+                    self.assertIn("found sha256", completed.stderr)
+                    self.assertIn(
+                        f"expected sha256 {recorded}", completed.stderr
+                    )
+                    self.assertFalse(
+                        prefix.exists(),
+                        "the build compiled an archive with a wrong digest",
+                    )
 
 
 class DeployContextTest(unittest.TestCase):

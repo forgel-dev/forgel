@@ -1,7 +1,8 @@
 """The SQLite source releases pinned for Forgel's container images.
 
 Both product and end-to-end images compile the compliant release from its
-official source archive during the image build and then ask the produced
+official source archive during the image build, verify the downloaded archive
+against its recorded digest before extracting it, and then ask the produced
 image's own runtime which SQLite version it loaded. The end-to-end image also
 builds the pinned older release beside it, without installing that library as
 the runtime's library, so the refusal path is exercised with a genuinely older
@@ -16,6 +17,7 @@ written and checkpointed concurrently from different connections.
 
 from __future__ import annotations
 
+import hashlib
 import sys
 
 MINIMUM_VERSION = "3.51.3"
@@ -33,6 +35,16 @@ OLD_VERSION = "3.46.1"
 
 # The year directory on sqlite.org that carries the older source archive.
 OLD_ARCHIVE_YEAR = "2024"
+
+# The recorded digests of the two official source archives. Both image builds
+# verify the downloaded archive against these digests before extracting or
+# compiling it and stop when the digests do not match.
+PINNED_SHA256 = (
+    "1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8"
+)
+OLD_SHA256 = (
+    "67d3fe6d268e6eaddcae3727fce58fcc8e9c53869bdd07a0c61e38ddf2965071"
+)
 
 
 def parse_version(text: str) -> tuple[int, int, int]:
@@ -67,6 +79,44 @@ def old_archive_url(
     version: str = OLD_VERSION, year: str = OLD_ARCHIVE_YEAR
 ) -> str:
     return archive_url(version, year)
+
+
+def file_sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def digest_decision(
+    found: str, expected: str, archive: str
+) -> tuple[bool, str]:
+    """Accept a downloaded archive only when its digest is the recorded one."""
+    found = found.strip().lower()
+    expected = expected.strip().lower()
+    details = (
+        f"archive {archive}: found sha256 {found}, "
+        f"expected sha256 {expected}"
+    )
+    if found != expected:
+        return (
+            False,
+            f"sqlite source archive digest check failed: {details}",
+        )
+    return True, f"sqlite source archive digest check ok: {details}"
+
+
+def verify_archive(path: str, expected: str) -> tuple[bool, str]:
+    try:
+        found = file_sha256(path)
+    except OSError as error:
+        return (
+            False,
+            f"sqlite source archive digest check failed: cannot read "
+            f"{path} ({error}); expected sha256 {expected}",
+        )
+    return digest_decision(found, expected, path)
 
 
 def decision(
@@ -156,8 +206,9 @@ def main(argv: list[str]) -> int:
     if not argv:
         print(
             "usage: sqlite_version.py pin|source-id|archive-name|archive-url|"
-            "check FOUND|old-pin|old-archive-name|old-archive-url|"
-            "old-check FOUND",
+            "archive-sha256|verify-archive PATH|check FOUND|old-pin|"
+            "old-archive-name|old-archive-url|old-archive-sha256|"
+            "old-verify-archive PATH|old-check FOUND",
             file=sys.stderr,
         )
         return 2
@@ -174,6 +225,13 @@ def main(argv: list[str]) -> int:
     if command == "archive-url" and not rest:
         print(archive_url())
         return 0
+    if command == "archive-sha256" and not rest:
+        print(PINNED_SHA256)
+        return 0
+    if command == "verify-archive" and len(rest) == 1:
+        accepted, message = verify_archive(rest[0], PINNED_SHA256)
+        print(message, file=sys.stdout if accepted else sys.stderr)
+        return 0 if accepted else 1
     if command == "old-pin" and not rest:
         print(OLD_VERSION)
         return 0
@@ -183,6 +241,13 @@ def main(argv: list[str]) -> int:
     if command == "old-archive-url" and not rest:
         print(old_archive_url())
         return 0
+    if command == "old-archive-sha256" and not rest:
+        print(OLD_SHA256)
+        return 0
+    if command == "old-verify-archive" and len(rest) == 1:
+        accepted, message = verify_archive(rest[0], OLD_SHA256)
+        print(message, file=sys.stdout if accepted else sys.stderr)
+        return 0 if accepted else 1
     if command == "check" and len(rest) == 1:
         accepted, message = decision(rest[0])
         print(message, file=sys.stdout if accepted else sys.stderr)
