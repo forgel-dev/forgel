@@ -200,6 +200,7 @@ from terminal_driver import (  # noqa: E402
     WORKING,
     lines as screen_lines,
     state_count,
+    terminate_process_tree,
 )
 from run_daemon_api_e2e import (  # noqa: E402
     TlsTerminatingProxy,
@@ -2127,6 +2128,63 @@ def wait_no_leftovers(
     return leftovers
 
 
+def processes_on_displays(displays: Sequence[str]) -> list[str]:
+    """Live processes still serving or driving one of these displays."""
+
+    try:
+        completed = subprocess.run(
+            ["ps", "-axo", "pid=,stat=,command="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ["the process table could not be read"]
+    wanted = set(displays)
+    found: list[str] = []
+    current = os.getpid()
+    for line in completed.stdout.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 3:
+            continue
+        try:
+            pid = int(parts[0])
+        except ValueError:
+            continue
+        if pid == current or parts[1].startswith("Z"):
+            continue
+        command = parts[2]
+        if any(token in wanted for token in command.split()):
+            found.append("%d: %s" % (pid, tail(command, 200)))
+    return found
+
+
+def wait_displays_gone(
+    displays: Sequence[str], timeout: float = CLEANUP_TIMEOUT
+) -> list[str]:
+    """Wait, bounded, until no process of these displays remains."""
+
+    deadline = time.monotonic() + timeout
+    leftovers = processes_on_displays(displays)
+    while leftovers and time.monotonic() < deadline:
+        time.sleep(0.1)
+        leftovers = processes_on_displays(displays)
+    return leftovers
+
+
+def stop_displays(displays: Sequence[str]) -> None:
+    """End every process still serving or driving one of these displays."""
+
+    for entry in processes_on_displays(displays):
+        head = entry.split(":", 1)[0]
+        try:
+            pid = int(head)
+        except ValueError:
+            continue
+        terminate_process_tree(pid, grace=2.0)
+
+
 def scenario_selection(raw: str) -> list[str]:
     """The scenarios one run exercises, in the order they are requested.
 
@@ -2209,6 +2267,7 @@ class Steps:
         self._terminal: Terminal | None = None
         self.work: Terminal | None = None
         self._terminals: list[Terminal] = []
+        self.displays: list[str] = []
         self.screen = ""
         self.prompt_row = 0
         self.slash_answer = ""
@@ -2245,9 +2304,26 @@ class Steps:
         """A display number of the run that no earlier session used."""
 
         self._display_counter[0] += 1
-        return ":%d" % (
+        display = ":%d" % (
             int(self.display.lstrip(":")) + self._display_counter[0]
         )
+        self.displays.append(display)
+        return display
+
+    def _open_terminal(
+        self,
+        command: Sequence[str],
+        cwd: Path,
+        values: dict[str, str],
+        columns: int = 100,
+        rows: int = 30,
+    ) -> Terminal:
+        """Open a real terminal on a display this scenario owns."""
+
+        display = self._next_display()
+        terminal = Terminal(command, cwd, values, display, columns, rows)
+        self._terminals.append(terminal)
+        return terminal
 
     # -- helpers --------------------------------------------------------
     def _add(self, name: str, ok: bool, detail: str = "") -> None:
@@ -2403,9 +2479,8 @@ class Steps:
         it, so the folder the client sees is the one the run means.
         """
 
-        display = self._next_display()
-        terminal = Terminal(
-            [str(self.launcher)], cwd or self.repo, values, display, 100, 30
+        terminal = self._open_terminal(
+            [str(self.launcher)], cwd or self.repo, values
         )
         screen = terminal.wait_for(
             lambda value: PROMPT in value and first_frame_drawn(value),
@@ -2434,11 +2509,7 @@ class Steps:
         the scenario closes every terminal it opened when it ends.
         """
 
-        display = self._next_display()
-        terminal = Terminal(
-            [str(self.launcher)], cwd, values, display, 100, 30
-        )
-        self._terminals.append(terminal)
+        terminal = self._open_terminal([str(self.launcher)], cwd, values)
         if require_frame:
             screen = terminal.wait_for(
                 lambda value: PROMPT in value and first_frame_drawn(value),
@@ -2660,17 +2731,42 @@ class Steps:
         return self.work
 
     def close(self) -> None:
-        """Close every session this scenario opened."""
+        """Close every session of this scenario and wait for its displays.
 
-        if self._terminal is not None:
-            self._terminal.close()
-            self._terminal = None
-        if self.work is not None:
-            self.work.close()
-            self.work = None
-        for terminal in list(self._terminals):
-            terminal.close()
+        Every terminal the scenario opened is closed, including the ones it
+        opened beside its main session, and the scenario then waits until no
+        process of its displays remains, so the next scenario starts from a
+        display of its own and nothing of this one is left running.
+        """
+
+        terminals: list[Terminal] = []
+        for candidate in (self._terminal, self.work, *self._terminals):
+            if candidate is not None and candidate not in terminals:
+                terminals.append(candidate)
+        self._terminal = None
+        self.work = None
         self._terminals.clear()
+        failures: list[str] = []
+        for terminal in terminals:
+            try:
+                terminal.close()
+            except Exception as exc:  # noqa: BLE001 - report every failure
+                failures.append(f"{terminal.display_name}: {exc}")
+        leftovers = wait_displays_gone(self.displays)
+        if leftovers:
+            failures.append(
+                "processes of the scenario's displays were still running after "
+                "its terminals closed: " + "; ".join(leftovers)
+            )
+            stop_displays(self.displays)
+            remaining = wait_displays_gone(self.displays, timeout=5.0)
+            if remaining:
+                failures.append(
+                    "processes of the scenario's displays could not be stopped: "
+                    + "; ".join(remaining)
+                )
+        if failures:
+            raise GateError("; ".join(failures))
 
     def _input(self) -> str:
         """The rows the prompt and the message being written occupy."""
@@ -7252,13 +7348,12 @@ class Steps:
         itself rather than from the command's own output pipes.
         """
 
-        display = self._next_display()
         script = " ".join(shlex.quote(item) for item in argv) + (
             "; status=$?; echo \"decision exit $status\"; sleep %d"
             % DECISION_HOLD
         )
-        terminal = Terminal(
-            ["sh", "-c", script], self.repo, self.values, display, 160, 40
+        terminal = self._open_terminal(
+            ["sh", "-c", script], self.repo, self.values, 160, 40
         )
         try:
             deadline = time.monotonic() + DECISION_TIMEOUT
@@ -8778,15 +8873,33 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                                 "restoring the parked work failed: %s: %s"
                                 % (type(exc).__name__, exc),
                             )
+                    scenario_displays = list(steps.displays)
                     try:
                         steps.close()
+                        remaining = processes_on_displays(scenario_displays)
+                        add(
+                            checks,
+                            f"{name}: the scenario's terminal sessions and "
+                            "displays are stopped and gone before the next "
+                            "scenario",
+                            not remaining,
+                            "expected no terminal or display process of the "
+                            "scenario to remain; closed displays: %s; still "
+                            "running: %s"
+                            % (
+                                ", ".join(scenario_displays) or "none",
+                                "; ".join(remaining) or "none",
+                            ),
+                        )
                     except Exception as exc:  # noqa: BLE001
                         add(
                             checks,
                             f"{name}: the scenario's terminal sessions and "
-                            "display are ended before the next scenario",
+                            "displays are stopped and gone before the next "
+                            "scenario",
                             False,
-                            "closing the scenario's sessions failed: %s: %s"
+                            "closing the scenario's sessions or waiting for "
+                            "its displays failed: %s: %s"
                             % (type(exc).__name__, exc),
                         )
                     steps = None

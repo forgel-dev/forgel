@@ -519,11 +519,13 @@ succeeds only when every declared scenario reports a pass. Every wait for a
 screen, a terminal action, an engine state, a display or a running process is
 bounded; when the awaited outcome does not appear, the check fails naming the
 missing behaviour with the screen or state it observed, and the run continues
-with the next declared scenario. Each scenario's terminal session, display and
-the processes it started are ended before the next scenario begins, and the run
-reports that no such process remains afterwards; the whole declared set stays
-within its stated duration budget and the reset between scenarios within its
-share.
+with the next declared scenario. Each scenario opens its own displays and terminals
+from freshly reset state, closes every terminal it opened — including the
+sessions working-state, decision and remote-daemon steps open beside their main
+session — and waits until no display or terminal process it started remains
+before the next scenario begins; the run judges that per scenario and reports
+that no such process remains afterwards. The whole declared set stays within its
+stated duration budget and the reset between scenarios within its share.
 
 Two no-project scenarios are not declared and not run: `no_project` (a session
 with no project selected showing the daemon's work for every project) and

@@ -611,7 +611,10 @@ class Terminal:
             self.window = self._terminal_window()
             self.focus()
         except Exception:
-            self.close()
+            try:
+                self.close()
+            except Exception:  # noqa: BLE001 - the start failure leads
+                pass
             raise
 
     # -- lifecycle ------------------------------------------------------
@@ -687,7 +690,12 @@ class Terminal:
             )
 
     def close(self) -> None:
-        """End the connection, the terminal, its children and its display."""
+        """End the connection, the terminal, its children and its display.
+
+        Each process is waited for until it is gone; a process that does not
+        stop is reported as a failure instead of being left for the next
+        terminal session of the run to meet.
+        """
 
         if self._closed:
             return
@@ -704,39 +712,18 @@ class Terminal:
                 x.close()
             except Exception:  # noqa: BLE001 - the display may already be gone
                 pass
-        processes = [
-            process
-            for process in (self.terminal, self.xvfb)
-            if process is not None
-        ]
-        for process in processes:
-            terminate_process_tree(process.pid, grace=0.0)
-        for process in processes:
+        failures: list[str] = []
+        for label, process in (
+            ("terminal emulator", self.terminal),
+            ("display", self.xvfb),
+        ):
+            if process is None:
+                continue
             try:
-                process.terminate()
-            except OSError:
-                pass
-        deadline = time.monotonic() + 10.0
-        for process in processes:
-            remaining = max(0.0, deadline - time.monotonic())
-            try:
-                process.wait(timeout=remaining)
-            except subprocess.TimeoutExpired:
-                try:
-                    process.kill()
-                except OSError:
-                    pass
-        for process in processes:
-            terminate_process_tree(process.pid, grace=2.0)
-            try:
-                process.wait(timeout=5)
-            except (subprocess.TimeoutExpired, OSError):
-                pass
-            for pipe in (
-                process.stdin,
-                process.stdout,
-                process.stderr,
-            ):
+                self._stop_process(process)
+            except GateError as exc:
+                failures.append(f"{label}: {exc}")
+            for pipe in (process.stdin, process.stdout, process.stderr):
                 if pipe is not None:
                     try:
                         pipe.close()
@@ -744,6 +731,42 @@ class Terminal:
                         pass
         self.terminal = None
         self.xvfb = None
+        if failures:
+            raise GateError(
+                f"the terminal on display {self.display_name} did not stop: "
+                + "; ".join(failures)
+            )
+
+    @staticmethod
+    def _stop_process(
+        process: subprocess.Popen[str], timeout: float = 10.0
+    ) -> None:
+        """Stop one process of the terminal and wait until it is gone."""
+
+        if process.poll() is not None:
+            return
+        terminate_process_tree(process.pid, grace=0.0)
+        try:
+            process.terminate()
+        except OSError:
+            pass
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                return
+            time.sleep(0.05)
+        try:
+            process.kill()
+        except OSError:
+            pass
+        terminate_process_tree(process.pid, grace=2.0)
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                return
+            time.sleep(0.05)
+        if process.poll() is None:
+            raise GateError(f"process {process.pid} is still running")
 
     # -- real terminal events -------------------------------------------
     def focus(self) -> None:
