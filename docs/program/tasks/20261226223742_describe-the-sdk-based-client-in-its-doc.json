@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -87,11 +87,15 @@
     {
       "status": "running",
       "at": "2026-12-27T04:26:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T04:29:55+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T04:22:43+00:00",
-  "finished_at": "2026-12-27T04:26:30+00:00",
+  "finished_at": "2026-12-27T04:29:55+00:00",
   "result": {
     "summary": "Restated the Forgel Code documentation for the SDK-over-daemon-API client and narrowed the engine-interface record to the interfaces the client still uses.\n\n- README.md now describes Forgel Code as a terminal client performing every operation through the SDK over the daemon's API, with no process-and-output wrapper description. It records the SDK as the client's one runtime requirement, no other third-party requirement, no engine code or engine imports, and states what the installation brings (client and SDK in the installation's dependency environment, every launcher starting from it, the SDK not bringing the engine, the engine command line remaining the engine's own interface).\n- Added the remote-daemon documentation: explicit protected address plus access token through options or environment, automatic same-machine access with no configured token, refusal naming the missing setting when only one is supplied, no local daemon started for a remote target, and a clear incompatibility for an unsupported daemon interface version. The engine version section now distinguishes the same-machine minimum-engine check from the remote protocol-version check and keeps the refusal wording and next step.\n- Removed the capability-to-engine-command table and engine command examples; each client command is now described as one daemon API operation through the SDK, keeping the unchanged output, task-selection, accept/rework and failure behaviour. Kept all user-visible session behaviour (streaming replies, questions and multi-select answers, interruption, two project modes, slash suggestions, screen regions, keyboard/paste, kept conversation) and restated its state, question, slash-command and live-work flows on the daemon path.\n- docs/engine-contract.md now records only the engine's installation interfaces, version report and local daemon life-cycle operations (`daemon --status`, `--stop`, `--ensure`), removing the client-facing project, event, release, proposal and question engine commands; it notes that all other client operations use the SDK over the daemon API.",
     "files_changed": [
