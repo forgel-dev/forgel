@@ -3,8 +3,8 @@
 - Task: `20261226223742_perform-every-client-operation-over-the-`
 - Status: `done`
 - Repository: `code`
-- Steps: 436
-- Finished: 2026-12-27T02:27:11+00:00
+- Steps: 446
+- Finished: 2026-12-27T11:20:34+00:00
 
 ## Requirements
 
@@ -20,24 +20,23 @@
 
 ## Assumptions
 
-- The daemon's command operation streams the command's own output and returns only its exit code in the terminal result; the client reconstructs the previous structured answer envelope from that output.
-- The real-engine terminal paste test now allows the client to start the local daemon through the engine's life-cycle operation and proves the message reached the engine by excluding the daemon-unavailable failure.
-- The stand-in daemon in the client verification follows the published command contract: streamed output plus a result carrying exit_code only.
+- The empty `.tmp_probe/` directory still present at the start of this retry and the untracked `.pytest_cache/` cache directory were temporary artifacts and were deleted along with the probe scripts.
+- No `.gitignore` rule was added for those temporary paths because the requirement was to remove them from the tree and no product or test change was requested.
 
 ## Test Removals
 
-- tests/test_extras.py::test_runtime_dependencies_stay_empty: replaced -> tests.test_extras.PyprojectExtrasTest.test_the_only_runtime_dependency_is_the_daemon_client_library and tests.test_extras.WheelExtrasTest.test_wheel_metadata_declares_the_one_runtime_dependency
+- none
 
 ## Context
 
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 436
-- Estimated input tokens (all calls): 105733646
-- Provider input/output tokens: 134687948 / 456059
-- Provider cache hit/miss tokens: 133641600 / 1046348
-- Estimated prompt at the end: 212722 tokens
+- Model calls: 446
+- Estimated input tokens (all calls): 106111659
+- Provider input/output tokens: 135108542 / 462670
+- Provider cache hit/miss tokens: 134036096 / 1072446
+- Estimated prompt at the end: 41971 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261226223742_perform-every-client-operation-over-the-.md`)
@@ -244,11 +243,7 @@ The owner opens Forgel Code and works with the daemon exactly as before: message
 
 ## Summary
 
-Performed every forwarded engine command through the daemon's `command` operation via the streamed SDK API instead of reading a non-contract `text` result field. `Daemon.command` now consumes the operation's streamed output pieces, reconstructs the command's answer envelope from them (progress record or raw JSON output), and reports non-zero exit codes and ok-false envelopes as structured failures. Both `forgel_code/interactive.py` (`forward_command`) and `forgel_code/cli.py` (`plan --milestone`) now use this streamed command path.
-
-Updated the stand-in daemon (`tests/fake_daemon.py`) and terminal-session delivery fixture (`tests/test_release_audit_session.py`) so the `command` operation reports only `exit_code` in its result and delivers the command output on the operation stream, matching the published contract. Updated `tests/test_paste.py` so the real-engine terminal test lets the client start the local daemon as the owner's session does, requires the failure to be the engine's refusal rather than daemon unavailability, and stops the daemon afterwards. Added `CommandOperationContractTest` in `tests/test_no_daemon.py` proving the answer comes from the stream, result `text` is not taken as the answer, and failed commands keep structured failures.
-
-Verified with tests.test_no_daemon, tests.test_slash, tests.test_cli, tests.test_interactive, tests.test_project, tests.test_idle_session, tests.test_task_list_view, tests.test_harness_isolation, tests.test_paste (including RealEngineTerminalTest), tests.test_release_audit_session, tests.test_cli_extra, tests.test_engine_confirmation, tests.test_stub_contract — all passing.
+Removed the temporary probe files and the stray pytest cache from the Forgel Code repository so the published tree carries only the client's product, test, release and documentation files, without changing product behaviour or tests. The `.tmp_probe/` directory (whose probe scripts were already gone and which still held empty subdirectories) and the untracked `.pytest_cache/` directory were deleted. A full scan of the working tree (excluding `.git` and ignored `__pycache__`) shows no `.tmp_probe`, `.pytest_cache`, `*probe*`, `.tmp`, `.bak` or `.orig` files remain; the only files present are `forgel_code/` modules, `tests/`, `tests/stub_engine/`, `releases/`, `docs/engine-contract.md`, `README.md`, `CHANGELOG.md`, `FORGEL.md`, `AGENTS.md`, `LICENSE`, `install.sh`, `pyproject.toml`, `_build_backend.py` and `.gitignore`. No product code or test file was modified in this attempt and nothing references the removed paths. Re-ran the task test command: `python3 -m unittest tests.test_no_daemon tests.test_paste tests.test_release_audit_session` — 70 tests passed, 0 failed (including the `CommandOperationContractTest` streamed-command contract checks and the `RealEngineTerminalTest` real-engine terminal check).
 
 ## Files Changed
 
@@ -432,294 +427,304 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_slash", "tests.test_interactive", "tests.test_cli", "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_no_daemon", "tests.test_paste", "tests.test_release_audit_session"]` → exit 0
+- `["find", ".tmp_probe", "-print"]` → exit 0
+- `["find", ".", "-maxdepth", "2", "-name", ".tmp_probe", "-o", "-maxdepth", "2", "-name", ".pytest_cache"]` → exit 0
+- `["find", ".", "-path", "./.git", "-prune", "-o", "-type", "f", "(", "-name", "*probe*", "-o", "-name", "*.tmp", "-o", "-name", "*.bak", "-o", "-name", "*.orig", "-o", "-name", "scan_*.py", "-o", "-name", "inspect_*.py", "-o", "-name", "probe_*.py", ")", "-print"]` → exit 0
+- `["find", ".pytest_cache", "-print"]` → exit 0
+- `["find", ".", "-path", "./.git", "-prune", "-o", "-type", "d", "-name", "__pycache__", "-print"]` → exit 0
+- `["rm", "-rf", ".tmp_probe", ".pytest_cache"]` → exit 0
+- `["find", ".", "-path", "./.git", "-prune", "-o", "-name", ".tmp_probe", "-o", "-name", ".pytest_cache", "-o", "-name", "*probe*"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_no_daemon", "tests.test_paste", "tests.test_release_audit_session"]` → exit 0
+- `["find", ".", "-path", "./.git", "-prune", "-o", "-path", "*/__pycache__", "-prune", "-o", "-type", "f", "-print"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_no_daemon", "tests.test_paste", "tests.test_release_audit_session"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_no_daemon.CommandOperationContractTest.test_a_failed_command_reports_its_structured_failure
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.CommandOperationContractTest.test_a_failed_command_reports_its_structured_failure", "type": "test_start"}
-passed tests.test_no_daemon.CommandOperationContractTest.test_a_failed_command_reports_its_structured_failure (0.058s)
-FORGEL_TEST_EVENT {"duration": 0.057503, "status": "passed", "test": "tests.test_no_daemon.CommandOperationContractTest.test_a_failed_command_reports_its_structured_failure", "type": "test_finish"}
+passed tests.test_no_daemon.CommandOperationContractTest.test_a_failed_command_reports_its_structured_failure (0.057s)
 running tests.test_no_daemon.CommandOperationContractTest.test_result_text_is_not_taken_for_the_answer
+FORGEL_TEST_EVENT {"duration": 0.057489, "status": "passed", "test": "tests.test_no_daemon.CommandOperationContractTest.test_a_failed_command_reports_its_structured_failure", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.CommandOperationContractTest.test_result_text_is_not_taken_for_the_answer", "type": "test_start"}
-passed tests.test_no_daemon.CommandOperationContractTest.test_result_text_is_not_taken_for_the_answer (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.003719, "status": "passed", "test": "tests.test_no_daemon.CommandOperationContractTest.test_result_text_is_not_taken_for_the_answer", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output", "type": "test_start"}
+passed tests.test_no_daemon.CommandOperationContractTest.test_result_text_is_not_taken_for_the_answer (0.055s)
 running tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output
-passed tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054265, "status": "passed", "test": "tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.054908, "status": "passed", "test": "tests.test_no_daemon.CommandOperationContractTest.test_result_text_is_not_taken_for_the_answer", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output", "type": "test_start"}
+passed tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output (0.055s)
 running tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle
-passed tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle (0.329s)
-FORGEL_TEST_EVENT {"duration": 0.328756, "status": "passed", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.054614, "status": "passed", "test": "tests.test_no_daemon.CommandOperationContractTest.test_the_answer_comes_from_the_streamed_output", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle", "type": "test_start"}
+passed tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle (0.330s)
+FORGEL_TEST_EVENT {"duration": 0.329692, "status": "passed", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_client_operations_use_the_engine_only_for_version_and_lifecycle", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_daemon_and_none_makeable_available_fails_promptly", "type": "test_start"}
 running tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_daemon_and_none_makeable_available_fails_promptly
 passed tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_daemon_and_none_makeable_available_fails_promptly (0.001s)
 running tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_running_daemon_is_brought_up_and_the_operation_succeeds
-FORGEL_TEST_EVENT {"duration": 0.000759, "status": "passed", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_daemon_and_none_makeable_available_fails_promptly", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001071, "status": "passed", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_daemon_and_none_makeable_available_fails_promptly", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_running_daemon_is_brought_up_and_the_operation_succeeds", "type": "test_start"}
 passed tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_running_daemon_is_brought_up_and_the_operation_succeeds (0.056s)
-FORGEL_TEST_EVENT {"duration": 0.055617, "status": "passed", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_running_daemon_is_brought_up_and_the_operation_succeeds", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.05594, "status": "passed", "test": "tests.test_no_daemon.LocalDaemonLifecycleTest.test_no_running_daemon_is_brought_up_and_the_operation_succeeds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.NoDaemonTest.test_the_opt_out_skips_the_engine_call", "type": "test_start"}
 running tests.test_no_daemon.NoDaemonTest.test_the_opt_out_skips_the_engine_call
 passed tests.test_no_daemon.NoDaemonTest.test_the_opt_out_skips_the_engine_call (0.001s)
 running tests.test_no_daemon.NoDaemonTest.test_without_the_opt_out_the_engine_is_asked
-FORGEL_TEST_EVENT {"duration": 0.000554, "status": "passed", "test": "tests.test_no_daemon.NoDaemonTest.test_the_opt_out_skips_the_engine_call", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000743, "status": "passed", "test": "tests.test_no_daemon.NoDaemonTest.test_the_opt_out_skips_the_engine_call", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_no_daemon.NoDaemonTest.test_without_the_opt_out_the_engine_is_asked", "type": "test_start"}
 passed tests.test_no_daemon.NoDaemonTest.test_without_the_opt_out_the_engine_is_asked (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000494, "status": "passed", "test": "tests.test_no_daemon.NoDaemonTest.test_without_the_opt_out_the_engine_is_asked", "type": "test_finish"}
-running tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_does_not_know_it_gives_no_paste_signal
+FORGEL_TEST_EVENT {"duration": 0.000383, "status": "passed", "test": "tests.test_no_daemon.NoDaemonTest.test_without_the_opt_out_the_engine_is_asked", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_does_not_know_it_gives_no_paste_signal", "type": "test_start"}
+running tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_does_not_know_it_gives_no_paste_signal
 passed tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_does_not_know_it_gives_no_paste_signal (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000201, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_does_not_know_it_gives_no_paste_signal", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_knows_the_marking_marks_its_pastes", "type": "test_start"}
 running tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_knows_the_marking_marks_its_pastes
+FORGEL_TEST_EVENT {"duration": 0.000265, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_does_not_know_it_gives_no_paste_signal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_knows_the_marking_marks_its_pastes", "type": "test_start"}
 passed tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_knows_the_marking_marks_its_pastes (0.000s)
 running tests.test_paste.AskedToMarkPastesTest.test_an_answer_split_over_reads_is_understood_and_carries_no_key
-FORGEL_TEST_EVENT {"duration": 0.000117, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_knows_the_marking_marks_its_pastes", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_a_terminal_that_knows_the_marking_marks_its_pastes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.AskedToMarkPastesTest.test_an_answer_split_over_reads_is_understood_and_carries_no_key", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000101, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_an_answer_split_over_reads_is_understood_and_carries_no_key", "type": "test_finish"}
 passed tests.test_paste.AskedToMarkPastesTest.test_an_answer_split_over_reads_is_understood_and_carries_no_key (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000171, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_an_answer_split_over_reads_is_understood_and_carries_no_key", "type": "test_finish"}
 running tests.test_paste.AskedToMarkPastesTest.test_an_unanswered_terminal_is_not_taken_to_mark_pastes
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.AskedToMarkPastesTest.test_an_unanswered_terminal_is_not_taken_to_mark_pastes", "type": "test_start"}
 passed tests.test_paste.AskedToMarkPastesTest.test_an_unanswered_terminal_is_not_taken_to_mark_pastes (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.6e-05, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_an_unanswered_terminal_is_not_taken_to_mark_pastes", "type": "test_finish"}
 running tests.test_paste.PasteFillsTheInputWindowTest.test_a_block_handed_over_in_pieces_arrives_whole_and_sends_nothing
+FORGEL_TEST_EVENT {"duration": 0.000194, "status": "passed", "test": "tests.test_paste.AskedToMarkPastesTest.test_an_unanswered_terminal_is_not_taken_to_mark_pastes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_block_handed_over_in_pieces_arrives_whole_and_sends_nothing", "type": "test_start"}
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_block_handed_over_in_pieces_arrives_whole_and_sends_nothing (10.167s)
-FORGEL_TEST_EVENT {"duration": 10.166782, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_block_handed_over_in_pieces_arrives_whole_and_sends_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send", "type": "test_start"}
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_block_handed_over_in_pieces_arrives_whole_and_sends_nothing (10.050s)
 running tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send (0.068s)
-FORGEL_TEST_EVENT {"duration": 0.067915, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 10.050266, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_block_handed_over_in_pieces_arrives_whole_and_sends_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send", "type": "test_start"}
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send (0.069s)
 running tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send (0.064s)
-running tests.test_paste.PasteFillsTheInputWindowTest.test_a_large_block_of_long_lines_arrives_complete
-FORGEL_TEST_EVENT {"duration": 0.063794, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.068907, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_a_piece_of_a_paste_is_the_owners_send", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send", "type": "test_start"}
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send (0.066s)
+FORGEL_TEST_EVENT {"duration": 0.066463, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_break_that_ends_the_pasted_text_is_the_owners_send", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_start"}
+running tests.test_paste.PasteFillsTheInputWindowTest.test_a_large_block_of_long_lines_arrives_complete
 passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_large_block_of_long_lines_arrives_complete (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.052836, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes", "type": "test_start"}
 running tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes (0.065s)
-FORGEL_TEST_EVENT {"duration": 0.065195, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053446, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes", "type": "test_start"}
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes (0.066s)
+FORGEL_TEST_EVENT {"duration": 0.066303, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_marked_block_shows_an_unanswered_terminal_marks_pastes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_paste_never_sends_whatever_breaks_it_carries", "type": "test_start"}
 running tests.test_paste.PasteFillsTheInputWindowTest.test_a_paste_never_sends_whatever_breaks_it_carries
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_paste_never_sends_whatever_breaks_it_carries (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.052997, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_paste_never_sends_whatever_breaks_it_carries", "type": "test_finish"}
-running tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_paste_never_sends_whatever_breaks_it_carries (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.052493, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_paste_never_sends_whatever_breaks_it_carries", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing", "type": "test_start"}
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing (0.054s)
-running tests.test_paste.PasteFillsTheInputWindowTest.test_a_single_very_long_line_fills_the_window_and_sends_nothing
-FORGEL_TEST_EVENT {"duration": 0.054198, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing", "type": "test_finish"}
+running tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052964, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_pasted_block_appears_whole_and_sends_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_single_very_long_line_fills_the_window_and_sends_nothing", "type": "test_start"}
+running tests.test_paste.PasteFillsTheInputWindowTest.test_a_single_very_long_line_fills_the_window_and_sends_nothing
 passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_single_very_long_line_fills_the_window_and_sends_nothing (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053105, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_single_very_long_line_fills_the_window_and_sends_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053215, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_single_very_long_line_fills_the_window_and_sends_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "type": "test_start"}
 running tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.064144, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "type": "test_finish"}
-running tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content (0.066s)
+FORGEL_TEST_EVENT {"duration": 0.065832, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing", "type": "test_start"}
-passed tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.054623, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing", "type": "test_finish"}
+running tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing
+passed tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052577, "status": "passed", "test": "tests.test_paste.PasteFillsTheInputWindowTest.test_breaks_inside_what_arrived_are_content_and_send_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PasteWhileAReplyArrivesTest.test_a_paste_during_a_reply_is_not_sent_with_that_exchange", "type": "test_start"}
 running tests.test_paste.PasteWhileAReplyArrivesTest.test_a_paste_during_a_reply_is_not_sent_with_that_exchange
-passed tests.test_paste.PasteWhileAReplyArrivesTest.test_a_paste_during_a_reply_is_not_sent_with_that_exchange (1.300s)
-FORGEL_TEST_EVENT {"duration": 1.299883, "status": "passed", "test": "tests.test_paste.PasteWhileAReplyArrivesTest.test_a_paste_during_a_reply_is_not_sent_with_that_exchange", "type": "test_finish"}
-running tests.test_paste.PastedKeysTest.test_a_block_of_line_breaks_alone_keeps_its_breaks_and_sends_once
+passed tests.test_paste.PasteWhileAReplyArrivesTest.test_a_paste_during_a_reply_is_not_sent_with_that_exchange (1.292s)
+FORGEL_TEST_EVENT {"duration": 1.29156, "status": "passed", "test": "tests.test_paste.PasteWhileAReplyArrivesTest.test_a_paste_during_a_reply_is_not_sent_with_that_exchange", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_a_block_of_line_breaks_alone_keeps_its_breaks_and_sends_once", "type": "test_start"}
+running tests.test_paste.PastedKeysTest.test_a_block_of_line_breaks_alone_keeps_its_breaks_and_sends_once
 passed tests.test_paste.PastedKeysTest.test_a_block_of_line_breaks_alone_keeps_its_breaks_and_sends_once (0.000s)
-FORGEL_TEST_EVENT {"duration": 9.1e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_block_of_line_breaks_alone_keeps_its_breaks_and_sends_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 9.9e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_block_of_line_breaks_alone_keeps_its_breaks_and_sends_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_a_block_whose_breaks_arrive_as_keystrokes_is_a_pasted_block", "type": "test_start"}
 running tests.test_paste.PastedKeysTest.test_a_block_whose_breaks_arrive_as_keystrokes_is_a_pasted_block
 passed tests.test_paste.PastedKeysTest.test_a_block_whose_breaks_arrive_as_keystrokes_is_a_pasted_block (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_block_whose_breaks_arrive_as_keystrokes_is_a_pasted_block", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 9.1e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_block_whose_breaks_arrive_as_keystrokes_is_a_pasted_block", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_a_line_break_that_arrives_alone_stays_the_owners_send", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.4e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_line_break_that_arrives_alone_stays_the_owners_send", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 9.1e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_line_break_that_arrives_alone_stays_the_owners_send", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_a_marked_paste_keeps_its_line_breaks", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.4e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_marked_paste_keeps_its_line_breaks", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_a_two_line_paste_carrying_one_break_is_a_pasted_block", "type": "test_start"}
 running tests.test_paste.PastedKeysTest.test_a_line_break_that_arrives_alone_stays_the_owners_send
 passed tests.test_paste.PastedKeysTest.test_a_line_break_that_arrives_alone_stays_the_owners_send (0.000s)
 running tests.test_paste.PastedKeysTest.test_a_marked_paste_keeps_its_line_breaks
 passed tests.test_paste.PastedKeysTest.test_a_marked_paste_keeps_its_line_breaks (0.000s)
 running tests.test_paste.PastedKeysTest.test_a_two_line_paste_carrying_one_break_is_a_pasted_block
-FORGEL_TEST_EVENT {"duration": 4e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_marked_paste_keeps_its_line_breaks", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_a_two_line_paste_carrying_one_break_is_a_pasted_block", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.3e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_two_line_paste_carrying_one_break_is_a_pasted_block", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_line_breaks_the_terminal_sends_as_returns_become_lines", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 3.7e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_line_breaks_the_terminal_sends_as_returns_become_lines", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content", "type": "test_start"}
 passed tests.test_paste.PastedKeysTest.test_a_two_line_paste_carrying_one_break_is_a_pasted_block (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000107, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_a_two_line_paste_carrying_one_break_is_a_pasted_block", "type": "test_finish"}
 running tests.test_paste.PastedKeysTest.test_line_breaks_the_terminal_sends_as_returns_become_lines
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_line_breaks_the_terminal_sends_as_returns_become_lines", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 6.6e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_line_breaks_the_terminal_sends_as_returns_become_lines", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content", "type": "test_finish"}
 passed tests.test_paste.PastedKeysTest.test_line_breaks_the_terminal_sends_as_returns_become_lines (0.000s)
-running tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content
-FORGEL_TEST_EVENT {"duration": 4.6e-05, "status": "passed", "test": "tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealEngineTerminalTest.test_a_block_that_ends_with_a_break_waits_for_the_owner", "type": "test_start"}
+running tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content
 passed tests.test_paste.PastedKeysTest.test_only_the_breaks_inside_what_arrived_become_content (0.000s)
 running tests.test_paste.RealEngineTerminalTest.test_a_block_that_ends_with_a_break_waits_for_the_owner
-passed tests.test_paste.RealEngineTerminalTest.test_a_block_that_ends_with_a_break_waits_for_the_owner (1.784s)
-FORGEL_TEST_EVENT {"duration": 1.784468, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_block_that_ends_with_a_break_waits_for_the_owner", "type": "test_finish"}
+passed tests.test_paste.RealEngineTerminalTest.test_a_block_that_ends_with_a_break_waits_for_the_owner (1.736s)
+FORGEL_TEST_EVENT {"duration": 1.735868, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_block_that_ends_with_a_break_waits_for_the_owner", "type": "test_finish"}
 running tests.test_paste.RealEngineTerminalTest.test_a_large_block_of_long_lines_arrives_complete
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealEngineTerminalTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_start"}
-passed tests.test_paste.RealEngineTerminalTest.test_a_large_block_of_long_lines_arrives_complete (1.814s)
-FORGEL_TEST_EVENT {"duration": 1.814496, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_finish"}
+passed tests.test_paste.RealEngineTerminalTest.test_a_large_block_of_long_lines_arrives_complete (1.764s)
+FORGEL_TEST_EVENT {"duration": 1.764056, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_finish"}
 running tests.test_paste.RealEngineTerminalTest.test_a_pasted_block_waits_and_goes_out_once_the_owner_sends_it
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealEngineTerminalTest.test_a_pasted_block_waits_and_goes_out_once_the_owner_sends_it", "type": "test_start"}
-passed tests.test_paste.RealEngineTerminalTest.test_a_pasted_block_waits_and_goes_out_once_the_owner_sends_it (1.826s)
-FORGEL_TEST_EVENT {"duration": 1.826493, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_pasted_block_waits_and_goes_out_once_the_owner_sends_it", "type": "test_finish"}
+passed tests.test_paste.RealEngineTerminalTest.test_a_pasted_block_waits_and_goes_out_once_the_owner_sends_it (1.701s)
+FORGEL_TEST_EVENT {"duration": 1.701044, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_pasted_block_waits_and_goes_out_once_the_owner_sends_it", "type": "test_finish"}
 running tests.test_paste.RealEngineTerminalTest.test_a_pasted_line_is_edited_before_it_is_sent
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealEngineTerminalTest.test_a_pasted_line_is_edited_before_it_is_sent", "type": "test_start"}
-passed tests.test_paste.RealEngineTerminalTest.test_a_pasted_line_is_edited_before_it_is_sent (1.814s)
-FORGEL_TEST_EVENT {"duration": 1.813665, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_pasted_line_is_edited_before_it_is_sent", "type": "test_finish"}
+passed tests.test_paste.RealEngineTerminalTest.test_a_pasted_line_is_edited_before_it_is_sent (1.762s)
+FORGEL_TEST_EVENT {"duration": 1.762163, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_a_pasted_line_is_edited_before_it_is_sent", "type": "test_finish"}
 running tests.test_paste.RealEngineTerminalTest.test_nothing_pasted_still_moves_and_sends_as_before
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealEngineTerminalTest.test_nothing_pasted_still_moves_and_sends_as_before", "type": "test_start"}
-passed tests.test_paste.RealEngineTerminalTest.test_nothing_pasted_still_moves_and_sends_as_before (1.856s)
-FORGEL_TEST_EVENT {"duration": 1.855792, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_nothing_pasted_still_moves_and_sends_as_before", "type": "test_finish"}
+passed tests.test_paste.RealEngineTerminalTest.test_nothing_pasted_still_moves_and_sends_as_before (1.757s)
+FORGEL_TEST_EVENT {"duration": 1.756698, "status": "passed", "test": "tests.test_paste.RealEngineTerminalTest.test_nothing_pasted_still_moves_and_sends_as_before", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_a_block_that_ends_with_a_break_waits_for_the_owner
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_a_block_that_ends_with_a_break_waits_for_the_owner", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_a_block_that_ends_with_a_break_waits_for_the_owner (0.605s)
-FORGEL_TEST_EVENT {"duration": 0.605486, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_block_that_ends_with_a_break_waits_for_the_owner", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_a_block_that_ends_with_a_break_waits_for_the_owner (0.530s)
+FORGEL_TEST_EVENT {"duration": 0.529691, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_block_that_ends_with_a_break_waits_for_the_owner", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_a_large_block_of_long_lines_arrives_complete
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_a_large_block_of_long_lines_arrives_complete (0.620s)
-FORGEL_TEST_EVENT {"duration": 0.619977, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_a_large_block_of_long_lines_arrives_complete (0.554s)
+FORGEL_TEST_EVENT {"duration": 0.553855, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_large_block_of_long_lines_arrives_complete", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_a_pasted_block_fills_the_window_and_waits_for_the_owner
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_a_pasted_block_fills_the_window_and_waits_for_the_owner", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_a_pasted_block_fills_the_window_and_waits_for_the_owner (0.584s)
-FORGEL_TEST_EVENT {"duration": 0.584164, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_pasted_block_fills_the_window_and_waits_for_the_owner", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_a_pasted_block_fills_the_window_and_waits_for_the_owner (0.553s)
+FORGEL_TEST_EVENT {"duration": 0.553391, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_pasted_block_fills_the_window_and_waits_for_the_owner", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_a_pasted_line_is_edited_before_it_is_sent
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_a_pasted_line_is_edited_before_it_is_sent", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_a_pasted_line_is_edited_before_it_is_sent (0.583s)
-FORGEL_TEST_EVENT {"duration": 0.583109, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_pasted_line_is_edited_before_it_is_sent", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_a_pasted_line_is_edited_before_it_is_sent (0.544s)
+FORGEL_TEST_EVENT {"duration": 0.544036, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_pasted_line_is_edited_before_it_is_sent", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content (0.589s)
-FORGEL_TEST_EVENT {"duration": 0.589419, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content (0.561s)
+FORGEL_TEST_EVENT {"duration": 0.560883, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_a_terminal_that_never_answers_gets_the_lines_as_content", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends (0.608s)
-FORGEL_TEST_EVENT {"duration": 0.607646, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends (0.539s)
+FORGEL_TEST_EVENT {"duration": 0.538551, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_nothing_pasted_still_moves_and_sends_as_before
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_nothing_pasted_still_moves_and_sends_as_before", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_nothing_pasted_still_moves_and_sends_as_before (0.583s)
-FORGEL_TEST_EVENT {"duration": 0.582627, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_nothing_pasted_still_moves_and_sends_as_before", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_nothing_pasted_still_moves_and_sends_as_before (0.584s)
+FORGEL_TEST_EVENT {"duration": 0.583928, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_nothing_pasted_still_moves_and_sends_as_before", "type": "test_finish"}
 running tests.test_paste.RealTerminalPasteTest.test_without_a_paste_signal_the_lines_fill_the_window
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.RealTerminalPasteTest.test_without_a_paste_signal_the_lines_fill_the_window", "type": "test_start"}
-passed tests.test_paste.RealTerminalPasteTest.test_without_a_paste_signal_the_lines_fill_the_window (0.594s)
-FORGEL_TEST_EVENT {"duration": 0.593751, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_without_a_paste_signal_the_lines_fill_the_window", "type": "test_finish"}
+passed tests.test_paste.RealTerminalPasteTest.test_without_a_paste_signal_the_lines_fill_the_window (0.626s)
+FORGEL_TEST_EVENT {"duration": 0.62554, "status": "passed", "test": "tests.test_paste.RealTerminalPasteTest.test_without_a_paste_signal_the_lines_fill_the_window", "type": "test_finish"}
 running tests.test_paste.SendByTheOwnerTest.test_a_block_that_ends_with_a_break_is_still_one_message
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_a_block_that_ends_with_a_break_is_still_one_message", "type": "test_start"}
-passed tests.test_paste.SendByTheOwnerTest.test_a_block_that_ends_with_a_break_is_still_one_message (0.062s)
-running tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text
-FORGEL_TEST_EVENT {"duration": 0.062429, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_a_block_that_ends_with_a_break_is_still_one_message", "type": "test_finish"}
+passed tests.test_paste.SendByTheOwnerTest.test_a_block_that_ends_with_a_break_is_still_one_message (0.065s)
+FORGEL_TEST_EVENT {"duration": 0.065327, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_a_block_that_ends_with_a_break_is_still_one_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text", "type": "test_start"}
-passed tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.05397, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once", "type": "test_start"}
+running tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text
+passed tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text (0.053s)
 running tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once
-passed tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.064243, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053089, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_a_pasted_block_is_edited_like_typed_text", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once", "type": "test_start"}
+passed tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once (0.069s)
+FORGEL_TEST_EVENT {"duration": 0.068635, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_after_the_paste_carries_the_block_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_delivers_the_pasted_block_as_one_message", "type": "test_start"}
 running tests.test_paste.SendByTheOwnerTest.test_the_send_delivers_the_pasted_block_as_one_message
 passed tests.test_paste.SendByTheOwnerTest.test_the_send_delivers_the_pasted_block_as_one_message (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.063532, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_delivers_the_pasted_block_as_one_message", "type": "test_finish"}
-running tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send
+FORGEL_TEST_EVENT {"duration": 0.064259, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_delivers_the_pasted_block_as_one_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send", "type": "test_start"}
-passed tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.06367, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_with_an_empty_window_sends_nothing", "type": "test_start"}
+running tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send
+passed tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send (0.063s)
 running tests.test_paste.SendByTheOwnerTest.test_the_send_with_an_empty_window_sends_nothing
+FORGEL_TEST_EVENT {"duration": 0.062785, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_right_after_a_marked_paste_is_the_owners_send", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_with_an_empty_window_sends_nothing", "type": "test_start"}
 passed tests.test_paste.SendByTheOwnerTest.test_the_send_with_an_empty_window_sends_nothing (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053669, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_with_an_empty_window_sends_nothing", "type": "test_finish"}
-running tests.test_paste.TerminalPasteModeTest.test_a_stream_that_is_not_a_terminal_is_asked_for_nothing
+FORGEL_TEST_EVENT {"duration": 0.053512, "status": "passed", "test": "tests.test_paste.SendByTheOwnerTest.test_the_send_with_an_empty_window_sends_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TerminalPasteModeTest.test_a_stream_that_is_not_a_terminal_is_asked_for_nothing", "type": "test_start"}
+running tests.test_paste.TerminalPasteModeTest.test_a_stream_that_is_not_a_terminal_is_asked_for_nothing
 passed tests.test_paste.TerminalPasteModeTest.test_a_stream_that_is_not_a_terminal_is_asked_for_nothing (0.000s)
-running tests.test_paste.TerminalPasteModeTest.test_a_terminal_is_asked_to_mark_a_paste_and_given_it_back
-FORGEL_TEST_EVENT {"duration": 0.000137, "status": "passed", "test": "tests.test_paste.TerminalPasteModeTest.test_a_stream_that_is_not_a_terminal_is_asked_for_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000124, "status": "passed", "test": "tests.test_paste.TerminalPasteModeTest.test_a_stream_that_is_not_a_terminal_is_asked_for_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TerminalPasteModeTest.test_a_terminal_is_asked_to_mark_a_paste_and_given_it_back", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000128, "status": "passed", "test": "tests.test_paste.TerminalPasteModeTest.test_a_terminal_is_asked_to_mark_a_paste_and_given_it_back", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000118, "status": "passed", "test": "tests.test_paste.TerminalPasteModeTest.test_a_terminal_is_asked_to_mark_a_paste_and_given_it_back", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TypingStaysAsItWasTest.test_a_line_break_that_arrives_alone_carries_the_typed_text_out", "type": "test_start"}
+running tests.test_paste.TerminalPasteModeTest.test_a_terminal_is_asked_to_mark_a_paste_and_given_it_back
 passed tests.test_paste.TerminalPasteModeTest.test_a_terminal_is_asked_to_mark_a_paste_and_given_it_back (0.000s)
 running tests.test_paste.TypingStaysAsItWasTest.test_a_line_break_that_arrives_alone_carries_the_typed_text_out
-passed tests.test_paste.TypingStaysAsItWasTest.test_a_line_break_that_arrives_alone_carries_the_typed_text_out (0.068s)
-FORGEL_TEST_EVENT {"duration": 0.06786, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_a_line_break_that_arrives_alone_carries_the_typed_text_out", "type": "test_finish"}
+passed tests.test_paste.TypingStaysAsItWasTest.test_a_line_break_that_arrives_alone_carries_the_typed_text_out (0.063s)
+FORGEL_TEST_EVENT {"duration": 0.063449, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_a_line_break_that_arrives_alone_carries_the_typed_text_out", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_an_editing_key_still_sends", "type": "test_start"}
 running tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_an_editing_key_still_sends
-passed tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_an_editing_key_still_sends (0.069s)
-FORGEL_TEST_EVENT {"duration": 0.069013, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_an_editing_key_still_sends", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_start"}
+passed tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_an_editing_key_still_sends (0.067s)
 running tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends
-passed tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends (0.066s)
-FORGEL_TEST_EVENT {"duration": 0.066286, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.067204, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_an_editing_key_still_sends", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_start"}
+passed tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.064318, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_an_enter_followed_by_more_typing_still_sends", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TypingStaysAsItWasTest.test_moving_between_lines_and_editing_inside_one_is_unchanged", "type": "test_start"}
 running tests.test_paste.TypingStaysAsItWasTest.test_moving_between_lines_and_editing_inside_one_is_unchanged
-passed tests.test_paste.TypingStaysAsItWasTest.test_moving_between_lines_and_editing_inside_one_is_unchanged (0.052s)
-FORGEL_TEST_EVENT {"duration": 0.052094, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_moving_between_lines_and_editing_inside_one_is_unchanged", "type": "test_finish"}
+passed tests.test_paste.TypingStaysAsItWasTest.test_moving_between_lines_and_editing_inside_one_is_unchanged (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.05347, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_moving_between_lines_and_editing_inside_one_is_unchanged", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_paste.TypingStaysAsItWasTest.test_typed_characters_and_the_send_still_work", "type": "test_start"}
 running tests.test_paste.TypingStaysAsItWasTest.test_typed_characters_and_the_send_still_work
-passed tests.test_paste.TypingStaysAsItWasTest.test_typed_characters_and_the_send_still_work (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.064117, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_typed_characters_and_the_send_still_work", "type": "test_finish"}
+passed tests.test_paste.TypingStaysAsItWasTest.test_typed_characters_and_the_send_still_work (0.067s)
+FORGEL_TEST_EVENT {"duration": 0.067339, "status": "passed", "test": "tests.test_paste.TypingStaysAsItWasTest.test_typed_characters_and_the_send_still_work", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words (4.457s)
-FORGEL_TEST_EVENT {"duration": 4.45697, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words (5.000s)
+FORGEL_TEST_EVENT {"duration": 5.000126, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown (4.053s)
-FORGEL_TEST_EVENT {"duration": 4.052743, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown (4.881s)
+FORGEL_TEST_EVENT {"duration": 4.880524, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent (4.142s)
-FORGEL_TEST_EVENT {"duration": 4.142367, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent (4.929s)
+FORGEL_TEST_EVENT {"duration": 4.928764, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting", "type": "test_start"}
 forgel answer: no question with id q-next-release
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting (4.241s)
-FORGEL_TEST_EVENT {"duration": 4.241427, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting (4.791s)
+FORGEL_TEST_EVENT {"duration": 4.790775, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once (5.108s)
-FORGEL_TEST_EVENT {"duration": 5.107567, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once (5.999s)
+FORGEL_TEST_EVENT {"duration": 5.998686, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered (4.097s)
-FORGEL_TEST_EVENT {"duration": 4.09687, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered (4.890s)
+FORGEL_TEST_EVENT {"duration": 4.889867, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered (4.100s)
-FORGEL_TEST_EVENT {"duration": 4.100069, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered (5.035s)
+FORGEL_TEST_EVENT {"duration": 5.035047, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.190801, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "type": "test_finish"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project (7.191s)
+passed tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project (8.022s)
+FORGEL_TEST_EVENT {"duration": 8.022369, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (9.149s)
-FORGEL_TEST_EVENT {"duration": 9.149182, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (10.205s)
+FORGEL_TEST_EVENT {"duration": 10.205247, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in (4.401s)
-FORGEL_TEST_EVENT {"duration": 4.400658, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in (5.236s)
+FORGEL_TEST_EVENT {"duration": 5.23623, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words (4.186s)
-FORGEL_TEST_EVENT {"duration": 4.186147, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words (4.931s)
+FORGEL_TEST_EVENT {"duration": 4.931059, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message (8.171s)
-FORGEL_TEST_EVENT {"duration": 8.171325, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message (7.381s)
+FORGEL_TEST_EVENT {"duration": 7.381048, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live (33.136s)
-FORGEL_TEST_EVENT {"duration": 33.13588, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live (33.859s)
+FORGEL_TEST_EVENT {"duration": 33.859033, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "type": "test_finish"}
 running tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn (4.246s)
-FORGEL_TEST_EVENT {"duration": 4.246149, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "type": "test_finish"}
+passed tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn (5.136s)
+FORGEL_TEST_EVENT {"duration": 5.135968, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 70 tests in 127.731s
+Ran 70 tests in 136.629s
 
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 70, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
@@ -728,189 +733,18 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 70, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- search_files: forward_command|reply_text|def operation_request|daemon\.call\(|\.call\( @ forgel_code — Locate the forwarded-command paths named in the review
-- search_files: command|terminal_frame|text @ docs/daemon-api.md — Read the published daemon API contract for the command operation
-- read_file: forgel_code/daemon.py — Understand the daemon wrapper and how calls/streams work
-- read_file: forgel_code/cli.py — Read operation_request to see how command output is obtained
-- read_file: forgel_code/interactive.py — Read forward_command to see how command output is obtained
-- read_file: tests/fake_daemon.py — Inspect the fake daemon command handling and canned payload branch
-- read_file: forgel_code/daemon.py — Read the rest of daemon.py including stream and its result handling
-- search_files: daemon\.stream|\.stream\(|stream_operation|open_stream @ forgel_code — Find how streamed operations are consumed in the client
-- read_file: docs/engine-contract.md — Check the documented daemon contract available in this repository
-- bash: python3 - <<'EOF'
-import sdk, inspect
-print(sdk.__file__)
-print([n for n in dir(sdk) if not n.startswith('_')])
-EOF — Inspect the installed SDK package interface
-- search_files: daemon|command|stream @ docs/engine-contract.md — Find the daemon API sections in the engine contract record
-- run: ['python3', '-c', "import sdk; print(sdk.__file__); print([n for n in dir(sdk) if not n.startswith('_')])"] — Find the installed SDK package path and public names
-- run: ['python3', '-c', "import sdk, pathlib; p=pathlib.Path(sdk.__file__).parent; print('\n'.join(str(x) for x in sorted(p.rglob('*'))))"] — List the SDK package files to locate its contract and stream API
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.Client))'] — Read the SDK Client interface to understand call and stream semantics
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.OperationStream)); print(inspect.getsource(sdk.OutputPiece))'] — Read the SDK stream interface for output pieces and final results
-- run: ['python3', '-c', "import sdk, pprint; op=sdk.OPERATIONS['command'] if isinstance(sdk.OPERATIONS, dict) else [o for o in sdk.OPERATIONS if getattr(o,'name','')=='command'][0]; print(op); print(getattr(op,'__dict__',op))"] — Read the SDK documented contract for the command operation
-- run: ['python3', '-c', 'import sdk, inspect; print(sdk.OPERATIONS if not isinstance(sdk.OPERATIONS, dict) else list(sdk.OPERATIONS))'] — List documented operations in the SDK contract
-- read_file: tests/test_slash.py — Read the slash-command tests that rely on forwarded command output
-- read_file: tests/fake_daemon.py — Read the fake daemon HTTP handling and stream modeling
-- search_files: forward_command|FakeDaemon|command @ forgel_code/stream.py — See how streamed operation pieces are consumed elsewhere
-- read_file: forgel_code/stream.py — Read how the client consumes streamed output pieces
-- read_file: forgel_code/commands.py — Read the command forwarding table and names
-- search_files: class .*Test|def test_ @ tests/test_slash.py — Locate related slash tests to keep coverage
-- search_files: def |command|FORGEL_STUB_STDOUT|_stream_handler|_stub_handler|streamed|_dispatch @ tests/fake_daemon.py — Map the fake daemon handlers to understand how command responses are produced
-- run: ['python3', '-c', "import sdk, inspect; print(inspect.getsource(sdk._output_piece) if hasattr(sdk,'_output_piece') else '')"] — Inspect how SDK converts output frames into pieces
-- read_file: tests/fake_daemon.py — Read fake daemon canned result handling
-- read_file: tests/fake_daemon.py — Read fake daemon request routing and operation dispatch
-- run: ['python3', '-c', 'import sdk.client as c, inspect; print(inspect.getsource(c._output_piece)); print(inspect.getsource(c._stream)); print(inspect.getsource(c._invoke))'] — Inspect SDK command call vs stream behaviour and output frame mapping
-- read_file: .tmp_probe/read_sdk_docs.py — Check what the previous attempt learned about the SDK docs
-- read_file: .tmp_probe/inspect_sdk.py — Check earlier SDK inspection helper
-- read_file: .tmp_probe/inspect_main_api.py — Check earlier daemon API inspection helper
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.OperationResult)); print(inspect.getsource(sdk.Operation))'] — Read the SDK OperationResult and Operation contract types
-- run: ['python3', '-c', "import sdk, pathlib, modulefinder; p=pathlib.Path(sdk.__file__).parent; print([str(x.relative_to(p)) for x in sorted(p.rglob('*'))])"] — List installed SDK package contents to locate contract documentation
-- run: ['forgel', 'version', '--json'] — Check the installed engine version available for contract verification
-- run: ['python3', '-c', "import importlib.util; print(importlib.util.find_spec('forgel'))"] — Check whether the engine package is installed in the environment
-- read_file: forgel_code/interactive.py — Read reply_text and how structured results are rendered
-- read_file: forgel_code/stream.py — Understand how output pieces and progress records are interpreted
-- read_file: tests/fake_daemon.py — Read stream_say fixture to see output frame shape
-- run: ['python3', '-c', 'import sys, os, sdk; root=os.path.dirname(os.path.dirname(sdk.__file__)); print(root); print(sorted(os.listdir(root))[:80])'] — Check whether the engine package or daemon API docs are available beside the SDK
-- run: ['python3', '-c', 'import sdk.client as c, inspect; print(inspect.getsource(c._progress_record))'] — Confirm how SDK classifies output data as a progress record
-- run: ['python3', '-c', "import importlib.metadata as m; d=m.metadata('sdk'); print(d.get_payload()[:12000])"] — Read the SDK package metadata for documented daemon API details
-- context_page: obs-960 page 2 — Read the rest of the SDK documentation for streaming output semantics
-- run: ['python3', '-c', "import importlib.metadata as m; t=m.metadata('sdk').get_payload(); print(len(t)); i=t.find('## Streaming'); print(t[i:i+6000] if i>=0 else t[12000:18000])"] — Read the SDK documentation section about streaming and output pieces
-- search_files: META_KEYS|REPLY_KEYS|PLAN_KEYS|RELEASE_KEYS @ forgel_code/interactive.py — Understand how reply_text renders a command result envelope
-- search_files: Daemon resumed|forwarded|command @ tests — Find test expectations for forwarded commands
-- read_file: tests/test_slash.py — Read SessionCase setup and forwarded-argv derivation
-- search_files: FORGEL_STUB_STDOUT|FORGEL_STUB_PAYLOAD|FORGEL_STUB_MODE|forwarded\( @ tests/test_slash.py — Find all slash-test forwarded command assertions and fixtures
-- search_files: forward_command|forward\(|open_task_list|commands\.forward @ forgel_code — Find all forwarded-command call sites
-- search_files: command operation|command`|terminal_frame|exit_code|streamed output|output pieces @ docs — Look for documented command operation semantics in repository docs
-- search_files: command|daemon API|SDK|stream @ CHANGELOG.md — Check changelog for daemon API and client migration notes
-- search_files: command @ docs/engine-contract.md — Check whether engine contract documents the daemon API command operation
-- read_file: forgel_code/cli.py — Read the CLI output contract and result handling
-- read_file: forgel_code/cli.py — Read the rest of cli.py including main run and failure handling
-- search_files: milestone|FORGEL_STUB_PAYLOAD|FORGEL_STUB_STDOUT|\["result"\]|"result" @ tests — Find tests that assert the scripted CLI output contract for forwarded commands
-- read_file: tests/test_cli_extra.py — Read CLI extra tests for command output and plan milestone behaviour
-- read_file: tests/test_cli.py — Read the CLI test harness and fixtures
-- read_file: tests/test_cli.py — Read the CLI test expectations for JSON output and milestones
-- read_file: tests/test_cli.py — Read the CLI canned-answer tests
-- read_file: tests/test_cli.py — Read the CLI milestone option tests
-- read_file: tests/test_cli.py — Read the CLI test cases verifying per-command output fields
-- search_files: test_paste|RealEngineTerminalTest|setUp|FORGEL_CODE_NO_DAEMON|unavailable @ tests/test_paste.py — Inspect the real-engine terminal test named in the review
-- search_files: FORGEL_STUB_MODE|structured-error|usage-other|FORGEL_STUB_PAYLOAD @ tests/test_slash.py — Check slash tests for command failure cases
-- search_files: FORGEL_STUB_STDOUT|FORGEL_STUB_PAYLOAD|FORGEL_STUB_MODE @ tests/test_session_stream.py — Check session stream tests for command forwarding
-- search_files: FORGEL_STUB_STDOUT|FORGEL_STUB_PAYLOAD|FORGEL_STUB_MODE @ tests/test_engine_confirmation.py — Check engine confirmation tests for command forwarding
-- read_file: tests/test_paste.py — Inspect RealEngineTerminalTest setup and message expectations
-- search_files: FORGEL_CODE_NO_DAEMON @ forgel_code — Check the meaning of the no-daemon environment flag in the client
-- read_file: tests/test_paste.py — Read the rest of the real-engine terminal tests
-- search_files: FORGEL_CODE_NO_DAEMON @ tests — Find test reliance on the no-daemon flag
-- read_file: forgel_code/engine.py — Read the engine boundary and local daemon life-cycle handling
-- read_file: tests/test_no_daemon.py — Read no-daemon tests to understand expected auto-start and failure behaviour
-- search_files: INSTALLED_ENGINE|daemon.*--stop|--ensure @ tests — Find installed-engine test patterns and daemon cleanup helpers
-- search_files: ready for the next message|daemon is unavailable @ forgel_code/interactive.py — Check how the interactive session handles unavailable daemon at start
-- read_file: forgel_code/interactive.py — Read InteractiveSession.call to see error and payload handling
-- read_file: forgel_code/interactive.py — Read the dispatch path that calls forward_command and reports failures
-- read_file: forgel_code/cli.py — Read cli.py parser and commands list context before editing operation handling
-- search_files: ^class |^def |^    def  @ forgel_code/stream.py — List stream.py components for reuse in a one-shot streamed command call
-- read_file: forgel_code/stream.py — Read stream.py request classes and Result structure
-- search_files: \.command\( @ forgel_code — Find uses of the Daemon.command helper
-- search_files: \.command\( @ tests — Find tests calling the Daemon.command helper
-- read_file: forgel_code/engine.py — Read Engine._run to see how unreadable engine output was handled before
-- read_file: tests/fake_daemon.py — Read session handler command responses to keep contract fix consistent
-- read_file: tests/fake_daemon.py — Read idle handler command response and related fixture handling
-- search_files: delivery_engine|RESUMED|Daemon resumed @ tests — Find tests using the delivery engine and the expected resume text
-- search_files: Daemon resumed @ . — Search the repository for the expected resume answer text
-- read_file: forgel_code/render.py — Read render_human to understand how command envelopes and synthetic results render
-- read_file: forgel_code/interactive.py — Read interactive envelope key sets and reply rendering constants
-- read_file: tests/fake_daemon.py — Read the fake daemon default handler dispatch
-- read_file: tests/fake_daemon.py — Read response_handler fixture used by CLI tests
-- search_files: def _default_handler|response_handler|_operation_handler|handler\(request\) @ tests/fake_daemon.py — Locate how requests without fixture env are answered
-- search_files: request\.name == "command"|name == "command"|request\.name|"command" @ tests/fake_daemon.py — Find every fake daemon branch that answers the command operation
-- search_files: FORGEL_STUB_LOG @ tests — Find tests using the stub argv log to see forwarded-command expectations
-- read_file: tests/stub_engine.py — Read the stub engine output shapes used by slash tests
-- read_file: tests/fake_daemon.py — Read session handler command branch context
-- search_files: SESSION_STUB|the work is resumed|the work is paused @ tests — Find tests exercising session handler command forwards
-- search_files: IDLE_STUB|does the work|the work is resumed|paused @ tests/test_idle_session.py — Find idle-session tests covering forwarded resume/pause commands
-- read_file: tests/test_interactive.py — Read interactive test setup and resume/use forwarding expectations
-- read_file: tests/test_interactive.py — Read interactive resume failure and project tests
-- search_files: "command"|command\( @ forgel_code/interactive.py — Find all command operation uses in interactive.py
-- search_files: "command"|commands\.request|commands\.forward @ forgel_code/cli.py — Find all command operation uses in cli.py
-- search_files: daemon\.call\(|daemon\.command\(|def command @ forgel_code — Locate all direct daemon call sites for possible command operation handling
-- search_files: self\.command\(|commands\.request\( @ forgel_code — Check how client intents resolve to operations
-- read_file: forgel_code/interactive.py — Read how interactive resolves an intent to a daemon operation
-- search_files: "/resume"|"/status"|"/pause"|"/plan"|"/task"|"/tasks"|"/use"|"/history"|"/projects" @ tests — Find tests that invoke forwarded slash commands
-- read_file: tests/test_idle_session.py — Check idle tests around command forwarding and resume
-- read_file: tests/test_idle_session.py — Read idle session stall/refuse tests for forwarded resume
-- read_file: tests/test_project.py — Read project test covering forwarded pause and resume
-- read_file: tests/test_harness_isolation.py — Read harness isolation test for forwarded status
-- read_file: tests/test_task_list_view.py — Read task list view slash test
-- search_files: _handler|FORGEL_STUB|SESSION_STUB|start_daemon|daemon.env @ tests/test_project.py — See which fake daemon handler serves project tests
-- search_files: e2e|FORGEL_STUB_MODE|FORGEL_STUB_LOG|SESSION_STUB|start_daemon|DaemonServer @ tests/test_release_audit_session.py — See how release audit session tests run the client
-- search_files: test_harness_isolation|FORGEL_STUB_SLEEP @ tests/test_harness_isolation.py — Check harness isolation test expectations for request running
-- read_file: tests/fake_daemon.py — Read place handler to see how it answers the command operation
-- read_file: tests/test_project.py — Read project test setup and daemon handler binding
-- read_file: tests/test_release_audit_session.py — Read release-audit session harness around daemon and resume command
-- search_files: def delivery_handler|command|_stub_handler|stream|output @ tests/test_release_audit_session.py — Inspect delivery handler answering command operations in terminal session tests
-- read_file: tests/test_release_audit_session.py — Read delivery handler's output-to-frames translation and command answer path
-- search_files: def emit|def main|sys.exit|OUT @ tests/delivery_engine.py — Read how the delivery engine emits its answers and exits
-- read_file: tests/delivery_engine.py — Read delivery engine main dispatch and emit wrapper
-- read_file: tests/test_release_audit_session.py — Read the resume slash-command scenario in the real terminal session test
-- read_file: tests/delivery_engine.py — Read delivery engine emit implementation
-- read_file: tests/test_release_audit_session.py — Read session test scenario around command forwards context
-- read_file: tests/fake_daemon.py — Read the remainder of idle handler
-- read_file: tests/fake_daemon.py — Read session handler command and remaining branches
-- read_file: tests/fake_daemon.py — Read stream handler command branch context
-- read_file: forgel_code/interactive.py — Read interactive startup flow to see daemon failure handling
-- search_files: startup_failure|resolve_active_project|def run\(|def say|show_failure|failure_statement @ forgel_code/interactive.py — Trace startup failure and message failure display
-- read_file: forgel_code/interactive.py — Read failure_statement and daemon-unavailable wording
-- run: ['python3', '-c', "import shutil; print(shutil.which('forgel'))"] — Check whether an installed engine binary exists for the real-terminal test
-- run: ['python3', '-c', 'import sdk, inspect; print(issubclass(sdk.StreamInterruptedError, sdk.OperationError), sdk.StreamInterruptedError.__mro__)'] — Confirm stream error class hierarchy for daemon command handling
-- search_files: printed no output|printed no JSON|reported ok=false|exited with code @ tests — Check test expectations for command output failure wording
-- search_files: command printed|engine printed|unreadable @ tests — Find tests asserting failure text for command output
-- search_files: def confirm_engine|engine_lock @ forgel_code/interactive.py — Confirm the session's engine lock and confirmation helper names
-- read_file: tests/fake_daemon.py — Read exact stub handler text before editing
-- read_file: tests/fake_daemon.py — Read helper context and stream handler exact text before editing
-- edit_file: forgel_code/daemon.py — Add imports needed to stream and parse a command operation's output
-- edit_file: forgel_code/daemon.py — Make the client consume the command operation's streamed output and return the command's answer
-- edit_file: forgel_code/cli.py — Run the plan-milestone command operation through the streamed command path
-- edit_file: forgel_code/interactive.py — Show the streamed answer of a forwarded slash command in the interactive session
-- edit_file: tests/fake_daemon.py — Add a contract-faithful command operation answer helper to the stand-in daemon
-- edit_file: tests/fake_daemon.py — Answer the command operation in the stream handler per contract
-- edit_file: tests/fake_daemon.py — Route canned command output through the stream in the stub handler
-- edit_file: tests/fake_daemon.py — Make the stub handler answer the command operation through its output stream
-- edit_file: tests/fake_daemon.py — Stream the stalled command answer in the idle handler per contract
-- edit_file: tests/fake_daemon.py — Stream generic command answers in the idle handler per contract
-- edit_file: tests/fake_daemon.py — Stream command answers in the place handler per contract
-- edit_file: tests/fake_daemon.py — Stream command answers in the session handler per contract
-- edit_file: tests/test_release_audit_session.py — Make the terminal session fixture stream command answers per the daemon contract
-- search_files: "command":|"command"\]|name == "command"|request\.result\(.*command|exit_code @ tests — Find any other stand-in daemon answers for the command operation
-- read_file: tests/test_paste.py — Read the real-engine terminal test header and premise
-- edit_file: tests/test_paste.py — Let the real client start the local daemon for the installed engine and stop it after the run
-- edit_file: tests/test_paste.py — Require the real-stack failure to be the engine's refusal, not a missing daemon
-- edit_file: tests/test_paste.py — Assert the pasted message was refused by the real engine
-- edit_file: tests/test_paste.py — Assert the paragraph message was refused by the real engine
-- edit_file: tests/test_paste.py — Assert the edited block was refused by the real engine
-- edit_file: tests/test_paste.py — Assert the large block was refused by the real engine
-- edit_file: tests/test_paste.py — Assert the typed text was refused by the real engine
-- read_file: tests/test_paste.py — Verify imports in test_paste
-- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_cli', 'tests.test_interactive'] — Verify the command operation fix across slash, CLI and interactive suites
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_no_daemon'] — Verify project-scoped command forwarding and daemon availability behaviour
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_harness_isolation', 'tests.test_task_list_view'] — Verify idle-session, harness isolation and task-list suites on the contract-faithful command stream
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session', 'tests.test_engine_confirmation', 'tests.test_stub_contract'] — Verify the terminal session delivery fixture and related suites
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_cli_extra'] — Verify paste suite including the real-engine terminal check and CLI process tests
-- context_page: obs-1079 page 4 — Locate the failing test name and assertion in the terminal-session suite
-- context_page: obs-1079 page 5 — Read the tail with the traceback of the failing terminal-session test
-- read_file: tests/test_release_audit_session.py — Read the failing live-progress test to determine whether our change caused it
-- read_file: tests/test_release_audit_session.py — Read the terminal session wait helper around the failure
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — Re-run the single failing terminal-session test to check determinism
-- run: ['python3', '-m', 'unittest', '-v', 'tests.test_paste.RealEngineTerminalTest'] — Verify the real-engine terminal test now starts the local daemon and fails only when the engine refuses the message
-- search_files: operation_request\(|call\("command"|command\( @ forgel_code — Confirm every command operation now goes through the streamed command path
-- search_files: request\.result\(\{[^}]*"text": "done"|"exit_code": 0|"exit_code": 1 @ tests/fake_daemon.py — Check no remaining non-contract command result shape in the stand-in daemon
-- search_files: command @ tests/fake_daemon.py — Review remaining command occurrences in fake daemon
-- read_file: tests/test_no_daemon.py — Read the end of test_no_daemon before adding command contract tests
-- edit_file: tests/test_no_daemon.py — Add regression tests for the streamed command answer and its failures
-- run: ['python3', '-m', 'unittest', 'tests.test_no_daemon'] — Verify the new command operation contract regression tests
-- read_file: forgel_code/daemon.py — Read the command answer failure calls before correcting argument order
-- edit_file: forgel_code/daemon.py — Fix failure payload and return code argument order in the command answer
-- edit_file: forgel_code/daemon.py — Fix failure payload argument order for an ok-false command envelope
-- run: ['python3', '-m', 'unittest', 'tests.test_no_daemon'] — Re-verify command contract tests after fixing failure argument order
-- recall: from 340 — Retrieve the previous attempt's changed-file list for the final report
-- run: ['python3', '-m', 'unittest', 'tests.test_slash', 'tests.test_interactive', 'tests.test_cli', 'tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project'] — Re-verify forwarded command success and failure paths after the fix
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Confirm the full terminal-session suite passes without concurrent-suite timing load
-- search_files: class .*Test|test_the_only_runtime_dependency|runtime_dependencies @ tests/test_extras.py — Identify the replacement test name and class for the recorded test removal
+- bash: ls -la .tmp_probe/ 2>/dev/null; echo "---"; find .tmp_probe -type f 2>/dev/null | head -50 — Inspect the temporary probe directory the reviewer requires removed
+- bash: cat .gitignore; echo "---"; ls -la .pytest_cache 2>/dev/null — Check ignore rules and leftover cache directory
+- list_files — List the temporary probe directory to confirm its contents
+- read_file: .gitignore — Check whether temporary directories are ignored
+- run: ['find', '.tmp_probe', '-print'] — Enumerate everything under .tmp_probe to see what remains
+- run: ['find', '.', '-maxdepth', '2', '-name', '.tmp_probe', '-o', '-maxdepth', '2', '-name', '.pytest_cache'] — Locate temporary directories present in the repository
+- run: ['find', '.', '-path', './.git', '-prune', '-o', '-type', 'f', '(', '-name', '*probe*', '-o', '-name', '*.tmp', '-o', '-name', '*.bak', '-o', '-name', '*.orig', '-o', '-name', 'scan_*.py', '-o', '-name', 'inspect_*.py', '-o', '-name', 'probe_*.py', ')', '-print'] — Search the repository for any other temporary or probe files
+- run: ['python3', '-c', "import pathlib; root=pathlib.Path('.'); bad=[]\nfor p in root.rglob('*'):\n    s=str(p)\n    if s.startswith('.git/') or '/.git/' in s: continue\n    if p.is_file() and (p.suffix in ('.tmp','.bak','.orig','.pyc') or p.name.startswith('.tmp') or '__pycache__' in s or '.pytest_cache' in s or '.tmp_probe' in s):\n        bad.append(s)\nprint(len(bad)); print('\\n'.join(bad[:80]))"] — Identify leftover caches and temporary files across the tree
+- run: ['find', '.pytest_cache', '-print'] — List contents of the pytest cache directory before removing it
+- run: ['find', '.', '-path', './.git', '-prune', '-o', '-type', 'd', '-name', '__pycache__', '-print'] — Check for leftover bytecode cache directories
+- run: ['rm', '-rf', '.tmp_probe', '.pytest_cache'] — Remove the temporary probe scripts and pytest cache the reviewer requires gone
+- run: ['find', '.', '-path', './.git', '-prune', '-o', '-name', '.tmp_probe', '-o', '-name', '.pytest_cache', '-o', '-name', '*probe*'] — Confirm no temporary probe or cache files remain in the repository
+- run: ['python3', '-m', 'unittest', 'tests.test_no_daemon', 'tests.test_paste', 'tests.test_release_audit_session'] — Run the task test command to confirm product behavior is unchanged
+- run: ['find', '.', '-path', './.git', '-prune', '-o', '-path', '*/__pycache__', '-prune', '-o', '-type', 'f', '-print'] — Final listing of the repository's non-cache files to confirm only product and test files remain
+- search_files: tmp_probe|pytest_cache @ . — Confirm nothing in the repository references the removed temporary paths
