@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -86,11 +86,15 @@
     {
       "status": "running",
       "at": "2026-12-27T04:10:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T04:22:34+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T03:46:35+00:00",
-  "finished_at": "2026-12-27T04:10:11+00:00",
+  "finished_at": "2026-12-27T04:22:34+00:00",
   "result": {
     "summary": "Shipped the daemon API SDK with the Forgel Code installer. install.sh now reads the SDK version requirement from the prepared client's own metadata (Requires-Dist), resolves the SDK from a released source (local copy via FORGEL_SDK_SOURCE or the latest release of the configured repository, never a default branch), prepares it privately with pip offline (--no-index, --no-deps), enforces the declared requirement before touching the machine, and places it into the dependency environment the installation owns (shared engine environment for paired installs, client-owned environment for --client-only). It reports the placed SDK version alongside the client/engine/worker report, replaces older SDK copies on update, saves and restores the previous SDK together with the previous client on failure (including after an engine environment replacement), removes the SDK with a client-only environment on uninstall, and leaves the engine untouched in paired installs. Failure reports name the required SDK version, the available version and the next step with no installed state reported. The installer guarantees (fresh-shell check, PATH block, repeats, worker replacement, engine acquisition) are preserved.\n\nTests: updated the installer test harness to supply a locally built released SDK copy through FORGEL_SDK_SOURCE instead of seeding environments from the interpreter wrapper, and added tests/test_install_sdk.py covering the shared/client-only placement, SDK resolution only from the owned environment, offline local copies (wheel and source directory), released remote source acquisition, requirement enforcement and unobtainable SDK failures with the previous installation preserved, rollback after failed placement (including after engine replacement), repeat/update leaving one selected SDK, removal behavior and the reported SDK version. Ran tests.test_install_sdk (13 tests), tests.test_install, tests.test_install_environment, tests.test_install_engine, tests.test_install_acquisition, tests.test_install_worker (126 tests), test_install_fresh_shell_answer/bounded_stop/timeout_verdict/check_cleanup (17 tests) and tests.test_release_audit_installed (20 tests), all passing.",
     "files_changed": [
