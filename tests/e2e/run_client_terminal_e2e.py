@@ -2818,19 +2818,46 @@ class Steps:
             started=started,
             finished=finished,
             prompt_present=prompt_present,
+            observed=line,
         )
 
-    def _clear_typing_input(self, timeout: float = 5.0) -> bool:
-        """Clear the input window and wait until the terminal shows it empty."""
+    def _clear_typing_input(
+        self, context: str, timeout: float = 5.0
+    ) -> None:
+        """Clear the input window and wait until the terminal shows it empty.
+
+        While the session draws an arriving answer or live work events, the
+        input window is redrawn and its row can move, so the prompt row is
+        located again from the screen the terminal shows before judging the
+        window empty. A failure reports the observed row and screen.
+        """
 
         self.terminal.kill_line()
         deadline = time.monotonic() + timeout
+        reading: ScreenReading | None = None
         while time.monotonic() < deadline:
             reading = self._observe_typing_input()
             if reading.prompt_present and not reading.text.strip():
-                return True
+                return
+            self.screen = self.terminal.screen()
+            self._locate_prompt()
+            reading = self._observe_typing_input()
+            if reading.prompt_present and not reading.text.strip():
+                return
             time.sleep(0.01)
-        return False
+        raise GateError(
+            "typing: the input window did not become empty %s; the prompt row "
+            "%d was observed as %r (prompt present: %s, held %r); the "
+            "terminal shows: %s"
+            % (
+                context,
+                self.prompt_row,
+                reading.observed if reading is not None else "",
+                reading.prompt_present if reading is not None else False,
+                reading.text if reading is not None else "",
+                tail(self.screen, 800),
+            )
+        )
 
     def _measured_type(
         self,
@@ -5583,11 +5610,7 @@ class Steps:
 
         # -- the idle and settled condition ---------------------------------
         self._settled()
-        if not self._clear_typing_input():
-            raise GateError(
-                "typing: the input window did not become empty before the "
-                "idle and settled condition"
-            )
+        self._clear_typing_input("before the idle and settled condition")
         journal = self._journal()
         idle_message = self._measured_type(TYPING_MESSAGE, TYPING_IDLE)
         record(TYPING_IDLE, idle_message)
@@ -5632,7 +5655,7 @@ class Steps:
                 TYPING_BOUND_MS,
             ),
         )
-        self._clear_typing_input()
+        self._clear_typing_input("after the idle and settled message")
 
         # A known dialogue history before the remaining conditions.
         self._settled()
@@ -5655,7 +5678,9 @@ class Steps:
 
         # -- typing while an answer arrives progressively -------------------
         self._settled()
-        self._clear_typing_input()
+        self._clear_typing_input(
+            "before the answer arriving progressively condition"
+        )
         self.bridge.set_progressive(
             STREAM_MESSAGE,
             ProgressiveAnswer(
@@ -5699,11 +5724,9 @@ class Steps:
                     ),
                 )
                 if STREAM_FIRST in started_answer:
-                    if not self._clear_typing_input():
-                        raise GateError(
-                            "typing: the input window did not become empty "
-                            "while the answer was arriving progressively"
-                        )
+                    self._clear_typing_input(
+                        "while the answer was arriving progressively"
+                    )
                     before_written = self.bridge.stream_written(STREAM_MESSAGE)
                     progressive = self._measured_type(
                         TYPING_STREAM_MESSAGE,
@@ -5734,7 +5757,9 @@ class Steps:
                             tail(growing, 600),
                         ),
                     )
-                    self._clear_typing_input()
+                    self._clear_typing_input(
+                        "after the answer arriving progressively message"
+                    )
         finally:
             self.bridge.finish_stream(STREAM_MESSAGE)
         if sent_stream:
@@ -5744,7 +5769,7 @@ class Steps:
 
         # -- typing while live work events arrive --------------------------
         self._settled()
-        self._clear_typing_input()
+        self._clear_typing_input("before the live work condition")
         work_actions: list[dict[str, Any]] = []
         for _round in range(8):
             work_actions.extend(
@@ -5821,11 +5846,9 @@ class Steps:
                     ),
                 )
                 if WORKING in live_screen:
-                    if not self._clear_typing_input():
-                        raise GateError(
-                            "typing: the input window did not become empty "
-                            "while live work events were arriving"
-                        )
+                    self._clear_typing_input(
+                        "while live work events were arriving"
+                    )
                     before_entries = [
                         (entry["tool"], entry["target"], entry["state"])
                         for entry in action_entries(live_screen)
@@ -5880,7 +5903,9 @@ class Steps:
                             tail(live_after, 700),
                         ),
                     )
-                    self._clear_typing_input()
+                    self._clear_typing_input(
+                        "after the live work condition message"
+                    )
         finally:
             self.bridge.release_holds(TYPING_WORK_MESSAGE)
         if sent_work:

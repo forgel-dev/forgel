@@ -38,6 +38,7 @@ class ScreenReading:
     started: float
     finished: float
     prompt_present: bool = True
+    observed: str = ""
 
     @property
     def cost_ms(self) -> float:
