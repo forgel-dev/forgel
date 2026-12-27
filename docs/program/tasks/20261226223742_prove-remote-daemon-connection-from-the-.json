@@ -71,7 +71,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_remote"
+  ],
   "assumptions": [],
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
   "plan_goal": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
@@ -106,15 +111,346 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-26T22:37:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T06:32:41+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T06:51:12+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-27T06:32:41+00:00",
+  "finished_at": "2026-12-27T06:51:12+00:00",
+  "result": {
+    "summary": "Added a named `remote_daemon` scenario to the installed-client real-terminal e2e gate and declared it in `environment.yaml` (both in the full gate set and in the ordered `e2e_scenarios` selection).\n\nThe scenario:\n- Starts a fresh, isolated remote engine home with a real daemon whose network access the owner explicitly enabled, creates a named access token through the engine's token CLI, and places a real TLS-terminating reverse proxy (the repository's existing proxy and certificate fixture) in front of the daemon; it verifies the daemon itself accepts no TLS handshake.\n- Launches the installed client on a real terminal with the explicit remote address and access token supplied through the client's documented `FORGEL_CODE_REMOTE` / `FORGEL_CODE_TOKEN` settings and the run's certificate, then checks the prompt, startup identity (logo, client version, engine version from the engine's own version report), remote project resolution, typed message, answer shown in the terminal, model request carrying the message, and the remote daemon's own recorded conversation plus completed agent event.\n- Proves nothing local serves the session: no local daemon, no local access record, no client engine life-cycle invocation (only the engine's version report), and no locally recorded work.\n- Verifies the protected-channel entry point's observations (verified TLS handshake, forwarded handshake and say requests, no handshake errors).\n- Exercises, in separate real terminals, an address-only target naming the missing token, a token-only target naming the missing address, a wrong token, and the token after owner revocation; checks clear terminal errors/refusals, no daemon request or work for incomplete targets, refusal forwarded by the daemon for wrong/revoked tokens, no local start/access/lifecycle, the daemon still serving afterwards, and no new remote work.\n- Checks the access token's secret appears nowhere in observed terminal screens or recorded observations.\n- Resets all of its own remote state and processes before finishing, and reports through the existing scenario progress path.\n\nUpdated the real-terminal gate documentation (`tests/e2e/README.md`), the environment gate contract description, and the driver module docstring to name the scenario and state what it proves. Added unit tests for the scenario declaration, missing-piece and refusal judgements, secret scanning, protected-channel evidence, engine-use restriction, loopback and local-access helpers.\n\nVerification: ran the new unit tests and the related gate tests (59 tests passing), compileall, and exercised the new scenario through the declared real-terminal driver on its own and paired with `enter_send` in both orders (all green).",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_remote.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "printenv",
+          "FORGEL_REPO_CODE",
+          "FORGEL_REPO_SDK"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-d",
+          "/Users/okalistratov/Documents/sites/code",
+          "/Users/okalistratov/Documents/sites/sdk",
+          "/Users/okalistratov/Documents/sites/metaharness"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "FORGEL_CODE_REMOTE|FORGEL_CODE_TOKEN|FORGEL_DAEMON_ADDRESS|FORGEL_DAEMON_TOKEN|--remote|--token|remote",
+          "/Users/okalistratov/Documents/sites/code/forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "SSL_CERT_FILE|SSL_CERT_DIR|ca_file|cafile|FORGEL_CODE_CA|FORGEL_CA|verify",
+          "/Users/okalistratov/Documents/sites/code/forgel_code"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-nE",
+          "def |remote|--remote|--token|interactive|start|version|identity|banner|logo|FORGEL_CODE|FORGEL_ENGINE|daemon|ensure|status",
+          "/Users/okalistratov/Documents/sites/code/forgel_code/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "def |remote|error|print|exit|prompt|logo|identity|FORGEL_ENGINE|daemon|token|message|main",
+          "/Users/okalistratov/Documents/sites/code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "-C",
+          "8",
+          "startup_failure|settings\\.error|refusal|ensure_daemon|def run\\(",
+          "/Users/okalistratov/Documents/sites/code/forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "-C",
+          "10",
+          "def __init__|remote_error|resolve\\(",
+          "/Users/okalistratov/Documents/sites/code/forgel_code/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "--home",
+          "src/forgel/client.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "-C",
+          "4",
+          "version|subprocess|FORGEL_ENGINE|argv|daemon",
+          "/Users/okalistratov/Documents/sites/code/forgel_code/engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "-v",
+          "tests.test_client_terminal_remote",
+          "tests.test_client_terminal_gate"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_remote",
+          "tests.test_client_terminal_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=remote_daemon",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rnE",
+          "redacted|scrub|supplied without|remote address is missing",
+          "/Users/okalistratov/Documents/sites/code/forgel_code/remote.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=remote_daemon",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=remote_daemon",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=remote_daemon,enter_send",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "FORGEL_E2E_SCENARIOS=enter_send,remote_daemon",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_remote",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_path_gate",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_work_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_remote",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_path_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_remote"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record (0.002s)\nrunning tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record\nFORGEL_TEST_EVENT {\"duration\": 0.001891, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000847, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised\npassed tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000125, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.1e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct\npassed tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct (0.000s)\nrunning tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece\npassed tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000645, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named\npassed tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named (0.000s)\nrunning tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named\nFORGEL_TEST_EVENT {\"duration\": 6.3e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.4e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.9e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold\", \"type\": \"test_finish\"}\npassed tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named (0.000s)\nrunning tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds\npassed tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.3e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 9.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold\npassed tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold (0.000s)\nrunning tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal\npassed tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal (0.000s)\nrunning tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised\npassed tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised (0.000s)\nrunning tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold\npassed tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold (0.000s)\nrunning tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds\nFORGEL_TEST_EVENT {\"duration\": 0.000358, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 8.4e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds (0.000s)\nrunning tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable\npassed tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable (0.004s)\nrunning tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.003932, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order (0.000s)\nrunning tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected\nFORGEL_TEST_EVENT {\"duration\": 0.000132, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.1e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 16 tests in 0.009s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 16, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The installed client's explicit remote address and access token are supplied through its documented environment settings FORGEL_CODE_REMOTE and FORGEL_CODE_TOKEN (the client's own default form for its --remote and --token options), which keeps the token secret out of process arguments.",
+      "The scenario reuses the repository's existing TLS certificate fixture and the real TLS-terminating reverse proxy of the daemon API gate as its protected-channel entry point.",
+      "The remote daemon's recorded state proving work performed there is its project conversation entry for the typed message plus its ledger event for the completed agent call."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 148,
+      "estimated_input_tokens": 30497327,
+      "provider_input_tokens": 39966576,
+      "provider_output_tokens": 132302,
+      "cache_hit_tokens": 39671936,
+      "cache_miss_tokens": 294640,
+      "estimated_tokens": 304797,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "9bfe5e878b3f327ce03f416acfa88a7850696a40",
+      "head": "d98f006eac5c973b9275c4336b248800e4ccfe5b",
+      "commit": "d98f006eac5c973b9275c4336b248800e4ccfe5b",
+      "commits": [
+        "d98f006eac5c973b9275c4336b248800e4ccfe5b"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226223742_prove-remote-daemon-connection-from-the-.md"
+  }
 }
