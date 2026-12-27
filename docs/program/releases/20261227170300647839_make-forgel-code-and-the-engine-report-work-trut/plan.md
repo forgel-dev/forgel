@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-27T17:42:41+00:00
 - Plan: `20261227170451_make-forgel-code-and-the-engine-report-w`
 
@@ -17,8 +17,8 @@ Make Forgel Code and the engine report work truthfully and pick up owner message
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.23.0
-- `code` — pending, preset python, base 0.15.0
+- `main` — pending, preset python, base 0.23.0, releases 0.24.0
+- `code` — pending, preset python, base 0.15.0, releases 0.16.0
 
 ## Tasks
 
