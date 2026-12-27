@@ -110,7 +110,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -127,11 +127,15 @@
     {
       "status": "running",
       "at": "2026-12-27T19:11:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T19:16:40+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-27T18:37:11+00:00",
-  "finished_at": "2026-12-27T19:11:56+00:00",
+  "finished_at": "2026-12-27T19:16:40+00:00",
   "result": {
     "summary": "Extended step-level owner-message uptake so a waiting owner message is taken up after every single step (one model call, one tool call or one command) of every agent at every stage, not only at task boundaries:\n\nEngine:\n- Command steps: `watchdog.run_command` and the docker sandbox command runner now checkpoint before and after each command, so quality verification and release-audit commands, and search/verification commands of any agent, are step boundaries (a running command is never cut short; the message is taken after it ends and before the next command or step).\n- Tool-call steps: added a step checkpoint at the top of each individual tool-call handling in the role loops that own their dispatch (planner, requirements writer, reviewer and its verdict gate, controlling agent, release auditor, release verdict gate, chat/project agent), so a message arriving during one tool call of a batched reply is taken before the next tool call. Field rules that already run through the shared native runner keep their existing checkpoints.\n- Stage scope: the project worker iteration now runs inside the project's own preemption scope, so any step boundary inside or between stages takes up that project's waiting message and records the uptake and resumption in the project's work record; stages driven apart from task work (product, sizing, next-release selection, planning, requirements writing, release audit with its review parts and verdict gate, release finalization with per-repository and per-file decisions) take messages at their own step boundaries and remain per-project isolated.\n\nProcess description and documentation:\n- `runtime_model.process_model` now delivers an \"Owner messages\" statement to every role saying a waiting message is taken up between the individual steps of whichever agent is working — after one model call, one tool call or one command — at every stage and not only at a handover; the work resumes from the step it reached.\n- `docs/engine-behaviour.md` and `docs/daemon-api.md` describe step-level uptake at every named stage truthfully; `tests/e2e/README.md` documents the new scenarios.\n\nTests:\n- New `tests/test_every_stage_owner_message_uptake.py`: sizing and planning, requirements-write tool-call batch, quality verification/audit commands (between two real commands, message never before the running command ends), release audit and verdict gate, release finalization, next-release selection, and uptake between the audit's own step and its separate review part — each asserting the exact step order and normal stage outcome.\n- `tests/test_owner_message_interruption.py`: added a daemon-level test proving the reviewer stage yields after its model step and the task completes, with the kept-message queue drained.\n- `tests/test_runtime_model.py`: asserts every role receives the step-level owner-message statement.\n- `tests/e2e/run_release_session_e2e.py`: added and declared five new owner-message scenarios (`owner_message_planning`, `owner_message_quality_verification`, `owner_message_review`, `owner_message_release_audit`, `owner_message_release_finalization`) driving the real daemon and real project records with fresh state reset each, naming the stage in their check so a stage that stops yielding turns the run red; `environment.yaml` declares them in the scenario list. All five new scenarios, plus the existing step-boundary/other-agent scenarios, ran green.",
     "files_changed": [
@@ -1557,6 +1561,15 @@
         "tag": "v0.24.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
