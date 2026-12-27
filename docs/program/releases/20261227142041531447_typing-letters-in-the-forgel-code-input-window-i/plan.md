@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Fix Forgel Code typing performance
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-27T14:32:32+00:00
 - Plan: `20261227142142_typing-letters-in-the-forgel-code-input-`
 
@@ -22,11 +22,11 @@ Typing letters in the Forgel Code input window is laggy again — the delay regr
 
 ## Tasks
 
-- `20261227143232_measure-forgel-code-typing-latency-in-th` — Measure Forgel Code typing latency in the real terminal and fail on regression (main, pending)
-- `20261227143232_remove-the-returned-typing-delay-in-the-` — Remove the returned typing delay in the Forgel Code input window (code, pending)
+- `20261227143232_measure-forgel-code-typing-latency-in-th` — Measure Forgel Code typing latency in the real terminal and fail on regression (main, done)
+- `20261227143232_remove-the-returned-typing-delay-in-the-` — Remove the returned typing delay in the Forgel Code input window (code, done)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: pass
+- Report: `docs/program/releases/20261227142041531447_typing-letters-in-the-forgel-code-input-window-i/audit.md`
