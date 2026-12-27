@@ -4,14 +4,14 @@
 - Request: Forgel Code rewritten on the Python SDK for the HTTP REST daemon API
 - Class: minor
 - Status: partial
-- Finalized: 2026-12-27T13:13:56+00:00
+- Finalized: 2026-12-27T13:15:25+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
 | `code` | python | 0.13.0 | 0.14.0 | v0.14.0 | ff0f346b55ef5c501e448a2d781a8a2c44ad029f | https://github.com/forgel-dev/code/releases/tag/v0.14.0 | — |
-| `main` | python | 0.21.0 | 0.22.0 | v0.22.0 | 7acbad885c0c892b305c092776d72cb7c08ce73a | — | tag created; push failed: tag push failed: remote: error: Trace: 6e5bf721b37fb9db3d798debd02980b8b088e270375b1784d42b9cb23a5f1b7b        
+| `main` | python | 0.21.0 | 0.22.0 | v0.22.0 | 302be26a17544d406c26ff91f9e673b1ba8f43a9 | — | tag created; push failed: tag push failed: remote: error: Trace: 6ac77b68fe11459a5bc668fd8b9f1d643dcde0c6d85e2238814694de0af07fda        
 remote: error: See https://gh.io/lfs for more information.        
 remote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        
 remote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        
