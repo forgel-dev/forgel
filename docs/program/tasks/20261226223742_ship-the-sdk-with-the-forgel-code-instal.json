@@ -1,0 +1,287 @@
+{
+  "id": "20261226223742_ship-the-sdk-with-the-forgel-code-instal",
+  "title": "Ship the SDK with the Forgel Code installer",
+  "spec": "docs/program/specs/20261226223742_ship-the-sdk-with-the-forgel-code-instal.md",
+  "summary": "The Forgel Code installer installs the client together with the Python SDK it now depends on, into the isolated dependency environment the installation owns, so one installation step leaves a working client with no manual package or environment step and it starts from a new terminal after install. The SDK pulls in no engine and the client installer installs no engine beyond the existing paired-install option; repeated installation, uninstall, PATH handling and restarting a running daemon stay exactly as they are. Unit tests prove that the installed client runs with the SDK present and that the installation remains self-contained.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The SDK is present in the installation and chosen by the client's requirement",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The installation reports, repeats, updates, removes and restores the SDK",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Boundaries and preserved installation guarantees",
+      "requirements": [
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install_sdk",
+    "tests.test_install"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
+  "plan_goal": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+  "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T22:37:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T03:46:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T04:10:11+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T22:37:42+00:00",
+  "started_at": "2026-12-27T03:46:35+00:00",
+  "finished_at": "2026-12-27T04:10:11+00:00",
+  "result": {
+    "summary": "Shipped the daemon API SDK with the Forgel Code installer. install.sh now reads the SDK version requirement from the prepared client's own metadata (Requires-Dist), resolves the SDK from a released source (local copy via FORGEL_SDK_SOURCE or the latest release of the configured repository, never a default branch), prepares it privately with pip offline (--no-index, --no-deps), enforces the declared requirement before touching the machine, and places it into the dependency environment the installation owns (shared engine environment for paired installs, client-owned environment for --client-only). It reports the placed SDK version alongside the client/engine/worker report, replaces older SDK copies on update, saves and restores the previous SDK together with the previous client on failure (including after an engine environment replacement), removes the SDK with a client-only environment on uninstall, and leaves the engine untouched in paired installs. Failure reports name the required SDK version, the available version and the next step with no installed state reported. The installer guarantees (fresh-shell check, PATH block, repeats, worker replacement, engine acquisition) are preserved.\n\nTests: updated the installer test harness to supply a locally built released SDK copy through FORGEL_SDK_SOURCE instead of seeding environments from the interpreter wrapper, and added tests/test_install_sdk.py covering the shared/client-only placement, SDK resolution only from the owned environment, offline local copies (wheel and source directory), released remote source acquisition, requirement enforcement and unobtainable SDK failures with the previous installation preserved, rollback after failed placement (including after engine replacement), repeat/update leaving one selected SDK, removal behavior and the reported SDK version. Ran tests.test_install_sdk (13 tests), tests.test_install, tests.test_install_environment, tests.test_install_engine, tests.test_install_acquisition, tests.test_install_worker (126 tests), test_install_fresh_shell_answer/bounded_stop/timeout_verdict/check_cleanup (17 tests) and tests.test_release_audit_installed (20 tests), all passing.",
+    "files_changed": [
+      "install.sh",
+      "tests/test_install.py",
+      "tests/test_install_sdk.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, importlib.metadata as m; print(getattr(sdk,'__version__',None)); print(m.version('sdk')); print(m.distribution('sdk').locate_file('')); print(m.metadata('sdk').get_all('Requires-Dist'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, sdk, importlib.metadata as m; print(sys.executable); print(sys.prefix); print(sdk.__file__); d=m.distribution('sdk'); print(sorted(str(f) for f in (d.files or []))[:80]); print(d.metadata.get_all('Name'), d.metadata.get_all('Version'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect; print(sdk.__all__ if hasattr(sdk,'__all__') else 'no all'); print([n for n in dir(sdk) if not n.startswith('__')])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util; print(importlib.util.find_spec('setuptools') is not None); print(importlib.util.find_spec('wheel') is not None)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_environment.SharedEnvironmentTest.test_the_client_runs_from_the_dependency_environment_it_created",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_sdk",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install",
+          "tests.test_install_environment",
+          "tests.test_install_engine",
+          "tests.test_install_acquisition",
+          "tests.test_install_worker"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_fresh_shell_answer",
+          "tests.test_install_bounded_stop",
+          "tests.test_install_timeout_verdict",
+          "tests.test_check_cleanup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_sdk.SdkInstallationTest.test_local_sdk_source_directory_installs_offline",
+          "tests.test_install_sdk.SdkInstallationTest.test_sdk_comes_from_the_released_source_not_a_default_branch",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_installed"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_sdk.SdkInstallationTest.test_failed_placement_after_an_engine_replacement_restores_previous_sdk",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_sdk"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sh",
+          "-n",
+          "install.sh"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/test_install.py",
+          "tests/test_install_sdk.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install_sdk",
+          "tests.test_install"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_install_sdk.SdkInstallationTest.test_client_only_places_client_and_sdk_and_no_engine\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_client_only_places_client_and_sdk_and_no_engine\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_client_only_places_client_and_sdk_and_no_engine (3.662s)\nFORGEL_TEST_EVENT {\"duration\": 3.662397, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_client_only_places_client_and_sdk_and_no_engine\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_combined_install_places_sdk_in_the_shared_environment\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_combined_install_places_sdk_in_the_shared_environment\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_combined_install_places_sdk_in_the_shared_environment (4.493s)\nFORGEL_TEST_EVENT {\"duration\": 4.492808, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_combined_install_places_sdk_in_the_shared_environment\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_failed_placement_after_an_engine_replacement_restores_previous_sdk\", \"type\": \"test_start\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_failed_placement_after_an_engine_replacement_restores_previous_sdk\npassed tests.test_install_sdk.SdkInstallationTest.test_failed_placement_after_an_engine_replacement_restores_previous_sdk (8.357s)\nFORGEL_TEST_EVENT {\"duration\": 8.356686, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_failed_placement_after_an_engine_replacement_restores_previous_sdk\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_failed_placement_restores_the_previous_client_and_sdk\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_failed_placement_restores_the_previous_client_and_sdk\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_failed_placement_restores_the_previous_client_and_sdk (7.549s)\nFORGEL_TEST_EVENT {\"duration\": 7.54852, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_failed_placement_restores_the_previous_client_and_sdk\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_local_sdk_copy_installs_with_no_network_access\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_local_sdk_copy_installs_with_no_network_access\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_local_sdk_copy_installs_with_no_network_access (4.393s)\nFORGEL_TEST_EVENT {\"duration\": 4.392745, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_local_sdk_copy_installs_with_no_network_access\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_local_sdk_source_directory_installs_offline\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_local_sdk_source_directory_installs_offline\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_local_sdk_source_directory_installs_offline (3.799s)\nFORGEL_TEST_EVENT {\"duration\": 3.799249, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_local_sdk_source_directory_installs_offline\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_removing_a_client_installed_alone_removes_sdk_with_its_environment\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_removing_a_client_installed_alone_removes_sdk_with_its_environment\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_removing_a_client_installed_alone_removes_sdk_with_its_environment (3.506s)\nFORGEL_TEST_EVENT {\"duration\": 3.506225, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_removing_a_client_installed_alone_removes_sdk_with_its_environment\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_removing_a_combined_client_keeps_the_engine_working\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_removing_a_combined_client_keeps_the_engine_working\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_removing_a_combined_client_keeps_the_engine_working (4.465s)\nFORGEL_TEST_EVENT {\"duration\": 4.464752, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_removing_a_combined_client_keeps_the_engine_working\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_repeat_keeps_one_sdk_and_update_replaces_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_repeat_keeps_one_sdk_and_update_replaces_it\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_repeat_keeps_one_sdk_and_update_replaces_it (12.571s)\nFORGEL_TEST_EVENT {\"duration\": 12.571091, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_repeat_keeps_one_sdk_and_update_replaces_it\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_sdk_comes_from_the_released_source_not_a_default_branch\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_sdk_comes_from_the_released_source_not_a_default_branch\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_sdk_comes_from_the_released_source_not_a_default_branch (4.087s)\nFORGEL_TEST_EVENT {\"duration\": 4.087248, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_sdk_comes_from_the_released_source_not_a_default_branch\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_the_installed_client_resolves_sdk_only_from_the_owned_environment\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_the_installed_client_resolves_sdk_only_from_the_owned_environment\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_the_installed_client_resolves_sdk_only_from_the_owned_environment (4.609s)\nFORGEL_TEST_EVENT {\"duration\": 4.608963, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_the_installed_client_resolves_sdk_only_from_the_owned_environment\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_unobtainable_sdk_fails_and_keeps_the_previous_installation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_unobtainable_sdk_fails_and_keeps_the_previous_installation\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_unobtainable_sdk_fails_and_keeps_the_previous_installation (5.318s)\nFORGEL_TEST_EVENT {\"duration\": 5.31843, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_unobtainable_sdk_fails_and_keeps_the_previous_installation\", \"type\": \"test_finish\"}\nrunning tests.test_install_sdk.SdkInstallationTest.test_unsatisfying_sdk_fails_and_keeps_the_previous_installation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_unsatisfying_sdk_fails_and_keeps_the_previous_installation\", \"type\": \"test_start\"}\npassed tests.test_install_sdk.SdkInstallationTest.test_unsatisfying_sdk_fails_and_keeps_the_previous_installation (6.058s)\nFORGEL_TEST_EVENT {\"duration\": 6.057639, \"status\": \"passed\", \"test\": \"tests.test_install_sdk.SdkInstallationTest.test_unsatisfying_sdk_fails_and_keeps_the_previous_installation\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_is_idempotent\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_is_idempotent\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_is_idempotent (0.073s)\nFORGEL_TEST_EVENT {\"duration\": 0.072779, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_is_idempotent\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_preserves_orphan_end_marker\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_preserves_orphan_end_marker\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_preserves_orphan_end_marker (0.050s)\nFORGEL_TEST_EVENT {\"duration\": 0.049581, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_preserves_orphan_end_marker\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_removes_only_wellformed_block\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_removes_only_wellformed_block\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_removes_only_wellformed_block (0.049s)\nFORGEL_TEST_EVENT {\"duration\": 0.049499, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_removes_only_wellformed_block\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_unmatched_start_marker_leaves_file_unchanged\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_unmatched_start_marker_leaves_file_unchanged\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_unmatched_start_marker_leaves_file_unchanged (0.040s)\nFORGEL_TEST_EVENT {\"duration\": 0.040126, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBlockRemovalTest.test_remove_profile_block_unmatched_start_marker_leaves_file_unchanged\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedCheckTest.test_check_directory_is_owner_only_and_then_removed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_check_directory_is_owner_only_and_then_removed\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedCheckTest.test_check_directory_is_owner_only_and_then_removed (4.588s)\nFORGEL_TEST_EVENT {\"duration\": 4.588381, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_check_directory_is_owner_only_and_then_removed\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedCheckTest.test_failed_check_leaves_no_temporary_entry\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_failed_check_leaves_no_temporary_entry\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedCheckTest.test_failed_check_leaves_no_temporary_entry (3.874s)\nFORGEL_TEST_EVENT {\"duration\": 3.874129, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_failed_check_leaves_no_temporary_entry\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded (7.040s)\nFORGEL_TEST_EVENT {\"duration\": 7.040079, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_shell_that_ignores_the_stop_is_still_bounded\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedCheckTest.test_successful_check_leaves_no_temporary_entry\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_successful_check_leaves_no_temporary_entry\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedCheckTest.test_successful_check_leaves_no_temporary_entry (4.210s)\nFORGEL_TEST_EVENT {\"duration\": 4.210261, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedCheckTest.test_successful_check_leaves_no_temporary_entry\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedTimeoutDecisionTest.test_a_decision_that_never_arrives_is_not_a_success\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedTimeoutDecisionTest.test_a_decision_that_never_arrives_is_not_a_success\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedTimeoutDecisionTest.test_a_decision_that_never_arrives_is_not_a_success (5.034s)\nFORGEL_TEST_EVENT {\"duration\": 5.034207, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedTimeoutDecisionTest.test_a_decision_that_never_arrives_is_not_a_success\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedTimeoutDecisionTest.test_shell_that_outlives_the_limit_never_reports_success\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedTimeoutDecisionTest.test_shell_that_outlives_the_limit_never_reports_success\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedTimeoutDecisionTest.test_shell_that_outlives_the_limit_never_reports_success (4.988s)\nFORGEL_TEST_EVENT {\"duration\": 4.987674, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedTimeoutDecisionTest.test_shell_that_outlives_the_limit_never_reports_success\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerBoundedToolsTest.test_install_sh_never_invokes_gnu_timeout\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedToolsTest.test_install_sh_never_invokes_gnu_timeout\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedToolsTest.test_install_sh_never_invokes_gnu_timeout (0.007s)\nrunning tests.test_install.InstallerBoundedToolsTest.test_install_succeeds_with_a_failing_timeout_first_on_path\nFORGEL_TEST_EVENT {\"duration\": 0.006732, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedToolsTest.test_install_sh_never_invokes_gnu_timeout\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerBoundedToolsTest.test_install_succeeds_with_a_failing_timeout_first_on_path\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerBoundedToolsTest.test_install_succeeds_with_a_failing_timeout_first_on_path (4.409s)\nFORGEL_TEST_EVENT {\"duration\": 4.408796, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerBoundedToolsTest.test_install_succeeds_with_a_failing_timeout_first_on_path\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerOptOutTest.test_legacy_opt_out_name_is_honoured_too\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerOptOutTest.test_legacy_opt_out_name_is_honoured_too\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerOptOutTest.test_legacy_opt_out_name_is_honoured_too (3.998s)\nFORGEL_TEST_EVENT {\"duration\": 3.998096, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerOptOutTest.test_legacy_opt_out_name_is_honoured_too\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerOptOutTest.test_opt_out_leaves_the_profile_untouched\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerOptOutTest.test_opt_out_leaves_the_profile_untouched\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerOptOutTest.test_opt_out_leaves_the_profile_untouched (4.006s)\nFORGEL_TEST_EVENT {\"duration\": 4.006169, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerOptOutTest.test_opt_out_leaves_the_profile_untouched\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerOptOutTest.test_opt_out_writes_nothing_outside_the_target_directories\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerOptOutTest.test_opt_out_writes_nothing_outside_the_target_directories\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerOptOutTest.test_opt_out_writes_nothing_outside_the_target_directories (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002232, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerOptOutTest.test_opt_out_writes_nothing_outside_the_target_directories\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileByteStabilityTest.test_install_rerun_then_uninstall_preserves_profile\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_install_rerun_then_uninstall_preserves_profile\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileByteStabilityTest.test_install_rerun_then_uninstall_preserves_profile (8.238s)\nFORGEL_TEST_EVENT {\"duration\": 8.238266, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_install_rerun_then_uninstall_preserves_profile\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileByteStabilityTest.test_profile_with_a_final_newline_is_byte_stable\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_profile_with_a_final_newline_is_byte_stable\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileByteStabilityTest.test_profile_with_a_final_newline_is_byte_stable (8.254s)\nFORGEL_TEST_EVENT {\"duration\": 8.254035, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_profile_with_a_final_newline_is_byte_stable\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileByteStabilityTest.test_profile_without_a_final_newline_is_byte_stable\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_profile_without_a_final_newline_is_byte_stable\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileByteStabilityTest.test_profile_without_a_final_newline_is_byte_stable (8.274s)\nFORGEL_TEST_EVENT {\"duration\": 8.274206, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_profile_without_a_final_newline_is_byte_stable\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileByteStabilityTest.test_repeated_install_does_not_accumulate_blank_lines\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_repeated_install_does_not_accumulate_blank_lines\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileByteStabilityTest.test_repeated_install_does_not_accumulate_blank_lines (8.219s)\nFORGEL_TEST_EVENT {\"duration\": 8.218629, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileByteStabilityTest.test_repeated_install_does_not_accumulate_blank_lines\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_override_naming_a_standard_profile_is_cleaned_once\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_override_naming_a_standard_profile_is_cleaned_once\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_override_naming_a_standard_profile_is_cleaned_once (0.048s)\nFORGEL_TEST_EVENT {\"duration\": 0.048471, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_override_naming_a_standard_profile_is_cleaned_once\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_leaves_a_marker_free_override_profile_alone\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_leaves_a_marker_free_override_profile_alone\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_leaves_a_marker_free_override_profile_alone (0.023s)\nFORGEL_TEST_EVENT {\"duration\": 0.023129, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_leaves_a_marker_free_override_profile_alone\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_a_failed_install_left\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_a_failed_install_left\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_a_failed_install_left (3.980s)\nFORGEL_TEST_EVENT {\"duration\": 3.979757, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_a_failed_install_left\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_from_the_override_profile\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_from_the_override_profile\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_from_the_override_profile (0.042s)\nFORGEL_TEST_EVENT {\"duration\": 0.042417, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_from_the_override_profile\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_of_an_override_that_installed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_of_an_override_that_installed\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_of_an_override_that_installed (4.294s)\nFORGEL_TEST_EVENT {\"duration\": 4.294056, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_removes_the_block_of_an_override_that_installed\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_tolerates_a_missing_override_profile\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_tolerates_a_missing_override_profile\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_tolerates_a_missing_override_profile (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.01648, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_tolerates_a_missing_override_profile\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_without_the_override_cleans_the_standard_profile\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_without_the_override_cleans_the_standard_profile\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_without_the_override_cleans_the_standard_profile (0.042s)\nFORGEL_TEST_EVENT {\"duration\": 0.04198, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerProfileOverrideUninstallTest.test_uninstall_without_the_override_cleans_the_standard_profile\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerShellDetectionTest.test_bash_creates_a_bash_profile_when_none_exists\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_bash_creates_a_bash_profile_when_none_exists\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.337831, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_bash_creates_a_bash_profile_when_none_exists\", \"type\": \"test_finish\"}\npassed tests.test_install.InstallerShellDetectionTest.test_bash_creates_a_bash_profile_when_none_exists (4.338s)\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_bash_uses_an_existing_bash_profile\", \"type\": \"test_start\"}\nrunning tests.test_install.InstallerShellDetectionTest.test_bash_uses_an_existing_bash_profile\npassed tests.test_install.InstallerShellDetectionTest.test_bash_uses_an_existing_bash_profile (4.284s)\nFORGEL_TEST_EVENT {\"duration\": 4.284366, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_bash_uses_an_existing_bash_profile\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerShellDetectionTest.test_unknown_shell_writes_profile_and_warns\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_unknown_shell_writes_profile_and_warns\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerShellDetectionTest.test_unknown_shell_writes_profile_and_warns (4.323s)\nFORGEL_TEST_EVENT {\"duration\": 4.323151, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_unknown_shell_writes_profile_and_warns\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerShellDetectionTest.test_unset_shell_puts_the_block_in_zshrc\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_unset_shell_puts_the_block_in_zshrc\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerShellDetectionTest.test_unset_shell_puts_the_block_in_zshrc (4.698s)\nFORGEL_TEST_EVENT {\"duration\": 4.697902, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_unset_shell_puts_the_block_in_zshrc\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerShellDetectionTest.test_zsh_without_shell_puts_the_block_in_zshrc\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_zsh_without_shell_puts_the_block_in_zshrc\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerShellDetectionTest.test_zsh_without_shell_puts_the_block_in_zshrc (4.576s)\nFORGEL_TEST_EVENT {\"duration\": 4.57556, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerShellDetectionTest.test_zsh_without_shell_puts_the_block_in_zshrc\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_failed_verification_reports_file_block_shell_and_path\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_failed_verification_reports_file_block_shell_and_path\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_failed_verification_reports_file_block_shell_and_path (3.927s)\nFORGEL_TEST_EVENT {\"duration\": 3.927092, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_failed_verification_reports_file_block_shell_and_path\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_guard_keeps_one_entry_when_several_profiles_are_sourced\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_guard_keeps_one_entry_when_several_profiles_are_sourced\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_guard_keeps_one_entry_when_several_profiles_are_sourced (4.258s)\nFORGEL_TEST_EVENT {\"duration\": 4.258391, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_guard_keeps_one_entry_when_several_profiles_are_sourced\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_install_creates_the_launcher_in_the_bin_directory\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_install_creates_the_launcher_in_the_bin_directory\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_install_creates_the_launcher_in_the_bin_directory (4.381s)\nFORGEL_TEST_EVENT {\"duration\": 4.381119, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_install_creates_the_launcher_in_the_bin_directory\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_install_exits_zero_and_prints_the_version\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_install_exits_zero_and_prints_the_version\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_install_exits_zero_and_prints_the_version (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002018, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_install_exits_zero_and_prints_the_version\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_install_reports_the_shell_profile_and_the_fresh_check\", \"type\": \"test_start\"}\nrunning tests.test_install.InstallerTest.test_install_reports_the_shell_profile_and_the_fresh_check\npassed tests.test_install.InstallerTest.test_install_reports_the_shell_profile_and_the_fresh_check (0.002s)\nrunning tests.test_install.InstallerTest.test_launcher_prints_the_installed_version\nFORGEL_TEST_EVENT {\"duration\": 0.001735, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_install_reports_the_shell_profile_and_the_fresh_check\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_launcher_prints_the_installed_version\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_launcher_prints_the_installed_version (0.128s)\nFORGEL_TEST_EVENT {\"duration\": 0.128193, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_launcher_prints_the_installed_version\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_login_shell_resolves_forgel_code_after_install\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_login_shell_resolves_forgel_code_after_install\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_login_shell_resolves_forgel_code_after_install (0.021s)\nFORGEL_TEST_EVENT {\"duration\": 0.021242, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_login_shell_resolves_forgel_code_after_install\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_missing_interpreter_fails_with_a_message\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_missing_interpreter_fails_with_a_message\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_missing_interpreter_fails_with_a_message (0.020s)\nFORGEL_TEST_EVENT {\"duration\": 0.020235, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_missing_interpreter_fails_with_a_message\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_piped_install_does_not_read_the_script_from_stdin\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_piped_install_does_not_read_the_script_from_stdin\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_piped_install_does_not_read_the_script_from_stdin (4.499s)\nFORGEL_TEST_EVENT {\"duration\": 4.498743, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_piped_install_does_not_read_the_script_from_stdin\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_piped_install_reads_the_script_from_stdin\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_piped_install_reads_the_script_from_stdin\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_piped_install_reads_the_script_from_stdin (4.407s)\nFORGEL_TEST_EVENT {\"duration\": 4.406821, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_piped_install_reads_the_script_from_stdin\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_profile_gets_one_marked_path_block\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_profile_gets_one_marked_path_block\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_profile_gets_one_marked_path_block (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001988, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_profile_gets_one_marked_path_block\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_profile_the_login_shell_ignores_fails_verification\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_profile_the_login_shell_ignores_fails_verification\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_profile_the_login_shell_ignores_fails_verification (3.854s)\nFORGEL_TEST_EVENT {\"duration\": 3.853974, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_profile_the_login_shell_ignores_fails_verification\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_repeated_install_keeps_one_block_and_one_path_entry\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_repeated_install_keeps_one_block_and_one_path_entry\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_repeated_install_keeps_one_block_and_one_path_entry (8.499s)\nFORGEL_TEST_EVENT {\"duration\": 8.499019, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_repeated_install_keeps_one_block_and_one_path_entry\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_script_is_executable_and_parses_with_sh\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_script_is_executable_and_parses_with_sh\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_script_is_executable_and_parses_with_sh (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.015512, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_script_is_executable_and_parses_with_sh\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerTest.test_second_run_is_idempotent\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerTest.test_second_run_is_idempotent\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerTest.test_second_run_is_idempotent (12.041s)\nFORGEL_TEST_EVENT {\"duration\": 12.041432, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerTest.test_second_run_is_idempotent\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerUninstallTest.test_repeated_uninstall_of_bashrc_is_idempotent\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerUninstallTest.test_repeated_uninstall_of_bashrc_is_idempotent\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerUninstallTest.test_repeated_uninstall_of_bashrc_is_idempotent (0.254s)\nFORGEL_TEST_EVENT {\"duration\": 0.253766, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerUninstallTest.test_repeated_uninstall_of_bashrc_is_idempotent\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerUninstallTest.test_uninstall_clears_every_candidate_profile\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_clears_every_candidate_profile\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerUninstallTest.test_uninstall_clears_every_candidate_profile (4.434s)\nFORGEL_TEST_EVENT {\"duration\": 4.433782, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_clears_every_candidate_profile\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_keeps_the_rest_of_the_profile\", \"type\": \"test_start\"}\nrunning tests.test_install.InstallerUninstallTest.test_uninstall_keeps_the_rest_of_the_profile\npassed tests.test_install.InstallerUninstallTest.test_uninstall_keeps_the_rest_of_the_profile (4.396s)\nFORGEL_TEST_EVENT {\"duration\": 4.396038, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_keeps_the_rest_of_the_profile\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerUninstallTest.test_uninstall_removes_everything\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_removes_everything\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerUninstallTest.test_uninstall_removes_everything (4.431s)\nFORGEL_TEST_EVENT {\"duration\": 4.43145, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_removes_everything\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerUninstallTest.test_uninstall_removes_the_marked_block_from_bashrc\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_removes_the_marked_block_from_bashrc\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerUninstallTest.test_uninstall_removes_the_marked_block_from_bashrc (0.045s)\nFORGEL_TEST_EVENT {\"duration\": 0.045091, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerUninstallTest.test_uninstall_removes_the_marked_block_from_bashrc\", \"type\": \"test_finish\"}\nrunning tests.test_install.InstallerWatchdogTest.test_hanging_login_shell_is_killed_and_reported\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.InstallerWatchdogTest.test_hanging_login_shell_is_killed_and_reported\", \"type\": \"test_start\"}\npassed tests.test_install.InstallerWatchdogTest.test_hanging_login_shell_is_killed_and_reported (4.920s)\nFORGEL_TEST_EVENT {\"duration\": 4.919838, \"status\": \"passed\", \"test\": \"tests.test_install.InstallerWatchdogTest.test_hanging_login_shell_is_killed_and_reported\", \"type\": \"test_finish\"}\nrunning tests.test_install.PlainPipInstallTest.test_console_script_prints_the_installed_version\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.PlainPipInstallTest.test_console_script_prints_the_installed_version\", \"type\": \"test_start\"}\npassed tests.test_install.PlainPipInstallTest.test_console_script_prints_the_installed_version (0.356s)\nFORGEL_TEST_EVENT {\"duration\": 0.355989, \"status\": \"passed\", \"test\": \"tests.test_install.PlainPipInstallTest.test_console_script_prints_the_installed_version\", \"type\": \"test_finish\"}\nrunning tests.test_install.PlainPipInstallTest.test_install_exits_zero\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.PlainPipInstallTest.test_install_exits_zero\", \"type\": \"test_start\"}\npassed tests.test_install.PlainPipInstallTest.test_install_exits_zero (0.000s)\nrunning tests.test_install.PlainPipInstallTest.test_install_needs_no_network_and_no_build_requirements\nFORGEL_TEST_EVENT {\"duration\": 5.7e-05, \"status\": \"passed\", \"test\": \"tests.test_install.PlainPipInstallTest.test_install_exits_zero\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.PlainPipInstallTest.test_install_needs_no_network_and_no_build_requirements\", \"type\": \"test_start\"}\npassed tests.test_install.PlainPipInstallTest.test_install_needs_no_network_and_no_build_requirements (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000793, \"status\": \"passed\", \"test\": \"tests.test_install.PlainPipInstallTest.test_install_needs_no_network_and_no_build_requirements\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.PlainPipInstallTest.test_module_entry_point_prints_the_installed_version\", \"type\": \"test_start\"}\nrunning tests.test_install.PlainPipInstallTest.test_module_entry_point_prints_the_installed_version\npassed tests.test_install.PlainPipInstallTest.test_module_entry_point_prints_the_installed_version (0.101s)\nFORGEL_TEST_EVENT {\"duration\": 0.101146, \"status\": \"passed\", \"test\": \"tests.test_install.PlainPipInstallTest.test_module_entry_point_prints_the_installed_version\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 69 tests in 244.713s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 69, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Configuration form for the SDK source is FORGEL_SDK_SOURCE, accepting a local SDK copy (source directory, archive or wheel) or a remote repository source (default https://github.com/forgel-dev/sdk), mirroring FORGEL_ENGINE_SOURCE.",
+      "The client's declared SDK requirement is read from the prepared client's dist-info METADATA Requires-Dist entry, which the build backend derives from pyproject.toml's single declaration.",
+      "Local SDK copies are installed with pip --no-index --no-deps --no-build-isolation into the private stage; test fixtures represent a released SDK as a wheel and as an offline source tree, built from the SDK installed as the client's declared runtime dependency.",
+      "Removing a client installed together with the engine keeps existing removal semantics: only the client's own files are removed from the shared environment, leaving the engine working and the SDK in place."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 48,
+      "estimated_input_tokens": 4911152,
+      "provider_input_tokens": 6311590,
+      "provider_output_tokens": 71873,
+      "cache_hit_tokens": 6187520,
+      "cache_miss_tokens": 124070,
+      "estimated_tokens": 145495,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "830cd82e059727e72411e020cd6c4c5bd9741957",
+      "head": "181d94a1e0b9a24abd6f1931a2873e43dffc53a2",
+      "commit": "181d94a1e0b9a24abd6f1931a2873e43dffc53a2",
+      "commits": [
+        "181d94a1e0b9a24abd6f1931a2873e43dffc53a2"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226223742_ship-the-sdk-with-the-forgel-code-instal.md"
+  }
+}
