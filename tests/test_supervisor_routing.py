@@ -1782,7 +1782,11 @@ class SupervisorRoutingTest(unittest.TestCase):
         lock = threading.Lock()
 
         def execute(arguments):
-            project_id = str(arguments[-1])
+            project_id = next(
+                candidate
+                for candidate in (alpha_id, beta_id)
+                if candidate in arguments
+            )
             with lock:
                 threads[project_id] = threading.current_thread().name
             entered.wait(10)
