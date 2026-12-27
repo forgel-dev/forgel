@@ -329,7 +329,9 @@ project's real client library from the `sdk` repository, built offline without
 a stand-in, copy or subset of either. The launched client reports its own
 version, and that identity is part of the reported evidence. It reaches a real
 running daemon of this repository through that library over the daemon API as a
-same-machine client with nothing configured for access; only the answers of the
+same-machine client with nothing configured for access, and in the remote-daemon
+scenario described below it reaches a daemon addressed remotely through an
+explicit protected address and access token; only the answers of the
 external model service come from outside the stack, through the engine's file
 bridge. The engine executable is used only for the local daemon's life cycle
 and the engine's own version report, and every invocation the client makes of
@@ -455,14 +457,44 @@ with the owner's confirmation recorded and no acceptance stage added — and the
 sent-back task waits for implementation again with the stated reason readable as
 the reason for the return. Both are named scenarios of their own.
 
+The run also proves the remote-daemon connection at the surface the owner uses.
+The `remote_daemon` scenario starts a real daemon of this repository in its own
+engine home with network access explicitly enabled and an access token the owner
+created, places a real TLS-terminating reverse proxy in front of its loopback
+listener, and starts the installed client on a real terminal with that explicit
+remote address and access token. The terminal shows the client's prompt and its
+startup identity — the logo, the client's own version and the engine version
+named by the engine's own version report — for a project the remotely addressed
+daemon holds, and the answer to the message the owner types is produced by that
+daemon and shown on the terminal while the daemon's own recorded state shows the
+work performed there. Nothing local serves the session: no local daemon is
+started, no engine life-cycle operation is performed, no local access record is
+created or used, no client operation is carried out through the engine command
+line — the engine's own version report for the startup identity is the only
+direct use of the installed engine — and no work is recorded locally. The entry
+point's own observations show the connection established over the verified
+protected channel and forwarded to the daemon, while the daemon itself
+terminates no encrypted connection. In terminals of their own a remote target
+given an address but no token states a clear error naming the missing token, and
+one given a token but no address names the missing address; both perform
+nothing, send no request to the daemon and start nothing locally. A wrong access
+token, and the token the owner later revokes after it had been served, are
+refused clearly in the terminal with no work performed and no local start, and
+the daemon keeps serving afterwards. The access token's secret appears nowhere
+on any terminal screen and nowhere in the run's recorded observations. The
+scenario starts from freshly reset state of its own and is a named scenario of
+the gate, runnable on its own or as part of the whole set.
+
 Every declared scenario runs in isolation: the prepared fixture projects are
 restored to their recorded state, the daemon serving the run's home is stopped
 so each scenario begins with no daemon, and the scenario opens its own real
-terminal session, whose first client operation starts exactly one local daemon
-through the engine's own direct life-cycle operation and that daemon serves the
-whole scenario, so running the set in any order, or a single scenario on its
-own, gives the same outcome for that scenario, and the reset stays
-proportionate to the gate run. The
+terminal session; for the same-machine scenarios its first client operation
+starts exactly one local daemon through the engine's own direct life-cycle
+operation and that daemon serves the whole scenario, while the remote-daemon
+scenario starts its own remote daemon and protected-channel entry point from
+fresh state and leaves no local daemon or local access record behind, so running
+the set in any order, or a single scenario on its own, gives the same outcome
+for that scenario, and the reset stays proportionate to the gate run. The
 working-state steps start sessions of their own: one in which the owner selects
 a project and leaves it open from the first screen through the work moving, one
 on the second project, one started inside a project's repository while the

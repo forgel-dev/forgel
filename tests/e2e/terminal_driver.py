@@ -172,6 +172,10 @@ ACTION_TEXT = "Accept task 20260101000104_tern-task and resume the work."
 ACTION_ANSWER = "The action-like sentence reached the model."
 EXIT_PHRASE = "Please exit the task discussion and describe the fixture."
 EXIT_PHRASE_ANSWER = "The sentence with the exit word reached the model."
+# The message typed in the real terminal of the remote-daemon scenario, and the
+# answer the external model service supplies to the remotely addressed daemon.
+REMOTE_MESSAGE = "Describe the fixture through the remote daemon."
+REMOTE_ANSWER = "The remote daemon answered through the protected channel."
 
 GREETING_BEFORE = "def greet() -> str:\n    return 'hello'\n"
 GREETING_AFTER = "def greet() -> str:\n    return 'hello there'\n"
@@ -208,6 +212,7 @@ REPLIES: dict[str, dict[str, Any]] = {
     TASK_ID_TEXT: {"kind": "answer", "reply": TASK_ID_ANSWER},
     ACTION_TEXT: {"kind": "answer", "reply": ACTION_ANSWER},
     EXIT_PHRASE: {"kind": "answer", "reply": EXIT_PHRASE_ANSWER},
+    REMOTE_MESSAGE: {"kind": "answer", "reply": REMOTE_ANSWER},
     WORK_MESSAGE: {"kind": "answer", "reply": WORK_ANSWER},
     INDICATOR_MESSAGE: {"kind": "answer", "reply": INDICATOR_ANSWER},
     RESIZE_WORK_MESSAGE: {"kind": "answer", "reply": RESIZE_WORK_ANSWER},

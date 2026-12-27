@@ -77,7 +77,15 @@
 # executable made on behalf of the client is recorded and judged per scenario.
 # It judges what the terminal shows and copies at every step, including the
 # owner's decisions to accept a finished task and to send a task back with a
-# stated reason. The
+# stated reason. The same run's remote-daemon scenario starts the installed
+# client on a real terminal with an explicit remote address and access token
+# against a real daemon whose network access the owner enabled behind a real
+# TLS-terminating reverse proxy: the addressed daemon performs the work while no
+# local daemon, no local access record and no engine life-cycle operation serves
+# the session, an incomplete remote target and a wrong or revoked token fail
+# clearly in the terminal and perform nothing, the daemon keeps serving
+# afterwards, and the access token's secret appears on no terminal screen and in
+# no recorded observation. The
 # seventh verifies the documented daemon API contract and test-progress
 # reporting against a real local daemon: its own direct life-cycle operations
 # start, check and stop the daemon, a client built from the documented contract
@@ -174,7 +182,7 @@ e2e:
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py"
 e2e_scenarios:
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py :: control_extraction,acceptance_e2e,long_output_reaches_reading_roles"
-  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back"
+  - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py :: release_lifecycle,selection_none,selection_single_planned,selection_single_roadmap,selection_multi_releases,selection_multi_roadmap,selection_release_and_roadmap,selection_criterion_dependency,selection_criterion_continuation,selection_criterion_importance,roadmap_activation,version_timing_at_start,confined_replan,daemon_command_surface,owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py :: daemon_lifecycle,endpoint_rule,contract_errors,live_delivery,questions_and_answers,interrupt_in_flight,protocol_version,progress_reaches_watchdog,http_local_access,http_remote_token_access,http_access_refusals,remote_target_validation,sdk_real_daemon,parallel_projects,parallel_invariants,sqlite_version_refusal"
   - "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py :: release_requirements_gate,planner_correction_decision,audit_verdict_gate,quality_check_verdict,completeness_decision,selection_declared_action,converted_roles_native_tools"

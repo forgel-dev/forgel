@@ -48,7 +48,12 @@ single-select questions answered by picking an option and by typing, a
 multi-select question and several pending questions shown as a list, and the
 owner's decisions to accept a finished task and to send a task back with a
 stated reason, each carried by the installed client to the engine in a terminal
-of its own. Every scenario runs in isolation: the fixture projects are restored
+of its own, and a daemon addressed remotely through an explicit protected
+address and access token behind a real TLS-terminating reverse proxy, whose work
+is performed there with no local daemon, no local access record and no engine
+life-cycle operation, and whose incomplete target, wrong token and revoked token
+fail clearly in the terminal and perform nothing. Every scenario runs in
+isolation: the fixture projects are restored
 and the scenario opens its own session, so any order and a single scenario alone
 give the same outcome. Every step states its expected observable outcome
 and records the screen and clipboard evidence it was judged on. A step that
@@ -58,6 +63,7 @@ makes the gate red.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -69,7 +75,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -84,6 +90,8 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from forgel import conversation  # noqa: E402
+from forgel import daemon_config, daemon_http  # noqa: E402
 from forgel import project_resolution  # noqa: E402
 from forgel import questions as question_store  # noqa: E402
 from forgel import session as session_store  # noqa: E402
@@ -101,7 +109,9 @@ from forgel.tasks import (  # noqa: E402
     update_task,
 )
 from client_path import (  # noqa: E402
+    DAEMON_LIFECYCLE,
     FORBIDDEN,
+    VERSION_REPORT,
     Installation,
     access_keys_in,
     daemon_pids,
@@ -171,6 +181,8 @@ from terminal_driver import (  # noqa: E402
     PROMPT,
     PASTED_ANSWER,
     PASTED_TEXT,
+    REMOTE_ANSWER,
+    REMOTE_MESSAGE,
     RESIZE_ANSWER,
     RESIZE_MESSAGE,
     RESIZE_WORK_ANSWER,
@@ -188,6 +200,11 @@ from terminal_driver import (  # noqa: E402
     WORKING,
     lines as screen_lines,
     state_count,
+)
+from run_daemon_api_e2e import (  # noqa: E402
+    TlsTerminatingProxy,
+    _daemon_tls_handshake,
+    _tls_material,
 )
 
 BRIEF = "A tiny fixture used to drive the installed client on a real terminal."
@@ -390,6 +407,13 @@ DECISION_LANG = "en"
 # after it, so the screen the client drew can be read back from the terminal.
 DECISION_TIMEOUT = 120.0
 DECISION_HOLD = 40
+# The remote-daemon scenario: the project the remotely addressed daemon holds,
+# the named access token its owner creates and the wrong secret a refused
+# request carries. None of these is the secret of the created token.
+REMOTE_PROJECT_NAME = "remote prospect"
+REMOTE_PROJECT_PREFIX = "202601030001"
+REMOTE_TOKEN_NAME = "laptop"
+REMOTE_WRONG_TOKEN = "wrong-remote-token-value-0123456789"
 # The declared real-terminal scenarios, in the order the gate runs them. Every
 # scenario is isolated: the fixtures are restored and the terminal session is
 # opened fresh for it, so any order, and a single scenario on its own, gives
@@ -441,6 +465,7 @@ SCENARIOS: tuple[str, ...] = (
     "question_list",
     "task_accept",
     "task_send_back",
+    "remote_daemon",
 )
 # The gate's stated duration budget and the share of it the state reset may
 # take; a reset that dominates the run would have to be replaced by a cheaper
@@ -1658,6 +1683,140 @@ def colour_name(colour: tuple[int, int, int]) -> str:
     return "#%02x%02x%02x" % colour
 
 
+def remote_missing_piece_stated(screen: str, piece: str) -> bool:
+    """Whether the terminal states that the named remote setting is missing."""
+
+    word = re.escape(str(piece).casefold().strip())
+    if not word:
+        return False
+    marks = r"(?:missing|empty|absent|not set|not supplied|required)"
+    before = r"(?:missing|absent|no)"
+    pattern = re.compile(
+        r"\b"
+        + word
+        + r"\b\s+(?:is\s+|are\s+)?"
+        + marks
+        + r"\b|\b"
+        + before
+        + r"\s+(?:[\w-]+\s+){0,2}"
+        + word
+        + r"\b",
+        re.IGNORECASE,
+    )
+    return bool(pattern.search(str(screen)))
+
+
+def remote_refusal_stated(screen: str) -> bool:
+    """Whether the terminal states that the remote daemon refused the access."""
+
+    text = str(screen).casefold()
+    refusal = (
+        "refus",
+        "unauthorized",
+        "unauthorised",
+        "denied",
+        "revoked",
+        "not accepted",
+        "rejected",
+    )
+    subject = (
+        "token",
+        "access",
+        "credential",
+        "remote daemon",
+        "remote request",
+    )
+    return any(item in text for item in refusal) and any(
+        item in text for item in subject
+    )
+
+
+def secret_appears(texts: Iterable[str], secret: str) -> bool:
+    """Whether any recorded observation holds the secret."""
+
+    value = str(secret)
+    if not value:
+        return False
+    return any(value in str(text) for text in texts)
+
+
+def loopback_address(address: str) -> bool:
+    """Whether the address is a loopback address of the daemon's listener."""
+
+    try:
+        return ipaddress.ip_address(str(address)).is_loopback
+    except ValueError:
+        return False
+
+
+def remote_protected_channel_ok(
+    records: Mapping[str, Any],
+    handshake: Mapping[str, Any],
+) -> bool:
+    """Whether the entry point showed a verified protected connection forwarded
+    to the daemon while the daemon itself terminated no encryption."""
+
+    requests = records.get("requests")
+    targets = [
+        ("%s %s" % (item.get("method") or "", item.get("target") or "")).strip()
+        for item in (requests if isinstance(requests, list) else [])
+        if isinstance(item, Mapping)
+    ]
+    versions = [str(item) for item in (records.get("tls_versions") or [])]
+    return (
+        int(records.get("handshakes") or 0) >= 1
+        and int(records.get("forwarded") or 0) >= 1
+        and any(version.startswith("TLSv1.") for version in versions)
+        and not list(records.get("handshake_errors") or [])
+        and any(target.startswith("GET /v1/handshake") for target in targets)
+        and any(
+            target.startswith("POST /v1/operations/say") for target in targets
+        )
+        and bool(handshake.get("connected"))
+        and handshake.get("handshake") is False
+    )
+
+
+def remote_engine_use_ok(verdict: Any) -> bool:
+    """Whether the client used the engine executable only for the engine's own
+    version report."""
+
+    kinds = tuple(getattr(verdict, "kinds", ()) or ())
+    forbidden = tuple(getattr(verdict, "forbidden", ()) or ())
+    return (
+        bool(kinds)
+        and not forbidden
+        and all(kind == VERSION_REPORT for kind in kinds)
+    )
+
+
+def local_access_record_absent(home: Path) -> bool:
+    """Whether no local daemon endpoint or credential exists for the home."""
+
+    endpoint, credential = daemon_http.local_access_paths(home)
+    return not endpoint.exists() and not credential.exists()
+
+
+def conversation_signature(layout: ProjectLayout) -> tuple[tuple[str, str], ...]:
+    """The recorded conversation of one project, as its own state holds it."""
+
+    return tuple(
+        (str(item.get("role") or ""), str(item.get("text") or ""))
+        for item in conversation.history(layout)
+    )
+
+
+def task_signature(layout: ProjectLayout) -> tuple[tuple[str, str], ...]:
+    """The recorded tasks of one project, as its own state holds them."""
+
+    return tuple(
+        sorted(
+            (str(item.get("id") or ""), str(item.get("status") or ""))
+            for item in list_tasks(layout)
+        )
+    )
+
+
 # --------------------------------------------------------------------------
 # The isolated environment: the installation, the project and the engine
 # --------------------------------------------------------------------------
@@ -2049,6 +2208,7 @@ class Steps:
         self.engine_version = engine_version
         self._terminal: Terminal | None = None
         self.work: Terminal | None = None
+        self._terminals: list[Terminal] = []
         self.screen = ""
         self.prompt_row = 0
         self.slash_answer = ""
@@ -2257,6 +2417,45 @@ class Steps:
                 "the installed client did not draw its prompt and first frame "
                 "on the real terminal within 30s; the terminal showed: "
                 + tail(screen, 700)
+            )
+        return terminal
+
+    def _remote_terminal(
+        self,
+        values: dict[str, str],
+        cwd: Path,
+        *,
+        require_frame: bool = True,
+        timeout: float = 60.0,
+    ) -> Terminal:
+        """Start the delivered client on a real terminal of the run.
+
+        The caller closes the terminal itself once the session is judged, and
+        the scenario closes every terminal it opened when it ends.
+        """
+
+        display = self._next_display()
+        terminal = Terminal(
+            [str(self.launcher)], cwd, values, display, 100, 30
+        )
+        self._terminals.append(terminal)
+        if require_frame:
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value and first_frame_drawn(value),
+                timeout=timeout,
+            )
+            drawn = PROMPT in screen and first_frame_drawn(screen)
+        else:
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value, timeout=timeout
+            )
+            drawn = PROMPT in screen
+        if not drawn:
+            terminal.close()
+            raise GateError(
+                "the installed client did not draw its prompt on the real "
+                "terminal within %.0fs; the terminal showed: %s"
+                % (timeout, tail(screen, 700))
             )
         return terminal
 
@@ -2469,6 +2668,9 @@ class Steps:
         if self.work is not None:
             self.work.close()
             self.work = None
+        for terminal in list(self._terminals):
+            terminal.close()
+        self._terminals.clear()
 
     def _input(self) -> str:
         """The rows the prompt and the message being written occupy."""
@@ -7191,6 +7393,941 @@ class Steps:
             ),
         )
 
+    # -- the installed client against a daemon addressed remotely ----------
+    def _engine_command(
+        self,
+        env: Mapping[str, str],
+        argv: Sequence[str],
+        cwd: Path,
+        timeout: float = 120.0,
+    ) -> subprocess.CompletedProcess[str]:
+        """Run the engine's own program for the harness's own setup or check."""
+
+        return subprocess.run(
+            [sys.executable, "-m", "forgel", *argv],
+            cwd=str(cwd),
+            env={str(key): str(value) for key, value in env.items()},
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+
+    @staticmethod
+    def _engine_json(
+        completed: subprocess.CompletedProcess[str],
+    ) -> dict[str, Any]:
+        """The last JSON object the engine's program printed, if one is there."""
+
+        for line in reversed((completed.stdout or "").splitlines()):
+            text = line.strip()
+            if not text.startswith("{"):
+                continue
+            try:
+                value = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(value, dict):
+                return value
+        return {}
+
+    def remote_daemon(self) -> None:
+        """The installed client on a real terminal reaches a daemon addressed
+        remotely through its protected channel and performs work there.
+
+        The remotely addressed daemon runs with network access the owner
+        enabled and an access token the owner created, behind a real
+        TLS-terminating reverse proxy; the daemon itself terminates no
+        encrypted connection. The installed client is started on a real
+        terminal with that explicit remote address and access token, draws its
+        session prompt and its startup identity — the logo, the client's own
+        version and the engine version named by the engine's own version report
+        — and the message the owner types is answered by that daemon while
+        nothing local serves the session. In terminals of their own a remote
+        target missing its address or its token, a wrong token and a revoked
+        token all fail clearly and perform nothing, and the daemon keeps
+        serving afterwards.
+        """
+
+        started_checks = len(self.checks)
+        local_home = Path(self.values["FORGEL_HOME"])
+        engine = Path(self.values["FORGEL_ENGINE"])
+        bridge_dir = Path(self.values["FORGEL_MODEL_BRIDGE_DIR"])
+        remote_home = local_home / "remote-daemon"
+        remote_client_home = local_home / "remote-client-home"
+        material = local_home / "remote-tls"
+        for path in (remote_home, remote_client_home, material):
+            if path.exists():
+                shutil.rmtree(path, ignore_errors=True)
+        remote_home.mkdir(parents=True, exist_ok=True)
+        (remote_home / "user").mkdir(parents=True, exist_ok=True)
+        remote_client_home.mkdir(parents=True, exist_ok=True)
+        material.mkdir(parents=True, exist_ok=True)
+
+        remote_env = inspection_values(self.values)
+        remote_env.update(
+            {
+                "HOME": str(remote_home / "user"),
+                "FORGEL_HOME": str(remote_home),
+                "FORGEL_CODE_HOME": str(remote_home / "client-home"),
+                "PYTHONPATH": str(ROOT / "src"),
+                "FORGEL_MODEL_MODE": "bridge",
+                "FORGEL_MODEL_BRIDGE_DIR": str(bridge_dir),
+                "FORGEL_PEAK_POLICY": "off_peak",
+                "FORGEL_PEAK_HOURS": "0-24",
+                "PYTHONIOENCODING": "utf-8",
+            }
+        )
+        for key in (
+            "FORGEL_CODE_REMOTE",
+            "FORGEL_CODE_TOKEN",
+            "FORGEL_DAEMON_ADDRESS",
+            "FORGEL_DAEMON_TOKEN",
+            "FORGEL_REMOTE",
+            "FORGEL_TOKEN",
+            "SSL_CERT_FILE",
+        ):
+            remote_env.pop(key, None)
+
+        proxy: TlsTerminatingProxy | None = None
+        secret = ""
+        screens: list[str] = []
+
+        def safe(text: str) -> str:
+            value = str(text)
+            return value.replace(secret, "[redacted]") if secret else value
+
+        def observe(screen: str) -> str:
+            screens.append(str(screen))
+            return str(screen)
+
+        def client_values(
+            address_value: str | None,
+            token_value: str | None,
+            name: str,
+        ) -> dict[str, str]:
+            values = dict(self.values)
+            for key in (
+                "FORGEL_CODE_REMOTE",
+                "FORGEL_CODE_TOKEN",
+                "FORGEL_DAEMON_ADDRESS",
+                "FORGEL_DAEMON_TOKEN",
+                "FORGEL_REMOTE",
+                "FORGEL_TOKEN",
+            ):
+                values.pop(key, None)
+            client_home = remote_client_home / name
+            client_home.mkdir(parents=True, exist_ok=True)
+            values["FORGEL_CODE_HOME"] = str(client_home)
+            values["SSL_CERT_FILE"] = str(certificate)
+            if address_value is not None:
+                values["FORGEL_CODE_REMOTE"] = str(address_value)
+            if token_value is not None:
+                values["FORGEL_CODE_TOKEN"] = str(token_value)
+            return values
+
+        def proxy_snapshot() -> dict[str, Any]:
+            assert proxy is not None
+            records = proxy.records
+            return {
+                "connections": int(records["connections"]),
+                "handshakes": int(records["handshakes"]),
+                "forwarded": int(records["forwarded"]),
+                "requests": len(records["requests"]),
+                "tls_versions": list(records["tls_versions"]),
+                "handshake_errors": list(records["handshake_errors"]),
+            }
+
+        def local_running() -> bool:
+            status = engine_status_of(engine, inspection_values(self.values))
+            return bool(status.get("running"))
+
+        def local_work_recorded() -> bool:
+            for layout in (
+                self.fixture.selected_layout,
+                self.fixture.other_layout,
+                self.fixture.empty_layout,
+            ):
+                if not conversation.db_path(layout).exists():
+                    continue
+                for _role, text in conversation_signature(layout):
+                    if REMOTE_MESSAGE in text or REMOTE_ANSWER in text:
+                        return True
+            return False
+
+        certificate = material / "unused-certificate.pem"
+        remote_layout: ProjectLayout | None = None
+        history_after_success: tuple[tuple[str, str], ...] = ()
+        tasks_after_success: tuple[tuple[str, str], ...] = ()
+        bridge_after_success = 0
+        prompts_after_success = 0
+        try:
+            settings = Settings(
+                home=remote_home,
+                registry_path=ROOT / "registry" / "recipes.json",
+                templates_path=ROOT / "src" / "forgel" / "templates",
+                jurisdiction_path=ROOT / "jurisdiction",
+                qa_runtime="local",
+                sandbox="local",
+                peak_policy="off_peak",
+            )
+            ledger = Ledger(settings.db_path)
+            try:
+                remote_project, remote_layout, remote_repo, _tasks = (
+                    prepare_project(
+                        settings,
+                        ledger,
+                        REMOTE_PROJECT_NAME,
+                        REMOTE_PROJECT_PREFIX,
+                        None,
+                    )
+                )
+                ledger.set_session(0, remote_project)
+            finally:
+                ledger.close()
+
+            set_paused(remote_home, True)
+            daemon_config.set_value(
+                remote_home, "daemon.network_access", "true"
+            )
+            ensured = self._engine_command(
+                remote_env,
+                ["daemon", "--ensure", "--home", str(remote_home)],
+                remote_home,
+            )
+            endpoint_path, _credential_path = daemon_http.local_access_paths(
+                remote_home
+            )
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline and not endpoint_path.exists():
+                time.sleep(0.02)
+            access = daemon_http.read_local_access(remote_home)
+            status_payload = self._engine_json(
+                self._engine_command(
+                    remote_env,
+                    [
+                        "daemon",
+                        "--status",
+                        "--home",
+                        str(remote_home),
+                        "--json",
+                    ],
+                    remote_home,
+                    timeout=60.0,
+                )
+            )
+            created = self._engine_command(
+                remote_env,
+                [
+                    "token",
+                    "create",
+                    REMOTE_TOKEN_NAME,
+                    "--home",
+                    str(remote_home),
+                    "--json",
+                ],
+                remote_home,
+                timeout=60.0,
+            )
+            created_payload = self._engine_json(created)
+            secret = str(created_payload.get("secret") or "")
+            address, port, _local_credential = access or ("", 0, "")
+            if not access or not secret or created.returncode != 0:
+                self._add(
+                    "remote daemon: the remotely addressed daemon and its "
+                    "owner-created access token could be prepared",
+                    False,
+                    "expected the remote daemon to start with network access "
+                    "enabled and publish its endpoint and an owner-created "
+                    "access token; ensure exit %s, endpoint present %s, token "
+                    "create exit %s, token created %s"
+                    % (
+                        ensured.returncode,
+                        bool(access),
+                        created.returncode,
+                        bool(secret),
+                    ),
+                )
+                return
+            certificate, key = _tls_material(material)
+            proxy = TlsTerminatingProxy((address, port), certificate, key)
+            proxy.start()
+            daemon_handshake = _daemon_tls_handshake(address, port)
+            remote_address = "https://localhost:%d" % proxy.port
+            setup_ok = (
+                ensured.returncode == 0
+                and bool(status_payload.get("running"))
+                and bool(status_payload.get("network_access"))
+                and loopback_address(address)
+                and bool(created_payload.get("ok"))
+                and proxy.port > 0
+            )
+            self._add(
+                "remote daemon: the remotely addressed daemon runs with "
+                "network access enabled on its loopback listener, with an "
+                "owner-created access token and a real protected-channel entry "
+                "point in front of it",
+                setup_ok,
+                "expected a real daemon whose network access the owner enabled "
+                "on its loopback listener, an owner-created access token and a "
+                "real TLS-terminating reverse proxy in front of the daemon; "
+                "ensure exit %s, status running %s, network access enabled %s, "
+                "loopback endpoint %s, token created %s, entry point "
+                "listening %s"
+                % (
+                    ensured.returncode,
+                    bool(status_payload.get("running")),
+                    bool(status_payload.get("network_access")),
+                    loopback_address(address),
+                    bool(created_payload.get("ok")),
+                    proxy.port > 0,
+                ),
+            )
+            self._add(
+                "remote daemon: the daemon itself terminates no encrypted "
+                "connection",
+                bool(daemon_handshake.get("connected"))
+                and daemon_handshake.get("handshake") is False,
+                "expected the daemon's own loopback listener to accept a "
+                "connection and refuse a TLS handshake; observed: %s"
+                % json.dumps(daemon_handshake, ensure_ascii=False, default=str),
+            )
+
+            before_local_running = local_running()
+            before_local_access = local_access_record_absent(local_home)
+            success_values = client_values(
+                remote_address, secret, "success"
+            )
+            terminal = self._remote_terminal(
+                success_values, remote_repo, require_frame=True, timeout=60.0
+            )
+            screen = observe(self._still(terminal, timeout=30.0))
+            rows = screen_lines(screen)
+            identity = identity_parts(rows)
+            shown_client = identity.client_version if identity is not None else ""
+            shown_engine = identity.engine_version if identity is not None else ""
+            logo = identity.logo if identity is not None else ()
+            self._add(
+                "remote session: the installed client started with the "
+                "explicit remote address and access token opens its session on "
+                "the real terminal and draws its prompt",
+                PROMPT in screen
+                and first_frame_drawn(screen)
+                and identity is not None,
+                "expected the installed client's prompt and first frame on the "
+                "real terminal for the remote target; the screen shows: %s"
+                % safe(tail(screen, 700)),
+            )
+            self._add(
+                "remote session: the startup identity shows the logo, the "
+                "client's own version and the engine version named by the "
+                "engine's own version report",
+                identity is not None
+                and identity.at_top
+                and is_text_art(logo)
+                and bool(shown_client)
+                and shown_client == self.client_version
+                and bool(shown_engine)
+                and shown_engine == self.engine_version,
+                "expected a text-art logo above the client version %r and the "
+                "engine version %r the engine's own version report names; the "
+                "screen shows client %r, engine %r and logo rows %s"
+                % (
+                    self.client_version,
+                    self.engine_version,
+                    shown_client or "no version",
+                    shown_engine or "no version",
+                    " | ".join(repr(row) for row in logo) or "no logo row",
+                ),
+            )
+            project_rows = [row for row in rows if PROJECT_ROW.match(row)]
+            named_remote = any(
+                REMOTE_PROJECT_NAME.casefold() in row.casefold()
+                or remote_project.casefold() in row.casefold()
+                for row in project_rows
+            )
+            local_names = (SELECTED_PROJECT, OTHER_PROJECT, EMPTY_PROJECT)
+            names_local = any(
+                name.casefold() in screen.casefold() for name in local_names
+            )
+            self._add(
+                "remote session: the session's active project is the one the "
+                "remotely addressed daemon holds and no project of the local "
+                "engine",
+                named_remote and not names_local,
+                "expected the project row to name the remote daemon's project "
+                "%r and the screen to name none of the local fixture projects; "
+                "the project rows are %s; the screen shows: %s"
+                % (
+                    REMOTE_PROJECT_NAME,
+                    " | ".join(row.strip() for row in project_rows) or "none",
+                    safe(tail(screen, 700)),
+                ),
+            )
+            terminal.type(REMOTE_MESSAGE, delay=0.02)
+            terminal.press("Return")
+            answer_screen = observe(
+                terminal.wait_for(
+                    lambda value: REMOTE_ANSWER in value,
+                    timeout=SEND_TIMEOUT,
+                )
+            )
+            settled_screen = observe(
+                terminal.wait_for(
+                    lambda value: REMOTE_ANSWER in value
+                    and not indicator_text(value)
+                    and WORKING not in live_state(screen_lines(value)),
+                    timeout=SEND_TIMEOUT,
+                )
+            )
+            terminal.close()
+            asked = self.bridge.said(REMOTE_MESSAGE)
+            self._add(
+                "remote session: the message typed in the terminal reaches the "
+                "remotely addressed daemon and its answer is shown on the "
+                "terminal",
+                REMOTE_ANSWER in answer_screen
+                and REMOTE_ANSWER in settled_screen
+                and bool(asked),
+                "expected the remote daemon's answer %r on the terminal and "
+                "the typed message carried by the model request; the model "
+                "service received it %d time(s); the screen shows: %s"
+                % (
+                    REMOTE_ANSWER,
+                    len(asked),
+                    safe(tail(settled_screen, 800)),
+                ),
+            )
+            history: tuple[tuple[str, str], ...] = ()
+            events: list[dict[str, Any]] = []
+            deadline = time.monotonic() + SEND_TIMEOUT
+            while time.monotonic() < deadline:
+                try:
+                    history = conversation_signature(remote_layout)
+                    reading = Ledger(settings.db_path, read_only=True)
+                    try:
+                        events = reading.events(remote_project)
+                    finally:
+                        reading.close()
+                except Exception:  # noqa: BLE001 - read again while the daemon writes
+                    time.sleep(0.1)
+                    continue
+                if any(
+                    role == "user" and REMOTE_MESSAGE in text
+                    for role, text in history
+                ) and any(
+                    str(item.get("stage") or "") == "agent"
+                    and str(item.get("status") or "") == "completed"
+                    for item in events
+                ):
+                    break
+                time.sleep(0.1)
+            remote_user_recorded = any(
+                role == "user" and REMOTE_MESSAGE in text
+                for role, text in history
+            )
+            remote_agent_recorded = any(
+                str(item.get("stage") or "") == "agent"
+                and str(item.get("status") or "") == "completed"
+                for item in events
+            )
+            self._add(
+                "remote session: the daemon's own recorded state shows the "
+                "work performed there",
+                remote_user_recorded and remote_agent_recorded,
+                "expected the remote daemon's recorded conversation to hold "
+                "the typed message and its own ledger to record the completed "
+                "agent call; conversation holds: %s; recorded stages: %s"
+                % (
+                    safe(
+                        " | ".join(
+                            "%s: %s" % (role, text)
+                            for role, text in history
+                        )
+                        or "nothing"
+                    ),
+                    ", ".join(
+                        "%s/%s" % (item.get("stage"), item.get("status"))
+                        for item in events
+                    )
+                    or "no event",
+                ),
+            )
+            self._add(
+                "remote session: the connection was established over the "
+                "verified protected channel of the entry point and forwarded "
+                "to the daemon",
+                remote_protected_channel_ok(proxy.records, daemon_handshake),
+                "expected the entry point to record a verified TLS connection "
+                "forwarded with the handshake and say requests while the "
+                "daemon terminated no encryption; observed handshakes %s, "
+                "forwarded %s, TLS versions %s, handshake errors %s, requests "
+                "%s, daemon handshake %s"
+                % (
+                    proxy.records["handshakes"],
+                    proxy.records["forwarded"],
+                    proxy.records["tls_versions"],
+                    proxy.records["handshake_errors"],
+                    proxy.records["requests"],
+                    daemon_handshake,
+                ),
+            )
+            after_local_running = local_running()
+            after_local_access = local_access_record_absent(local_home)
+            self._add(
+                "remote session: no local daemon is started and no local "
+                "access record is used or created for the remote session",
+                not before_local_running
+                and not after_local_running
+                and before_local_access
+                and after_local_access
+                and not local_work_recorded(),
+                "expected no local daemon running and no local endpoint or "
+                "credential before or after the remote session, and no local "
+                "work recorded for it; local daemon running before %s and "
+                "after %s; local access record absent before %s and after %s; "
+                "local work recorded %s"
+                % (
+                    before_local_running,
+                    after_local_running,
+                    before_local_access,
+                    after_local_access,
+                    local_work_recorded(),
+                ),
+            )
+            history_after_success = history
+            tasks_after_success = task_signature(remote_layout)
+            bridge_after_success = int(self.bridge.requests)
+            prompts_after_success = len(self.bridge.prompts)
+
+            # An address without an access token.
+            before_proxy = proxy_snapshot()
+            before_history = history_after_success
+            before_tasks = tasks_after_success
+            before_bridge = bridge_after_success
+            before_prompts = prompts_after_success
+            address_only = client_values(remote_address, None, "address-only")
+            terminal = self._remote_terminal(
+                address_only, remote_repo, require_frame=False
+            )
+            screen = observe(
+                terminal.wait_for(
+                    lambda value: remote_missing_piece_stated(value, "token"),
+                    timeout=SEND_TIMEOUT,
+                )
+            )
+            terminal.close()
+            self._add(
+                "incomplete remote target: with the address but no access "
+                "token the terminal states a clear error naming the missing "
+                "token",
+                remote_missing_piece_stated(screen, "token"),
+                "expected the terminal to name the missing access token; the "
+                "terminal shows: %s" % safe(tail(screen, 800)),
+            )
+            after_proxy = proxy_snapshot()
+            local_after = local_running()
+            self._add(
+                "incomplete remote target: with the address but no token the "
+                "client sends no request to the daemon, performs no work and "
+                "starts nothing locally",
+                after_proxy == before_proxy
+                and conversation_signature(remote_layout) == before_history
+                and task_signature(remote_layout) == before_tasks
+                and int(self.bridge.requests) == before_bridge
+                and len(self.bridge.prompts) == before_prompts
+                and not local_after
+                and local_access_record_absent(local_home)
+                and not local_work_recorded(),
+                "expected no request through the entry point, no work and no "
+                "local start; entry point before %s and after %s; remote "
+                "history unchanged %s; remote tasks unchanged %s; model "
+                "requests before %d and after %d; model prompts before %d and "
+                "after %d; local daemon running %s; local access record "
+                "absent %s; local work recorded %s"
+                % (
+                    before_proxy,
+                    after_proxy,
+                    conversation_signature(remote_layout) == before_history,
+                    task_signature(remote_layout) == before_tasks,
+                    before_bridge,
+                    int(self.bridge.requests),
+                    before_prompts,
+                    len(self.bridge.prompts),
+                    local_after,
+                    local_access_record_absent(local_home),
+                    local_work_recorded(),
+                ),
+            )
+
+            # An access token without an address.
+            before_proxy = proxy_snapshot()
+            before_history = conversation_signature(remote_layout)
+            before_tasks = task_signature(remote_layout)
+            before_bridge = int(self.bridge.requests)
+            before_prompts = len(self.bridge.prompts)
+            token_only = client_values(None, secret, "token-only")
+            terminal = self._remote_terminal(
+                token_only, remote_repo, require_frame=False
+            )
+            screen = observe(
+                terminal.wait_for(
+                    lambda value: remote_missing_piece_stated(value, "address"),
+                    timeout=SEND_TIMEOUT,
+                )
+            )
+            terminal.close()
+            self._add(
+                "incomplete remote target: with the access token but no "
+                "address the terminal states a clear error naming the missing "
+                "address",
+                remote_missing_piece_stated(screen, "address"),
+                "expected the terminal to name the missing remote address; the "
+                "terminal shows: %s" % safe(tail(screen, 800)),
+            )
+            after_proxy = proxy_snapshot()
+            local_after = local_running()
+            self._add(
+                "incomplete remote target: with the token but no address the "
+                "client sends no request to the daemon, performs no work and "
+                "starts nothing locally",
+                after_proxy == before_proxy
+                and conversation_signature(remote_layout) == before_history
+                and task_signature(remote_layout) == before_tasks
+                and int(self.bridge.requests) == before_bridge
+                and len(self.bridge.prompts) == before_prompts
+                and not local_after
+                and local_access_record_absent(local_home)
+                and not local_work_recorded(),
+                "expected no request through the entry point, no work and no "
+                "local start; entry point before %s and after %s; remote "
+                "history unchanged %s; remote tasks unchanged %s; model "
+                "requests before %d and after %d; model prompts before %d and "
+                "after %d; local daemon running %s; local access record "
+                "absent %s; local work recorded %s"
+                % (
+                    before_proxy,
+                    after_proxy,
+                    conversation_signature(remote_layout) == before_history,
+                    task_signature(remote_layout) == before_tasks,
+                    before_bridge,
+                    int(self.bridge.requests),
+                    before_prompts,
+                    len(self.bridge.prompts),
+                    local_after,
+                    local_access_record_absent(local_home),
+                    local_work_recorded(),
+                ),
+            )
+
+            # A wrong access token.
+            before_proxy = proxy_snapshot()
+            before_history = conversation_signature(remote_layout)
+            before_tasks = task_signature(remote_layout)
+            before_bridge = int(self.bridge.requests)
+            before_prompts = len(self.bridge.prompts)
+            wrong = client_values(
+                remote_address, REMOTE_WRONG_TOKEN, "wrong-token"
+            )
+            terminal = self._remote_terminal(
+                wrong, remote_repo, require_frame=False
+            )
+            screen = observe(
+                terminal.wait_for(
+                    lambda value: remote_refusal_stated(value),
+                    timeout=SEND_TIMEOUT,
+                )
+            )
+            terminal.close()
+            after_proxy = proxy_snapshot()
+            forwarded = int(after_proxy["forwarded"]) - int(
+                before_proxy["forwarded"]
+            )
+            requests_made = int(after_proxy["requests"]) - int(
+                before_proxy["requests"]
+            )
+            self._add(
+                "wrong token: a request carrying a wrong access token is "
+                "refused by the daemon and the client states that refusal "
+                "clearly in the terminal",
+                remote_refusal_stated(screen)
+                and forwarded >= 1
+                and requests_made >= 1,
+                "expected the entry point to forward the request with the "
+                "wrong token to the daemon and the terminal to state the "
+                "refusal clearly; forwarded %d request(s) through the entry "
+                "point; the terminal shows: %s"
+                % (forwarded, safe(tail(screen, 800))),
+            )
+            local_after = local_running()
+            self._add(
+                "wrong token: the refused attempt performs no work and starts "
+                "nothing locally",
+                conversation_signature(remote_layout) == before_history
+                and task_signature(remote_layout) == before_tasks
+                and int(self.bridge.requests) == before_bridge
+                and len(self.bridge.prompts) == before_prompts
+                and not local_after
+                and local_access_record_absent(local_home)
+                and not local_work_recorded(),
+                "expected the refused attempt to perform no work and start "
+                "nothing locally; remote history unchanged %s; remote tasks "
+                "unchanged %s; model requests before %d and after %d; model "
+                "prompts before %d and after %d; local daemon running %s; "
+                "local access record absent %s; local work recorded %s"
+                % (
+                    conversation_signature(remote_layout) == before_history,
+                    task_signature(remote_layout) == before_tasks,
+                    before_bridge,
+                    int(self.bridge.requests),
+                    before_prompts,
+                    len(self.bridge.prompts),
+                    local_after,
+                    local_access_record_absent(local_home),
+                    local_work_recorded(),
+                ),
+            )
+
+            # The served token revoked, then attempted again from the terminal.
+            revoked = self._engine_command(
+                remote_env,
+                [
+                    "token",
+                    "revoke",
+                    REMOTE_TOKEN_NAME,
+                    "--home",
+                    str(remote_home),
+                    "--json",
+                ],
+                remote_home,
+                timeout=60.0,
+            )
+            revoked_payload = self._engine_json(revoked)
+            before_proxy = proxy_snapshot()
+            before_history = conversation_signature(remote_layout)
+            before_tasks = task_signature(remote_layout)
+            before_bridge = int(self.bridge.requests)
+            before_prompts = len(self.bridge.prompts)
+            revoked_values = client_values(
+                remote_address, secret, "revoked-token"
+            )
+            terminal = self._remote_terminal(
+                revoked_values, remote_repo, require_frame=False
+            )
+            screen = observe(
+                terminal.wait_for(
+                    lambda value: remote_refusal_stated(value),
+                    timeout=SEND_TIMEOUT,
+                )
+            )
+            terminal.close()
+            after_proxy = proxy_snapshot()
+            forwarded = int(after_proxy["forwarded"]) - int(
+                before_proxy["forwarded"]
+            )
+            requests_made = int(after_proxy["requests"]) - int(
+                before_proxy["requests"]
+            )
+            self._add(
+                "revoked token: after the owner revokes the token that had "
+                "been served a later terminal attempt carrying it is refused "
+                "clearly by the daemon",
+                revoked.returncode == 0
+                and bool(revoked_payload.get("ok"))
+                and remote_refusal_stated(screen)
+                and forwarded >= 1
+                and requests_made >= 1,
+                "expected the owner's revocation to succeed and the later "
+                "terminal attempt to be forwarded and refused clearly; revoke "
+                "exit %s, revoke ok %s, forwarded %d request(s) through the "
+                "entry point; the terminal shows: %s"
+                % (
+                    revoked.returncode,
+                    bool(revoked_payload.get("ok")),
+                    forwarded,
+                    safe(tail(screen, 800)),
+                ),
+            )
+            served = self._engine_json(
+                self._engine_command(
+                    remote_env,
+                    ["projects", "--home", str(remote_home), "--json"],
+                    remote_home,
+                    timeout=60.0,
+                )
+            )
+            daemon_after = self._engine_json(
+                self._engine_command(
+                    remote_env,
+                    [
+                        "daemon",
+                        "--status",
+                        "--home",
+                        str(remote_home),
+                        "--json",
+                    ],
+                    remote_home,
+                    timeout=60.0,
+                )
+            )
+            project_items = served.get("projects")
+            served_remote = isinstance(project_items, list) and any(
+                isinstance(item, Mapping)
+                and str(item.get("name") or "") == REMOTE_PROJECT_NAME
+                for item in project_items
+            )
+            kept_clear = (
+                conversation_signature(remote_layout) == before_history
+                and task_signature(remote_layout) == before_tasks
+                and int(self.bridge.requests) == before_bridge
+                and len(self.bridge.prompts) == before_prompts
+                and not local_running()
+                and local_access_record_absent(local_home)
+                and not local_work_recorded()
+            )
+            self._add(
+                "revoked token: the refused attempt performs no work, and the "
+                "daemon keeps serving afterwards",
+                kept_clear
+                and served.get("ok") is True
+                and served_remote
+                and bool(daemon_after.get("running")),
+                "expected no new work from the refused attempt and the daemon "
+                "to keep serving afterwards; remote history unchanged %s; "
+                "remote tasks unchanged %s; model requests before %d and after "
+                "%d; model prompts before %d and after %d; local daemon "
+                "running %s; local access record absent %s; local work "
+                "recorded %s; daemon projects request ok %s naming the remote "
+                "project %s; daemon still running %s"
+                % (
+                    conversation_signature(remote_layout) == before_history,
+                    task_signature(remote_layout) == before_tasks,
+                    before_bridge,
+                    int(self.bridge.requests),
+                    before_prompts,
+                    len(self.bridge.prompts),
+                    local_running(),
+                    local_access_record_absent(local_home),
+                    local_work_recorded(),
+                    served.get("ok") is True,
+                    served_remote,
+                    bool(daemon_after.get("running")),
+                ),
+            )
+
+            calls_path = scenario_calls_log(self.values)
+            calls_text = ""
+            if calls_path is not None and calls_path.exists():
+                calls_text = calls_path.read_text(
+                    encoding="utf-8", errors="replace"
+                )
+            token_store = remote_home / "daemon.access_tokens.json"
+            store_text = (
+                token_store.read_text(encoding="utf-8", errors="replace")
+                if token_store.exists()
+                else ""
+            )
+            observations = [
+                *screens,
+                calls_text,
+                store_text,
+                json.dumps(
+                    proxy.records, ensure_ascii=False, default=str
+                ),
+                " ".join(
+                    "%s %s" % (name, detail)
+                    for name, _ok, detail in self.checks[started_checks:]
+                ),
+            ]
+            exposed = secret_appears(observations, secret)
+            self._add(
+                "remote scenario: the access token's secret appears nowhere on "
+                "the terminal screen and nowhere in the run's recorded "
+                "observations",
+                bool(secret) and not exposed,
+                "expected the secret of the owner-created access token to "
+                "appear in no terminal screen and in no recorded observation; "
+                "the secret is present: %s; terminal screens observed: %d; "
+                "recorded engine calls: %d; token store present: %s"
+                % (
+                    exposed,
+                    len(screens),
+                    len(calls_text.splitlines()),
+                    bool(store_text),
+                ),
+            )
+            entries = read_calls(calls_path)
+            verdict = judge_engine_invocations(entries)
+            self._add(
+                "remote scenario: the client used the engine executable only "
+                "for the engine's own version report and performed no engine "
+                "life-cycle operation",
+                remote_engine_use_ok(verdict),
+                "expected the recorded engine invocations to be only the "
+                "engine's own version report, with no daemon life cycle or "
+                "other operation; recorded invocations: %s; kinds: %s; "
+                "forbidden: %s"
+                % (
+                    "; ".join(verdict.invocations) or "none",
+                    ", ".join(verdict.kinds) or "none",
+                    "; ".join(verdict.forbidden) or "none",
+                ),
+            )
+            final_local = local_running()
+            final_history = conversation_signature(remote_layout)
+            final_tasks = task_signature(remote_layout)
+            final_bridge = int(self.bridge.requests)
+            final_prompts = len(self.bridge.prompts)
+            self._add(
+                "refused attempts: after them no local daemon was started, no "
+                "engine life-cycle operation was performed, no local access "
+                "record was created and no new work was recorded locally or "
+                "remotely",
+                not final_local
+                and local_access_record_absent(local_home)
+                and not local_work_recorded()
+                and final_history == history_after_success
+                and final_tasks == tasks_after_success
+                and final_bridge == bridge_after_success
+                and final_prompts == prompts_after_success
+                and remote_engine_use_ok(verdict),
+                "expected no local daemon, no engine life-cycle operation, no "
+                "local access record and no new work after the refused "
+                "attempts; local daemon running %s; local access record "
+                "absent %s; local work recorded %s; remote history unchanged "
+                "%s; remote tasks unchanged %s; model requests %d -> %d; "
+                "model prompts %d -> %d; engine invocations only the version "
+                "report %s"
+                % (
+                    final_local,
+                    local_access_record_absent(local_home),
+                    local_work_recorded(),
+                    final_history == history_after_success,
+                    final_tasks == tasks_after_success,
+                    bridge_after_success,
+                    final_bridge,
+                    prompts_after_success,
+                    final_prompts,
+                    remote_engine_use_ok(verdict),
+                ),
+            )
+        finally:
+            if proxy is not None:
+                try:
+                    proxy.stop()
+                except Exception:  # noqa: BLE001 - teardown never hides a result
+                    pass
+            try:
+                self._engine_command(
+                    remote_env,
+                    ["daemon", "--stop", "--home", str(remote_home)],
+                    remote_home,
+                )
+            except Exception:  # noqa: BLE001 - teardown never hides a result
+                pass
+            for path in (remote_home, remote_client_home, material):
+                shutil.rmtree(path, ignore_errors=True)
+
 
 def configure_bridge(bridge: Bridge) -> None:
     """The run's own delays for the external model service."""
@@ -7503,65 +8640,119 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                         )
                         entries = read_calls(scenario_calls)
                         verdict = judge_engine_invocations(entries)
-                        add(
-                            checks,
-                            f"{name}: the client used the engine executable "
-                            "only for the local daemon's life cycle and the "
-                            "engine's own version report",
-                            verdict.ok,
-                            "expected only the local daemon's life cycle "
-                            "(starting it, stopping it and reporting its state) "
-                            "and the engine's own version report; recorded "
-                            "engine invocations: %s; forbidden: %s"
-                            % (
-                                "; ".join(verdict.invocations) or "none",
-                                "; ".join(verdict.forbidden) or "none",
-                            ),
-                        )
-                        add(
-                            checks,
-                            f"{name}: the client's first operation started "
-                            "exactly one local daemon through the engine's own "
-                            "life-cycle operation and that daemon served the "
-                            "whole scenario",
-                            one_local_daemon_served(
-                                scenario_before,
-                                verdict,
-                                scenario_status,
-                                scenario_after,
-                            ),
-                            "expected no daemon before the client's first "
-                            "operation and exactly one local daemon afterwards, "
-                            "started by the client itself; before pids %s, "
-                            "after pids %s, started pids %s, engine status %s, "
-                            "lifecycle results %s"
-                            % (
-                                scenario_before or "none",
-                                scenario_after or "none",
-                                list(verdict.started_pids) or "none",
-                                scenario_status or "no status",
-                                verdict.ensures or "none",
-                            ),
-                        )
-                        access = access_keys_in(scenario_values)
-                        endpoint = (home / "daemon.endpoint").is_file()
-                        token = (home / "daemon.token").is_file()
-                        add(
-                            checks,
-                            f"{name}: the same-machine client reached the "
-                            "daemon with nothing configured for access",
-                            not access and endpoint and token,
-                            "expected no address or token supplied by the run "
-                            "and the daemon's automatic same-machine access "
-                            "files present; configured access variables: %s; "
-                            "daemon endpoint present: %s; daemon token present: "
-                            "%s"
-                            % (
-                                access or "none",
-                                endpoint,
-                                token,
-                            ),
-                        )
+                        if name == "remote_daemon":
+                            add(
+                                checks,
+                                f"{name}: the client used the engine executable "
+                                "only for the engine's own version report and "
+                                "performed no engine life-cycle operation",
+                                remote_engine_use_ok(verdict),
+                                "expected only the engine's own version report "
+                                "and no daemon life cycle or other operation; "
+                                "recorded engine invocations: %s; kinds: %s; "
+                                "forbidden: %s"
+                                % (
+                                    "; ".join(verdict.invocations) or "none",
+                                    ", ".join(verdict.kinds) or "none",
+                                    "; ".join(verdict.forbidden) or "none",
+                                ),
+                            )
+                            add(
+                                checks,
+                                f"{name}: no local daemon was started and no "
+                                "engine life-cycle operation served the "
+                                "scenario",
+                                not scenario_before
+                                and not scenario_after
+                                and not bool(scenario_status.get("running"))
+                                and not verdict.ensures
+                                and not verdict.started_pids
+                                and DAEMON_LIFECYCLE not in verdict.kinds,
+                                "expected no local daemon serving the run's "
+                                "home before or after the remote scenario and no "
+                                "daemon life-cycle invocation; before pids %s, "
+                                "after pids %s, engine status %s, lifecycle "
+                                "results %s, recorded kinds %s"
+                                % (
+                                    scenario_before or "none",
+                                    scenario_after or "none",
+                                    scenario_status or "no status",
+                                    verdict.ensures or "none",
+                                    ", ".join(verdict.kinds) or "none",
+                                ),
+                            )
+                            endpoint = (home / "daemon.endpoint").exists()
+                            token = (home / "daemon.token").exists()
+                            add(
+                                checks,
+                                f"{name}: no local access record was created or "
+                                "used",
+                                not endpoint and not token,
+                                "expected no local daemon endpoint or local "
+                                "access credential for the run's home; daemon "
+                                "endpoint present: %s; daemon credential "
+                                "present: %s" % (endpoint, token),
+                            )
+                        else:
+                            add(
+                                checks,
+                                f"{name}: the client used the engine executable "
+                                "only for the local daemon's life cycle and the "
+                                "engine's own version report",
+                                verdict.ok,
+                                "expected only the local daemon's life cycle "
+                                "(starting it, stopping it and reporting its "
+                                "state) and the engine's own version report; "
+                                "recorded engine invocations: %s; forbidden: %s"
+                                % (
+                                    "; ".join(verdict.invocations) or "none",
+                                    "; ".join(verdict.forbidden) or "none",
+                                ),
+                            )
+                            add(
+                                checks,
+                                f"{name}: the client's first operation started "
+                                "exactly one local daemon through the engine's "
+                                "own life-cycle operation and that daemon served "
+                                "the whole scenario",
+                                one_local_daemon_served(
+                                    scenario_before,
+                                    verdict,
+                                    scenario_status,
+                                    scenario_after,
+                                ),
+                                "expected no daemon before the client's first "
+                                "operation and exactly one local daemon "
+                                "afterwards, started by the client itself; "
+                                "before pids %s, after pids %s, started pids %s, "
+                                "engine status %s, lifecycle results %s"
+                                % (
+                                    scenario_before or "none",
+                                    scenario_after or "none",
+                                    list(verdict.started_pids) or "none",
+                                    scenario_status or "no status",
+                                    verdict.ensures or "none",
+                                ),
+                            )
+                            access = access_keys_in(scenario_values)
+                            endpoint = (home / "daemon.endpoint").is_file()
+                            token = (home / "daemon.token").is_file()
+                            add(
+                                checks,
+                                f"{name}: the same-machine client reached the "
+                                "daemon with nothing configured for access",
+                                not access and endpoint and token,
+                                "expected no address or token supplied by the "
+                                "run and the daemon's automatic same-machine "
+                                "access files present; configured access "
+                                "variables: %s; daemon endpoint present: %s; "
+                                "daemon token present: %s"
+                                % (
+                                    access or "none",
+                                    endpoint,
+                                    token,
+                                ),
+                            )
                     except Exception as exc:  # noqa: BLE001
                         add(
                             checks,
