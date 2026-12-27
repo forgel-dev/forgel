@@ -269,6 +269,14 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.22.0] - 2026-12-27
+
+### Added
+
+- Prove remote-daemon connection from the real terminal client end-to-end — A declared real-terminal end-to-end scenario starts the installed client with an explicit remote address and access token, connects through the owner's TLS-terminating reverse proxy to a real daemon, and proves in the real terminal that the same work is performed there. The same scenario proves that a remote target missing its address or its token fails clearly naming the missing piece without starting anything locally, and that a wrong or revoked token is refused clearly. Each scenario starts from freshly reset state and has a deterministic, verifiable outcome.
+- Prove the installed client on the SDK path in the real-terminal end-to-end run — The declared real-terminal end-to-end run installs the client together with the project's real SDK repository and drives the installed client on a real terminal against a real running daemon over the HTTP REST API. Every existing real-terminal scenario keeps proving the same behaviour as before — messages, streamed replies, agent questions and answers, interruption, project modes, slash commands with suggestions, screen regions, work state, history and resize behaviour — while the recorded engine invocations show the client used the engine binary only for the local daemon life-cycle (starting it when none is running, stopping it and reporting its state) and the engine version report. The run fails when a client operation falls back to running the engine command line or when behaviour on the new path regresses, and every scenario keeps a deterministic outcome and freshly reset state.
+
+
 ## [0.21.0] - 2026-12-26
 
 ### Added
