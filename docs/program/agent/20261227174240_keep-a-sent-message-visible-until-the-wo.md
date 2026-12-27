@@ -3,8 +3,8 @@
 - Task: `20261227174240_keep-a-sent-message-visible-until-the-wo`
 - Status: `done`
 - Repository: `code`
-- Steps: 89
-- Finished: 2026-12-27T19:31:29+00:00
+- Steps: 103
+- Finished: 2026-12-27T19:41:18+00:00
 
 ## Requirements
 
@@ -20,8 +20,7 @@
 
 ## Assumptions
 
-- Waiting messages are drawn in full in the existing live part above the input window until their request starts, then take their normal place in the conversation journal; no new screen region is added.
-- The existing shortened accepted notice in the working state and the compact two-row section stay as they are, as required by the non-goals.
+- none
 
 ## Test Removals
 
@@ -32,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 89
-- Estimated input tokens (all calls): 10990467
-- Provider input/output tokens: 13695545 / 66404
-- Provider cache hit/miss tokens: 13512192 / 183353
-- Estimated prompt at the end: 195476 tokens
+- Model calls: 103
+- Estimated input tokens (all calls): 11601365
+- Provider input/output tokens: 14365832 / 71865
+- Provider cache hit/miss tokens: 14142208 / 223624
+- Estimated prompt at the end: 54723 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261227174240_keep-a-sent-message-visible-until-the-wo.md`)
@@ -220,19 +219,7 @@ The owner works in Forgel Code in a real terminal. The owner types a message and
 
 ## Summary
 
-A sent message now stays continuously visible from the moment it is sent until the output for its request appears, and the request sent to the engine is unchanged.
-
-What changed:
-- The conversation model now marks a sent owner message as waiting while its request is queued. Waiting messages are written in full in the live part of the screen above the input window, in send order, and are never shortened or hidden by working-state redraws, indicator updates, questions, task-view changes, resizes or typing.
-- A message sent to a free session is placed directly in the journal at send time, so it is written once and stays in the conversation; a queued message moves from the live waiting area into the journal at the moment its request starts, so there is no frame in which it is absent. Waiting messages remain a suffix of the conversation, are excluded from the transcript until their request starts, and are excluded from the earlier turns carried with any request.
-- Requests keep the exact typed text and carry only the turns that came before that message; the input window is cleared as before. Failure, refusal, interruption and forwarded-command paths leave the message on screen with the outcome. The existing accepted notice and compact working-state section are unchanged.
-- README now states that a sent message stays visible from sending until its answer appears, including while waiting, and no longer describes it as merely shown pending.
-
-Tests added in `tests/test_sent_message_visible.py` cover: send-time visibility without gaps until output, continuous visibility through all listed screen activities and a resize, two queued messages in order, failure/refusal/interruption with the message retained, a forwarded command, exactly one owner message per send, empty input after send, unchanged request text, and earlier-turn inclusion/exclusion.
-
-Tested with:
-- `python3 -m unittest tests.test_sent_message_visible` (8 passed)
-- Regression checks: `tests.test_screen`, `tests.test_redraw_scope`, `tests.test_conversation`, `tests.test_session_stream`, `tests.test_questions`, `tests.test_in_flight_indicator`, `tests.test_resize_redraw`, paste/send suites and `tests.test_paste.RealTerminalPasteTest` (all passed).
+Fixed the remaining review defect: the live answer block is no longer pinned directly after its owner block via add_answer(LIVE, after=owner_block). The `after` pinning was removed from Composition.add_answer and the call site now uses the same _insert_before_waiting() placement as other entries, so the live answer stays the last non-waiting block even when a notice, daemon message or activity entry is appended between sending the message and starting its request. Added three regression tests in tests/test_sent_message_visible.py covering interleaved entries after a sent message and after a waiting message, and an entry written before a request starts in a live session, verifying the answer completes in one block and no LIVE block is stranded.
 
 ## Files Changed
 
@@ -253,180 +240,84 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_paste.PasteFillsTheInputWindowTest", "tests.test_paste.SendByTheOwnerTest", "tests.test_paste.TypingStaysAsItWasTest", "tests.test_paste.PasteWhileAReplyArrivesTest"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_paste.RealTerminalPasteTest"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_conversation", "tests.test_session_stream", "tests.test_redraw_scope", "tests.test_in_flight_indicator", "tests.test_questions", "tests.test_resize_redraw", "tests.test_live_work", "tests.test_live_order"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
 
 ## Final Test Output
 
 ```
+running tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries", "type": "test_start"}
+passed tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries (0.062s)
+FORGEL_TEST_EVENT {"duration": 0.06182, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live", "type": "test_start"}
+running tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live
+passed tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live (0.377s)
+FORGEL_TEST_EVENT {"duration": 0.376889, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message", "type": "test_start"}
+running tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message
+passed tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message (0.059s)
+FORGEL_TEST_EVENT {"duration": 0.059002, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message", "type": "test_finish"}
 running tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output", "type": "test_start"}
-passed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.483s)
-FORGEL_TEST_EVENT {"duration": 0.482623, "status": "passed", "test": "tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output", "type": "test_finish"}
+passed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.475s)
+FORGEL_TEST_EVENT {"duration": 0.474639, "status": "passed", "test": "tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure", "type": "test_start"}
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.075s)
-FORGEL_TEST_EVENT {"duration": 0.07457, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure", "type": "test_finish"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.072s)
+FORGEL_TEST_EVENT {"duration": 0.071524, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_start"}
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.100s)
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.081s)
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal
-FORGEL_TEST_EVENT {"duration": 1.100407, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 1.080641, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal", "type": "test_start"}
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.068s)
-FORGEL_TEST_EVENT {"duration": 0.068338, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal", "type": "test_finish"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.066s)
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption
+FORGEL_TEST_EVENT {"duration": 0.066206, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption", "type": "test_start"}
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption (0.075s)
-FORGEL_TEST_EVENT {"duration": 0.075122, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption", "type": "test_finish"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption (0.065s)
+FORGEL_TEST_EVENT {"duration": 0.065024, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order", "type": "test_start"}
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.488s)
-FORGEL_TEST_EVENT {"duration": 1.488387, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order", "type": "test_finish"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.486s)
+FORGEL_TEST_EVENT {"duration": 1.486076, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_start"}
 running tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output
-passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.875s)
-FORGEL_TEST_EVENT {"duration": 0.874517, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_finish"}
+passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.871s)
 running tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity
+FORGEL_TEST_EVENT {"duration": 0.871003, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity", "type": "test_start"}
-passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (1.906s)
-FORGEL_TEST_EVENT {"duration": 1.905861, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity", "type": "test_finish"}
+passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (1.895s)
+FORGEL_TEST_EVENT {"duration": 1.895386, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 8 tests in 6.071s
+Ran 11 tests in 6.509s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 8, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 11, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: submit|send_message|on_submit|pending @ forgel_code — Locate message send flow in client
-- read_file: forgel_code/session.py — Read session implementation
-- search_files: def submit|def _send|def send|queued|inbox|queue|owner|user_message|add_turn|conversation|history @ forgel_code/interactive.py — Locate submit/queue/transcript logic in interactive.py
-- read_file: forgel_code/interactive.py — Read submit and surrounding dispatch
-- read_file: forgel_code/interactive.py — Read worker start and request processing
-- read_file: forgel_code/interactive.py — Read conversation/context handling
-- search_files: def add_owner|class Composition|def add_answer|def add\(|def finish|def live|def details_item @ forgel_code — Locate composition class and owner block insertion
-- read_file: forgel_code/interactive.py — Read session state setup
-- read_file: forgel_code/screen.py — Read Composition class
-- read_file: forgel_code/screen.py — Read rest of Composition
-- read_file: forgel_code/screen.py — Read journal rendering
-- read_file: forgel_code/screen.py — Read screen painter and live region
-- read_file: forgel_code/screen.py — Read ScreenPainter live rendering
-- read_file: forgel_code/screen.py — Read ScreenPainter paint and live region
-- read_file: tests/test_enter_send.py — Inspect existing send tests
-- read_file: tests/test_conversation.py — Inspect conversation test expectations
-- search_files: vanishes|disappear|sent message|queued|waiting for the engine|accepted @ README.md — Find documentation about sent message visibility
-- search_files: queued|while_the_answer|while_answer|behind|second message|two messages|accepted @ tests — Find tests exercising queued messages
-- read_file: tests/test_session_stream.py — Read session streaming tests including queued message
-- read_file: tests/test_in_flight_indicator.py — Read queued request tests in indicator suite
-- read_file: tests/test_retained_text.py — Read retained text tests
-- read_file: tests/test_session_stream.py — Read remainder of session stream tests
-- read_file: forgel_code/screen.py — Read Composition frame/live_lines
-- read_file: forgel_code/screen.py — Read frame and owner_lines
-- search_files: def owner_lines|def answer_lines|def item_lines|dialog @ forgel_code/screen.py — Locate owner rendering helpers
-- read_file: forgel_code/screen.py — Read owner_lines and conversation rendering
-- search_files: def paint\(|def sync_work|def _screen_labels|def show_section|def refresh\( @ forgel_code/interactive.py — Locate paint and screen update methods
-- read_file: forgel_code/interactive.py — Read paint and sync_work
-- read_file: forgel_code/interactive.py — Read show_section
-- search_files: accepted:|state_queued|section_accepted|accepted @ forgel_code/interactive.py — Find the accepted notice for queued messages
-- read_file: forgel_code/interactive.py — Read accepted notice in work state
-- read_file: forgel_code/interactive.py — Read labels including state and accepted
-- read_file: tests/display.py — Inspect terminal display test helper
-- read_file: tests/test_in_flight_indicator.py — Read IndicatorCase harness
-- read_file: forgel_code/interactive.py — Read resolve and intent kinds
-- search_files: ^def resolve|kind.*say|owner.*text @ forgel_code/interactive.py — Locate resolve function
-- search_files: owner_lines|"you |you: |dialog @ tests — Find how owner messages are asserted on screen
-- search_files: def draw|def _paint_echo|changed_work_rows|redraw_work @ forgel_code/screen.py — Inspect live region draw logic
-- read_file: tests/test_paste.py — Read paste display test harness and assertions
-- read_file: tests/test_redraw_scope.py — Read redraw scope display harness
-- search_files: class Client|def read_until|self.buffer @ tests/test_paste.py — Inspect Client buffer semantics
-- search_files: count\(["']you |assertEqual\([^\n]*count\([^\n]*you @ tests — Find raw count assertions on owner messages
-- read_file: tests/test_paste.py — Read Client parser/decoder
-- search_files: def forward_command|def settle\(|def answer\( @ forgel_code/interactive.py — Locate command forwarding and answer settling
-- read_file: forgel_code/interactive.py — Read answer/settle/forward_command
-- read_file: forgel_code/interactive.py — Read forward_command implementation
-- search_files: \.live\(\)|answer_before\(\)|blocks\[-1\]|blocks\[-2\] @ forgel_code — Find uses of live/answer_before/blocks[-1]
-- search_files: \.blocks @ forgel_code/interactive.py — Find composition.blocks uses in session
-- search_files: paint_lock @ forgel_code/interactive.py — Find paint_lock usage
-- read_file: forgel_code/screen.py — Read live region draw logic
-- read_file: forgel_code/screen.py — Read draw redraw logic
-- read_file: forgel_code/interactive.py — Read show_failure and notice
-- search_files: def notice\( @ forgel_code/interactive.py — Locate notice method
-- read_file: forgel_code/interactive.py — Read notice method
-- read_file: README.md — Read README section on messages and queued behavior
-- search_files: accepted|waits|waiting|input window|sent message|proposal|question|message is accepted|queued @ README.md — Find documentation describing sent message behavior
-- search_files: accepted|waiting|queue|sent message|input window @ docs — Find user documentation about sent messages
-- read_file: README.md — Read README on regions, input and sending
-- search_files: Send|Enter|accepted|next message|answer is arriving @ README.md — Find README send documentation
-- read_file: README.md — Read README on sending while an answer arrives
-- search_files: clear|empty|pending|shown as|stays @ README.md — Find README statements about sent/pending message display
-- read_file: README.md — Read README input section start
-- read_file: tests/test_in_flight_indicator.py — Read IndicatorCase terminal session setup
-- read_file: tests/stream_engine.py — Read scripted stream engine stub
-- read_file: forgel_code/interactive.py — Read session run loop and shutdown handling
-- read_file: forgel_code/transcript.py — Inspect transcript sync format
-- read_file: forgel_code/screen.py — Read report_action/abandon_actions
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- search_files: add_answer\( @ forgel_code — Check add_answer call sites
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_session_stream', 'tests.test_redraw_scope', 'tests.test_conversation', 'tests.test_in_flight_indicator', 'tests.test_paste'] — Run targeted existing tests touching composition and session
-- context_page: obs-80 page 10 — See other failures in test run
-- search_files: def start_daemon|def response_handler|FORGEL_HOME|ENGINE @ tests/fake_daemon.py — Understand fake daemon harness options
-- read_file: tests/test_work_section.py — Inspect another tty session harness option
-- read_file: tests/fake_daemon.py — Read fake_daemon start_daemon
-- search_files: class DaemonServer|def _dispatch|subprocess|FORGEL_ENGINE @ tests/fake_daemon.py — Understand DaemonServer engine invocation
-- read_file: tests/fake_daemon.py — Read DaemonServer init and operations
-- read_file: tests/fake_daemon.py — Read DaemonServer dispatch
-- search_files: def _env_handler|def _stub_handler @ tests/fake_daemon.py — Find env handler resolution
-- read_file: tests/fake_daemon.py — Read _env_handler to see engine stub env routing
-- read_file: tests/fake_daemon.py — Read stream handler in fake daemon
-- search_files: slash\.|COMMANDS|choice|name=name|forward @ forgel_code/interactive.py — Find typed slash command handling
-- read_file: forgel_code/slash.py — Read slash command resolution
-- read_file: forgel_code/interactive.py — Read dispatch slash handling
-- read_file: forgel_code/commands.py — See forwarded commands
-- search_files: def command\( @ forgel_code — Check daemon.command request shape
-- read_file: forgel_code/daemon.py — Read daemon.command
-- search_files: def _command_answer @ tests/fake_daemon.py — See command response fixture shape
-- read_file: tests/fake_daemon.py — Read _command_answer
-- read_file: forgel_code/daemon.py — Read rest of daemon.command
-- search_files: def reply_text @ forgel_code/interactive.py — See reply_text payload fields
-- read_file: forgel_code/interactive.py — Read reply_text
-- search_files: def report_question|def refresh\(|def show_state|def show_question @ forgel_code/interactive.py — Locate question and refresh helpers for tests
-- read_file: forgel_code/interactive.py — Read report_question behavior
-- read_file: forgel_code/terminal.py — Read Terminal size/write behavior
-- search_files: class _Request|def output\(|def send_frame|def result\(|def error\(|def need_input @ tests/fake_daemon.py — Check _Request fixture API for custom handler
-- read_file: tests/fake_daemon.py — Read _Request methods
-- search_files: def clear_questions @ forgel_code/interactive.py — Check clear_questions method signature
-- read_file: forgel_code/interactive.py — Read clear_questions
-- search_files: "question":|\{"id":.*"options"|question_key @ tests/test_questions.py — Find question data shape used in tests
-- write_file: tests/test_sent_message_visible.py — Add tests for sent message visibility requirements
-- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Run new sent message visibility tests
-- context_page: obs-110 page 2 — See failure details for two tests
-- read_file: forgel_code/screen.py — Read question_lines rendering of question data
-- read_file: forgel_code/interactive.py — Read show_question surface shape
-- search_files: def question_surface|question_key|def question_text|"text" @ forgel_code/interactive.py — Find question normalization helper
-- edit_file: tests/test_sent_message_visible.py
-- edit_file: tests/test_sent_message_visible.py
-- edit_file: tests/test_sent_message_visible.py
-- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Rerun new visibility tests after fixes
-- edit_file: forgel_code/screen.py
-- edit_file: tests/test_sent_message_visible.py
-- edit_file: tests/test_sent_message_visible.py
-- edit_file: README.md
-- read_file: forgel_code/screen.py — Verify live_lines edited code
-- read_file: forgel_code/interactive.py — Inspect add_answer call in answer or related method
-- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible', 'tests.test_screen', 'tests.test_redraw_scope', 'tests.test_conversation', 'tests.test_session_stream'] — Verify new tests and key existing composition/session tests after edits
-- search_files: ^class  @ tests/test_paste.py — List paste test classes
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_in_flight_indicator', 'tests.test_resize_redraw'] — Verify live region changes keep question, indicator and resize tests green
-- run: ['python3', '-m', 'unittest', 'tests.test_paste.PasteFillsTheInputWindowTest', 'tests.test_paste.SendByTheOwnerTest', 'tests.test_paste.TypingStaysAsItWasTest', 'tests.test_paste.PasteWhileAReplyArrivesTest'] — Verify paste and send behavior remains intact
-- run: ['python3', '-m', 'unittest', 'tests.test_paste.RealTerminalPasteTest'] — Verify real-terminal paste/send behavior with the new display path
+- search_files: after=|add_answer|_insert_before_waiting @ forgel_code — Find the pinned answer insertion noted by the reviewer
+- read_file: forgel_code/screen.py — Inspect Composition block placement API
+- read_file: forgel_code/screen.py — Read Composition block insertion API
+- read_file: forgel_code/interactive.py — Inspect send-time owner block insertion site
+- read_file: forgel_code/interactive.py — Inspect _work and the pinned answer insertion
+- search_files: def accept\(|add_owner\( @ forgel_code/interactive.py — Find send-time owner insertion
+- read_file: forgel_code/interactive.py — Read accept sending path
+- read_file: forgel_code/screen.py — Read remaining Composition block operations
+- search_files: add_activity|add_notice|\.blocks\.append|\.blocks\.insert @ forgel_code — Check how other blocks are appended during an answer
+- edit_file: forgel_code/screen.py — Remove the pinned insertion so the live answer stays the last non-waiting block
+- edit_file: forgel_code/interactive.py — Place the answer with the waiting suffix rule instead of pinning it after the owner block
+- read_file: tests/test_sent_message_visible.py — Inspect test file to add a regression test for interleaved blocks
+- read_file: tests/test_sent_message_visible.py — Read remaining test file
+- read_file: tests/test_sent_message_visible.py — Read end of the test file
+- search_files: state_lock @ forgel_code/interactive.py — Check whether submit or paint takes the state lock
+- edit_file: tests/test_sent_message_visible.py — Add regression tests for interleaved blocks between send and answer start
+- search_files: from \.screen import|^    LIVE|DONE, @ forgel_code/interactive.py — Confirm LIVE and DONE are exposed on the module
+- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Verify the fix and new regression tests
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_conversation', 'tests.test_session_stream', 'tests.test_redraw_scope', 'tests.test_in_flight_indicator', 'tests.test_questions', 'tests.test_resize_redraw', 'tests.test_live_work', 'tests.test_live_order'] — Check composition-related suites after the insertion change
