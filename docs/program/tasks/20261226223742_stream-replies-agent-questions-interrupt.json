@@ -98,7 +98,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -135,11 +135,15 @@
     {
       "status": "running",
       "at": "2026-12-27T03:24:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T03:29:50+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T03:10:58+00:00",
-  "finished_at": "2026-12-27T03:24:59+00:00",
+  "finished_at": "2026-12-27T03:29:50+00:00",
   "result": {
     "summary": "Fixed the review defects on the daemon work-event feed handling and closed the missing coverage.\n\nClient feed handling (forgel_code/interactive.py): event application is now driven by the released daemon's frame kinds instead of loose field sniffing. Snapshots no longer treat the `work` field (a work kind such as \"task\"/\"release\") as an active task, so no phantom task is appended. The released `activity`, `activity_progress` and `idle` frames are recognised as action/quiet-moment reports and never touch task status or the release stage. Work state moves only on `progress` frames: `work == \"task\"` updates that task through `id`/`title`/`stage`, and `work == \"release\"` updates the release stage from `stage`; the removed `feed_active_task` helper and the heuristic top-level state merge are gone.\n\nRequest interruption (forgel_code/stream.py): Runner now records a completed outcome under its lock when the operation result arrives, and `interrupt()` refuses to mark a request interrupted once its completion has been recorded; the finish path lets completion win over a racing interrupt, so a completed request is never reported as interrupted. `end_input` is likewise guarded under the lock.\n\nStand-in daemon (tests/fake_daemon.py): work-event snapshots now mirror the released frame shape (`work` kind, active `task`/`release` ids, `stage`, normalised tasks with `status` and `releases`), and state changes are delivered as `progress` frames for task and release work instead of synthetic non-contract event kinds. Added `push_event` to deliver real activity/activity_progress frames and an `abandon` script step that ends a stream before its outcome.\n\nTests (tests/test_work_feed.py): added coverage that the snapshot's work kind never becomes a task, that activity/activity_progress frames with running/completed/failed state do not move task status or release stage, that an interrupted request reaches the daemon for the running request and keeps the shown text, that a completed request is not reported interrupted (session-level and Runner-level, including an interrupt racing the outcome), that an interrupt with no request running leaves the session unchanged, and that a failed stream and an early-ended stream after text was shown keep that text and leave the session accepting the next message. Existing suites across the repository's live-work, session, question, CLI and redaction tests were re-run against the updated fixture and pass.",
     "files_changed": [
