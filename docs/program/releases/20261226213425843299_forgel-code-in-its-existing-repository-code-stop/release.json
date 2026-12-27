@@ -7,7 +7,7 @@
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
   "scope": {},
   "created_at": "2026-12-26T22:37:42+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261226223742_perform-every-client-operation-over-the-",
     "20261226223742_stream-replies-agent-questions-interrupt",
@@ -46,9 +46,9 @@
     }
   },
   "audit": {
-    "rounds": 3,
-    "verdict": "fail",
-    "summary": "The release delivers the Forgel Code rewrite onto the Python SDK over the daemon HTTP API, the remote target with explicit address and token, the installer shipping the SDK and the documentation, with all three unit suites green (main 2682 OK, code 1219 OK, sdk 136 OK) and seven of eight declared e2e commands green (client, session, control, release-session, daemon-api, planner-gates and self-hosting). Two defects remain. First, the declared real-terminal end-to-end gate exits 1: scenario question_typed could not be exercised because its display did not start while a display process was still running (GateError: the display :49857 did not start: it is still running), so that scenario's judgements failed and the typed-answer behaviour is not proven in the real terminal; the requirement coverage matrix still claims 'output:e2e:6 47/47 scenarios PASS', which the audit run contradicts (46 passed, 1 failed). This blocks the release. Second, task 2's recorded change set carries ten temporary probe scripts under .tmp_probe/ into the product repository; this is a process defect with a routable rework. All recorded owner questions are answered and the recorded answers match the owner's conversation; no mismatch of product decisions was found.",
+    "rounds": 4,
+    "verdict": "pass",
+    "summary": "Audited release 20261226213425843299 (\"Forgel Code rewritten on the Python SDK for the HTTP REST daemon API\", code 0.14.0 / main 0.22.0). No bounded scope was recorded, so the whole recorded owner request (owner message of 2026-12-26, page 108: Forgel Code stops calling the engine CLI as a subprocess and parsing its output, performs every client operation through the Python SDK over the daemon HTTP REST API with unchanged user-visible behaviour, can additionally reach a remote daemon by explicit address and access token, ships the SDK in its installer, the SDK does not pull in the engine and the engine CLI stays the engine's own interface, unit tests and the real-terminal e2e updated to prove the same behaviour) is the scope. Every item of that request is delivered by a reviewed task of this release (tasks 0-6) and is backed by present evidence. The change set under this round is the rework that followed the previous audit: the client's remote connection is now re-dialled after a lost connection and always established anew (code: forgel_code/daemon.py, tests/test_remote_target.py with a real loopback TLS daemon outage and return, certificate gaining the 127.0.0.1 IP subject alternative name), and the real-terminal run now owns and waits for every terminal and display a scenario opened, adds the remote_daemon scenario (real daemon with owner-enabled network access, owner-created access token, real TLS-terminating reverse proxy, installed client on a real terminal; missing address/token, wrong token, revoked token, secret never on screen or in any observation), and judges the engine invocations per scenario (main: tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py, environment.yaml, tests/e2e/README.md, tests/test_client_terminal_remote.py, tests/test_supervisor_routing.py). All commands of this audit exited 0: unit:1 (metaharness, 2682 tests OK), unit:2 (code, 1219 tests OK, 0 skipped), unit:3 (sdk, 136 tests OK); e2e:1, e2e:2, e2e:3, e2e:4, e2e:5 (51 passed), e2e:6 (47 of 47 real-terminal scenarios PASS, question_typed included, remote_daemon PASS, every scenario reported and its displays gone, 717.8s of the 1800s budget), e2e:7 (32 passed) and e2e:8 (14 passed) all green. The previous round's FAILED/PARTIAL claims for output:e2e:6 (question_typed could not start its display) are superseded by this run and are corrected in the coverage below. No requirement is missing from the matrix, no ambiguity of this request is left to a planner assumption (the one ambiguity of this release - whether the client may still run the engine binary - has the recorded owner answer q-24b0d1eda298, followed by the delivered client), and no product decision is contradicted. One non-blocking process observation about a repository ignore rule is reported; nothing blocks publication. Roadmap-only work (the future Telegram bot release) is out of scope and is neither reported nor listed.",
     "report": "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit.md",
     "task_ids": [
       "20261226223742_connect-the-client-to-a-remote-daemon-by",
@@ -62,69 +62,40 @@
     "revisions": {
       "20261226223742_connect-the-client-to-a-remote-daemon-by": "done|2541277abc0483bf5b882768f451eb69489f9c53|0",
       "20261226223742_describe-the-sdk-based-client-in-its-doc": "done|f4c5684f1b314723d2b1b0e3c215a7d0344b0745|0",
-      "20261226223742_perform-every-client-operation-over-the-": "done|87548f385f1d87def3c5cc085ea5a9c450875ae5|0",
+      "20261226223742_perform-every-client-operation-over-the-": "done|56b5f383b9087aea7f42ed0ab2360011af1ed8c5|0",
       "20261226223742_prove-remote-daemon-connection-from-the-": "done|d98f006eac5c973b9275c4336b248800e4ccfe5b|0",
-      "20261226223742_prove-the-installed-client-on-the-sdk-pa": "done|530d09615313cf850a0907f4b89f5687984c7c8a|0",
+      "20261226223742_prove-the-installed-client-on-the-sdk-pa": "done|5436272a0a1ab6a208192ffa5ad90613fb1232f6|0",
       "20261226223742_ship-the-sdk-with-the-forgel-code-instal": "done|181d94a1e0b9a24abd6f1931a2873e43dffc53a2|0",
       "20261226223742_stream-replies-agent-questions-interrupt": "done|e880e10a891ed954647e2769112dd1faa336b554|0"
     },
-    "at": "2026-12-27T11:15:07+00:00",
+    "at": "2026-12-27T13:12:53+00:00",
     "phase": "done",
-    "calls": 20,
+    "calls": 24,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict is justified: the declared real-terminal gate exits 1 with question_typed unexercised (46 passed / 1 failed) and task 2's recorded change set carries unreviewed .tmp_probe/ probe scripts, both supported by the recorded evidence and routed with usable rework actions.",
+        "reason": "The pass verdict is consistent with the recorded evidence: every required unit and e2e check exited 0 with green summaries, no blocking finding is recorded, and the coverage matrix rests on recorded runs, diffs and task reviews that match this evidence.",
         "errors": [],
-        "at": "2026-12-27T11:15:07+00:00",
-        "verdict": "fail",
-        "findings": 2,
+        "at": "2026-12-27T13:12:52+00:00",
+        "verdict": "pass",
+        "findings": 1,
         "retained_findings": [
           {
             "index": 1,
             "finding": {
-              "kind": "code_defect",
-              "severity": "critical",
-              "repo_id": "main",
-              "issue": "The declared real-terminal end-to-end gate exits 1 because scenario question_typed cannot start its display while a previous display process is still running, leaving that scenario unexercised and its four judgements failed.",
-              "behavior": "The installed client's typed free-text answer to an agent question is no longer proven on a real terminal: the scenario fails before it exercises anything because the display it needs does not start, so the release's real-terminal verification of the question-and-answer behaviour is red.",
-              "task_id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
-              "evidence": "output:e2e:6 (cwd metaharness) exit 1: 'FAIL question_typed: the scenario could be exercised on the real terminal [the scenario could not be exercised: GateError: the display :49857 did not start: it is still running]', followed by failed invocation, local-daemon and same-machine access judgements ('recorded engine invocations: none', 'started pids none', 'daemon endpoint present: False'); summary 'failed 1, passed 46' and 'FAIL client terminal e2e is red: question_typed: ...'. The release record's coverage matrix claims 'output:e2e:6 47/47 scenarios PASS including remote_daemon' and 'scenarios question_pick, question_typed, question_multi, question_list PASS', which this run contradicts. The display leaked into the next scenario between question_pick and question_typed; the scenario set was extended by task 3's new remote_daemon scenario, which opens several terminals of its own.",
-              "suggestion": "Give every real-terminal scenario an isolated display and terminal that is stopped before the next one starts, so the set passes in any order and a single scenario runs on its own, as the release's own end-to-end rules require.",
-              "action": "rework",
-              "feedback": [
-                "Scenario question_typed aborts in the declared real-terminal run: 'GateError: the display :49857 did not start: it is still running' - a display process of the preceding scenario was still alive when the next scenario tried to start its own, so the scenario never ran and four of its judgements failed.",
-                "Make each real-terminal scenario start its own display and terminal from freshly reset state and stop them (waiting until they are gone) before the next scenario begins, including the scenarios that open several terminals and the remote_daemon scenario added by task 3, so the declared set is green and gives the same outcome alone, repeatedly and in another order.",
-                "Re-run the declared real-terminal gate over the whole scenario set and record its green outcome; the coverage record must state the run that actually passed."
-              ]
-            },
-            "text": "The declared real-terminal end-to-end gate exits 1 because scenario question_typed cannot start its display while a previous display process is still running, leaving that scenario unexercised and its four judgements failed.",
-            "supported": true,
-            "reason": "The finding is supported: the declared real-terminal gate exits 1 and scenario question_typed never runs, failing its four judgements; one clarification only, the leak that blocked question_typed occurred between question_pick and question_typed and remote_daemon ran later in the same run, so remote_daemon cannot be named as the cause of that leak - the gate failure and the unproven typed-answer path stand regardless.",
-            "evidence": "output:e2e:6 exit code 1: 'FAIL question_typed: the scenario could be exercised on the real terminal [the scenario could not be exercised: GateError: the display :49857 did not start: it is still running]', with failed invocation, local-daemon and same-machine_access judgements ('recorded engine invocations: none', 'started pids none', 'daemon endpoint present: False'), summary 'failed 1, passed 46' and 'FAIL client terminal e2e is red: question_typed'; question_pick passed immediately before it and question_multi/question_list/remote_daemon passed after it; task 4's recorded AC1 requires the declared real-terminal check to be green on the installed client."
-          },
-          {
-            "index": 2,
-            "finding": {
               "kind": "process_defect",
-              "severity": "major",
-              "repo_id": "code",
-              "issue": "Task 2's recorded change set carries ten temporary probe scripts under .tmp_probe/ into the product repository, which are not a reviewed part of the task's change.",
-              "behavior": "Temporary development probe scripts are left in the public Forgel Code repository; only product and test files may be committed by a task.",
-              "task_id": "20261226223742_perform-every-client-operation-over-the-",
-              "evidence": "Release record, task 2 (20261226223742_perform-every-client-operation-over-the-) files_changed opens with twelve temporary probe files: .tmp_probe/cut_stream.py, .tmp_probe/find_sdk_command.py, .tmp_probe/harness_scan.py, .tmp_probe/inspect_main_api.py, .tmp_probe/inspect_op_sdk.py, .tmp_probe/inspect_sdk.py, .tmp_probe/probe_main.py, .tmp_probe/read_sdk_docs.py, .tmp_probe/read_sdk_tests.py, .tmp_probe/scan_harness.py, .tmp_probe/scan_tests.py (i.e. .tmp_probe/cut_stream.py through .tmp_probe/scan_tests.py), while task 2's review reports 'no unrelated or generated file' and the shown code diff covers only the latest increment, so the published tree's contents are not established by the evidence.",
-              "suggestion": "Keep temporary development scripts out of the product repository and confirm the published tree contains only the client's product and test files.",
-              "action": "rework",
-              "feedback": [
-                "Task 2's recorded change set lists temporary probe scripts under .tmp_probe/, which do not belong in the product repository and were not part of the reviewed change.",
-                "Remove every temporary probe file from the Forgel Code repository so the published tree carries only the client's product and test files, without changing product behaviour or tests.",
-                "Confirm in the task result that no temporary or probe file remains in the repository at the release's head commit."
-              ]
+              "severity": "minor",
+              "repo_id": "main",
+              "issue": "The change set adds the ignore rule `/docs/program/command-output/` to .gitignore, a repository file no task of this release records in its change set.",
+              "behavior": "Command-output records the runtime keeps under the project control tree are never committed as product files.",
+              "evidence": "diff:main base 9bfe5e8..08fc4ea, .gitignore hunk '+/docs/program/command-output/'; the recorded files_changed lists of this release's main-repository tasks (index 3 and 4) do not include .gitignore, and the release's two other repositories did not change it.",
+              "suggestion": "Keep the rule: it is control-artifact hygiene for the runtime's own kept command output (the same class of process-owned record as the internal alpha version commits), it contradicts no recorded owner decision and breaks nothing, so no task is needed for it.",
+              "action": "none"
             },
-            "text": "Task 2's recorded change set carries ten temporary probe scripts under .tmp_probe/ into the product repository, which are not a reviewed part of the task's change.",
+            "text": "The change set adds the ignore rule `/docs/program/command-output/` to .gitignore, a repository file no task of this release records in its change set.",
             "supported": true,
-            "reason": "The finding is supported: the release record's task 2 files_changed lists temporary probe scripts under .tmp_probe/ that its own review says are absent, and the shown code diff (0.14.0-alpha.5..alpha.6) covers only the last increment rather than the task 2 change; the exact count is 11 .tmp_probe files, not the ten/twelve stated in the finding text.",
-            "evidence": "observation pages 117-118, task 2 (20261226223742_perform-every-client-operation-over-the-): files_changed opens with .tmp_probe/cut_stream.py, .tmp_probe/find_sdk_command.py, .tmp_probe/harness_scan.py, .tmp_probe/inspect_main_api.py, .tmp_probe/inspect_op_sdk.py, .tmp_probe/inspect_sdk.py, .tmp_probe/probe_main.py, .tmp_probe/read_sdk_docs.py, .tmp_probe/read_sdk_tests.py, .tmp_probe/scan_harness.py, .tmp_probe/scan_tests.py; its review states 'I found no logical error, no unrelated or generated file'; diff:code page 1 is bc8f70bb..56b5f383 (forgel_code/__init__.py, daemon.py, tests/test_remote_target.py only), and FORGEL.md forbids committing temporary, debug or unrelated files."
+            "reason": "The recorded diff does add the ignore rule to .gitignore in the main repository, and the release record contains no task change set attributing that file; the auditor's recommendation to keep it with no task follows the project rule that an artifact's .gitignore rule is committed, and the finding is non-blocking with action none, so it does not affect publication.",
+            "evidence": "diff:main base 9bfe5e8..08fc4ea, stage stat '.gitignore | 1 +' and hunk '@@ -36,6 +36,7 @@ ... +/docs/program/command-output/'; the release record's task entries for this release (recorded acceptance of tasks 0-6) name no .gitignore change and neither diff:code nor the sdk carries it; release record rule D-105 (observation page 140): 'ignore (artifact; a .gitignore rule is committed)'."
           }
         ],
         "rejected_findings": [],
@@ -173,7 +144,7 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "e2e",
@@ -259,36 +230,14 @@
     "errors": 0,
     "findings": [
       {
-        "kind": "code_defect",
-        "severity": "critical",
-        "repo_id": "main",
-        "issue": "The declared real-terminal end-to-end gate exits 1 because scenario question_typed cannot start its display while a previous display process is still running, leaving that scenario unexercised and its four judgements failed.",
-        "behavior": "The installed client's typed free-text answer to an agent question is no longer proven on a real terminal: the scenario fails before it exercises anything because the display it needs does not start, so the release's real-terminal verification of the question-and-answer behaviour is red.",
-        "task_id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
-        "evidence": "output:e2e:6 (cwd metaharness) exit 1: 'FAIL question_typed: the scenario could be exercised on the real terminal [the scenario could not be exercised: GateError: the display :49857 did not start: it is still running]', followed by failed invocation, local-daemon and same-machine access judgements ('recorded engine invocations: none', 'started pids none', 'daemon endpoint present: False'); summary 'failed 1, passed 46' and 'FAIL client terminal e2e is red: question_typed: ...'. The release record's coverage matrix claims 'output:e2e:6 47/47 scenarios PASS including remote_daemon' and 'scenarios question_pick, question_typed, question_multi, question_list PASS', which this run contradicts. The display leaked into the next scenario between question_pick and question_typed; the scenario set was extended by task 3's new remote_daemon scenario, which opens several terminals of its own.",
-        "suggestion": "Give every real-terminal scenario an isolated display and terminal that is stopped before the next one starts, so the set passes in any order and a single scenario runs on its own, as the release's own end-to-end rules require.",
-        "action": "rework",
-        "feedback": [
-          "Scenario question_typed aborts in the declared real-terminal run: 'GateError: the display :49857 did not start: it is still running' - a display process of the preceding scenario was still alive when the next scenario tried to start its own, so the scenario never ran and four of its judgements failed.",
-          "Make each real-terminal scenario start its own display and terminal from freshly reset state and stop them (waiting until they are gone) before the next scenario begins, including the scenarios that open several terminals and the remote_daemon scenario added by task 3, so the declared set is green and gives the same outcome alone, repeatedly and in another order.",
-          "Re-run the declared real-terminal gate over the whole scenario set and record its green outcome; the coverage record must state the run that actually passed."
-        ]
-      },
-      {
         "kind": "process_defect",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "Task 2's recorded change set carries ten temporary probe scripts under .tmp_probe/ into the product repository, which are not a reviewed part of the task's change.",
-        "behavior": "Temporary development probe scripts are left in the public Forgel Code repository; only product and test files may be committed by a task.",
-        "task_id": "20261226223742_perform-every-client-operation-over-the-",
-        "evidence": "Release record, task 2 (20261226223742_perform-every-client-operation-over-the-) files_changed opens with twelve temporary probe files: .tmp_probe/cut_stream.py, .tmp_probe/find_sdk_command.py, .tmp_probe/harness_scan.py, .tmp_probe/inspect_main_api.py, .tmp_probe/inspect_op_sdk.py, .tmp_probe/inspect_sdk.py, .tmp_probe/probe_main.py, .tmp_probe/read_sdk_docs.py, .tmp_probe/read_sdk_tests.py, .tmp_probe/scan_harness.py, .tmp_probe/scan_tests.py (i.e. .tmp_probe/cut_stream.py through .tmp_probe/scan_tests.py), while task 2's review reports 'no unrelated or generated file' and the shown code diff covers only the latest increment, so the published tree's contents are not established by the evidence.",
-        "suggestion": "Keep temporary development scripts out of the product repository and confirm the published tree contains only the client's product and test files.",
-        "action": "rework",
-        "feedback": [
-          "Task 2's recorded change set lists temporary probe scripts under .tmp_probe/, which do not belong in the product repository and were not part of the reviewed change.",
-          "Remove every temporary probe file from the Forgel Code repository so the published tree carries only the client's product and test files, without changing product behaviour or tests.",
-          "Confirm in the task result that no temporary or probe file remains in the repository at the release's head commit."
-        ]
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The change set adds the ignore rule `/docs/program/command-output/` to .gitignore, a repository file no task of this release records in its change set.",
+        "behavior": "Command-output records the runtime keeps under the project control tree are never committed as product files.",
+        "evidence": "diff:main base 9bfe5e8..08fc4ea, .gitignore hunk '+/docs/program/command-output/'; the recorded files_changed lists of this release's main-repository tasks (index 3 and 4) do not include .gitignore, and the release's two other repositories did not change it.",
+        "suggestion": "Keep the rule: it is control-artifact hygiene for the runtime's own kept command output (the same class of process-owned record as the internal alpha version commits), it contradicts no recorded owner decision and breaks nothing, so no task is needed for it.",
+        "action": "none"
       }
     ],
     "coverage": [
@@ -300,12 +249,12 @@
           0
         ],
         "acceptance": [
-          "Task 2: each operation returns through the daemon channel the same result as before and no client operation is carried out by using the engine's interface or reading text it prints",
-          "Task 2: the engine binary is used only for the local daemon's life cycle and the engine's own version report",
+          "Task 2: each operation returns through the daemon channel the same result as before and no client operation runs the engine's interface or reads the text it prints; the engine binary is used only for the local daemon's life cycle and the engine's own version report",
           "Task 6: the answer, questions, interruption and live progress are delivered by the SDK instead of a parsed engine process",
-          "Task 0: a remote target performs the same operations through the daemon channel"
+          "Task 0: a remote target performs the same operations through the daemon channel",
+          "Task 4 AC8: every engine invocation recorded on behalf of the client is the local daemon's life cycle or the version report, and any other makes the scenario red"
         ],
-        "evidence": "output:unit:2 (sites/code, 1219 tests, 0 skipped, OK), output:unit:3 (sites/sdk, 136 tests, OK), output:e2e:2 PASS with 'recorded engine invocations: version --json; daemon --ensure --json; forbidden: none'; output:e2e:6 46/47 scenarios PASS with the same invocation judgement, question_typed could not run (see that row); reviews of tasks 2, 6, 0 pass"
+        "evidence": "output:unit:2 (cwd sites/code, 1219 tests, 0 skipped, OK, incl. NoEngineImportTest); output:unit:3 (sites/sdk, 136 tests OK); output:e2e:2 'recorded engine invocations: version --json; daemon --ensure --json; forbidden: none' PASS; output:e2e:6 47/47 scenarios PASS with the same per-scenario invocation judgement; reviews of tasks 2, 6, 0 pass"
       },
       {
         "requirement": "User-visible behaviour unchanged: messages typed, sent and answered",
@@ -318,7 +267,7 @@
           "Task 2: the typed message is submitted to the daemon and starts the request there, with no engine program run and no engine output read",
           "Task 4 AC2/AC4: the answer text appears while written and after it ends; with no project active every daemon message appears unfiltered"
         ],
-        "evidence": "output:e2e:6 real-terminal scenarios typing, enter_send, empty_task_list, free_text, multi_line, answer, continuing, long_answer, session_exit PASS; output:unit:2 OK"
+        "evidence": "output:e2e:6 real-terminal scenarios typing, enter_send, empty_task_list, free_text, multi_line, answer, continuing, long_answer, session_exit PASS (47/47 green, exit 0); output:unit:2 OK"
       },
       {
         "requirement": "Streaming replies keep working on the new path",
@@ -330,7 +279,7 @@
           "Task 6: the answer text is displayed as it arrives, in order, and the completed outcome is shown as today",
           "Task 4 AC2: answers shown while written and after they end"
         ],
-        "evidence": "output:e2e:6 scenarios answer, continuing, long_answer PASS; output:e2e:3 session e2e (pipes and terminal) PASS: 'answer arrives in pieces before its end', 'no piece arrives after the end is reported'"
+        "evidence": "output:e2e:6 scenarios answer, continuing, long_answer, live_progress PASS; output:e2e:3 session e2e (pipes and terminal) PASS: 'answer arrives in pieces before its end', 'no piece arrives after the end is reported'"
       },
       {
         "requirement": "Agent questions and answers (single choice, multi-select, several questions as a list, free-text answer typed by the owner)",
@@ -342,7 +291,7 @@
           "Task 6: waiting questions are displayed without the owner asking; an answer reaches the daemon carrying the chosen option(s) or text; an undeliverable answer is reported as today",
           "Task 4 AC2: questions and answers in every form"
         ],
-        "evidence": "PARTIAL: output:e2e:6 question_pick, question_multi, question_list PASS but question_typed FAILED ('the scenario could be exercised on the real terminal ... GateError: the display :49857 did not start: it is still running'), so the typed answer is not proven in the real terminal; output:e2e:7 questions_and_answers PASS; output:unit:2 OK"
+        "evidence": "output:e2e:6 question_pick, question_typed, question_multi, question_list all PASS in this run (the earlier round's question_typed display failure is gone; the gate reports 47 of 47 scenarios started and finished, none missing); output:e2e:7 questions_and_answers PASS; output:unit:2 OK"
       },
       {
         "requirement": "Request interruption keeps working on the new path",
@@ -368,7 +317,7 @@
           "Task 6: project scoping of the work display is kept",
           "Task 4 AC2/AC4: both project modes, answer attribution to the active project, unfiltered view with no project"
         ],
-        "evidence": "output:e2e:6 scenarios folder_project, project_command, no_inheritance, other_project, task_accept, task_send_back PASS; output:unit:2 OK"
+        "evidence": "output:e2e:6 scenarios folder_project, project_command, no_inheritance, other_project, work_state, task_accept, task_send_back PASS; output:unit:2 OK"
       },
       {
         "requirement": "Slash commands with suggestions keep working on the new path (arrow and Enter handling, hand-typing, ordinary input untouched)",
@@ -380,7 +329,7 @@
           "Task 2: commands entered after a slash are carried out by the daemon and the suggestion list behaves as before",
           "Task 4 AC5: a forwarded slash entry shows its answer and a failing one reports the daemon's stated reason"
         ],
-        "evidence": "output:e2e:6 scenarios command, slash, hand_typed, ordinary_input PASS on the real terminal; output:e2e:2 forwarded-command contract PASS; output:unit:2 OK"
+        "evidence": "output:e2e:6 scenarios command, slash, hand_typed, ordinary_input PASS in the real terminal; output:e2e:2 forwarded-command contract PASS; output:unit:2 OK"
       },
       {
         "requirement": "Terminal interface unchanged (regions and colours, border, work state, live progress, resize, selection and copy, markup and diffs, bounded history)",
@@ -394,19 +343,19 @@
           "Task 6: snapshots, subscriptions and live progress update the work display in real time with today's scoping",
           "Task 4 AC2: screen regions, work state, bounded startup history, editing, scrolling and resize behaviours"
         ],
-        "evidence": "output:e2e:6 scenarios startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, in_flight_indicator, resize_live, resize, resize_cleanup, select_and_copy, diff, markup, scrolling, details, bounded_history, task_list, idle, session_exit PASS on the real terminal"
+        "evidence": "output:e2e:6 scenarios startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, in_flight_indicator, resize_live, resize, resize_cleanup, select_and_copy, diff, markup, scrolling, details, bounded_history, task_list, idle, session_exit PASS; per-scenario display cleanup judgement PASS for every scenario (closed displays listed, still running: none)"
       },
       {
-        "requirement": "Forgel Code can additionally connect to a remote daemon by an explicit address and access token",
+        "requirement": "Forgel Code can additionally connect to a remote daemon by an explicit address and access token (work performed there, clear statements for a missing piece, a wrong or revoked token, an unprotected channel, an unreachable daemon and an incompatible protocol version, nothing started locally)",
         "tasks": [
           0,
           3
         ],
         "acceptance": [
-          "Task 0: a protected remote address and access token direct both the interactive session and one-shot commands to the remote daemon; no local daemon is started, stopped or queried and no fallback to the same-machine daemon; incomplete or unusable settings, a refused token, an unverified identity, an unprotected channel, an unreachable daemon and an incompatible protocol version each reach the owner as a clear statement naming what is missing",
-          "Task 3 AC1/AC4/AC5: in the real terminal the installed client with the remote address and token opens its session against the remotely addressed daemon and the answer shown is the one that daemon produced; missing address or token and wrong or revoked token fail clearly with nothing performed locally"
+          "Task 0 AC1/AC4/AC5: in the real terminal the installed client with the remote address and token opens its session against the remotely addressed daemon and the answer shown is the one that daemon produced; missing address or token and wrong or revoked token fail clearly with nothing performed locally",
+          "Task 3 AC1/AC2: the remote scenario is declared, selectable alone and in the whole set, deterministic and fully reported; the entry point's observations prove a verified protected connection forwarded to a daemon that terminates no TLS; the secret appears on no screen or observation"
         ],
-        "evidence": "output:unit:2 tests/test_remote_target.py OK (16 tests in task record, incl. reconnect after lost connection); output:e2e:6 scenario remote_daemon PASS (prompt, identity block, remote answer, secret absent, no local daemon or access record, wrong and revoked token refusals, daemon keeps serving); output:e2e:7 http_remote_token_access, http_access_refusals, remote_target_validation PASS"
+        "evidence": "output:unit:2 tests/test_remote_target.py OK (incl. reconnect after a lost connection and return of the remote daemon); output:e2e:6 scenario remote_daemon PASS (prompt, startup identity logo + client 0.14.0-alpha.7 + engine 0.22.0-alpha.4, remote answer, remote daemon's own conversation and ledger, protected channel records, no local daemon/access record/work, wrong-token and revoked-token refusals, daemon keeps serving, secret absent from screens, engine calls and token store, engine used only for the version report); output:e2e:7 http_remote_token_access, http_access_refusals, remote_target_validation PASS"
       },
       {
         "requirement": "The Forgel Code installer ships the SDK, with no manual dependency or environment step and working from a new terminal",
@@ -419,7 +368,7 @@
           "Task 5 AC3/AC8: a client-only installation places the client and the SDK and installs nothing of the engine; a failed SDK step leaves the previous installation working",
           "Task 4 AC1: the declared real-terminal run provisions the installed client together with the real client library in its own isolated environment"
         ],
-        "evidence": "output:unit:2 tests/test_install_sdk.py and tests/test_install.py (1219 tests OK); output:e2e:2 and output:e2e:6 provisioning PASS ('the library ... reports 0.1.0 and came from file://.../sites/sdk; both live inside the run's own environment')"
+        "evidence": "output:unit:2 tests/test_install_sdk.py and tests/test_install.py (1219 tests OK); output:e2e:2 and output:e2e:6 provisioning PASS ('the library ... reports 0.1.0 and came from file:///.../sites/sdk; both live inside the run's own environment')"
       },
       {
         "requirement": "The SDK does not pull in the engine, and the engine CLI remains the engine's own interface (local daemon life cycle and version report only)",
@@ -435,7 +384,7 @@
           "Task 1: the documentation names the engine command line only for the local daemon's life cycle and the engine version report",
           "Task 4 AC8: every engine invocation recorded on behalf of the client is a local daemon life-cycle operation or the version report, and any other invocation makes the scenario red"
         ],
-        "evidence": "output:e2e:2 and output:e2e:6 per-scenario invocation judgement PASS ('recorded engine invocations: version --json; daemon --ensure --json; forbidden: none'); README.md and docs/engine-contract.md read on task 1 review; output:unit:2 NoEngineImportTest OK"
+        "evidence": "output:e2e:2 and output:e2e:6 per-scenario invocation judgement PASS ('recorded engine invocations: version --json; daemon --ensure --json; forbidden: none'; remote scenario: version --json only); task 1 review pass on README.md and docs/engine-contract.md; output:unit:2 NoEngineImportTest OK; output:unit:3 (sdk, stdlib only) OK"
       },
       {
         "requirement": "Same-machine use stays configuration-free and starts a local daemon when none is running",
@@ -451,7 +400,7 @@
           "Task 0: with no remote address and no token the interactive session and a one-shot command connect to the same-machine daemon with nothing configured",
           "Task 4 AC3: each scenario begins with no daemon serving the run's home and the client's first operation starts exactly one local daemon"
         ],
-        "evidence": "output:e2e:2 'same-machine access: the client reached the daemon with nothing configured for access' PASS; output:e2e:6 same-machine scenarios PASS with no configured access variables, except question_typed which could not start its terminal; output:unit:2 OK"
+        "evidence": "output:e2e:2 'same-machine access: the client reached the daemon with nothing configured for access' PASS; output:e2e:6 all same-machine scenarios PASS with no configured access variables (47/47 green, incl. question_typed); output:unit:2 OK"
       },
       {
         "requirement": "Unit tests are updated to prove the same behaviour on the new path without losing coverage",
@@ -467,20 +416,20 @@
           "Task 0: no existing test is deleted, skipped or weakened",
           "Task 5 AC10: the client's own checks demonstrate the SDK installation entirely from locally supplied inputs"
         ],
-        "evidence": "output:unit:2 (sites/code, 1219 tests, 0 skipped, OK), output:unit:3 (sites/sdk, 136 tests, OK), output:unit:1 (sites/metaharness, 2682 tests, OK); reviews of tasks 2, 6, 0, 5 pass and confirm preserved coverage"
+        "evidence": "output:unit:2 (cwd sites/code, 1219 tests, 0 skipped, OK), output:unit:3 (cwd sites/sdk, 136 tests OK), output:unit:1 (cwd sites/metaharness, 2682 tests, 0 skipped, OK); output:e2e:6 47 real-terminal scenarios PASS; reviews of tasks 2, 6, 0, 5 pass and confirm preserved coverage"
       },
       {
-        "requirement": "The real-terminal end-to-end verification is updated to prove the same behaviour on the new path, with deterministic scenarios and freshly reset state",
+        "requirement": "The real-terminal end-to-end verification is updated to prove the same behaviour on the new path, with deterministic scenarios, freshly reset state and per-scenario cleanup",
         "tasks": [
           4,
           3
         ],
         "acceptance": [
-          "Task 4 AC0/AC1/AC3: the declared real-terminal run installs the client and the real library, drives the installed client against a real running daemon through the daemon API, and is red on a fallback to the engine command line; scenarios alone, repeatedly and in another order give the same outcomes",
+          "Task 4 AC0/AC1/AC3: the declared real-terminal run installs the client and the real library, drives the installed client against a real running daemon through the daemon API, and turns red on a fallback to the engine command line; scenarios alone, repeatedly and in another order give the same outcomes; each scenario closes every terminal and display it opened before the next begins",
           "Task 4 AC9: the check refuses a stand-in client, library, engine or daemon",
           "Task 3 AC1/AC2: the remote scenario is declared, selectable alone and in the whole set, deterministic and fully reported"
         ],
-        "evidence": "FAILED: output:e2e:6 exits 1 with 46 passed / 1 failed; question_typed failed ('the scenario could be exercised on the real terminal ... GateError: the display :49857 did not start: it is still running'), so four of its judgements fail and the scenario's behaviour is unverified; the record's claim 'output:e2e:6 47/47 scenarios PASS including remote_daemon' is contradicted by this run; the other 46 scenarios, remote_daemon included, and the reset/cleanup judgements PASS"
+        "evidence": "output:e2e:6 exit 0, 47 of 47 scenarios PASS incl. remote_daemon, 'scenario progress: every scenario reported its start and its finished outcome (missing: none)', 'state reset: the 47 scenario(s) ran in 717.8s of the 1800s budget and the state reset took 45.09s (limit 179.45s)', 'cleanup: no terminal, display or engine process started by the run remains afterwards'; output:e2e:2 PASS; output:unit:1 tests/test_client_terminal_remote.py OK"
       },
       {
         "requirement": "The client documentation presents Forgel Code as an SDK-based client and no longer describes reading the engine's command-line output",
@@ -490,61 +439,32 @@
         "acceptance": [
           "Task 1: README.md and docs/engine-contract.md describe every operation through the SDK over the daemon API, the remote target with address and token, the SDK delivered by the installer, and the remaining engine command-line boundary; the replaced description is gone"
         ],
-        "evidence": "task 1 review pass (text cross-checked against the delivered client and the engine side); task 1 QA skipped as documentation-only, which is correct for a documentation change; no documentation-reading test added"
+        "evidence": "task 1 review pass (text cross-checked against the delivered client and the engine side); task 1 QA skipped as documentation-only, which is correct for a documentation change; no documentation-reading test was added (tests/test_client_terminal_remote.py reads the e2e declaration in environment.yaml, not documentation)"
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict is justified: the declared real-terminal gate exits 1 with question_typed unexercised (46 passed / 1 failed) and task 2's recorded change set carries unreviewed .tmp_probe/ probe scripts, both supported by the recorded evidence and routed with usable rework actions.",
+      "reason": "The pass verdict is consistent with the recorded evidence: every required unit and e2e check exited 0 with green summaries, no blocking finding is recorded, and the coverage matrix rests on recorded runs, diffs and task reviews that match this evidence.",
       "errors": [],
-      "at": "2026-12-27T11:15:07+00:00",
+      "at": "2026-12-27T13:12:52+00:00",
       "calls": 11,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
-            "kind": "code_defect",
-            "severity": "critical",
-            "repo_id": "main",
-            "issue": "The declared real-terminal end-to-end gate exits 1 because scenario question_typed cannot start its display while a previous display process is still running, leaving that scenario unexercised and its four judgements failed.",
-            "behavior": "The installed client's typed free-text answer to an agent question is no longer proven on a real terminal: the scenario fails before it exercises anything because the display it needs does not start, so the release's real-terminal verification of the question-and-answer behaviour is red.",
-            "task_id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
-            "evidence": "output:e2e:6 (cwd metaharness) exit 1: 'FAIL question_typed: the scenario could be exercised on the real terminal [the scenario could not be exercised: GateError: the display :49857 did not start: it is still running]', followed by failed invocation, local-daemon and same-machine access judgements ('recorded engine invocations: none', 'started pids none', 'daemon endpoint present: False'); summary 'failed 1, passed 46' and 'FAIL client terminal e2e is red: question_typed: ...'. The release record's coverage matrix claims 'output:e2e:6 47/47 scenarios PASS including remote_daemon' and 'scenarios question_pick, question_typed, question_multi, question_list PASS', which this run contradicts. The display leaked into the next scenario between question_pick and question_typed; the scenario set was extended by task 3's new remote_daemon scenario, which opens several terminals of its own.",
-            "suggestion": "Give every real-terminal scenario an isolated display and terminal that is stopped before the next one starts, so the set passes in any order and a single scenario runs on its own, as the release's own end-to-end rules require.",
-            "action": "rework",
-            "feedback": [
-              "Scenario question_typed aborts in the declared real-terminal run: 'GateError: the display :49857 did not start: it is still running' - a display process of the preceding scenario was still alive when the next scenario tried to start its own, so the scenario never ran and four of its judgements failed.",
-              "Make each real-terminal scenario start its own display and terminal from freshly reset state and stop them (waiting until they are gone) before the next scenario begins, including the scenarios that open several terminals and the remote_daemon scenario added by task 3, so the declared set is green and gives the same outcome alone, repeatedly and in another order.",
-              "Re-run the declared real-terminal gate over the whole scenario set and record its green outcome; the coverage record must state the run that actually passed."
-            ]
-          },
-          "text": "The declared real-terminal end-to-end gate exits 1 because scenario question_typed cannot start its display while a previous display process is still running, leaving that scenario unexercised and its four judgements failed.",
-          "supported": true,
-          "reason": "The finding is supported: the declared real-terminal gate exits 1 and scenario question_typed never runs, failing its four judgements; one clarification only, the leak that blocked question_typed occurred between question_pick and question_typed and remote_daemon ran later in the same run, so remote_daemon cannot be named as the cause of that leak - the gate failure and the unproven typed-answer path stand regardless.",
-          "evidence": "output:e2e:6 exit code 1: 'FAIL question_typed: the scenario could be exercised on the real terminal [the scenario could not be exercised: GateError: the display :49857 did not start: it is still running]', with failed invocation, local-daemon and same-machine_access judgements ('recorded engine invocations: none', 'started pids none', 'daemon endpoint present: False'), summary 'failed 1, passed 46' and 'FAIL client terminal e2e is red: question_typed'; question_pick passed immediately before it and question_multi/question_list/remote_daemon passed after it; task 4's recorded AC1 requires the declared real-terminal check to be green on the installed client."
-        },
-        {
-          "index": 2,
-          "finding": {
             "kind": "process_defect",
-            "severity": "major",
-            "repo_id": "code",
-            "issue": "Task 2's recorded change set carries ten temporary probe scripts under .tmp_probe/ into the product repository, which are not a reviewed part of the task's change.",
-            "behavior": "Temporary development probe scripts are left in the public Forgel Code repository; only product and test files may be committed by a task.",
-            "task_id": "20261226223742_perform-every-client-operation-over-the-",
-            "evidence": "Release record, task 2 (20261226223742_perform-every-client-operation-over-the-) files_changed opens with twelve temporary probe files: .tmp_probe/cut_stream.py, .tmp_probe/find_sdk_command.py, .tmp_probe/harness_scan.py, .tmp_probe/inspect_main_api.py, .tmp_probe/inspect_op_sdk.py, .tmp_probe/inspect_sdk.py, .tmp_probe/probe_main.py, .tmp_probe/read_sdk_docs.py, .tmp_probe/read_sdk_tests.py, .tmp_probe/scan_harness.py, .tmp_probe/scan_tests.py (i.e. .tmp_probe/cut_stream.py through .tmp_probe/scan_tests.py), while task 2's review reports 'no unrelated or generated file' and the shown code diff covers only the latest increment, so the published tree's contents are not established by the evidence.",
-            "suggestion": "Keep temporary development scripts out of the product repository and confirm the published tree contains only the client's product and test files.",
-            "action": "rework",
-            "feedback": [
-              "Task 2's recorded change set lists temporary probe scripts under .tmp_probe/, which do not belong in the product repository and were not part of the reviewed change.",
-              "Remove every temporary probe file from the Forgel Code repository so the published tree carries only the client's product and test files, without changing product behaviour or tests.",
-              "Confirm in the task result that no temporary or probe file remains in the repository at the release's head commit."
-            ]
+            "severity": "minor",
+            "repo_id": "main",
+            "issue": "The change set adds the ignore rule `/docs/program/command-output/` to .gitignore, a repository file no task of this release records in its change set.",
+            "behavior": "Command-output records the runtime keeps under the project control tree are never committed as product files.",
+            "evidence": "diff:main base 9bfe5e8..08fc4ea, .gitignore hunk '+/docs/program/command-output/'; the recorded files_changed lists of this release's main-repository tasks (index 3 and 4) do not include .gitignore, and the release's two other repositories did not change it.",
+            "suggestion": "Keep the rule: it is control-artifact hygiene for the runtime's own kept command output (the same class of process-owned record as the internal alpha version commits), it contradicts no recorded owner decision and breaks nothing, so no task is needed for it.",
+            "action": "none"
           },
-          "text": "Task 2's recorded change set carries ten temporary probe scripts under .tmp_probe/ into the product repository, which are not a reviewed part of the task's change.",
+          "text": "The change set adds the ignore rule `/docs/program/command-output/` to .gitignore, a repository file no task of this release records in its change set.",
           "supported": true,
-          "reason": "The finding is supported: the release record's task 2 files_changed lists temporary probe scripts under .tmp_probe/ that its own review says are absent, and the shown code diff (0.14.0-alpha.5..alpha.6) covers only the last increment rather than the task 2 change; the exact count is 11 .tmp_probe files, not the ten/twelve stated in the finding text.",
-          "evidence": "observation pages 117-118, task 2 (20261226223742_perform-every-client-operation-over-the-): files_changed opens with .tmp_probe/cut_stream.py, .tmp_probe/find_sdk_command.py, .tmp_probe/harness_scan.py, .tmp_probe/inspect_main_api.py, .tmp_probe/inspect_op_sdk.py, .tmp_probe/inspect_sdk.py, .tmp_probe/probe_main.py, .tmp_probe/read_sdk_docs.py, .tmp_probe/read_sdk_tests.py, .tmp_probe/scan_harness.py, .tmp_probe/scan_tests.py; its review states 'I found no logical error, no unrelated or generated file'; diff:code page 1 is bc8f70bb..56b5f383 (forgel_code/__init__.py, daemon.py, tests/test_remote_target.py only), and FORGEL.md forbids committing temporary, debug or unrelated files."
+          "reason": "The recorded diff does add the ignore rule to .gitignore in the main repository, and the release record contains no task change set attributing that file; the auditor's recommendation to keep it with no task follows the project rule that an artifact's .gitignore rule is committed, and the finding is non-blocking with action none, so it does not affect publication.",
+          "evidence": "diff:main base 9bfe5e8..08fc4ea, stage stat '.gitignore | 1 +' and hunk '@@ -36,6 +36,7 @@ ... +/docs/program/command-output/'; the release record's task entries for this release (recorded acceptance of tasks 0-6) name no .gitignore change and neither diff:code nor the sdk carries it; release record rule D-105 (observation page 140): 'ignore (artifact; a .gitignore rule is committed)'."
         }
       ],
       "rejected_findings": [],
@@ -593,7 +513,7 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "e2e",
@@ -678,7 +598,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 18,
+  "revision": 27,
   "state_history": [
     {
       "status": "planned",
@@ -687,6 +607,14 @@
     {
       "status": "running",
       "at": "2026-12-26T22:37:43+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-27T13:12:53+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-27T13:12:55+00:00"
     }
   ],
   "roadmap_entry": {
@@ -695,5 +623,20 @@
     "index": 1
   },
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "code",
+      "path": "forgel_code/__init__.py",
+      "from": "0.14.0-alpha.7",
+      "to": "0.14.0"
+    },
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.22.0-alpha.4",
+      "to": "0.22.0"
+    }
+  ],
+  "versions_finalized": true
 }
