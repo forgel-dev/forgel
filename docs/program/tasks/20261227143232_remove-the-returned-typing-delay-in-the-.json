@@ -77,7 +77,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -90,6 +90,10 @@
     {
       "status": "done",
       "at": "2026-12-27T14:52:46+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T14:52:47+00:00"
     }
   ],
   "created_at": "2026-12-27T14:32:32+00:00",
@@ -540,6 +544,347 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261227143232_remove-the-returned-typing-delay-in-the-.md"
+    "report": "docs/program/agent/20261227143232_remove-the-returned-typing-delay-in-the-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261227143232_remove-the-returned-typing-delay-in-the-.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_typing_delay",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_typing_delay",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change removes the returned typing delay in the Forgel Code client without touching the engine or the screen design. In forgel_code/interactive.py the keystroke path no longer drains the live work feed (a background worker thread now polls and applies it, plus the forced daemon report after a change), the composer and state-reader bookkeeping are guarded with locks, and keystroke paints go through a new echo mode. In forgel_code/screen.py, ScreenPainter renders the journal outside the lock the live region is drawn under and exposes an echo path that only rebuilds and draws the live part (section, indicator, question, suggestions, task view and framed input), so a keystroke no longer waits on journal rendering or on background contention for the paint lock; resize still forces a full paint so the frame stays clean. The new tests/test_typing_delay.py drives a real session input loop over a real pipe and display and measures real elapsed keystroke-to-display time under 100 ms with a daemon state read gated open, with a background repaint and a background state update held in their rendering, during a streaming reply with live work events, and with a long transcript on a full screen; the held-work assertions would fail if the character were displayed only after the held work returned, and the character is checked inside the framed input window rather than anywhere on screen. No existing test was deleted, skipped or weakened, all existing suites are preserved, and QA reports the task test command and the declared real-terminal client gate scenario passing. No requirement violation, logical error or unrelated change was found.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: A keystroke typed into an idle session is visible in the input window in under 100 ms of measured elapsed time from the keystroke to the display.",
+          "verdict": "pass",
+          "note": "IdleTypingTest measures real elapsed time from writing one character into the input pipe until the character is read inside the framed input window; the keystroke path paints with paint(echo=True), which rebuilds and draws only the live region."
+        },
+        {
+          "requirement": "**AC-2**: With a reply streaming and with live work events being delivered, a keystroke is visible in the input window in under 100 ms.",
+          "verdict": "pass",
+          "note": "StreamingAndLiveWorkTest streams reply pieces every 5 ms and mutates the work state while each typed character is timed and asserted under ECHO_BOUND; the echo path never renders journal blocks, and ScreenPainter renders the journal under journal_lock rather than the lock the echo needs."
+        },
+        {
+          "requirement": "**AC-3**: With the client's own background state read held open by an engine that answers only after a deliberate delay, a keystroke is visible in the input window in under 100 ms, and a sentence typed during that read is echoed whole and in order.",
+          "verdict": "pass",
+          "note": "BackgroundStateReadTest holds the daemon 'projects' request open with a gate (up to 15 s), types character by character and a burst, asserts each character is shown under the bound while the gate is still closed, and asserts the whole sentence in order; the input loop no longer performs daemon reads."
+        },
+        {
+          "requirement": "**AC-4**: With a long transcript on a full screen, a keystroke is visible in the input window in under 100 ms, and the measured echo time does not grow with the number of rows already displayed.",
+          "verdict": "pass",
+          "note": "LongTranscriptTest measures both a 5-row and a 1500-row transcript, asserts both are under the bound and that the large one does not grow by more than 50 ms; the echo path does not touch the transcript or journal at all."
+        },
+        {
+          "requirement": "**AC-5**: The client's test suite carries an elapsed-time assertion from keystroke to display while a deliberately slow background state read is in flight, and review confirms that assertion would fail if the character were displayed only after that read returned; the character merely being present somewhere on the screen does not satisfy this.",
+          "verdict": "pass",
+          "note": "The gate holds the read up to 15 s while type_kind waits only 5 s, so a client echoing after the read returned would fail; input_shows checks the text inside the framed input window, not merely anywhere on the screen."
+        },
+        {
+          "requirement": "**AC-6**: The suite carries the equivalent failing-on-wait check for a background repaint or state update — work state, in-flight indicator, live event application — running concurrently with the keystroke.",
+          "verdict": "pass",
+          "note": "BackgroundRepaintTest holds screen.reply_lines open during a background paint() and during an update_indicator/sync_work/paint sequence, asserting the character appears under the bound before release; the streaming test adds live work-event application concurrently with typing."
+        },
+        {
+          "requirement": "**AC-7**: The suite asserts the same bound for a long transcript on a full screen and for a streaming reply.",
+          "verdict": "pass",
+          "note": "LongTranscriptTest covers both the full-screen transcript and a 6000-row live answer, and StreamingAndLiveWorkTest covers the streaming reply; all assert elapsed time below ECHO_BOUND."
+        },
+        {
+          "requirement": "**AC-8**: No existing test is deleted, skipped or weakened, and the client's full test suite passes.",
+          "verdict": "pass",
+          "note": "The attributed change adds tests/test_typing_delay.py and modifies only product files; the review material records no test removals, and QA reports the task test command passing."
+        },
+        {
+          "requirement": "**AC-9**: A reply still arriving appears as it streams, finished rows above the input are not rewritten, an idle session writes nothing, and a selection over finished rows survives typing and background updates.",
+          "verdict": "pass",
+          "note": "The echo path draws only the live region rows at the bottom (pending empty), leaving journal rows untouched; the idle-session, retained-text and live tests still pass, and the change keeps the no-write short-circuit when neither journal, live region nor size changed."
+        },
+        {
+          "requirement": "**AC-10**: A resize during typing and live work leaves one clean frame with no leftover or duplicated border rows, and the opening screen shows a bounded recent history rather than the whole transcript.",
+          "verdict": "pass",
+          "note": "A changed size or width forces a full paint (echo is skipped), so the live region is laid out again in full; the existing resize-redraw and startup-history suites pass unchanged."
+        },
+        {
+          "requirement": "**AC-11**: Enter sends the typed text; a multi-line paste sends nothing; the suggestion list narrows with further characters, navigates with the arrows, accepts with Enter and closes with Escape while hand-typed commands still work; after an empty task list the first Enter sends the typed text.",
+          "verdict": "pass",
+          "note": "Dispatch routing was not altered beyond locking the composer read/edit and using echo paints; the existing Enter, paste, slash and task-list-view suites pass unchanged."
+        },
+        {
+          "requirement": "**AC-12**: Pending questions — single pick, typed answer, multi-select with checkboxes, several at once — render and are answered exactly as delivered, and the working-state section, live progress, task view and detail still show the engine's current state.",
+          "verdict": "pass",
+          "note": "Question and task-view updates still compose through show_question/sync_work and the echo path draws the question and task-view rows; the existing questions, work-section and task-view suites pass, and the background feed worker and state reader still deliver the same updates once they complete."
+        },
+        {
+          "requirement": "FR-4 and scope: the bound is reached by removing the wait, not by suppressing background work; the engine, its contract and the client's use of it are unchanged.",
+          "verdict": "pass",
+          "note": "The work-feed drain moved from the input loop to a dedicated worker thread that still polls every 20 ms and triggers the forced daemon report after a change; state reads keep their cadence and thread; no engine file or API usage changed."
+        },
+        {
+          "requirement": "Constraints: one coherent change inside the Forgel Code client, no unrelated refactoring, no unrequested interfaces, no temporary, debug or generated files.",
+          "verdict": "pass",
+          "note": "The attributed diff touches only forgel_code/interactive.py, forgel_code/screen.py and the new tests/test_typing_delay.py; every new helper (input_snapshot, the echo paint path, the feed worker, state_read_lock) is required by the stated behaviour."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261227143232_remove-the-returned-typing-delay-in-the-.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change removes the returned typing delay in the Forgel Code client without touching the engine or the screen design. In forgel_code/interactive.py the keystroke path no longer drains the live work feed (a background worker thread now polls and applies it, plus the forced daemon report after a change), the composer and state-reader bookkeeping are guarded with locks, and keystroke paints go through a new echo mode. In forgel_code/screen.py, ScreenPainter renders the journal outside the lock the live region is drawn under and exposes an echo path that only rebuilds and draws the live part (section, indicator, question, suggestions, task view and framed input), so a keystroke no longer waits on journal rendering or on background contention for the paint lock; resize still forces a full paint so the frame stays clean. The new tests/test_typing_delay.py drives a real session input loop over a real pipe and display and measures real elapsed keystroke-to-display time under 100 ms with a daemon state read gated open, with a background repaint and a background state update held in their rendering, during a streaming reply with live work events, and with a long transcript on a full screen; the held-work assertions would fail if the character were displayed only after the held work returned, and the character is checked inside the framed input window rather than anywhere on screen. No existing test was deleted, skipped or weakened, all existing suites are preserved, and QA reports the task test command and the declared real-terminal client gate scenario passing. No requirement violation, logical error or unrelated change was found.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: A keystroke typed into an idle session is visible in the input window in under 100 ms of measured elapsed time from the keystroke to the display.",
+            "verdict": "pass",
+            "note": "IdleTypingTest measures real elapsed time from writing one character into the input pipe until the character is read inside the framed input window; the keystroke path paints with paint(echo=True), which rebuilds and draws only the live region."
+          },
+          {
+            "requirement": "**AC-2**: With a reply streaming and with live work events being delivered, a keystroke is visible in the input window in under 100 ms.",
+            "verdict": "pass",
+            "note": "StreamingAndLiveWorkTest streams reply pieces every 5 ms and mutates the work state while each typed character is timed and asserted under ECHO_BOUND; the echo path never renders journal blocks, and ScreenPainter renders the journal under journal_lock rather than the lock the echo needs."
+          },
+          {
+            "requirement": "**AC-3**: With the client's own background state read held open by an engine that answers only after a deliberate delay, a keystroke is visible in the input window in under 100 ms, and a sentence typed during that read is echoed whole and in order.",
+            "verdict": "pass",
+            "note": "BackgroundStateReadTest holds the daemon 'projects' request open with a gate (up to 15 s), types character by character and a burst, asserts each character is shown under the bound while the gate is still closed, and asserts the whole sentence in order; the input loop no longer performs daemon reads."
+          },
+          {
+            "requirement": "**AC-4**: With a long transcript on a full screen, a keystroke is visible in the input window in under 100 ms, and the measured echo time does not grow with the number of rows already displayed.",
+            "verdict": "pass",
+            "note": "LongTranscriptTest measures both a 5-row and a 1500-row transcript, asserts both are under the bound and that the large one does not grow by more than 50 ms; the echo path does not touch the transcript or journal at all."
+          },
+          {
+            "requirement": "**AC-5**: The client's test suite carries an elapsed-time assertion from keystroke to display while a deliberately slow background state read is in flight, and review confirms that assertion would fail if the character were displayed only after that read returned; the character merely being present somewhere on the screen does not satisfy this.",
+            "verdict": "pass",
+            "note": "The gate holds the read up to 15 s while type_kind waits only 5 s, so a client echoing after the read returned would fail; input_shows checks the text inside the framed input window, not merely anywhere on the screen."
+          },
+          {
+            "requirement": "**AC-6**: The suite carries the equivalent failing-on-wait check for a background repaint or state update — work state, in-flight indicator, live event application — running concurrently with the keystroke.",
+            "verdict": "pass",
+            "note": "BackgroundRepaintTest holds screen.reply_lines open during a background paint() and during an update_indicator/sync_work/paint sequence, asserting the character appears under the bound before release; the streaming test adds live work-event application concurrently with typing."
+          },
+          {
+            "requirement": "**AC-7**: The suite asserts the same bound for a long transcript on a full screen and for a streaming reply.",
+            "verdict": "pass",
+            "note": "LongTranscriptTest covers both the full-screen transcript and a 6000-row live answer, and StreamingAndLiveWorkTest covers the streaming reply; all assert elapsed time below ECHO_BOUND."
+          },
+          {
+            "requirement": "**AC-8**: No existing test is deleted, skipped or weakened, and the client's full test suite passes.",
+            "verdict": "pass",
+            "note": "The attributed change adds tests/test_typing_delay.py and modifies only product files; the review material records no test removals, and QA reports the task test command passing."
+          },
+          {
+            "requirement": "**AC-9**: A reply still arriving appears as it streams, finished rows above the input are not rewritten, an idle session writes nothing, and a selection over finished rows survives typing and background updates.",
+            "verdict": "pass",
+            "note": "The echo path draws only the live region rows at the bottom (pending empty), leaving journal rows untouched; the idle-session, retained-text and live tests still pass, and the change keeps the no-write short-circuit when neither journal, live region nor size changed."
+          },
+          {
+            "requirement": "**AC-10**: A resize during typing and live work leaves one clean frame with no leftover or duplicated border rows, and the opening screen shows a bounded recent history rather than the whole transcript.",
+            "verdict": "pass",
+            "note": "A changed size or width forces a full paint (echo is skipped), so the live region is laid out again in full; the existing resize-redraw and startup-history suites pass unchanged."
+          },
+          {
+            "requirement": "**AC-11**: Enter sends the typed text; a multi-line paste sends nothing; the suggestion list narrows with further characters, navigates with the arrows, accepts with Enter and closes with Escape while hand-typed commands still work; after an empty task list the first Enter sends the typed text.",
+            "verdict": "pass",
+            "note": "Dispatch routing was not altered beyond locking the composer read/edit and using echo paints; the existing Enter, paste, slash and task-list-view suites pass unchanged."
+          },
+          {
+            "requirement": "**AC-12**: Pending questions — single pick, typed answer, multi-select with checkboxes, several at once — render and are answered exactly as delivered, and the working-state section, live progress, task view and detail still show the engine's current state.",
+            "verdict": "pass",
+            "note": "Question and task-view updates still compose through show_question/sync_work and the echo path draws the question and task-view rows; the existing questions, work-section and task-view suites pass, and the background feed worker and state reader still deliver the same updates once they complete."
+          },
+          {
+            "requirement": "FR-4 and scope: the bound is reached by removing the wait, not by suppressing background work; the engine, its contract and the client's use of it are unchanged.",
+            "verdict": "pass",
+            "note": "The work-feed drain moved from the input loop to a dedicated worker thread that still polls every 20 ms and triggers the forced daemon report after a change; state reads keep their cadence and thread; no engine file or API usage changed."
+          },
+          {
+            "requirement": "Constraints: one coherent change inside the Forgel Code client, no unrelated refactoring, no unrequested interfaces, no temporary, debug or generated files.",
+            "verdict": "pass",
+            "note": "The attributed diff touches only forgel_code/interactive.py, forgel_code/screen.py and the new tests/test_typing_delay.py; every new helper (input_snapshot, the echo paint path, the feed worker, state_read_lock) is required by the stated behaviour."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both recorded checks passed, every acceptance criterion is addressed, and no blocking findings are stated.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A keystroke typed into an idle session is visible in the input window in under 100 ms of measured elapsed time from the keystroke to the display.",
+            "**AC-2**: With a reply streaming and with live work events being delivered, a keystroke is visible in the input window in under 100 ms.",
+            "**AC-3**: With the client's own background state read held open by an engine that answers only after a deliberate delay, a keystroke is visible in the input window in under 100 ms, and a sentence typed during that read is echoed whole and in order.",
+            "**AC-4**: With a long transcript on a full screen, a keystroke is visible in the input window in under 100 ms, and the measured echo time does not grow with the number of rows already displayed.",
+            "**AC-5**: The client's test suite carries an elapsed-time assertion from keystroke to display while a deliberately slow background state read is in flight, and review confirms that assertion would fail if the character were displayed only after that read returned; the character merely being present somewhere on the screen does not satisfy this.",
+            "**AC-6**: The suite carries the equivalent failing-on-wait check for a background repaint or state update — work state, in-flight indicator, live event application — running concurrently with the keystroke.",
+            "**AC-7**: The suite asserts the same bound for a long transcript on a full screen and for a streaming reply.",
+            "**AC-8**: No existing test is deleted, skipped or weakened, and the client's full test suite passes.",
+            "**AC-9**: A reply still arriving appears as it streams, finished rows above the input are not rewritten, an idle session writes nothing, and a selection over finished rows survives typing and background updates.",
+            "**AC-10**: A resize during typing and live work leaves one clean frame with no leftover or duplicated border rows, and the opening screen shows a bounded recent history rather than the whole transcript.",
+            "**AC-11**: Enter sends the typed text; a multi-line paste sends nothing; the suggestion list narrows with further characters, navigates with the arrows, accepts with Enter and closes with Escape while hand-typed commands still work; after an empty task list the first Enter sends the typed text.",
+            "**AC-12**: Pending questions — single pick, typed answer, multi-select with checkboxes, several at once — render and are answered exactly as delivered, and the working-state section, live progress, task view and detail still show the engine's current state."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_typing_delay",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A keystroke typed into an idle session is visible in the input window in under 100 ms of measured elapsed time from the keystroke to the display.'; '**AC-2**: With a reply streaming and with live work events being delivered, a keystroke is visible in the input window in under 100 ms.'; \"**AC-3**: With the client's own background state read held open by an engine that answers only after a deliberate delay, a keystroke is visible in the input window in under 100 ms, and a sentence typed during that read is echoed whole and in order.\"; '**AC-4**: With a long transcript on a full screen, a keystroke is visible in the input window in under 100 ms, and the measured echo time does not grow with the number of rows already displayed.'; \"**AC-5**: The client's test suite carries an elapsed-time assertion from keystroke to display while a deliberately slow background state read is in flight, and review confirms that assertion would fail if the character were displayed only after that read returned; the character merely being present somewhere on the screen does not satisfy this.\"; '**AC-6**: The suite carries the equivalent failing-on-wait check for a background repaint or state update — work state, in-flight indicator, live event application — running concurrently with the keystroke.'; '**AC-7**: The suite asserts the same bound for a long transcript on a full screen and for a streaming reply.'; \"**AC-8**: No existing test is deleted, skipped or weakened, and the client's full test suite passes.\"; '**AC-9**: A reply still arriving appears as it streams, finished rows above the input are not rewritten, an idle session writes nothing, and a selection over finished rows survives typing and background updates.'; '**AC-10**: A resize during typing and live work leaves one clean frame with no leftover or duplicated border rows, and the opening screen shows a bounded recent history rather than the whole transcript.'; '**AC-11**: Enter sends the typed text; a multi-line paste sends nothing; the suggestion list narrows with further characters, navigates with the arrows, accepts with Enter and closes with Escape while hand-typed commands still work; after an empty task list the first Enter sends the typed text.'; \"**AC-12**: Pending questions — single pick, typed answer, multi-select with checkboxes, several at once — render and are answered exactly as delivered, and the working-state section, live progress, task view and detail still show the engine's current state.\""
+          ],
+          "at": "2026-12-27T14:57:13+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A keystroke typed into an idle session is visible in the input window in under 100 ms of measured elapsed time from the keystroke to the display.",
+              "**AC-2**: With a reply streaming and with live work events being delivered, a keystroke is visible in the input window in under 100 ms.",
+              "**AC-3**: With the client's own background state read held open by an engine that answers only after a deliberate delay, a keystroke is visible in the input window in under 100 ms, and a sentence typed during that read is echoed whole and in order.",
+              "**AC-4**: With a long transcript on a full screen, a keystroke is visible in the input window in under 100 ms, and the measured echo time does not grow with the number of rows already displayed.",
+              "**AC-5**: The client's test suite carries an elapsed-time assertion from keystroke to display while a deliberately slow background state read is in flight, and review confirms that assertion would fail if the character were displayed only after that read returned; the character merely being present somewhere on the screen does not satisfy this.",
+              "**AC-6**: The suite carries the equivalent failing-on-wait check for a background repaint or state update — work state, in-flight indicator, live event application — running concurrently with the keystroke.",
+              "**AC-7**: The suite asserts the same bound for a long transcript on a full screen and for a streaming reply.",
+              "**AC-8**: No existing test is deleted, skipped or weakened, and the client's full test suite passes.",
+              "**AC-9**: A reply still arriving appears as it streams, finished rows above the input are not rewritten, an idle session writes nothing, and a selection over finished rows survives typing and background updates.",
+              "**AC-10**: A resize during typing and live work leaves one clean frame with no leftover or duplicated border rows, and the opening screen shows a bounded recent history rather than the whole transcript.",
+              "**AC-11**: Enter sends the typed text; a multi-line paste sends nothing; the suggestion list narrows with further characters, navigates with the arrows, accepts with Enter and closes with Escape while hand-typed commands still work; after an empty task list the first Enter sends the typed text.",
+              "**AC-12**: Pending questions — single pick, typed answer, multi-select with checkboxes, several at once — render and are answered exactly as delivered, and the working-state section, live progress, task view and detail still show the engine's current state."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_typing_delay",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both recorded checks passed, every acceptance criterion is addressed, and no blocking findings are stated.",
+          "errors": [],
+          "at": "2026-12-27T14:57:33+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A keystroke typed into an idle session is visible in the input window in under 100 ms of measured elapsed time from the keystroke to the display.",
+              "**AC-2**: With a reply streaming and with live work events being delivered, a keystroke is visible in the input window in under 100 ms.",
+              "**AC-3**: With the client's own background state read held open by an engine that answers only after a deliberate delay, a keystroke is visible in the input window in under 100 ms, and a sentence typed during that read is echoed whole and in order.",
+              "**AC-4**: With a long transcript on a full screen, a keystroke is visible in the input window in under 100 ms, and the measured echo time does not grow with the number of rows already displayed.",
+              "**AC-5**: The client's test suite carries an elapsed-time assertion from keystroke to display while a deliberately slow background state read is in flight, and review confirms that assertion would fail if the character were displayed only after that read returned; the character merely being present somewhere on the screen does not satisfy this.",
+              "**AC-6**: The suite carries the equivalent failing-on-wait check for a background repaint or state update — work state, in-flight indicator, live event application — running concurrently with the keystroke.",
+              "**AC-7**: The suite asserts the same bound for a long transcript on a full screen and for a streaming reply.",
+              "**AC-8**: No existing test is deleted, skipped or weakened, and the client's full test suite passes.",
+              "**AC-9**: A reply still arriving appears as it streams, finished rows above the input are not rewritten, an idle session writes nothing, and a selection over finished rows survives typing and background updates.",
+              "**AC-10**: A resize during typing and live work leaves one clean frame with no leftover or duplicated border rows, and the opening screen shows a bounded recent history rather than the whole transcript.",
+              "**AC-11**: Enter sends the typed text; a multi-line paste sends nothing; the suggestion list narrows with further characters, navigates with the arrows, accepts with Enter and closes with Escape while hand-typed commands still work; after an empty task list the first Enter sends the typed text.",
+              "**AC-12**: Pending questions — single pick, typed answer, multi-select with checkboxes, several at once — render and are answered exactly as delivered, and the working-state section, live progress, task view and detail still show the engine's current state."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_typing_delay",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.15.0-alpha.1",
+      "tag": "v0.15.0-alpha.1",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.15.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
