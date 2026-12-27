@@ -182,7 +182,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -211,11 +211,15 @@
     {
       "status": "running",
       "at": "2026-12-27T06:13:28+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T06:32:33+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T05:45:27+00:00",
-  "finished_at": "2026-12-27T06:13:28+00:00",
+  "finished_at": "2026-12-27T06:32:33+00:00",
   "result": {
     "summary": "Implemented the daemon side of the contract the delivered Forgel Code client relies on and completed the real-terminal gate proof.\n\nThis attempt changed:\n- Streamed answer text now carries the request's project (`src/forgel/client_cli.py`), so the installed client shows live and whole answer text while a project is active; unattributed no-project display stays unfiltered.\n- Daemon output relay (`src/forgel/forwarding.py`) now sends each complete output line as one output frame, so a progress record and its trailing newline no longer arrive as a separate whitespace-only text event that suppressed the final answer of a request that became an action.\n- Forwarded commands (`src/forgel/daemon_api.py`, `src/forgel/forwarding.py`) run in the engine's machine-readable form on the daemon's engine home when the caller reads JSON, their answer envelope is printed and recorded without being suppressed, and a failing forwarded command reports the command's stated reason as `operation_failed` instead of an unreadable answer.\n- Documented the project attribution of streamed answer text and the readable answer/error of a forwarded command in `docs/daemon-api.md`.\n- Added a failing forwarded-command check to the real-terminal `slash` scenario (`tests/e2e/run_client_terminal_e2e.py`).\n- Added unit tests for the daemon contract changes in `tests/test_client_path_gate.py` and for streamed answer attribution in `tests/test_daemon_questions_interrupt.py`.\n\nVerification:\n- Unit tests: `python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt` (42 passed), plus daemon/client suites (`test_daemon_api`, `test_command_forwarding`, `test_client`, `test_daemon_event_stream`, `test_daemon_remote_access`, `test_client_remote_access`, `test_live`, `test_console`, `test_owner_message_interruption`, `test_activity_stream`, `test_daemon_request_failures`) and the affected gate/environment suites (292 passed).\n- Real-terminal gate scenarios run green: `project_command`, `command`, `slash` (including the new failing-command check), `hand_typed`, `live_activity`, `live_progress`, `task_list`, `answer`, `free_text`, `markup`, `empty_task_list`, `task_accept`, `task_send_back`, `interrupt`, `diff`.\n- `tests/e2e/run_client_e2e.py` green with the installed client, real client library and real daemon.\n\nEarlier attempt work (installed-client SDK path provisioning, per-scenario engine invocation recording/judgement, deterministic scenarios and resets) remains in the task change set. `docs/daemon-api.md` was updated as text and is not covered by any automated documentation check.",
     "files_changed": [
@@ -1756,6 +1760,15 @@
         "tag": "v0.22.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
