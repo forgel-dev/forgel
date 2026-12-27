@@ -161,6 +161,27 @@ LIVE_ANSWER = "The fixture kept moving while this answer was written."
 RESIZE_ANSWER = "The fixture is still one repository after the resize."
 PASTED_ANSWER = "The pasted block arrived whole."
 ORDINARY_MESSAGE = "Keep this ordinary message out of the command list."
+# The typing-latency scenario's messages and scripted answers. Every measured
+# message holds only visible characters, so the character a keystroke produces
+# is the one judged on the terminal's own screen.
+TYPING_MESSAGE = "TypingLatencyProbe"
+HISTORY_MESSAGE = "HistoryTurn"
+HISTORY_ANSWER = "The history turn is recorded."
+STREAM_MESSAGE = "StreamTheAnswer"
+STREAM_ANSWER = (
+    "streamed-answer-begin "
+    "the-answer-arrives-piece-by-piece "
+    "streamed-answer-middle "
+    + " ".join(f"streamedpart{number:03d}" for number in range(1, 25))
+    + " streamed-answer-end"
+)
+STREAM_FIRST = "streamed-answer-begin"
+STREAM_MIDDLE = "streamed-answer-middle"
+STREAM_END = "streamed-answer-end"
+TYPING_STREAM_MESSAGE = "TypingWhileStreaming"
+TYPING_WORK_MESSAGE = "ShowLiveWork"
+TYPING_WORK_ANSWER = "The live work ran while the message was typed."
+TYPING_LIVE_MESSAGE = "TypingWhileWorkRuns"
 # The release's input-path scenarios: one Enter sends the typed message, free
 # text reaches the engine as a model request, and a session-exit word ends the
 # client session locally while a phrase merely containing it does not.
@@ -209,6 +230,12 @@ REPLIES: dict[str, dict[str, Any]] = {
     PASTED_TEXT: {"kind": "answer", "reply": PASTED_ANSWER},
     ORDINARY_MESSAGE: {"kind": "answer", "reply": ANSWER},
     ENTER_MESSAGE: {"kind": "answer", "reply": ENTER_ANSWER},
+    TYPING_MESSAGE: {"kind": "answer", "reply": ANSWER},
+    HISTORY_MESSAGE: {"kind": "answer", "reply": HISTORY_ANSWER},
+    STREAM_MESSAGE: {"kind": "answer", "reply": STREAM_ANSWER},
+    TYPING_STREAM_MESSAGE: {"kind": "answer", "reply": ANSWER},
+    TYPING_WORK_MESSAGE: {"kind": "answer", "reply": TYPING_WORK_ANSWER},
+    TYPING_LIVE_MESSAGE: {"kind": "answer", "reply": ANSWER},
     TASK_ID_TEXT: {"kind": "answer", "reply": TASK_ID_ANSWER},
     ACTION_TEXT: {"kind": "answer", "reply": ACTION_ANSWER},
     EXIT_PHRASE: {"kind": "answer", "reply": EXIT_PHRASE_ANSWER},
@@ -288,9 +315,6 @@ SEQUENCES: dict[str, list[dict[str, Any]]] = {
     ],
 }
 
-# How long a typed character may take to reach the terminal. The reported
-# defect was a visible delay of about half a second, so the bound is well below.
-TYPING_BOUND = 0.30
 # How long the pointer rests before it presses and after it moves: the terminal
 # anchors a selection where the button went down, and reads its own pointer
 # position between two events.
@@ -399,6 +423,27 @@ def state_count(screen: str) -> int:
     return screen.count(STATE_MARK)
 
 
+@dataclass(frozen=True)
+class ProgressiveAnswer:
+    """A scripted answer the model service writes piece by piece."""
+
+    reply: dict[str, Any]
+    first_piece: int = 40
+    step: int = 4
+    interval: float = 0.25
+
+
+class _ProgressiveState:
+    """How one progressive answer is being revealed, and whether it ends."""
+
+    def __init__(self) -> None:
+        self.condition = threading.Condition()
+        self.advances = 0
+        self.finish = False
+        self.cancel = False
+        self.written = 0
+
+
 class Bridge(threading.Thread):
     """Answer the engine's model requests from outside the local stack.
 
@@ -420,10 +465,16 @@ class Bridge(threading.Thread):
         }
         self.contains: dict[str, dict[str, Any]] = {}
         self.delays: dict[str, float] = {}
+        self.progressive: dict[str, ProgressiveAnswer] = {}
+        self.holds: set[str] = set()
+        self.reply_times: dict[str, list[float]] = {}
         self.prompts: list[str] = []
         self.requests = 0
         self._taken: dict[str, int] = {}
         self._answered: set[str] = set()
+        self._permits: dict[str, int] = {}
+        self._hold_condition = threading.Condition()
+        self._streams: dict[str, _ProgressiveState] = {}
         self._stop = threading.Event()
 
     def run(self) -> None:
@@ -459,9 +510,85 @@ class Bridge(threading.Thread):
         }
         self.contains = {}
         self.delays = {}
+        for state in self._streams.values():
+            with state.condition:
+                state.cancel = True
+                state.condition.notify_all()
+        self.progressive = {}
+        self._streams = {}
+        with self._hold_condition:
+            self.holds = set()
+            self._permits = {}
+            self._hold_condition.notify_all()
+        self.reply_times = {}
         self.prompts = []
         self.requests = 0
         self._taken = {}
+
+    def set_progressive(self, text: str, answer: ProgressiveAnswer) -> None:
+        """Answer one message piece by piece as the gate advances it."""
+
+        self.progressive[text] = answer
+        self._streams[text] = _ProgressiveState()
+
+    def advance_stream(self, text: str) -> None:
+        """Reveal the next piece of a progressive answer at once."""
+
+        state = self._streams.get(text)
+        if state is None:
+            return
+        with state.condition:
+            state.advances += 1
+            state.condition.notify_all()
+
+    def finish_stream(self, text: str) -> None:
+        """Complete a progressive answer with its remaining text."""
+
+        state = self._streams.get(text)
+        if state is None:
+            return
+        with state.condition:
+            state.finish = True
+            state.condition.notify_all()
+
+    def stream_written(self, text: str) -> int:
+        """How much of a progressive answer's text has been written."""
+
+        state = self._streams.get(text)
+        return state.written if state is not None else 0
+
+    def allow_reply(self, text: str, count: int = 1) -> None:
+        """Let one held reply for this message through at the gate's moment."""
+
+        with self._hold_condition:
+            self._permits[text] = self._permits.get(text, 0) + max(0, count)
+            self._hold_condition.notify_all()
+
+    def release_holds(self, text: str) -> None:
+        """Stop holding replies for this message from now on."""
+
+        with self._hold_condition:
+            self.holds.discard(text)
+            self._hold_condition.notify_all()
+
+    def _await_permit(self, text: str) -> bool:
+        with self._hold_condition:
+            while (
+                text in self.holds
+                and self._permits.get(text, 0) <= 0
+                and not self._stop.is_set()
+            ):
+                self._hold_condition.wait(0.05)
+            if self._stop.is_set():
+                return False
+            if text in self.holds:
+                self._permits[text] = max(
+                    0, self._permits.get(text, 0) - 1
+                )
+            return True
+
+    def _remember_reply(self, carried: str) -> None:
+        self.reply_times.setdefault(carried, []).append(time.monotonic())
 
     def matches(self, prompt: str) -> str:
         """The message this prompt carries, if it carries one of ours."""
@@ -529,16 +656,75 @@ class Bridge(threading.Thread):
             reply = sequence[min(index, len(sequence) - 1)]
         else:
             reply = self.answers[carried]
+        if carried in self.holds and not self._await_permit(carried):
+            return
+        plan = self.progressive.get(carried)
+        state = self._streams.get(carried)
+        if plan is not None and state is not None:
+            self._write_progressive(name, reply, plan, state)
+            self._remember_reply(carried)
+            return
         delay = self.delays.get(carried, 0.0)
         if delay:
             self._stop.wait(delay)
         self._write(name, json.dumps(reply))
+        self._remember_reply(carried)
 
     def _write(self, name: str, text: str) -> None:
         path = self.directory / f"{name}.response.txt"
         temporary = self.directory / f"{name}.tmp"
         temporary.write_text(text, encoding="utf-8")
         os.replace(temporary, path)
+
+    def _write_progressive(
+        self,
+        name: str,
+        reply: dict[str, Any],
+        plan: ProgressiveAnswer,
+        state: _ProgressiveState,
+    ) -> None:
+        """Write a reply as growing JSON text, one revealed piece at a time."""
+
+        raw = json.dumps(reply)
+        payload = json.dumps(reply.get("reply", ""))
+        at = raw.rfind(payload)
+        if at < 0:
+            self._write(name, raw)
+            return
+        prefix = raw[:at] + payload[0]
+        encoded = payload[1:-1]
+        suffix = payload[-1] + raw[at + len(payload) :]
+        first = max(0, min(len(encoded), plan.first_piece))
+        self._write(name, prefix + encoded[:first])
+        state.written = first
+        path = self.directory / f"{name}.response.txt"
+        offset = first
+        while offset < len(encoded):
+            with state.condition:
+                if state.cancel or self._stop.is_set():
+                    return
+                if state.finish:
+                    break
+                if state.advances > 0:
+                    state.advances -= 1
+                else:
+                    state.condition.wait(plan.interval)
+                    if state.cancel or self._stop.is_set():
+                        return
+                    if state.finish:
+                        break
+                    if state.advances > 0:
+                        state.advances -= 1
+            piece = encoded[offset : offset + max(1, plan.step)]
+            offset += len(piece)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(piece)
+            state.written = offset
+        if state.cancel or self._stop.is_set():
+            return
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(encoded[offset:] + suffix)
+        state.written = len(encoded)
 
 
 class Terminal:
@@ -596,7 +782,10 @@ class Terminal:
                     "-xrm",
                     "XTerm*VT100.Translations: #override \\n"
                     " Shift Ctrl <Key>c: copy-selection(CLIPBOARD) \\n"
-                    " Shift Ctrl <Key>v: insert-selection(CLIPBOARD)",
+                    " Shift Ctrl <Key>v: insert-selection(CLIPBOARD) \\n"
+                    " Shift Ctrl <Key>F5: select-start() \\n"
+                    " Shift Ctrl <Key>F6: select-extend() "
+                    "select-end(PRIMARY)",
                     "-e",
                     *command,
                 ],
@@ -776,6 +965,29 @@ class Terminal:
     def press(self, name: str, ctrl: bool = False, shift: bool = False) -> None:
         self._check_display()
         self._x.press(name, ctrl=ctrl, shift=shift)
+
+    def type_character(self, character: str) -> float:
+        """Type one character as a real key event and return when it was sent."""
+
+        self._check_display()
+        self._x.character(character)
+        return time.monotonic()
+
+    def observe_row(self, row: int) -> tuple[str, float, float]:
+        """Read one rendered row from the terminal's own selection, with timing.
+
+        The terminal itself selects the row through its own selection actions
+        and publishes the text it shows; the returned timestamps bound how
+        long that observation cost the gate.
+        """
+
+        self._check_display()
+        started = time.monotonic()
+        geometry = self.window.get_geometry()
+        y = self.row_y(row)
+        text = self._x.select_row(self.window, y, geometry.width)
+        finished = time.monotonic()
+        return text, started, finished
 
     def type(self, text: str, delay: float = 0.02) -> None:
         for character in text:
@@ -1350,6 +1562,7 @@ class _X11:
         self.screen_number = self.lib.XDefaultScreen(self.display)
         self.root = self.lib.XRootWindow(self.display, self.screen_number)
         self.selection_window: int | None = None
+        self.requestor: int | None = None
 
     @staticmethod
     def connectable(name: str) -> bool:
@@ -1366,6 +1579,13 @@ class _X11:
     def close(self) -> None:
         if not self.display:
             return
+        if self.requestor is not None:
+            try:
+                self.lib.XDestroyWindow(self.display, self.requestor)
+                self.sync()
+            except Exception:  # noqa: BLE001 - the display may already be gone
+                pass
+            self.requestor = None
         if self.selection_window is not None:
             try:
                 self.lib.XDestroyWindow(self.display, self.selection_window)
@@ -1699,6 +1919,57 @@ class _X11:
                 ctypes.c_int, ctypes.POINTER(_Image)
             )(picture.destroy_image)
             destroy(pixmap)
+
+    def select_row(self, window: Any, y: int, width: int) -> str:
+        """Select one rendered row through the terminal's own selection.
+
+        The terminal starts the selection at the pointer on the row's first
+        cell and extends it to the row's last cell through its own selection
+        actions, so only the row the terminal draws is read back.
+        """
+
+        self._motion(self._absolute(window, (2, y)))
+        self.press("F5", ctrl=True, shift=True)
+        self._motion(self._absolute(window, (width - 3, y)))
+        self.press("F6", ctrl=True, shift=True)
+        return self._fast_selection("PRIMARY")
+
+    def _fast_selection(self, name: str) -> str:
+        atom = self._atom(name)
+        target = self._atom("UTF8_STRING")
+        property_atom = self._atom(self.probe)
+        requestor = self._requestor()
+        self.lib.XConvertSelection(
+            self.display,
+            atom,
+            target,
+            property_atom,
+            requestor,
+            _CURRENT_TIME,
+        )
+        self.sync()
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            if self.lib.XPending(self.display):
+                event = (ctypes.c_long * _EVENT_SIZE)()
+                self.lib.XNextEvent(self.display, ctypes.byref(event))
+                answer = ctypes.cast(
+                    ctypes.byref(event), ctypes.POINTER(_SelectionEvent)
+                ).contents
+                if answer.type != _SELECTION_NOTIFY:
+                    continue
+                if not answer.property:
+                    return ""
+                return self._property(requestor, property_atom)
+            time.sleep(0.0005)
+        return ""
+
+    def _requestor(self) -> int:
+        if self.requestor is None:
+            self.requestor = self.lib.XCreateSimpleWindow(
+                self.display, self.root, 0, 0, 1, 1, 0, 0, 0
+            )
+        return self.requestor
 
     def selection(self, name: str) -> str:
         atom = self._atom(name)

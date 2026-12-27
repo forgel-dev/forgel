@@ -241,6 +241,26 @@ class BridgeStateTest(unittest.TestCase):
                 bridge.answers[ENTER_MESSAGE]["reply"], ENTER_ANSWER
             )
 
+    def test_reset_clears_progressive_holds_and_reply_times(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = terminal_driver.Bridge(Path(tmp))
+            bridge.set_progressive(
+                "a streamed message",
+                terminal_driver.ProgressiveAnswer(
+                    reply={"kind": "answer", "reply": "streamed"}
+                ),
+            )
+            bridge.advance_stream("a streamed message")
+            bridge.finish_stream("a streamed message")
+            bridge.holds.add("a held message")
+            bridge.allow_reply("a held message")
+            bridge.reply_times["a streamed message"] = [1.0]
+            bridge.reset()
+            self.assertEqual(bridge.progressive, {})
+            self.assertEqual(bridge.stream_written("a streamed message"), 0)
+            self.assertEqual(bridge.holds, set())
+            self.assertEqual(bridge.reply_times, {})
+
 
 class QuestionListProgressTest(unittest.TestCase):
     """The pending-question list states its position and remaining count."""

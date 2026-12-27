@@ -367,8 +367,12 @@ the same two rows, the session settling on the answer once the work ends, the
 release the engine runs named with its stage and that stage following the release
 while it runs, a message longer than one row wrapped over several rows with Up
 reaching its beginning, Down reaching its end and a row between them reached and
-edited, a typed character appearing at once, the whole
-message echoed without rewriting the rows above it, a project picked through the
+edited, every keystroke of a typed message measured on the terminal's own screen
+from its key event to its character's visible appearance while the session is
+idle and settled, while an answer arrives progressively and while live work
+events arrive with a populated session on screen, with the slowest measured
+value reported and any keystroke beyond the accepted bound failing the gate, the
+whole message echoed without rewriting the rows above it, a project picked through the
 client itself followed by a resume command that continues that project's session
 instead of refusing it as unusable, an answer shown, a state line that is not repeated while the state is unchanged,
 the action a turn took shown as its own entry while the turn runs, the detailed

@@ -159,6 +159,8 @@ from terminal_driver import (  # noqa: E402
     EXIT_PHRASE_ANSWER,
     GREETING_AFTER,
     GREETING_BEFORE,
+    HISTORY_ANSWER,
+    HISTORY_MESSAGE,
     INDICATOR_ANSWER,
     INDICATOR_MESSAGE,
     LIVE_ANSWER,
@@ -189,18 +191,39 @@ from terminal_driver import (  # noqa: E402
     RESIZE_WORK_MESSAGE,
     SLOW_MESSAGE,
     SLOW_SECONDS,
+    STREAM_ANSWER,
+    STREAM_END,
+    STREAM_FIRST,
+    STREAM_MESSAGE,
+    STREAM_MIDDLE,
     TASK_ID_ANSWER,
     TASK_ID_TEXT,
-    TYPING_BOUND,
+    TYPING_LIVE_MESSAGE,
+    TYPING_MESSAGE,
+    TYPING_STREAM_MESSAGE,
+    TYPING_WORK_ANSWER,
+    TYPING_WORK_MESSAGE,
     WORK_ANSWER,
     WORK_MESSAGE,
     Bridge,
     GateError,
+    ProgressiveAnswer,
     Terminal,
     WORKING,
     lines as screen_lines,
     state_count,
     terminate_process_tree,
+)
+from typing_latency import (  # noqa: E402
+    MISSING,
+    TYPING_BOUND_MS,
+    KeystrokeMeasurement,
+    ScreenReading,
+    failure_evidence,
+    judge_condition,
+    measure_keystroke,
+    slowest_measured,
+    within_bound,
 )
 from run_daemon_api_e2e import (  # noqa: E402
     TlsTerminatingProxy,
@@ -391,6 +414,10 @@ SLASH_COMMAND = "resume"
 HAND_COMMAND = "/resume"
 # The text the input window holds while the window is resized.
 RESIZE_TEXT = "This text must survive the resize."
+# The three conditions typing latency is measured under in the typing scenario.
+TYPING_IDLE = "idle and settled"
+TYPING_PROGRESSIVE = "answer arriving progressively"
+TYPING_LIVE = "live work events with a populated session"
 
 # The owner's two decisions: a finished task accepted, and a finished task sent
 # back to implementation with the reason the owner states. Each is carried by
@@ -2777,6 +2804,61 @@ class Steps:
         """The rows already written above the input line."""
 
         return "\n".join(screen_lines(self.screen)[: self.prompt_row]).rstrip()
+
+    # -- typing latency measurement --------------------------------------
+    def _observe_typing_input(self) -> ScreenReading:
+        """The input window's message, read from the terminal's own screen."""
+
+        line, started, finished = self.terminal.observe_row(self.prompt_row)
+        rows = line.splitlines()
+        prompt_present = any(PROMPT in row for row in rows)
+        held = window_lines(rows) if prompt_present else []
+        return ScreenReading(
+            text="".join(held),
+            started=started,
+            finished=finished,
+            prompt_present=prompt_present,
+        )
+
+    def _clear_typing_input(self, timeout: float = 5.0) -> bool:
+        """Clear the input window and wait until the terminal shows it empty."""
+
+        self.terminal.kill_line()
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            reading = self._observe_typing_input()
+            if reading.prompt_present and not reading.text.strip():
+                return True
+            time.sleep(0.01)
+        return False
+
+    def _measured_type(
+        self,
+        message: str,
+        condition: str,
+        before_key: Any = None,
+    ) -> list[KeystrokeMeasurement]:
+        """Type one message as real key events and measure every keystroke."""
+
+        measurements: list[KeystrokeMeasurement] = []
+        typed = ""
+        for index, character in enumerate(message, start=1):
+            if before_key is not None:
+                before_key(index)
+            typed += character
+            key_at = self.terminal.type_character(character)
+            measurement = measure_keystroke(
+                condition=condition,
+                index=index,
+                character=character,
+                expected=typed,
+                key_at=key_at,
+                observe=self._observe_typing_input,
+            )
+            measurements.append(measurement)
+            if measurement.outcome == MISSING:
+                break
+        return measurements
 
     def _compact_entry(self, screen: str) -> bool:
         """Whether the newest action entry is drawn in its ordinary compact form."""
@@ -5469,62 +5551,385 @@ class Steps:
 
     # -- 2. typing ------------------------------------------------------
     def typing(self) -> None:
+        """Every typed keystroke appears on the terminal screen within the bound.
+
+        The latency of each synthesized keystroke is measured on the terminal's
+        own screen from its key event to its character becoming visible, under
+        three conditions in one run: the session idle and settled, an answer
+        arriving progressively and live work events arriving with a populated
+        session on screen. Each condition starts from a known, settled state
+        with scripted answers from the external model service.
+        """
+
+        collected: dict[str, list[KeystrokeMeasurement]] = {
+            TYPING_IDLE: [],
+            TYPING_PROGRESSIVE: [],
+            TYPING_LIVE: [],
+        }
+
+        def record(
+            condition: str, measurements: list[KeystrokeMeasurement]
+        ) -> None:
+            collected[condition].extend(measurements)
+
+        def missing(
+            measurements: list[KeystrokeMeasurement],
+        ) -> list[KeystrokeMeasurement]:
+            return [
+                measurement
+                for measurement in measurements
+                if measurement.outcome == MISSING
+            ]
+
+        # -- the idle and settled condition ---------------------------------
         self._settled()
+        if not self._clear_typing_input():
+            raise GateError(
+                "typing: the input window did not become empty before the "
+                "idle and settled condition"
+            )
         journal = self._journal()
-        first = MESSAGE[0].lower()
-        started = time.monotonic()
-        self.terminal.press(first)
-        seen = None
-        band = ""
-        while time.monotonic() - started < 5.0:
-            band = self._input()
-            if first in band:
-                seen = time.monotonic() - started
-                break
-            time.sleep(0.01)
-        self._add(
-            "typing: a typed character is on the screen at once",
-            seen is not None and seen < TYPING_BOUND,
-            "the first character reached the terminal after %s s (bound "
-            "%.2fs); the prompt rows show %r"
-            % (
-                "%.3f" % seen if seen is not None else "no time at all",
-                TYPING_BOUND,
-                tail(band, 200),
-            ),
-        )
-        self.terminal.kill_line()
-        self._send(MESSAGE)
-        time.sleep(0.2)
+        idle_message = self._measured_type(TYPING_MESSAGE, TYPING_IDLE)
+        record(TYPING_IDLE, idle_message)
         self._read()
         echoed = self._input()
         unchanged = self._journal() == journal
         self._add(
             "typing: the whole message is echoed and nothing above it is rewritten",
-            MESSAGE in echoed and unchanged,
+            TYPING_MESSAGE in echoed and unchanged,
             "the prompt rows show %r; the rows above the input line are %s the "
             "ones the terminal already had"
-            % (tail(echoed, 300), "the same as" if unchanged else "different from"),
+            % (
+                tail(echoed, 300),
+                "the same as" if unchanged else "different from",
+            ),
         )
-        self._read()
-        marked = time.monotonic()
-        self.terminal.press("period")
-        appeared = None
-        while time.monotonic() - marked < 5.0:
-            typed = self._input()
-            if MESSAGE + "." in typed:
-                appeared = time.monotonic() - marked
-                break
-            time.sleep(0.01)
-        self.terminal.press("BackSpace")
+        first = idle_message[0] if idle_message else None
+        last = idle_message[-1] if idle_message else None
+        self._add(
+            "typing: a typed character is on the screen at once",
+            first is not None and within_bound(first),
+            failure_evidence(first)
+            if first is not None and not within_bound(first)
+            else "the first keystroke %r was measured at %.1f ms (bound "
+            "%.1f ms)"
+            % (
+                TYPING_MESSAGE[0],
+                (first.latency_ms if first and first.latency_ms is not None else 0.0),
+                TYPING_BOUND_MS,
+            ),
+        )
         self._add(
             "typing: the character typed last is not delayed",
-            appeared is not None and appeared < TYPING_BOUND,
-            "it reached the terminal after %s s (bound %.2fs)"
+            last is not None and within_bound(last),
+            failure_evidence(last)
+            if last is not None and not within_bound(last)
+            else "the last keystroke %r was measured at %.1f ms (bound "
+            "%.1f ms)"
             % (
-                "%.3f" % appeared if appeared is not None else "no time at all",
-                TYPING_BOUND,
+                TYPING_MESSAGE[-1],
+                (last.latency_ms if last and last.latency_ms is not None else 0.0),
+                TYPING_BOUND_MS,
             ),
+        )
+        self._clear_typing_input()
+
+        # A known dialogue history before the remaining conditions.
+        self._settled()
+        history_setup = self._measured_type(HISTORY_MESSAGE, TYPING_IDLE)
+        record(TYPING_IDLE, history_setup)
+        if missing(history_setup):
+            self._add(
+                "typing latency: the history turn of the populated session is "
+                "typed on the terminal",
+                False,
+                "; ".join(
+                    failure_evidence(item) for item in missing(history_setup)
+                ),
+            )
+        else:
+            self.terminal.press("Return")
+            self._wait(HISTORY_ANSWER, timeout=SEND_TIMEOUT)
+            self._ready()
+            self._settled()
+
+        # -- typing while an answer arrives progressively -------------------
+        self._settled()
+        self._clear_typing_input()
+        self.bridge.set_progressive(
+            STREAM_MESSAGE,
+            ProgressiveAnswer(
+                reply={"kind": "answer", "reply": STREAM_ANSWER},
+                first_piece=40,
+                step=4,
+                interval=0.25,
+            ),
+        )
+        sent_stream = False
+        try:
+            stream_setup = self._measured_type(STREAM_MESSAGE, TYPING_IDLE)
+            record(TYPING_IDLE, stream_setup)
+            if missing(stream_setup):
+                self._add(
+                    "typing latency: the progressive answer condition begins "
+                    "from its typed scripted message",
+                    False,
+                    "; ".join(
+                        failure_evidence(item)
+                        for item in missing(stream_setup)
+                    ),
+                )
+            else:
+                self.terminal.press("Return")
+                sent_stream = True
+                started_answer = self.terminal.wait_for(
+                    lambda value: STREAM_FIRST in value,
+                    timeout=SEND_TIMEOUT,
+                )
+                self._add(
+                    "typing latency: the scripted answer starts arriving "
+                    "progressively on the terminal",
+                    STREAM_FIRST in started_answer,
+                    "waited up to %.0fs for the first streamed answer text %r "
+                    "on the terminal; the observed screen shows: %s"
+                    % (
+                        SEND_TIMEOUT,
+                        STREAM_FIRST,
+                        tail(started_answer, 600),
+                    ),
+                )
+                if STREAM_FIRST in started_answer:
+                    if not self._clear_typing_input():
+                        raise GateError(
+                            "typing: the input window did not become empty "
+                            "while the answer was arriving progressively"
+                        )
+                    before_written = self.bridge.stream_written(STREAM_MESSAGE)
+                    progressive = self._measured_type(
+                        TYPING_STREAM_MESSAGE,
+                        TYPING_PROGRESSIVE,
+                        before_key=lambda _index: self.bridge.advance_stream(
+                            STREAM_MESSAGE
+                        ),
+                    )
+                    record(TYPING_PROGRESSIVE, progressive)
+                    growing = self.terminal.wait_for(
+                        lambda value: STREAM_MIDDLE in value,
+                        timeout=10.0,
+                    )
+                    after_written = self.bridge.stream_written(STREAM_MESSAGE)
+                    self._add(
+                        "typing latency: the answer kept arriving progressively "
+                        "on the terminal while the message was typed",
+                        after_written > before_written
+                        and STREAM_MIDDLE in growing,
+                        "the model service wrote %d -> %d characters of the "
+                        "streamed answer while the message was typed; the "
+                        "terminal %s the streamed answer text %r: %s"
+                        % (
+                            before_written,
+                            after_written,
+                            "shows" if STREAM_MIDDLE in growing else "does not show",
+                            STREAM_MIDDLE,
+                            tail(growing, 600),
+                        ),
+                    )
+                    self._clear_typing_input()
+        finally:
+            self.bridge.finish_stream(STREAM_MESSAGE)
+        if sent_stream:
+            self._wait(STREAM_END, timeout=SEND_TIMEOUT)
+            self._ready()
+            self._settled()
+
+        # -- typing while live work events arrive --------------------------
+        self._settled()
+        self._clear_typing_input()
+        work_actions: list[dict[str, Any]] = []
+        for _round in range(8):
+            work_actions.extend(
+                [
+                    {
+                        "kind": "action",
+                        "action": "read_file",
+                        "action_args": {"path": ACTIVITY_PATH},
+                    },
+                    {
+                        "kind": "action",
+                        "action": "search_files",
+                        "action_args": {"pattern": "greet", "path": "app"},
+                    },
+                    {
+                        "kind": "action",
+                        "action": "list_files",
+                        "action_args": {"path": "app"},
+                    },
+                ]
+            )
+        self.bridge.sequences[TYPING_WORK_MESSAGE] = work_actions + [
+            {"kind": "answer", "reply": TYPING_WORK_ANSWER}
+        ]
+        self.bridge.answers[TYPING_WORK_MESSAGE] = {
+            "kind": "answer",
+            "reply": TYPING_WORK_ANSWER,
+        }
+        self.bridge.delays.pop(TYPING_WORK_MESSAGE, None)
+        self.bridge.holds.add(TYPING_WORK_MESSAGE)
+        sent_work = False
+        try:
+            work_setup = self._measured_type(TYPING_WORK_MESSAGE, TYPING_IDLE)
+            record(TYPING_IDLE, work_setup)
+            if missing(work_setup):
+                self._add(
+                    "typing latency: the live work condition begins from its "
+                    "typed scripted message",
+                    False,
+                    "; ".join(
+                        failure_evidence(item)
+                        for item in missing(work_setup)
+                    ),
+                )
+            else:
+                self.terminal.press("Return")
+                sent_work = True
+                self.bridge.allow_reply(TYPING_WORK_MESSAGE, 1)
+                live_screen = self.terminal.wait_for(
+                    lambda value: WORKING in value
+                    and bool(action_entries(value)),
+                    timeout=SEND_TIMEOUT,
+                )
+                self.screen = live_screen
+                self._locate_prompt()
+                work_rows = self._area(live_screen)
+                populated = bool(work_rows) and any(
+                    text in live_screen
+                    for text in (HISTORY_ANSWER, STREAM_MIDDLE, STREAM_END)
+                )
+                self._add(
+                    "typing latency: the live work condition runs with a "
+                    "populated session on screen",
+                    WORKING in live_screen
+                    and bool(action_entries(live_screen))
+                    and populated,
+                    "expected the session to be working with a live work "
+                    "entry and a populated session (dialogue history plus the "
+                    "working-state area); the work area rows are %s; the "
+                    "screen shows: %s"
+                    % (
+                        self._shown(work_rows) or "no row",
+                        tail(live_screen, 700),
+                    ),
+                )
+                if WORKING in live_screen:
+                    if not self._clear_typing_input():
+                        raise GateError(
+                            "typing: the input window did not become empty "
+                            "while live work events were arriving"
+                        )
+                    before_entries = [
+                        (entry["tool"], entry["target"], entry["state"])
+                        for entry in action_entries(live_screen)
+                    ]
+                    started_live = time.monotonic()
+                    live = self._measured_type(
+                        TYPING_LIVE_MESSAGE,
+                        TYPING_LIVE,
+                        before_key=lambda _index: self.bridge.allow_reply(
+                            TYPING_WORK_MESSAGE, 1
+                        ),
+                    )
+                    finished_live = time.monotonic()
+                    record(TYPING_LIVE, live)
+                    replies_during = [
+                        stamp
+                        for stamp in self.bridge.reply_times.get(
+                            TYPING_WORK_MESSAGE, []
+                        )
+                        if started_live <= stamp <= finished_live
+                    ]
+                    live_after = self.terminal.wait_for(
+                        lambda value: bool(action_entries(value))
+                        and [
+                            (
+                                entry["tool"],
+                                entry["target"],
+                                entry["state"],
+                            )
+                            for entry in action_entries(value)
+                        ]
+                        != before_entries,
+                        timeout=10.0,
+                    )
+                    after_entries = [
+                        (entry["tool"], entry["target"], entry["state"])
+                        for entry in action_entries(live_after)
+                    ]
+                    self._add(
+                        "typing latency: live work events arrived on the "
+                        "terminal while the message was typed",
+                        bool(replies_during)
+                        and bool(after_entries)
+                        and after_entries != before_entries,
+                        "the model service answered the live work request %d "
+                        "time(s) while the message was typed; the action "
+                        "entries changed from %s to %s; the terminal shows: %s"
+                        % (
+                            len(replies_during),
+                            before_entries or "none",
+                            after_entries or "none",
+                            tail(live_after, 700),
+                        ),
+                    )
+                    self._clear_typing_input()
+        finally:
+            self.bridge.release_holds(TYPING_WORK_MESSAGE)
+        if sent_work:
+            self._wait(TYPING_WORK_ANSWER, timeout=SEND_TIMEOUT)
+            self._ready()
+            self._settled()
+
+        # -- verdicts -------------------------------------------------------
+        verdicts = []
+        for condition in (TYPING_IDLE, TYPING_PROGRESSIVE, TYPING_LIVE):
+            verdict = judge_condition(condition, collected[condition])
+            verdicts.append(verdict)
+            self._add(
+                "typing latency: every keystroke typed in the %s condition "
+                "appears within %.0f ms" % (condition, TYPING_BOUND_MS),
+                verdict.ok,
+                verdict.detail,
+            )
+        everything = (
+            collected[TYPING_IDLE]
+            + collected[TYPING_PROGRESSIVE]
+            + collected[TYPING_LIVE]
+        )
+        run_verdict = judge_condition("the whole run", everything)
+        slowest = slowest_measured(everything)
+        all_within = all(verdict.ok for verdict in verdicts) and run_verdict.ok
+        if slowest is not None:
+            slowest_detail = (
+                "the slowest measured keystroke of the run is %r (#%d) at "
+                "%.1f ms in the %s condition (bound %.1f ms)"
+                % (
+                    slowest.character,
+                    slowest.index,
+                    slowest.latency_ms or 0.0,
+                    slowest.condition,
+                    TYPING_BOUND_MS,
+                )
+            )
+        else:
+            slowest_detail = "no keystroke of the run was measured"
+        if run_verdict.failing:
+            slowest_detail += "; failed: " + "; ".join(
+                failure_evidence(item) for item in run_verdict.failing
+            )
+        self._add(
+            "typing latency: the slowest measured keystroke of the run is "
+            "reported and within %.0f ms" % TYPING_BOUND_MS,
+            all_within and slowest is not None,
+            slowest_detail,
         )
 
     # -- 3. a command ---------------------------------------------------
