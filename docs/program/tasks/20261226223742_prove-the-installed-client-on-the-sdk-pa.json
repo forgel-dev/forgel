@@ -181,7 +181,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -194,11 +194,15 @@
     {
       "status": "done",
       "at": "2026-12-27T05:41:41+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-27T05:45:23+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
-  "started_at": "2026-12-27T04:30:04+00:00",
-  "finished_at": "2026-12-27T05:41:41+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Implemented the installed-client SDK path in the declared end-to-end gates. Added tests/e2e/client_path.py to provision the real client and real SDK offline in an isolated venv, verify both came from the project repositories, wrap the engine executable with per-scenario invocation recording, classify permitted lifecycle/version calls versus forbidden client operations, and judge one-daemon-per-scenario lifecycle and same-machine access. Reworked run_client_e2e.py to drive the installed client against a real daemon over the daemon API and assert the engine-executable boundary; reworked run_client_terminal_e2e.py to provision the real library, start with no daemon per scenario, start exactly one local daemon through the client, record and judge engine invocations per scenario, keep run inspections apart, and make streamed-answer and task-list checks deterministic; supplied the real SDK repository to the release-session client installation via FORGEL_SDK_SOURCE. Updated environment.yaml and tests/e2e/README.md to describe the new path. Added unit tests in tests/test_client_path_gate.py.\n\nVerification: all 288 affected unit tests pass. run_client_e2e is green with the delivered client and library; release-session daemon_command_surface is green; the real-terminal gate provisions and drives the installed client correctly, but the delivered client 0.14.0-alpha.5 has concrete defects that keep real-terminal scenarios red (recorded in spec_issues). With only those client-side defects temporarily patched out-of-tree, the gate's checks pass on the scenarios exercised, isolating the remaining failures to the delivered client.\n\nFiles changed:\n- tests/e2e/client_path.py (new)\n- tests/e2e/run_client_e2e.py\n- tests/e2e/run_client_terminal_e2e.py\n- tests/e2e/run_release_session_e2e.py\n- tests/test_client_path_gate.py (new)\n- environment.yaml\n- tests/e2e/README.md",
     "files_changed": [
@@ -748,23 +752,6 @@
         "replacement": "run_client_e2e: the client used the engine executable only for the local daemon's life cycle and the engine's own version report"
       }
     ],
-    "spec_issues": [
-      {
-        "requirement": "FR-7, FR-8, AC-6, AC-7, AC-8: real-terminal client answer text on the new path",
-        "problem": "The delivered client 0.14.0-alpha.5 hides streamed answer text whenever a project is selected: forgel_code/interactive.py message_shown filters stream.TEXT events whose projects list is empty while self.project is set, but the engine's documented say text progress events (docs/daemon-api.md lines 419-421; src/forgel/client_cli.py _on_text) carry only kind, text and live, no project. Real-terminal scenarios sending messages with a project active (e.g. folder_project, answer, typing, enter_send, free_text) therefore never display the answer. Fixing this needs a client change, which the task non-goals exclude, and changing the daemon API/engine is also excluded.",
-        "proposal": "Fix the client repository to show streamed text events belonging to the active request/project when they carry no project attribution (or attribute text progress to the project without changing the daemon API contract), in the client task of this release."
-      },
-      {
-        "requirement": "FR-8, AC-7: forwarded slash commands in the real-terminal run",
-        "problem": "The delivered client forwards slash commands with forgel_code/commands.py forward sending argv [name] without --json, while the daemon's command operation executes argv unchanged (src/forgel/daemon_api.py argv_for_operation) and legacy commands such as resume print human text; forgel_code/daemon.py _command_answer then expects a JSON envelope and reports the command as failed. The command scenario fails on /resume in the real-terminal run. Fixing this needs a client change or an engine behavior change, both excluded by the task non-goals.",
-        "proposal": "Fix the client's forwarded-command handling in the delivered client repository (request the structured JSON result or accept the command's documented output) so the slash command scenario passes without changing the daemon API."
-      },
-      {
-        "requirement": "FR-8, AC-8: answer text after an agent action in the real-terminal run",
-        "problem": "The engine emits newline-only kind:text progress events for an action turn; the delivered client's stream.Runner sets streamed_text=True for any TEXT event including whitespace, and forgel_code/interactive.py settle skips appending result.payload.text whenever result.streamed is true. In live_activity the QA pass answer 'The verification checks passed.' arrives in the result payload but is never displayed, so 'running the verification checks is shown as an action with its result' fails. Fixing this needs a client change, excluded by the task non-goals.",
-        "proposal": "Fix the client to ignore whitespace-only streamed text when deciding whether the payload text was already shown, or to append the payload answer text when no visible answer text was rendered; deliver it in the client repository of this release."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "740befda52b6869cbb747846b008d16784a20b6a",
@@ -774,7 +761,14 @@
         "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.md"
+    "report": "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.md",
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
+    }
   }
 }
