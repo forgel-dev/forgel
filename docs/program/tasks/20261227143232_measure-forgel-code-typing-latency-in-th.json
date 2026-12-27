@@ -119,7 +119,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -156,11 +156,15 @@
     {
       "status": "running",
       "at": "2026-12-27T15:22:48+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T15:27:52+00:00"
     }
   ],
   "created_at": "2026-12-27T14:32:32+00:00",
   "started_at": "2026-12-27T15:18:40+00:00",
-  "finished_at": "2026-12-27T15:22:48+00:00",
+  "finished_at": "2026-12-27T15:27:52+00:00",
   "result": {
     "summary": "Fixed the typing scenario's input-window readiness precondition and its diagnostics.\n\n- `_clear_typing_input()` in `tests/e2e/run_client_terminal_e2e.py` no longer trusts the prompt row located on the settled screen. While the session is redrawing an arriving progressive answer or live work events, it re-reads the terminal screen, re-locates the prompt row and observes that row again until the input window shows its prompt with no held text. Each call site now names the condition it belongs to.\n- On failure the helper raises a `GateError` that reports the prompt row number, the raw observed row, whether the prompt was present, what text the window held, and the terminal screen, so a readiness failure is diagnosable from the run output.\n- `ScreenReading` in `tests/e2e/typing_latency.py` now carries the raw `observed` row (defaulted, so existing constructors and unit tests are unchanged) for that diagnostic.\n\nVerified:\n- Declared real-terminal typing scenario (`env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) passed twice in a row (34.6s and 35.0s), exercising idle/settled typing, typing while the scripted answer arrives progressively, and typing while live work events arrive with a populated session on screen; every keystroke judged against the 100 ms bound and the slowest keystroke reported (0.1 ms and 0.2 ms).\n- `python3 -m unittest tests.test_typing_latency tests.test_client_terminal_gate`: 44 tests passed.",
     "files_changed": [
@@ -912,6 +916,15 @@
         "tag": "v0.23.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
