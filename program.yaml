@@ -26,11 +26,3 @@ repos:
     depends_on: [main]
     test:
       - "python3 -m unittest discover -s tests -t . -v"
-  - id: bot
-    role: application
-    path: ../bot
-    provider: github
-    url: "https://github.com/forgel-dev/bot.git"
-    depends_on: [main, sdk]
-    test:
-      - ".venv/bin/python -m pytest"
