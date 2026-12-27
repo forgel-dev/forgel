@@ -6255,6 +6255,18 @@ def _daemon_surface_client_root() -> Path:
     return root
 
 
+def _daemon_surface_sdk_root() -> Path:
+    raw = os.environ.get("FORGEL_REPO_SDK", "").strip()
+    root = Path(raw).expanduser() if raw else ROOT.parent / "sdk"
+    root = root.resolve()
+    if not (root / "sdk" / "__init__.py").is_file():
+        raise AssertionError(
+            "the real client library repository is not available; set "
+            f"FORGEL_REPO_SDK or place it at {ROOT.parent / 'sdk'}"
+        )
+    return root
+
+
 def _surface_same_path(left: str, right: str) -> bool:
     if not left or not right:
         return False
@@ -6692,6 +6704,7 @@ class DaemonCommandSurfaceRun:
         environment.update(
             {
                 "FORGEL_CODE_SOURCE": str(self.client_root),
+                "FORGEL_SDK_SOURCE": str(_daemon_surface_sdk_root()),
                 "FORGEL_ENGINE_SOURCE": str(ROOT),
             }
         )

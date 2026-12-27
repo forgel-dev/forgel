@@ -8,7 +8,14 @@
 # `e2e` is the program gate. The first command is the offline self-hosting
 # smoke: adopt a local fixture, plan a milestone, run one task through the
 # coding agent, QA and review, and stop at the approval gate. The second is
-# the cross-repository engine + Forgel Code gate. `mounts` exposes the client
+# the cross-repository daemon + Forgel Code gate: it installs the real client
+# from the `code` repository together with the project's real client library
+# from the `sdk` repository in its own isolated environment and drives the
+# installed client against a real running daemon of this repository through the
+# library over the daemon API, with the engine executable used only for the
+# local daemon's life cycle and the engine's own version report; every
+# invocation of the engine executable made on behalf of the client is recorded
+# and judged. `mounts` exposes the client
 # repository as FORGEL_REPO_CODE and the SDK repository as FORGEL_REPO_SDK (the
 # real sibling paths locally, /code and /sdk in the sandbox). The third drives
 # one fresh continuous interactive session
@@ -54,16 +61,23 @@
 # stopping a release while work runs, each with a deterministic outcome and fresh
 # state. It also declares the scenario that drives the installed
 # engine from a real interactive terminal session and runs the delivered client
-# installation against it, proving that commands are answered by one running
+# installation, supplied with the project's real client library from the `sdk`
+# repository, against it, proving that commands are answered by one running
 # daemon, lifecycle reporting and stopping stay direct, the client installation
 # reports, stops and starts the engine's own worker, and each exercised outcome
 # matches its documented baseline; that scenario guards the single daemon-owned
 # command surface and the client worker operations, and fails on a regression or
 # a substitute engine or daemon. The sixth
-# installs the client of the same repository and drives
-# it on a real interactive terminal with a working clipboard, judging what the
-# terminal shows and copies at every step, including the owner's decisions to
-# accept a finished task and to send a task back with a stated reason. The
+# installs the real client from the `code` repository together with the
+# project's real client library from the `sdk` repository in its own isolated
+# environment and drives the installed client on a real interactive terminal
+# against a real running daemon of this repository through the library over the
+# daemon API, with the engine executable used only for the local daemon's life
+# cycle and the engine's own version report; every invocation of the engine
+# executable made on behalf of the client is recorded and judged per scenario.
+# It judges what the terminal shows and copies at every step, including the
+# owner's decisions to accept a finished task and to send a task back with a
+# stated reason. The
 # seventh verifies the documented daemon API contract and test-progress
 # reporting against a real local daemon: its own direct life-cycle operations
 # start, check and stop the daemon, a client built from the documented contract

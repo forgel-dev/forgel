@@ -4,7 +4,12 @@
 ``environment.yaml`` runs this after the client gate. The run happens in an
 isolated, disposable environment: a private home, a temporary project, a private
 X display with a real terminal emulator (``Xvfb`` + ``xterm``) and a private
-client installation built from the sibling ``code`` repository.
+installation of the real ``code`` client together with the project's real
+client library from the ``sdk`` repository. The installed client reaches a real
+running daemon of this repository through that library over the daemon API; the
+engine executable stays only for the local daemon's life cycle (starting it,
+stopping it and reporting its state) and the engine's own version report, and
+every invocation the client makes of it is recorded and judged per scenario.
 
 Nothing on the terminal is simulated. The client is launched as the installed,
 versioned program of the run's own environment; every keystroke, pointer drag
@@ -64,7 +69,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -79,7 +84,9 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from forgel import project_resolution  # noqa: E402
 from forgel import questions as question_store  # noqa: E402
+from forgel import session as session_store  # noqa: E402
 from forgel.release_train import (  # noqa: E402
     TERMINAL_RELEASE_STATUSES,
     list_releases,
@@ -92,6 +99,21 @@ from forgel.tasks import (  # noqa: E402
     get_task,
     list_tasks,
     update_task,
+)
+from client_path import (  # noqa: E402
+    FORBIDDEN,
+    Installation,
+    access_keys_in,
+    daemon_pids,
+    format_argv,
+    install_client as install_package,
+    inspection_values,
+    invocation_kind,
+    judge_engine_invocations,
+    one_local_daemon_served,
+    read_calls,
+    scenario_calls_log,
+    write_engine_wrapper,
 )
 from gate_report import add, tail  # noqa: E402
 import scenario_progress  # noqa: E402
@@ -852,7 +874,7 @@ def engine_version_of(engine: Path, values: dict[str, str]) -> str:
     try:
         completed = subprocess.run(
             [str(engine), "version", "--json"],
-            env=values,
+            env=inspection_values(values),
             capture_output=True,
             text=True,
             timeout=120,
@@ -869,68 +891,89 @@ def engine_version_of(engine: Path, values: dict[str, str]) -> str:
     return version.strip() if isinstance(version, str) else ""
 
 
-def session_project_of(engine: Path, values: dict[str, str]) -> str:
+def _inspection_home(engine: Path, values: Mapping[str, str]) -> Path:
+    raw = str(values.get("FORGEL_HOME") or "").strip()
+    return Path(raw) if raw else engine.parent
+
+
+def _inspection_ledger(engine: Path, values: Mapping[str, str]) -> Ledger | None:
+    """Read the engine's recorded state without starting or asking a daemon."""
+
+    home = _inspection_home(engine, values)
+    db_path = home / "ledger.sqlite3"
+    if not db_path.exists():
+        return None
+    try:
+        return Ledger(db_path, read_only=True)
+    except Exception:  # noqa: BLE001 - an unreadable record is no project
+        return None
+
+
+def session_project_of(engine: Path, values: Mapping[str, str]) -> str:
     """The project the engine's own session holds, or an empty string."""
 
-    return _project_of(engine, values, "session")
+    ledger = _inspection_ledger(engine, values)
+    if ledger is None:
+        return ""
+    try:
+        return str(session_store.get_session_project(ledger, None) or "")
+    except Exception:  # noqa: BLE001 - a missing record is no project
+        return ""
+    finally:
+        ledger.close()
 
 
-def active_project_of(engine: Path, values: dict[str, str]) -> str:
+def active_project_of(engine: Path, values: Mapping[str, str]) -> str:
     """The project the engine reports itself working on, or an empty string."""
 
-    return _project_of(engine, values, "active")
-
-
-def _project_of(engine: Path, values: dict[str, str], command: str) -> str:
-    """The project one engine question names, or an empty string."""
-
+    ledger = _inspection_ledger(engine, values)
+    if ledger is None:
+        return ""
     try:
-        completed = subprocess.run(
-            [str(engine), command, "--json"],
-            env=values,
-            capture_output=True,
-            text=True,
-            timeout=180,
-            check=False,
-        )
-        if completed.returncode != 0:
-            return ""
-        payload = json.loads(completed.stdout)
-    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        project = project_resolution.active_project(ledger)
+    except Exception:  # noqa: BLE001 - a missing record is no project
         return ""
-    if not isinstance(payload, dict):
-        return ""
-    project = payload.get("project")
-    if isinstance(project, dict):
-        return str(project.get("id") or "")
-    return ""
+    finally:
+        ledger.close()
+    return str(project.get("id") or "") if isinstance(project, dict) else ""
 
 
 def daemon_projects_of(
-    engine: Path, values: dict[str, str]
+    engine: Path, values: Mapping[str, str]
 ) -> list[dict[str, Any]]:
-    """Every project the daemon holds, with its own recorded state."""
+    """Every project the engine holds, with its own recorded state."""
+
+    ledger = _inspection_ledger(engine, values)
+    if ledger is None:
+        return []
+    try:
+        return [dict(item) for item in ledger.list_projects()]
+    except Exception:  # noqa: BLE001 - a missing record is no project
+        return []
+    finally:
+        ledger.close()
+
+
+def engine_status_of(
+    engine: Path, values: Mapping[str, str]
+) -> dict[str, Any]:
+    """The run's own inspection of the daemon's recorded state."""
 
     try:
         completed = subprocess.run(
-            [str(engine), "projects", "--json"],
-            env=values,
+            [str(engine), "daemon", "--status", "--json"],
+            env=inspection_values(values),
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=60,
             check=False,
         )
         if completed.returncode != 0:
-            return []
+            return {}
         payload = json.loads(completed.stdout)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
-        return []
-    if not isinstance(payload, dict):
-        return []
-    items = payload.get("projects")
-    if not isinstance(items, list):
-        return []
-    return [item for item in items if isinstance(item, dict)]
+        return {}
+    return payload if isinstance(payload, dict) else {}
 
 
 # What an engine answer that refuses the request as unusable says. The resume
@@ -1632,49 +1675,24 @@ def client_root() -> Path:
     return root
 
 
-def install_client(home: Path, root: Path) -> tuple[Path, str]:
-    """Install the client into the run's own environment, as a release is."""
+def sdk_root() -> Path:
+    raw = os.environ.get("FORGEL_REPO_SDK", "").strip()
+    root = Path(raw).expanduser() if raw else ROOT.parent / "sdk"
+    root = root.resolve()
+    if not (root / "sdk" / "__init__.py").is_file():
+        raise GateError(
+            "the real client library repository is not available; set "
+            f"FORGEL_REPO_SDK or place it at {ROOT.parent / 'sdk'}"
+        )
+    return root
 
-    venv = home / "client"
-    subprocess.run(
-        [sys.executable, "-m", "venv", str(venv)],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=SETUP_TIMEOUT,
-    )
-    installed = subprocess.run(
-        [
-            str(venv / "bin" / "pip"),
-            "install",
-            "--no-index",
-            "--no-build-isolation",
-            str(root),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=900,
-        check=False,
-    )
-    launcher = venv / "bin" / "forgel-code"
-    if installed.returncode != 0 or not launcher.exists():
-        raise GateError(
-            "the client could not be installed: "
-            + tail(installed.stdout + installed.stderr, 1200)
-        )
-    version = subprocess.run(
-        [str(launcher), "--version"],
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    if version.returncode != 0:
-        raise GateError(
-            "the installed client did not report its version: "
-            + tail(version.stdout + version.stderr)
-        )
-    return launcher, " ".join(version.stdout.split())
+
+def install_client(
+    home: Path, root: Path, sdk: Path | None = None
+) -> Installation:
+    """Install the real client and its real library in the run's environment."""
+
+    return install_package(home, root, sdk or sdk_root())
 
 
 @dataclass(frozen=True)
@@ -1836,6 +1854,7 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
         key: value
         for key, value in os.environ.items()
         if not key.startswith(("FORGEL_", "GITHUB_", "DISPLAY", "TERM"))
+        and key not in {"PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"}
     }
     values.update(
         {
@@ -1844,16 +1863,17 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
             ),
             "HOME": str(home / "user"),
             "FORGEL_ENGINE": str(engine),
+            "FORGEL_HOME": str(home),
             "FORGEL_MODEL_MODE": "bridge",
             "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
             "FORGEL_CODE_HOME": str(home / "client-home"),
-            "FORGEL_CODE_NO_DAEMON": "1",
+            # The same-machine client reaches the daemon with nothing
+            # configured for access: no address and no token are supplied.
             # The provider's pause is in effect for the whole run; every answer
             # comes through the bridge, outside the product, so no step may be
             # held.
             "FORGEL_PEAK_POLICY": "off_peak",
             "FORGEL_PEAK_HOURS": "0-24",
-            "PYTHONPATH": str(ROOT / "src"),
             "PYTHONIOENCODING": "utf-8",
         }
     )
@@ -1861,28 +1881,10 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
     return values
 
 
-def engine_calls_log(home: Path) -> Path:
-    """The file the engine wrapper records each engine invocation in."""
-
-    return home / "engine-calls.log"
-
-
 def engine_wrapper(home: Path) -> Path:
     """The engine as the client starts it: this repository's own program."""
 
-    path = home / "forgel"
-    calls = engine_calls_log(home)
-    path.write_text(
-        "#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %s\nexec %s -m forgel \"$@\" --home %s\n"
-        % (
-            shlex.quote(str(calls)),
-            shlex.quote(sys.executable),
-            shlex.quote(str(home)),
-        ),
-        encoding="utf-8",
-    )
-    path.chmod(0o755)
-    return path
+    return write_engine_wrapper(home, ROOT)
 
 
 def stop_engine_daemon(engine: Path, values: dict[str, str]) -> None:
@@ -1890,7 +1892,7 @@ def stop_engine_daemon(engine: Path, values: dict[str, str]) -> None:
 
     subprocess.run(
         [str(engine), "daemon", "--stop", "--json"],
-        env=values,
+        env=inspection_values(values),
         capture_output=True,
         text=True,
         timeout=60,
@@ -3769,12 +3771,15 @@ class Steps:
                 self._shown(rows) or "no such row",
             ),
         )
-        answered = self._wait(LIVE_ANSWER, timeout=SEND_TIMEOUT + LIVE_HOLD)
+        self._wait(LIVE_ANSWER, timeout=SEND_TIMEOUT + LIVE_HOLD)
+        ready = self._ready(timeout=SEND_TIMEOUT)
+        answered = self.screen
         state = self._state_row(answered)
         self._add(
             "live progress: the session settles on the answer once the work "
             "ends",
-            PROMPT in answered
+            ready
+            and PROMPT in answered
             and LIVE_ANSWER in answered
             and "working" not in state.casefold(),
             "after the work ended the session drew its prompt again, showed "
@@ -4518,11 +4523,14 @@ class Steps:
             terminal.press("Return")
             started = time.monotonic()
             frames: list[str] = []
+            indicator_screen = ""
             list_screen = ""
             expected_ids = {task_id for task_id, _title, _status in VERIFY_TASKS}
             deadline = started + SEND_TIMEOUT
             while time.monotonic() < deadline:
                 screen = terminal.screen()
+                if not indicator_screen and indicator_text(screen):
+                    indicator_screen = screen
                 entries = task_entries(screen)
                 if (
                     any(
@@ -4534,8 +4542,15 @@ class Steps:
                     frames.append(screen)
                     list_screen = screen
                     if len(frames) >= 8:
-                        break
-                time.sleep(0.1)
+                        if indicator_screen:
+                            break
+                        # The list may rest on the terminal a moment before the
+                        # in-flight indicator is redrawn away; keep reading the
+                        # same open list a little longer so a slow update is
+                        # still observed instead of becoming a timing race.
+                        if time.monotonic() >= started + 15.0:
+                            break
+                time.sleep(0.01)
             if not list_screen:
                 list_screen = terminal.screen()
             entries = task_entries(list_screen)
@@ -4644,7 +4659,7 @@ class Steps:
                     if indicator_text(frame)
                 ),
                 "",
-            )
+            ) or indicator_screen
             self._add(
                 "task list: the active task is marked and the session marks "
                 "the current action",
@@ -4652,7 +4667,7 @@ class Steps:
                 and all(entry["active"] for entry in entries if entry["id"] in active_ids)
                 and bool(with_indicator),
                 "the active task marker is on %s; a current-action indicator "
-                "beside the list shows %r; the screen shows: %s"
+                "shown while the list was opened reads %r; the screen shows: %s"
                 % (
                     active_ids or "no task",
                     indicator_text(with_indicator) if with_indicator else "",
@@ -5956,24 +5971,20 @@ class Steps:
         self._ready()
         before_requests = self.bridge.requests
         before_prompts = len(self.bridge.prompts)
-        calls_log = engine_calls_log(Path(self.values["FORGEL_ENGINE"]).parent)
-        before_calls = (
-            calls_log.read_text(encoding="utf-8").splitlines()
-            if calls_log.exists()
-            else []
-        )
+        calls_log = scenario_calls_log(self.values)
+        before_calls = read_calls(calls_log)
         terminal.kill_line()
         terminal.type("exit", delay=0.01)
         terminal.press("Return")
         ended = terminal.ended(timeout=60.0)
-        after_calls = (
-            calls_log.read_text(encoding="utf-8").splitlines()
-            if calls_log.exists()
-            else []
-        )
-        new_calls = after_calls[len(before_calls) :]
+        after_calls = read_calls(calls_log)
+        new_entries = after_calls[len(before_calls) :]
+        new_calls = [
+            format_argv(entry.get("argv") or []) for entry in new_entries
+        ]
         sent_to_engine = any(
-            " say " in " %s " % line for line in new_calls
+            invocation_kind(entry.get("argv") or []) == FORBIDDEN
+            for entry in new_entries
         )
         self._add(
             "session exit: a session-exit word ends the client session locally "
@@ -5993,7 +6004,7 @@ class Steps:
                 before_requests,
                 len(self.bridge.prompts),
                 before_prompts,
-                new_calls or "none",
+                "; ".join(new_calls) or "none",
             ),
         )
 
@@ -7175,8 +7186,62 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         requested = scenario_selection(
             os.environ.get("FORGEL_E2E_SCENARIOS", "")
         )
-        launcher, version = install_client(home, root)
+        try:
+            sdk = sdk_root()
+            installation = install_client(home, root, sdk)
+        except Exception as exc:  # noqa: BLE001 - provisioning failure is red
+            add(
+                checks,
+                "provisioning: the installed client and the real client library "
+                "are built from the project's repositories in the run's own "
+                "environment",
+                False,
+                "expected the real client repository %s and the real client "
+                "library repository %s to install offline into the run's own "
+                "environment; provisioning failed: %s: %s"
+                % (
+                    root,
+                    os.environ.get("FORGEL_REPO_SDK")
+                    or str(ROOT.parent / "sdk"),
+                    type(exc).__name__,
+                    exc,
+                ),
+            )
+            raise
+        launcher = installation.launcher
+        version = installation.version
         client_version = client_version_of(version)
+        add(
+            checks,
+            "provisioning: the installed client and the real client library "
+            "are built from the project's repositories in the run's own "
+            "environment",
+            launcher.exists()
+            and bool(installation.sdk_version)
+            and bool(installation.client_version)
+            and Path(installation.sdk_file).resolve().is_relative_to(
+                home.resolve()
+            )
+            and Path(installation.client_file).resolve().is_relative_to(
+                home.resolve()
+            )
+            and str(sdk.resolve()) in installation.sdk_source
+            and str(root.resolve()) in installation.client_source
+            and Path(installation.sdk_file).is_file()
+            and Path(installation.client_file).is_file(),
+            "the client %s reports %s and came from %s; the library %s "
+            "reports %s and came from %s; both live inside the run's own "
+            "environment %s"
+            % (
+                launcher,
+                version,
+                installation.client_source,
+                installation.sdk_file,
+                installation.sdk_version,
+                installation.sdk_source,
+                installation.venv,
+            ),
+        )
         add(
             checks,
             "installed copy: the launched client is an installed, versioned copy",
@@ -7208,10 +7273,14 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         )
         # The owner picks the project through the client's own interface, and
         # every terminal session the run opens starts on that pick.
+        setup_calls = home / "calls" / "setup.log"
+        setup_calls.parent.mkdir(parents=True, exist_ok=True)
+        setup_values = dict(values, FORGEL_E2E_CALLS_LOG=str(setup_calls))
+        setup_before = daemon_pids(home)
         Path(values["FORGEL_CODE_HOME"]).mkdir(parents=True, exist_ok=True)
         selected = subprocess.run(
             [str(launcher), "use", fixture.selected, "--json"],
-            env=values,
+            env=setup_values,
             capture_output=True,
             text=True,
             timeout=180,
@@ -7222,7 +7291,12 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 "the installed client did not select the prepared project: "
                 + tail(selected.stdout + selected.stderr)
             )
-        picked = session_project_of(engine, values)
+        before_entries = len(read_calls(setup_calls))
+        picked = session_project_of(engine, setup_values)
+        after_entries = len(read_calls(setup_calls))
+        setup_status = engine_status_of(engine, setup_values)
+        setup_after = daemon_pids(home)
+        setup_verdict = judge_engine_invocations(read_calls(setup_calls))
         add(
             checks,
             "project pick: the project is picked through the client's own "
@@ -7234,6 +7308,66 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 picked or "no project",
                 fixture.selected,
             ),
+        )
+        add(
+            checks,
+            "client path: the installed client's operations use the engine "
+            "executable only for the local daemon's life cycle and the engine's "
+            "own version report",
+            setup_verdict.ok,
+            "expected only the local daemon's life cycle (starting it, stopping "
+            "it and reporting its state) and the engine's own version report; "
+            "recorded engine invocations: %s; forbidden: %s"
+            % (
+                "; ".join(setup_verdict.invocations) or "none",
+                "; ".join(setup_verdict.forbidden) or "none",
+            ),
+        )
+        add(
+            checks,
+            "daemon lifecycle: the client's first operation started exactly one "
+            "local daemon through the engine's own life-cycle operation",
+            one_local_daemon_served(
+                setup_before, setup_verdict, setup_status, setup_after
+            ),
+            "expected no daemon before the client's first operation and exactly "
+            "one local daemon afterwards, started by the client itself; before "
+            "pids %s, after pids %s, started pids %s, engine status %s, "
+            "lifecycle results %s"
+            % (
+                setup_before or "none",
+                setup_after or "none",
+                list(setup_verdict.started_pids) or "none",
+                setup_status or "no status",
+                setup_verdict.ensures or "none",
+            ),
+        )
+        add(
+            checks,
+            "same-machine access: the client reached the daemon with nothing "
+            "configured for access",
+            not access_keys_in(setup_values)
+            and (home / "daemon.endpoint").is_file()
+            and (home / "daemon.token").is_file(),
+            "expected no address or token supplied by the run and the daemon's "
+            "automatic same-machine access files present; configured access "
+            "variables: %s; daemon endpoint present: %s; daemon token present: "
+            "%s"
+            % (
+                access_keys_in(setup_values) or "none",
+                (home / "daemon.endpoint").is_file(),
+                (home / "daemon.token").is_file(),
+            ),
+        )
+        add(
+            checks,
+            "client path: the run's own inspections of engine state are kept "
+            "apart from the client's recorded invocations",
+            after_entries == before_entries,
+            "expected the run's own session inspection taken between two "
+            "records of the client's invocations not to add a record; the "
+            "client's recorded invocations went from %d to %d"
+            % (before_entries, after_entries),
         )
         client_home = home / "client-home"
         client_snapshot = home / "client-home-snapshot"
@@ -7260,6 +7394,8 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
         reset_seconds = 0.0
         started_scenarios: list[str] = []
         reported_outcomes: dict[str, bool] = {}
+        calls_dir = home / "calls"
+        calls_dir.mkdir(parents=True, exist_ok=True)
         for name in requested:
             test = f"{Path(__file__).name}::{name}"
             scenario_progress.start(test)
@@ -7268,6 +7404,13 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
             steps: Steps | None = None
             parked_work: list[tuple[ProjectLayout, str, str]] = []
             parked_releases: list[tuple[ProjectLayout, dict[str, Any], str]] = []
+            scenario_calls = calls_dir / f"{name}.log"
+            if scenario_calls.exists():
+                scenario_calls.unlink()
+            scenario_values = dict(
+                values, FORGEL_E2E_CALLS_LOG=str(scenario_calls)
+            )
+            scenario_before: list[int] = []
             reset_started = time.monotonic()
             try:
                 hold_engine_daemon(home, engine, values)
@@ -7278,13 +7421,30 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 fixture.ledger.set_session(0, fixture.selected)
                 bridge.reset()
                 configure_bridge(bridge)
+                scenario_before = daemon_pids(home)
+                before_status = engine_status_of(engine, scenario_values)
                 reset_seconds += time.monotonic() - reset_started
+                add(
+                    checks,
+                    f"{name}: the scenario begins with no daemon serving the "
+                    "run's home",
+                    not scenario_before
+                    and not bool(before_status.get("running")),
+                    "expected no daemon serving %s before the scenario's first "
+                    "client operation; observed daemon pids: %s; engine status: "
+                    "%s"
+                    % (
+                        home,
+                        scenario_before or "none",
+                        before_status or "no status",
+                    ),
+                )
                 steps = Steps(
                     checks,
                     fixture,
                     bridge,
                     launcher,
-                    values,
+                    scenario_values,
                     display,
                     display_counter,
                     session_reported,
@@ -7307,6 +7467,83 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                     % (type(exc).__name__, exc),
                 )
             finally:
+                if engine is not None and values is not None:
+                    try:
+                        scenario_after = daemon_pids(home)
+                        scenario_status = engine_status_of(
+                            engine, scenario_values
+                        )
+                        entries = read_calls(scenario_calls)
+                        verdict = judge_engine_invocations(entries)
+                        add(
+                            checks,
+                            f"{name}: the client used the engine executable "
+                            "only for the local daemon's life cycle and the "
+                            "engine's own version report",
+                            verdict.ok,
+                            "expected only the local daemon's life cycle "
+                            "(starting it, stopping it and reporting its state) "
+                            "and the engine's own version report; recorded "
+                            "engine invocations: %s; forbidden: %s"
+                            % (
+                                "; ".join(verdict.invocations) or "none",
+                                "; ".join(verdict.forbidden) or "none",
+                            ),
+                        )
+                        add(
+                            checks,
+                            f"{name}: the client's first operation started "
+                            "exactly one local daemon through the engine's own "
+                            "life-cycle operation and that daemon served the "
+                            "whole scenario",
+                            one_local_daemon_served(
+                                scenario_before,
+                                verdict,
+                                scenario_status,
+                                scenario_after,
+                            ),
+                            "expected no daemon before the client's first "
+                            "operation and exactly one local daemon afterwards, "
+                            "started by the client itself; before pids %s, "
+                            "after pids %s, started pids %s, engine status %s, "
+                            "lifecycle results %s"
+                            % (
+                                scenario_before or "none",
+                                scenario_after or "none",
+                                list(verdict.started_pids) or "none",
+                                scenario_status or "no status",
+                                verdict.ensures or "none",
+                            ),
+                        )
+                        access = access_keys_in(scenario_values)
+                        endpoint = (home / "daemon.endpoint").is_file()
+                        token = (home / "daemon.token").is_file()
+                        add(
+                            checks,
+                            f"{name}: the same-machine client reached the "
+                            "daemon with nothing configured for access",
+                            not access and endpoint and token,
+                            "expected no address or token supplied by the run "
+                            "and the daemon's automatic same-machine access "
+                            "files present; configured access variables: %s; "
+                            "daemon endpoint present: %s; daemon token present: "
+                            "%s"
+                            % (
+                                access or "none",
+                                endpoint,
+                                token,
+                            ),
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        add(
+                            checks,
+                            f"{name}: the scenario's client path could be "
+                            "judged",
+                            False,
+                            "judging the scenario's engine invocations and "
+                            "daemon life cycle failed: %s: %s"
+                            % (type(exc).__name__, exc),
+                        )
                 if steps is not None:
                     if name in {"command", "slash", "hand_typed"}:
                         try:

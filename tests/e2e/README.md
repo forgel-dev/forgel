@@ -4,7 +4,7 @@ Nine end-to-end drivers live here:
 
 - `run_self_hosting_e2e.py` — the offline self-hosting gate declared in
   `environment.yaml`.
-- `run_client_e2e.py` — the cross-repository engine + Forgel Code gate declared
+- `run_client_e2e.py` — the cross-repository daemon + Forgel Code gate declared
   in `environment.yaml`.
 - `run_session_e2e.py` — the one-continuous-session gate declared in
   `environment.yaml`.
@@ -61,17 +61,29 @@ The second `e2e` command is the cross-repository integration gate:
 python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py
 ```
 
-It runs the **real engine** from this repository and the **real client** from
-the `code` repository, each as a separate process, over the machine-readable
-JSON contract. The scenario:
+It provisions the **real client** from the `code` repository together with the
+project's **real client library** from the `sdk` repository in its own isolated
+environment, built offline without a stand-in, copy or subset of either, and
+drives the **installed** client against a **real running daemon** of this
+repository through that library over the daemon API. The scenario:
 
-1. create a temporary project and home;
-2. `forgel-code projects` sees the project;
-3. `forgel-code use <id>` selects it;
-4. `forgel-code status` and `forgel-code session` pass `--project <id>` to the
-   engine and get the project back;
-5. `forgel-code say "..."` sends the phrase in `--text`, the engine answers
-   with the scripted model, and the client parses the answer.
+1. create a temporary project and engine home with no daemon running;
+2. the client's first operation starts exactly one local daemon through the
+   engine's own direct life-cycle operation, and reaches it as a same-machine
+   client with no address or token configured;
+3. `forgel-code projects` sees the project through the daemon API;
+4. `forgel-code use <id>` selects it;
+5. `forgel-code status` and `forgel-code session` report the project through
+   the daemon API;
+6. `forgel-code say "..."` sends the phrase through the daemon API, the daemon
+   answers with the scripted model, and the client returns the answer.
+
+Every invocation of the engine executable made on behalf of the client is
+recorded and judged: only the local daemon's life cycle (starting it when none
+is running, stopping it and reporting its state) and the engine's own version
+report are permitted, so a client operation carried out by running the engine
+command line makes the gate red. The run's own inspections of engine state are
+kept apart from the client's recorded invocations.
 
 The client repository is located through `FORGEL_REPO_CODE` and the SDK
 repository through `FORGEL_REPO_SDK`. The environment contract declares
@@ -79,12 +91,6 @@ repository through `FORGEL_REPO_SDK`. The environment contract declares
 sibling paths locally and at `/code` and `/sdk` inside the sandbox. Without a
 variable the driver falls back to the matching sibling next to this repository.
 No network, Docker or provider model is used.
-
-This gate caught a real contract defect on its first run: the client sent the
-phrase as a positional argument to `forgel say`, but the engine reserves that
-positional for the project key, so the phrase was consumed and the call failed
-with `say needs text`. The client now sends `--text`; its unit tests alone could
-not see this because they run against a fake engine.
 
 ## Session gate
 
@@ -288,7 +294,8 @@ or the set in another order:
   direct lifecycle operations that never start a daemon and end only the
   engine's own daemon, and a failing command keeps its documented baseline
   outcome while leaving the daemon running and usable. The run then executes
-  the delivered Forgel Code installation against that real installed engine,
+  the delivered Forgel Code installation, supplied with the project's real
+  client library from the `sdk` repository, against that real installed engine,
   whose worker handling reports the daemon worker state, stops the engine's own
   worker and starts a worker without meeting an unsupported operation, and
   compares every exercised outcome and what program callers receive with the
@@ -316,11 +323,18 @@ python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python
 ```
 
 The run happens in an isolated environment of its own, with its own fixtures and
-client state, a real display with a real terminal emulator on it, and a client
-installed from the `code` repository. The launched client reports its own
-version, and that identity is part of the reported evidence. It talks to the
-real engine of this repository; only the answers of the external model service
-come from outside the stack, through the engine's file bridge.
+client state, a real display with a real terminal emulator on it, and an
+installation of the real client from the `code` repository together with the
+project's real client library from the `sdk` repository, built offline without
+a stand-in, copy or subset of either. The launched client reports its own
+version, and that identity is part of the reported evidence. It reaches a real
+running daemon of this repository through that library over the daemon API as a
+same-machine client with nothing configured for access; only the answers of the
+external model service come from outside the stack, through the engine's file
+bridge. The engine executable is used only for the local daemon's life cycle
+and the engine's own version report, and every invocation the client makes of
+it is recorded and judged per scenario; a client operation that falls back to
+the engine command line makes the scenario red.
 
 Nothing on the terminal is simulated. Keystrokes, pointer drags and releases,
 wheel turns, window resizes and interrupts are delivered to the session as real
@@ -442,10 +456,13 @@ sent-back task waits for implementation again with the stated reason readable as
 the reason for the return. Both are named scenarios of their own.
 
 Every declared scenario runs in isolation: the prepared fixture projects are
-restored to their recorded state and the scenario opens its own real terminal
-session, so running the set in any order, or a single scenario on its own, gives
-the same outcome for that scenario, and the reset stays proportionate to the
-gate run. The
+restored to their recorded state, the daemon serving the run's home is stopped
+so each scenario begins with no daemon, and the scenario opens its own real
+terminal session, whose first client operation starts exactly one local daemon
+through the engine's own direct life-cycle operation and that daemon serves the
+whole scenario, so running the set in any order, or a single scenario on its
+own, gives the same outcome for that scenario, and the reset stays
+proportionate to the gate run. The
 working-state steps start sessions of their own: one in which the owner selects
 a project and leaves it open from the first screen through the work moving, one
 on the second project, one started inside a project's repository while the
