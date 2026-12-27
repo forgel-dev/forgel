@@ -7,7 +7,7 @@
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
   "scope": {},
   "created_at": "2026-12-26T22:37:42+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261226223742_perform-every-client-operation-over-the-",
     "20261226223742_stream-replies-agent-questions-interrupt",
@@ -40,11 +40,11 @@
       "preset": "python",
       "planned_version": "0.22.0",
       "version": "0.22.0",
-      "status": "failed",
+      "status": "released",
       "tag": "v0.22.0",
-      "sha": "302be26a17544d406c26ff91f9e673b1ba8f43a9",
-      "release": "",
-      "detail": "tag created; push failed: tag push failed: remote: error: Trace: 6ac77b68fe11459a5bc668fd8b9f1d643dcde0c6d85e2238814694de0af07fda        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   v0.22.0 -> v0.22.0 (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
+      "sha": "1790bca87da65bd28ba748f1036adda1adcd864d",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.22.0",
+      "detail": "",
       "version_files": [],
       "release_refs": []
     }
@@ -599,15 +599,10 @@
       }
     }
   },
-  "control_push": {
-    "status": "failed",
-    "branch": "",
-    "detail": "push failed (no force-push is attempted): remote: error: Trace: 8664d2ad8c5d8df7330447345d7cc7e008ff00a52c78e200645c6de86252065a        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   main -> main (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
-    "next_at": "2026-12-27T13:16:49+00:00"
-  },
-  "finalized_at": "2026-12-27T13:15:25+00:00",
+  "control_push": {},
+  "finalized_at": "2026-12-27T13:51:48+00:00",
   "detail": "push failed (no force-push is attempted): remote: error: Trace: 8664d2ad8c5d8df7330447345d7cc7e008ff00a52c78e200645c6de86252065a        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   main -> main (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
-  "revision": 39,
+  "revision": 41,
   "state_history": [
     {
       "status": "planned",
@@ -640,6 +635,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-27T13:16:29+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-27T13:51:48+00:00"
     }
   ],
   "roadmap_entry": {
@@ -647,7 +646,7 @@
     "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
     "index": 1
   },
-  "next_at": "2026-12-27T13:16:49+00:00",
+  "next_at": "",
   "error_retries": 0,
   "version_replacements": [
     {

@@ -3,22 +3,15 @@
 - Project: `forgel-1d2bf685`
 - Request: Forgel Code rewritten on the Python SDK for the HTTP REST daemon API
 - Class: minor
-- Status: partial
-- Finalized: 2026-12-27T13:15:25+00:00
+- Status: released
+- Finalized: 2026-12-27T13:51:48+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
 | `code` | python | 0.13.0 | 0.14.0 | v0.14.0 | ff0f346b55ef5c501e448a2d781a8a2c44ad029f | https://github.com/forgel-dev/code/releases/tag/v0.14.0 | — |
-| `main` | python | 0.21.0 | 0.22.0 | v0.22.0 | 302be26a17544d406c26ff91f9e673b1ba8f43a9 | — | tag created; push failed: tag push failed: remote: error: Trace: 6ac77b68fe11459a5bc668fd8b9f1d643dcde0c6d85e2238814694de0af07fda        
-remote: error: See https://gh.io/lfs for more information.        
-remote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        
-remote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        
-remote: pre-receive hook declined
-To github.com:forgel-dev/forgel.git
- ! [remote rejected]   v0.22.0 -> v0.22.0 (pre-receive hook declined)
-error: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git» |
+| `main` | python | 0.21.0 | 0.22.0 | v0.22.0 | 1790bca87da65bd28ba748f1036adda1adcd864d | https://github.com/forgel-dev/forgel/releases/tag/v0.22.0 | — |
 
 ## Release audit
 
