@@ -1,9 +1,9 @@
 # Release plan 20261227142041531447_typing-letters-in-the-forgel-code-input-window-i
 
 - Project: `forgel-1d2bf685`
-- Request: Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.
+- Request: Fix Forgel Code typing performance
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-27T14:32:32+00:00
 - Plan: `20261227142142_typing-letters-in-the-forgel-code-input-`
 
@@ -17,8 +17,8 @@ Typing letters in the Forgel Code input window is laggy again — the delay regr
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.22.0
-- `code` — pending, preset python, base 0.14.0
+- `main` — pending, preset python, base 0.22.0, releases 0.23.0
+- `code` — pending, preset python, base 0.14.0, releases 0.15.0
 
 ## Tasks
 

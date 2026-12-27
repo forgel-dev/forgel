@@ -974,15 +974,7 @@
     }
   ],
   "roadmap": {
-    "milestones": [
-      {
-        "title": "Fix Forgel Code typing performance",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
-        "request_digest": ""
-      }
-    ]
+    "milestones": []
   },
   "sizing": {
     "kind": "several_releases",

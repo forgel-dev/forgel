@@ -1,13 +1,13 @@
 {
   "id": "20261227142041531447_typing-letters-in-the-forgel-code-input-window-i",
   "project": "forgel-1d2bf685",
-  "title": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+  "title": "Fix Forgel Code typing performance",
   "request": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
   "release_class": "minor",
   "plan_id": "20261227142142_typing-letters-in-the-forgel-code-input-",
   "scope": {},
   "created_at": "2026-12-27T14:32:32+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261227143232_remove-the-returned-typing-delay-in-the-",
     "20261227143232_measure-forgel-code-typing-latency-in-th"
@@ -18,8 +18,8 @@
       "base_version": "0.14.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.15.0",
+      "version": "0.15.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -31,8 +31,8 @@
       "base_version": "0.22.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.23.0",
+      "version": "0.23.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -50,11 +50,21 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 1,
+  "revision": 3,
   "state_history": [
     {
       "status": "planned",
       "at": "2026-12-27T14:32:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T14:32:33+00:00"
     }
-  ]
+  ],
+  "roadmap_entry": {
+    "title": "Fix Forgel Code typing performance",
+    "functionality": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+    "index": 1
+  },
+  "next_at": ""
 }

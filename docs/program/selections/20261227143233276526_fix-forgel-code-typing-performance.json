@@ -1,0 +1,36 @@
+{
+  "id": "20261227143233276526_fix-forgel-code-typing-performance",
+  "at": "2026-12-27T14:32:33+00:00",
+  "status": "selected",
+  "source": "automatic",
+  "criterion": "only candidate",
+  "reason": "",
+  "chosen": {
+    "title": "Fix Forgel Code typing performance",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+    "request_digest": "",
+    "id": "roadmap:1:fix-forgel-code-typing-performance",
+    "kind": "roadmap_entry",
+    "release_id": "20261227142041531447_typing-letters-in-the-forgel-code-input-window-i",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Fix Forgel Code typing performance",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+      "request_digest": "",
+      "id": "roadmap:1:fix-forgel-code-typing-performance",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261227142041531447_typing-letters-in-the-forgel-code-input-window-i"
+}
