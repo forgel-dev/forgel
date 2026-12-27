@@ -72,7 +72,8 @@
     "python3",
     "-m",
     "unittest",
-    "tests.test_client_path_gate"
+    "tests.test_client_path_gate",
+    "tests.test_daemon_questions_interrupt"
   ],
   "assumptions": [],
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
@@ -181,7 +182,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -198,21 +199,34 @@
     {
       "status": "pending",
       "at": "2026-12-27T05:45:23+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T05:45:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T06:13:28+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-27T05:45:27+00:00",
+  "finished_at": "2026-12-27T06:13:28+00:00",
   "result": {
-    "summary": "Implemented the installed-client SDK path in the declared end-to-end gates. Added tests/e2e/client_path.py to provision the real client and real SDK offline in an isolated venv, verify both came from the project repositories, wrap the engine executable with per-scenario invocation recording, classify permitted lifecycle/version calls versus forbidden client operations, and judge one-daemon-per-scenario lifecycle and same-machine access. Reworked run_client_e2e.py to drive the installed client against a real daemon over the daemon API and assert the engine-executable boundary; reworked run_client_terminal_e2e.py to provision the real library, start with no daemon per scenario, start exactly one local daemon through the client, record and judge engine invocations per scenario, keep run inspections apart, and make streamed-answer and task-list checks deterministic; supplied the real SDK repository to the release-session client installation via FORGEL_SDK_SOURCE. Updated environment.yaml and tests/e2e/README.md to describe the new path. Added unit tests in tests/test_client_path_gate.py.\n\nVerification: all 288 affected unit tests pass. run_client_e2e is green with the delivered client and library; release-session daemon_command_surface is green; the real-terminal gate provisions and drives the installed client correctly, but the delivered client 0.14.0-alpha.5 has concrete defects that keep real-terminal scenarios red (recorded in spec_issues). With only those client-side defects temporarily patched out-of-tree, the gate's checks pass on the scenarios exercised, isolating the remaining failures to the delivered client.\n\nFiles changed:\n- tests/e2e/client_path.py (new)\n- tests/e2e/run_client_e2e.py\n- tests/e2e/run_client_terminal_e2e.py\n- tests/e2e/run_release_session_e2e.py\n- tests/test_client_path_gate.py (new)\n- environment.yaml\n- tests/e2e/README.md",
+    "summary": "Implemented the daemon side of the contract the delivered Forgel Code client relies on and completed the real-terminal gate proof.\n\nThis attempt changed:\n- Streamed answer text now carries the request's project (`src/forgel/client_cli.py`), so the installed client shows live and whole answer text while a project is active; unattributed no-project display stays unfiltered.\n- Daemon output relay (`src/forgel/forwarding.py`) now sends each complete output line as one output frame, so a progress record and its trailing newline no longer arrive as a separate whitespace-only text event that suppressed the final answer of a request that became an action.\n- Forwarded commands (`src/forgel/daemon_api.py`, `src/forgel/forwarding.py`) run in the engine's machine-readable form on the daemon's engine home when the caller reads JSON, their answer envelope is printed and recorded without being suppressed, and a failing forwarded command reports the command's stated reason as `operation_failed` instead of an unreadable answer.\n- Documented the project attribution of streamed answer text and the readable answer/error of a forwarded command in `docs/daemon-api.md`.\n- Added a failing forwarded-command check to the real-terminal `slash` scenario (`tests/e2e/run_client_terminal_e2e.py`).\n- Added unit tests for the daemon contract changes in `tests/test_client_path_gate.py` and for streamed answer attribution in `tests/test_daemon_questions_interrupt.py`.\n\nVerification:\n- Unit tests: `python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt` (42 passed), plus daemon/client suites (`test_daemon_api`, `test_command_forwarding`, `test_client`, `test_daemon_event_stream`, `test_daemon_remote_access`, `test_client_remote_access`, `test_live`, `test_console`, `test_owner_message_interruption`, `test_activity_stream`, `test_daemon_request_failures`) and the affected gate/environment suites (292 passed).\n- Real-terminal gate scenarios run green: `project_command`, `command`, `slash` (including the new failing-command check), `hand_typed`, `live_activity`, `live_progress`, `task_list`, `answer`, `free_text`, `markup`, `empty_task_list`, `task_accept`, `task_send_back`, `interrupt`, `diff`.\n- `tests/e2e/run_client_e2e.py` green with the installed client, real client library and real daemon.\n\nEarlier attempt work (installed-client SDK path provisioning, per-scenario engine invocation recording/judgement, deterministic scenarios and resets) remains in the task change set. `docs/daemon-api.md` was updated as text and is not covered by any automated documentation check.",
     "files_changed": [
+      "docs/daemon-api.md",
       "environment.yaml",
+      "src/forgel/client_cli.py",
+      "src/forgel/daemon_api.py",
+      "src/forgel/forwarding.py",
       "tests/e2e/README.md",
       "tests/e2e/client_path.py",
       "tests/e2e/run_client_e2e.py",
       "tests/e2e/run_client_terminal_e2e.py",
       "tests/e2e/run_release_session_e2e.py",
-      "tests/test_client_path_gate.py"
+      "tests/test_client_path_gate.py",
+      "tests/test_daemon_questions_interrupt.py"
     ],
     "commands": [
       {
@@ -712,27 +726,585 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--",
+          "src",
+          "tests",
+          "docs/daemon-api.md",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "b5317fc6"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "94ca83c2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/e2e/client_path.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "57d7fcd4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.project as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.stream as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import sdk; print(inspect.getsourcefile(sdk)); import sdk.stream as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import sdk; print([n for n in dir(sdk) if not n.startswith('_')]); import sdk.client as c; print(inspect.getsource(c))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; cls=m.InteractiveSession; print(inspect.getsource(cls.message_source)); print(inspect.getsource(cls.message_shown)); print(inspect.getsource(cls.on_finish)); print(inspect.getsource(cls.settle)); print(inspect.getsource(cls.settle_section))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.commands as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print([n for n in dir(m.InteractiveSession) if not n.startswith('__')])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; cls=m.InteractiveSession;\nfor n in ['command','forward_command','call','speak','submit','_work']:\n print('#####',n); print(inspect.getsource(getattr(cls,n)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.daemon as m; print(inspect.getsource(m.Daemon.command)); print(inspect.getsource(m.Daemon.call)); import forgel_code.render as r; print(inspect.getsource(r.reply_text))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.daemon as m; print(inspect.getsource(m.Daemon._command_answer)); print(inspect.getsource(m.Daemon.stream))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import sdk.client as m; src=inspect.getsource(m); print('\\n'.join('%d %s'%(i,l) for i,l in enumerate(src.splitlines(),1) if 'surface' in l or 'context' in l or 'Request' in l or 'def _body' in l or 'def stream' in l or 'def call' in l))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import sdk.client as m; lines=inspect.getsource(m).splitlines(); print('\\n'.join('%d %s'%(i+1,lines[i]) for i in range(985,1060)))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; cls=m.InteractiveSession;\nfor n in ['answer','on_event','apply_feed_event','reply_text','composed','show_failure']:\n obj=getattr(cls,n,None) or getattr(m,n,None)\n print('#####',n)\n print(inspect.getsource(obj))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print('REPLY_KEYS', m.REPLY_KEYS); print('META_KEYS', m.META_KEYS)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "94ca83c2",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "which",
+          "Xvfb",
+          "xterm"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=project_command",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "print(1)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m.InteractiveSession.accept)); print(inspect.getsource(m.InteractiveSession.dispatch))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m.resolve))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=hand_typed,live_activity",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "spec_issues",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "action",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "hides its answer",
+          "docs/program/specs/20261226223742_prove-the-installed-client-on-the-sdk-pa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "streamed",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          ".{0,160}streamed_text.{0,160}",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          "\"step\": [0-9]+, \"action\": \"[^\"]+\", \"target\": \"[^\"]*\", \"reason\": \"[^\"]*\"",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          ".{0,200}unreadable.{0,200}",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          ".{0,200}no visible text.{0,200}",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          "\"step\": (1[0-9][0-9]|20[0-4]), \"action\": \"[^\"]+\", \"target\": \"[^\"]*\", \"reason\": \"[^\"]*\"",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          "\"step\": (1[3-9][0-9]), \"action\": \"[^\"]+\", \"target\": \"[^\"]*\", \"reason\": \"[^\"]*\"",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"step\": 152",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "\"step\": (153|162|154)",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "-E",
+          "\"step\": (16[3-9]|17[0-9]|18[0-9]|19[0-1]), \"action\": \"[^\"]+\", \"target\": \"[^\"]*\", \"reason\": \"[^\"]*\"",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"step\": 182",
+          "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=project_command,command,slash,hand_typed",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_activity,live_progress,task_list",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(m._message('failure')); print(m._message('engine_quote')); print(m._message('next_step'))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m.failure_statement)); print(m._message('failure','en')); print(m._message('engine_quote','en')); print(m._message('next_step','en'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.daemon as m; print(m.parse_json_object.__module__); import importlib; mod=importlib.import_module(m.parse_json_object.__module__); print(inspect.getsource(m.parse_json_object))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=slash",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_work_state",
+          "tests.test_environment",
+          "tests.test_e2e",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_project_test_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client",
+          "tests.test_daemon_event_stream",
+          "tests.test_daemon_remote_access",
+          "tests.test_client_remote_access",
+          "tests.test_live",
+          "tests.test_console",
+          "tests.test_owner_message_interruption",
+          "tests.test_activity_stream",
+          "tests.test_daemon_request_failures"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_MODEL_MODE=script",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=answer,free_text,markup,empty_task_list,task_accept,task_send_back,interrupt,diff",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short",
+          "--",
+          "src",
+          "tests",
+          "docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "tests.test_daemon_questions_interrupt"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001545, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\npassed tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00024, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\npassed tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0001, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000113, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000133, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\", \"type\": \"test_finish\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 9.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00086, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\npassed tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused (0.006s)\nFORGEL_TEST_EVENT {\"duration\": 0.005893, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\npassed tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001679, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\npassed tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.003901, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\npassed tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001133, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\npassed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named (0.135s)\nrunning tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\nFORGEL_TEST_EVENT {\"duration\": 0.135125, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository (0.007s)\nrunning tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\nFORGEL_TEST_EVENT {\"duration\": 0.006787, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected (1.111s)\nFORGEL_TEST_EVENT {\"duration\": 1.111434, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 14 tests in 1.270s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 14, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "test_output": "running tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000152, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000121, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason (0.000s)\nrunning tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded\npassed tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded (0.000s)\nrunning tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home\npassed tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home (0.001s)\nrunning tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame\nFORGEL_TEST_EVENT {\"duration\": 0.001017, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00023, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame\", \"type\": \"test_finish\"}\nrunning tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access (0.002s)\nrunning tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\nFORGEL_TEST_EVENT {\"duration\": 0.001642, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden (0.000s)\nrunning tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\nFORGEL_TEST_EVENT {\"duration\": 0.000283, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 0.000127, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted (0.000s)\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red (0.000s)\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\nFORGEL_TEST_EVENT {\"duration\": 0.000187, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000119, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\npassed tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000149, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000925, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\", \"type\": \"test_finish\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused (0.006s)\nFORGEL_TEST_EVENT {\"duration\": 0.005852, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\npassed tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one (0.002s)\nrunning tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\nFORGEL_TEST_EVENT {\"duration\": 0.001573, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.002729, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\npassed tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000717, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\", \"type\": \"test_finish\"}\nrunning tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named (0.092s)\nrunning tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\nFORGEL_TEST_EVENT {\"duration\": 0.091978, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository (0.007s)\nrunning tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\nFORGEL_TEST_EVENT {\"duration\": 0.007062, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected (0.938s)\nFORGEL_TEST_EVENT {\"duration\": 0.93778, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted (0.367s)\nFORGEL_TEST_EVENT {\"duration\": 0.367068, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.767s)\nFORGEL_TEST_EVENT {\"duration\": 0.767126, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.328s)\nFORGEL_TEST_EVENT {\"duration\": 0.327504, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.349s)\nFORGEL_TEST_EVENT {\"duration\": 0.34882, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided (0.320s)\nFORGEL_TEST_EVENT {\"duration\": 0.320213, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (0.385s)\nFORGEL_TEST_EVENT {\"duration\": 0.385182, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (0.995s)\nFORGEL_TEST_EVENT {\"duration\": 0.995421, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.651s)\nFORGEL_TEST_EVENT {\"duration\": 0.65101, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops (0.019s)\nFORGEL_TEST_EVENT {\"duration\": 0.018983, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to (0.126s)\nFORGEL_TEST_EVENT {\"duration\": 0.12642, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\npassed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.084288, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered (0.132s)\nFORGEL_TEST_EVENT {\"duration\": 0.132094, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.093s)\nFORGEL_TEST_EVENT {\"duration\": 0.092804, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.096s)\nFORGEL_TEST_EVENT {\"duration\": 0.095571, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.105s)\nFORGEL_TEST_EVENT {\"duration\": 0.105462, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.130s)\nFORGEL_TEST_EVENT {\"duration\": 0.129784, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.091s)\nFORGEL_TEST_EVENT {\"duration\": 0.091212, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\npassed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.091s)\nFORGEL_TEST_EVENT {\"duration\": 0.090508, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.149s)\nFORGEL_TEST_EVENT {\"duration\": 0.148831, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.061s)\nFORGEL_TEST_EVENT {\"duration\": 0.060849, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.096s)\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none\nFORGEL_TEST_EVENT {\"duration\": 0.095519, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none (0.080s)\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\nFORGEL_TEST_EVENT {\"duration\": 0.080468, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_start\"}\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.088s)\nFORGEL_TEST_EVENT {\"duration\": 0.087601, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_start\"}\nrunning tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\npassed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.078s)\nFORGEL_TEST_EVENT {\"duration\": 0.077535, \"status\": \"passed\", \"test\": \"tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 42 tests in 6.738s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 42, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
     "assumptions": [
-      "Each scenario's client starts its local daemon through the engine's documented daemon --ensure life-cycle operation, with the engine version report allowed by the recorded owner answer.",
-      "The run's own engine inspections read engine state directly or use an environment without the client call recorder, so they never appear as client invocations or start a daemon.",
-      "The release-session client installer receives the real SDK repository through FORGEL_SDK_SOURCE so the installation runs offline instead of fetching the SDK from its default remote source.",
-      "The two earlier removed no-project terminal scenarios stay out of the declared set and were not restored."
+      "Forwarded machine-readable engine commands run with --json and the daemon's engine home when the caller's surface is json; legacy engine commands stay unchanged.",
+      "Streamed text progress records carry the project identifier string, matching the project field used by work-event frames and accepted by the client's project matching.",
+      "The no-project client mode remains unfiltered because filtering is client-side; adding attribution changes only which messages an active-project session accepts.",
+      "Documentation correctness in docs/daemon-api.md is established by review, with no automated documentation test added."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 205,
-      "estimated_input_tokens": 58775792,
-      "provider_input_tokens": 78479100,
-      "provider_output_tokens": 212951,
-      "cache_hit_tokens": 78060800,
-      "cache_miss_tokens": 418300,
-      "estimated_tokens": 448265,
+      "model_calls": 367,
+      "estimated_input_tokens": 88314050,
+      "provider_input_tokens": 114536075,
+      "provider_output_tokens": 300154,
+      "cache_hit_tokens": 113813248,
+      "cache_miss_tokens": 722827,
+      "estimated_tokens": 303360,
       "state": ""
     },
     "test_removals": [
@@ -754,11 +1326,12 @@
     ],
     "escalated": [],
     "git": {
-      "base": "740befda52b6869cbb747846b008d16784a20b6a",
-      "head": "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5",
-      "commit": "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5",
+      "base": "b5317fc6089915bac0588a172a05fc08f46dea54",
+      "head": "2a8c5446e74b6712d0193160338bae67e3439bd6",
+      "commit": "2a8c5446e74b6712d0193160338bae67e3439bd6",
       "commits": [
-        "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5"
+        "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5",
+        "2a8c5446e74b6712d0193160338bae67e3439bd6"
       ]
     },
     "report": "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.md",
@@ -769,6 +1342,8 @@
       "kind": "spec",
       "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
       "retryable": false
-    }
+    },
+    "spec_issues": [],
+    "failure": {}
   }
 }
