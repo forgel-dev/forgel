@@ -971,32 +971,62 @@
       "decision": "Жёсткие обрезки вывода команд по символам убираются: полный вывод доходит до всех читающих ролей целиком или постранично с доступом к хвосту, при неуспешной команде сохраняется артефактом, тесты проверяют дохождение хвоста до аудита, QA и контекста, а документация не описывает обрезку как норму; другие места обрезки, скрывающие хвост, тоже проверяются и исправляются.",
       "source": "Последнее сообщение владельца, новое требование к перепланируемому релизу.",
       "supersedes": ""
+    },
+    {
+      "id": "D-156",
+      "decision": "A message sent in Forgel Code must stay continuously visible: it must not disappear while the engine accepts it or starts work on it.",
+      "source": "Current message, item 1",
+      "supersedes": ""
+    },
+    {
+      "id": "D-157",
+      "decision": "Any user message is taken up at the next completed step of whatever agent is working — one model call, one tool call or one command — at every stage of every agent, not only between large units such as a handover between agents.",
+      "source": "Current message, item 2",
+      "supersedes": ""
+    },
+    {
+      "id": "D-158",
+      "decision": "The current project, current release and current task are shown in a separate block of two lines directly below the input window, updating in real time as work on the task and release progresses.",
+      "source": "Current message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-159",
+      "decision": "The task line shows the task's concrete stage — every role and stage it passes through, such as coding and review — updated in real time, not only a coarse state; the release line shows every stage from planning through audit and finalization together with the total and finished task counts.",
+      "source": "Current message, item 3",
+      "supersedes": ""
+    },
+    {
+      "id": "D-160",
+      "decision": "The main area shows concrete actions (model steps, runtime operations), code diffs limited to at most one page with a truncation marker, and the history of work on the release, not only transitions between tasks.",
+      "source": "Current message, item 4",
+      "supersedes": ""
+    },
+    {
+      "id": "D-161",
+      "decision": "The chat agent must answer any question about the current state of the work with full correspondence to actual reality — the current release and its stage, the current task and its stage, which agent works and what it does at every stage — and its answers must not use internal jargon the owner cannot understand.",
+      "source": "Current message, item 5",
+      "supersedes": ""
+    },
+    {
+      "id": "D-162",
+      "decision": "Changes concern Forgel Code mainly, and engine changes are permitted where they are needed.",
+      "source": "Current message, opening paragraph",
+      "supersedes": ""
     }
   ],
   "roadmap": {
     "milestones": []
   },
   "sizing": {
-    "kind": "several_releases",
-    "request_digest": "622a93f4d180f90e95834ca7bbc3067a9100132176cb32dce245e1f32a7d952a",
+    "kind": "one_release",
+    "request_digest": "9dfe63dcc422e7a863c95f92953dc88e137c1d8694b3336bc501d999dcd34428",
     "releases": [
       {
-        "title": "Daemon API contract in the engine and removal of the legacy Telegram bot",
-        "functionality": "The engine exposes the documented daemon API contract that all client operations will use — operations, results, error envelopes, a real-time event stream (streaming), user questions and answers, request interruption and protocol versioning — while the daemon's own life cycle (start, stop, status) stays a direct CLI operation and the existing client-visible behaviour is preserved. The built-in legacy Telegram bot (`forgel telegram` and its related logic, configuration, documentation and tests) is removed from the engine."
-      },
-      {
-        "title": "SDK for the daemon API in its own new repository",
-        "functionality": "A new public project repository holds the Python SDK over the daemon API: connecting to the daemon, invoking every operation and reading results and errors, subscribing to the real-time event stream, answering agent questions, interrupting requests and handling protocol versions, with packaging, installer, documentation and tests covering each capability without depending on the engine's internals."
-      },
-      {
-        "title": "Forgel Code rewritten on the SDK",
-        "functionality": "Forgel Code in its existing repository stops calling the engine command line and parsing its output, and performs all operations through the SDK while keeping its current behaviour unchanged: messages, streaming replies, questions and answers, interruption, project handling, slash commands and terminal UI; its installer ships the SDK, and its unit and real-terminal end-to-end tests are updated to prove the same behaviour on the new path."
-      },
-      {
-        "title": "New Telegram bot in its own new repository over the SDK",
-        "functionality": "A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API."
+        "title": "Truthful live work reporting in Forgel Code and the engine, with step-level pickup of owner messages",
+        "functionality": "A message sent in Forgel Code stays continuously visible until the engine takes it up; any owner message is picked up at the next completed step of whatever agent is working — one model call, one tool call or one command — at every stage of every agent, not only at handovers; the current project, current release and current task sit in a two-line block directly below the input window, updating in real time with the task's concrete stage (every role it passes through) and the release's stages from planning through audit and finalization with total and finished task counts; the main area shows concrete actions (model steps, runtime operations), code diffs of at most one page with a truncation marker, and the history of work on the release; the chat agent answers any question about the current state of the work with full correspondence to reality and without internal jargon; changes concern Forgel Code mainly, with engine changes where they are needed."
       }
     ]
   },
-  "request_digest": "5599e8f3526e49c8fce8a3e8de3a981373328e292f74675f429f2039136582eb"
+  "request_digest": "a637aa8ba0d6524e1240a2b3097a2222911ebe8e781671da5c35c580d67d1025"
 }
