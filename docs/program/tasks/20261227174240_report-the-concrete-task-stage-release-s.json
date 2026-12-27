@@ -95,7 +95,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +132,15 @@
     {
       "status": "running",
       "at": "2026-12-27T18:32:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T18:37:01+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:40+00:00",
   "started_at": "2026-12-27T18:18:33+00:00",
-  "finished_at": "2026-12-27T18:32:34+00:00",
+  "finished_at": "2026-12-27T18:37:01+00:00",
   "result": {
     "summary": "Addressed all three review blocking defects.\n\n- `src/forgel/progress.py`: task status transition reports now derive the concrete task stage from the task record (`_stage_from_status`) instead of a coarse status guess, so a task resumed at QA or review is reported as verification/review rather than executing.\n- `tests/e2e/run_daemon_api_e2e.py`: the declared real `live_delivery` scenario now runs both release tasks as real work, lets the real release train audit and finalize the release, and verifies the audit and finalization release stages, the finished/total task count change between tasks and at completion, task concrete stages, audit/finalization actions (begin and end with actor and target), and ordered mid-way release history.\n- `tests/e2e/README.md`: the `live_delivery` description now states only what the real scenario exercises: release stage through audit and finalization, task counts, concrete task stage, audit/finalization actions, and ordered release history.\n- Added regression tests for resumed QA/review concrete stages and for the new audit/finalization facts; updated the live delivery observation fixture.\n\nTesting: ran `tests.test_live_work_reporting`, `tests.test_daemon_api_e2e`, and the reporting-related suites (184 tests passed). Ran the declared real `live_delivery` e2e scenario through the test wrapper: passed, exercising the real daemon through release audit and finalization.",
     "files_changed": [
@@ -1065,6 +1069,15 @@
         "tag": "v0.24.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
