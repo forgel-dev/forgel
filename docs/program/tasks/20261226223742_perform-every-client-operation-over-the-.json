@@ -68,7 +68,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -157,11 +157,15 @@
     {
       "status": "running",
       "at": "2026-12-27T11:20:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T11:28:38+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T11:15:08+00:00",
-  "finished_at": "2026-12-27T11:20:34+00:00",
+  "finished_at": "2026-12-27T11:28:38+00:00",
   "result": {
     "summary": "Removed the temporary probe files and the stray pytest cache from the Forgel Code repository so the published tree carries only the client's product, test, release and documentation files, without changing product behaviour or tests. The `.tmp_probe/` directory (whose probe scripts were already gone and which still held empty subdirectories) and the untracked `.pytest_cache/` directory were deleted. A full scan of the working tree (excluding `.git` and ignored `__pycache__`) shows no `.tmp_probe`, `.pytest_cache`, `*probe*`, `.tmp`, `.bak` or `.orig` files remain; the only files present are `forgel_code/` modules, `tests/`, `tests/stub_engine/`, `releases/`, `docs/engine-contract.md`, `README.md`, `CHANGELOG.md`, `FORGEL.md`, `AGENTS.md`, `LICENSE`, `install.sh`, `pyproject.toml`, `_build_backend.py` and `.gitignore`. No product code or test file was modified in this attempt and nothing references the removed paths. Re-ran the task test command: `python3 -m unittest tests.test_no_daemon tests.test_paste tests.test_release_audit_session` — 70 tests passed, 0 failed (including the `CommandOperationContractTest` streamed-command contract checks and the `RealEngineTerminalTest` real-engine terminal check).",
     "files_changed": [
