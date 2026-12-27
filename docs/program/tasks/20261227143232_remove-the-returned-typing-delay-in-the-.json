@@ -77,7 +77,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -94,11 +94,15 @@
     {
       "status": "running",
       "at": "2026-12-27T14:52:47+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T14:57:39+00:00"
     }
   ],
   "created_at": "2026-12-27T14:32:32+00:00",
   "started_at": "2026-12-27T14:32:33+00:00",
-  "finished_at": "2026-12-27T14:52:46+00:00",
+  "finished_at": "2026-12-27T14:57:39+00:00",
   "result": {
     "summary": "Removed the returned typing delay in the Forgel Code client. The input loop no longer drains the live work feed or waits on background locks, the live work feed is applied on its own background thread, and screen painting is split so a keystroke echoes only the live region while journal rendering happens outside the paint lock and only when journal content changes. Background state reads, streaming replies, live work events, held repaints and transcript-size-dependent journal rendering no longer delay the input echo; background updates still reach the screen once they complete. Added real elapsed-time tests that type through the real terminal input loop and assert the character appears in the framed input window within 100 ms while background state reads and background repaints are held open, while a reply streams with live work events, and with a long transcript and long live answer on a full screen.",
     "files_changed": [
