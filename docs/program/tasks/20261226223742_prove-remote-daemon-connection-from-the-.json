@@ -111,7 +111,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -124,6 +124,10 @@
     {
       "status": "done",
       "at": "2026-12-27T06:51:12+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T06:51:13+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
@@ -451,6 +455,340 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261226223742_prove-remote-daemon-connection-from-the-.md"
+    "report": "docs/program/agent/20261226223742_prove-remote-daemon-connection-from-the-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261226223742_prove-remote-daemon-connection-from-the-.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=remote_daemon python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_client_terminal_remote",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=remote_daemon python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_client_terminal_remote",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds one new named real-terminal scenario, `remote_daemon`, to the declared end-to-end gate and the documentation, plus unit tests that keep its judgements honest. The scenario starts a real daemon of this repository in its own fresh engine home with network access enabled and an owner-created access token, puts the real TLS-terminating reverse proxy already used by the daemon-API gate in front of its loopback listener, proves the daemon itself terminates no TLS, and drives the installed client on a real terminal (Xvfb/xterm) with an explicit remote address and token. It checks the prompt and startup identity (logo, client version, engine version from the engine's own version report), that the typed message is answered by the remote daemon and recorded in that daemon's own conversation and ledger, that the connection passed through the verified protected channel, that no local daemon, engine life-cycle operation, local access record or local work served the session, that the only engine invocation is the version report, and that the token's secret appears in no screen or recorded observation. Further terminals prove the address-without-token and token-without-address failures (naming the missing piece, sending nothing, starting nothing), the wrong-token refusal, and the revoked-token refusal with the daemon still serving. State is freshly created and removed, the generic per-scenario reset stops the local daemon before each scenario, the scenario is declared in `environment.yaml` and `SCENARIOS` in the same order, and it reports its start and outcome through the shared scenario progress. Documentation additions in `tests/e2e/README.md` and the `environment.yaml` comment describe the scenario's behaviour accurately without volatile implementation detail. No test was removed or weakened, and nothing outside the task's scope was touched.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: The declared real-terminal scenario set names the remote-daemon scenario, the scenario can be selected on its own and as part of the whole set, and the project's expectations about that set remain satisfied.",
+          "verdict": "pass",
+          "note": "`remote_daemon` is appended to `SCENARIOS` in tests/e2e/run_client_terminal_e2e.py and to the `e2e_scenarios` command in environment.yaml in the same order; `scenario_selection` handles it alone and in a list; tests/test_client_terminal_remote.py asserts the declared set equals SCENARIOS and that selection works, and the existing gate/verify tests still hold."
+        },
+        {
+          "requirement": "**AC-2**: Running the scenario alone, inside the whole set and in another order yields the same outcome, and its outcome does not depend on elapsed time or machine speed.",
+          "verdict": "pass",
+          "note": "The scenario removes and recreates its own remote engine home, client homes and TLS material at start and in `finally`, stops its remote daemon and proxy and deletes them; the generic per-scenario reset stops the local daemon (which removes the local endpoint/credential files) before it runs, so `local_access_record_absent` and the 'no daemon serving the home' checks hold regardless of order. Judgements are on observed state, not timings; only bounded waits are used, as in the other scenarios."
+        },
+        {
+          "requirement": "**AC-3**: A step that cannot be exercised turns the scenario red with the broken behaviour named, nothing is skipped or reported as passed, and the scenario's start and finished outcome appear while the run proceeds.",
+          "verdict": "pass",
+          "note": "Every step adds a named check with a diagnostic detailing what was expected and observed; setup failure adds a failing check and stops; a client that does not draw its prompt raises and the runner records a named failure for the scenario; an exception never skips. `scenario_progress.start/finish` is called for every requested scenario in the shared loop, and the run asserts every scenario reported both."
+        },
+        {
+          "requirement": "**AC-4**: In the real terminal the installed client started with the explicit remote address and access token opens its session, shows its prompt and its startup identity with the logo, the client's own version and the engine version named by the engine's own version report, and sends the message the owner typed.",
+          "verdict": "pass",
+          "note": "The client is launched with FORGEL_CODE_REMOTE/FORGEL_CODE_TOKEN and SSL_CERT_FILE in a real Terminal; checks assert the prompt, first frame, logo text art, `identity.client_version == self.client_version` and `identity.engine_version == self.engine_version` taken from `forgel version --json`; the message is typed and Return pressed, and the bridge confirms the message reached the model request."
+        },
+        {
+          "requirement": "**AC-5**: In the real terminal the answer shown is the one the remotely addressed daemon produced, the daemon's recorded state shows the work performed there, and the observed evidence shows the connection passing through the protected-channel entry point while the daemon terminates no encrypted connection itself.",
+          "verdict": "pass",
+          "note": "The answer text is waited for on the real terminal; the remote daemon's own conversation history and ledger show the user message and a completed agent stage; `remote_protected_channel_ok` requires a verified TLS handshake, a forwarded connection, a TLSv1.x version, no handshake errors, the handshake and `POST /v1/operations/say` requests in the proxy records, and `_daemon_tls_handshake` shows the daemon's own listener refuses a TLS handshake."
+        },
+        {
+          "requirement": "**AC-6**: No local daemon is started while the remote session runs, no engine life-cycle operation (starting a daemon, stopping it, reporting its state) is performed for it, no local access record is used or required, no client operation is carried out through the engine's command line, and no work is recorded locally for that session; the engine's own version report for the startup identity is the only direct use of the installed engine and the startup identity shows the engine version it names together with the client's version.",
+          "verdict": "pass",
+          "note": "`local_running()`/`daemon_pids` show no local daemon before or after, `local_access_record_absent` holds before and after, the local fixture conversations contain neither the message nor the answer, and the recorded engine invocations judged by `remote_engine_use_ok` contain only `version --json` entries; the per-scenario runner check repeats this after the scenario, and the startup identity check pairs the engine version with the client's own version."
+        },
+        {
+          "requirement": "**AC-7**: The access token's secret appears nowhere on the terminal screen and nowhere in the run's recorded observations.",
+          "verdict": "pass",
+          "note": "`secret_appears` searches every observed screen, the recorded engine-call log, the token store file, the proxy records and the scenario's check details; diagnostics redact the secret through `safe()`. The secret is taken from the owner-created token payload, not a constant."
+        },
+        {
+          "requirement": "**AC-8**: With an address and no token the terminal states a clear error naming the missing token, and with a token and no address it states a clear error naming the missing address.",
+          "verdict": "pass",
+          "note": "Separate real terminals are opened for each incomplete target with only one setting supplied; `remote_missing_piece_stated` requires the named piece plus a missing/empty/not-set marker, and its unit tests confirm it does not match the opposite setting's wording."
+        },
+        {
+          "requirement": "**AC-9**: In both incomplete remote targets no request reaches the daemon, no work is performed, no local daemon is started and no engine life-cycle operation is performed, no local access record is created, no client operation goes through the engine's command line and no local daemon is fallen back to.",
+          "verdict": "pass",
+          "note": "Each case compares the proxy snapshot, remote conversation and task signatures, bridge request/prompt counters, local daemon state, local access record and local work before and after; the scenario-wide engine-invocation judgement covers the command line, and the check requires at least the version report only."
+        },
+        {
+          "requirement": "**AC-10**: A wrong access token is refused by the daemon and the client states that refusal clearly in the terminal, with no work performed.",
+          "verdict": "pass",
+          "note": "A terminal is started with a wrong secret against the real proxy; the check requires a refusal statement naming the token/access subject, the proxy to have forwarded at least one request, and no change in remote history/tasks, bridge counters, local daemon, local access record or local work."
+        },
+        {
+          "requirement": "**AC-11**: After the owner revokes the token that had been served, a later attempt from the terminal with that token is refused clearly, performs no work, and the daemon keeps serving.",
+          "verdict": "pass",
+          "note": "The token the successful session used is revoked through the engine's own token administration; a further terminal attempt with that token must be forwarded and refused; afterwards `projects` still answers naming the remote project and the daemon status still reports running."
+        },
+        {
+          "requirement": "**AC-12**: After the refused attempts no local daemon has been started, no engine life-cycle operation has been performed, no local access record was created, and the daemon's recorded state holds no new work from them, the engine's own version report for the startup identity being the only direct use of the installed engine.",
+          "verdict": "pass",
+          "note": "The final check re-verifies local daemon absence, local access record absence, no local work, unchanged remote history/tasks and bridge counters relative to the post-success snapshot, and that the recorded engine invocations remain version-report only."
+        },
+        {
+          "requirement": "**AC-13**: The documentation describing the real-terminal run states this scenario and what it proves; its correctness is established by reading the text.",
+          "verdict": "pass",
+          "note": "tests/e2e/README.md gains a paragraph naming `remote_daemon` and stating the remote session, its startup identity, the protected channel, the absence of local service, the incomplete/wrong/revoked target failures and the secret's absence, and the isolation paragraph now distinguishes the remote scenario; the environment.yaml comment states the same behaviour. The wording matches what the code does and carries no volatile implementation detail; no test reads the documentation."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261226223742_prove-remote-daemon-connection-from-the-.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds one new named real-terminal scenario, `remote_daemon`, to the declared end-to-end gate and the documentation, plus unit tests that keep its judgements honest. The scenario starts a real daemon of this repository in its own fresh engine home with network access enabled and an owner-created access token, puts the real TLS-terminating reverse proxy already used by the daemon-API gate in front of its loopback listener, proves the daemon itself terminates no TLS, and drives the installed client on a real terminal (Xvfb/xterm) with an explicit remote address and token. It checks the prompt and startup identity (logo, client version, engine version from the engine's own version report), that the typed message is answered by the remote daemon and recorded in that daemon's own conversation and ledger, that the connection passed through the verified protected channel, that no local daemon, engine life-cycle operation, local access record or local work served the session, that the only engine invocation is the version report, and that the token's secret appears in no screen or recorded observation. Further terminals prove the address-without-token and token-without-address failures (naming the missing piece, sending nothing, starting nothing), the wrong-token refusal, and the revoked-token refusal with the daemon still serving. State is freshly created and removed, the generic per-scenario reset stops the local daemon before each scenario, the scenario is declared in `environment.yaml` and `SCENARIOS` in the same order, and it reports its start and outcome through the shared scenario progress. Documentation additions in `tests/e2e/README.md` and the `environment.yaml` comment describe the scenario's behaviour accurately without volatile implementation detail. No test was removed or weakened, and nothing outside the task's scope was touched.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: The declared real-terminal scenario set names the remote-daemon scenario, the scenario can be selected on its own and as part of the whole set, and the project's expectations about that set remain satisfied.",
+            "verdict": "pass",
+            "note": "`remote_daemon` is appended to `SCENARIOS` in tests/e2e/run_client_terminal_e2e.py and to the `e2e_scenarios` command in environment.yaml in the same order; `scenario_selection` handles it alone and in a list; tests/test_client_terminal_remote.py asserts the declared set equals SCENARIOS and that selection works, and the existing gate/verify tests still hold."
+          },
+          {
+            "requirement": "**AC-2**: Running the scenario alone, inside the whole set and in another order yields the same outcome, and its outcome does not depend on elapsed time or machine speed.",
+            "verdict": "pass",
+            "note": "The scenario removes and recreates its own remote engine home, client homes and TLS material at start and in `finally`, stops its remote daemon and proxy and deletes them; the generic per-scenario reset stops the local daemon (which removes the local endpoint/credential files) before it runs, so `local_access_record_absent` and the 'no daemon serving the home' checks hold regardless of order. Judgements are on observed state, not timings; only bounded waits are used, as in the other scenarios."
+          },
+          {
+            "requirement": "**AC-3**: A step that cannot be exercised turns the scenario red with the broken behaviour named, nothing is skipped or reported as passed, and the scenario's start and finished outcome appear while the run proceeds.",
+            "verdict": "pass",
+            "note": "Every step adds a named check with a diagnostic detailing what was expected and observed; setup failure adds a failing check and stops; a client that does not draw its prompt raises and the runner records a named failure for the scenario; an exception never skips. `scenario_progress.start/finish` is called for every requested scenario in the shared loop, and the run asserts every scenario reported both."
+          },
+          {
+            "requirement": "**AC-4**: In the real terminal the installed client started with the explicit remote address and access token opens its session, shows its prompt and its startup identity with the logo, the client's own version and the engine version named by the engine's own version report, and sends the message the owner typed.",
+            "verdict": "pass",
+            "note": "The client is launched with FORGEL_CODE_REMOTE/FORGEL_CODE_TOKEN and SSL_CERT_FILE in a real Terminal; checks assert the prompt, first frame, logo text art, `identity.client_version == self.client_version` and `identity.engine_version == self.engine_version` taken from `forgel version --json`; the message is typed and Return pressed, and the bridge confirms the message reached the model request."
+          },
+          {
+            "requirement": "**AC-5**: In the real terminal the answer shown is the one the remotely addressed daemon produced, the daemon's recorded state shows the work performed there, and the observed evidence shows the connection passing through the protected-channel entry point while the daemon terminates no encrypted connection itself.",
+            "verdict": "pass",
+            "note": "The answer text is waited for on the real terminal; the remote daemon's own conversation history and ledger show the user message and a completed agent stage; `remote_protected_channel_ok` requires a verified TLS handshake, a forwarded connection, a TLSv1.x version, no handshake errors, the handshake and `POST /v1/operations/say` requests in the proxy records, and `_daemon_tls_handshake` shows the daemon's own listener refuses a TLS handshake."
+          },
+          {
+            "requirement": "**AC-6**: No local daemon is started while the remote session runs, no engine life-cycle operation (starting a daemon, stopping it, reporting its state) is performed for it, no local access record is used or required, no client operation is carried out through the engine's command line, and no work is recorded locally for that session; the engine's own version report for the startup identity is the only direct use of the installed engine and the startup identity shows the engine version it names together with the client's version.",
+            "verdict": "pass",
+            "note": "`local_running()`/`daemon_pids` show no local daemon before or after, `local_access_record_absent` holds before and after, the local fixture conversations contain neither the message nor the answer, and the recorded engine invocations judged by `remote_engine_use_ok` contain only `version --json` entries; the per-scenario runner check repeats this after the scenario, and the startup identity check pairs the engine version with the client's own version."
+          },
+          {
+            "requirement": "**AC-7**: The access token's secret appears nowhere on the terminal screen and nowhere in the run's recorded observations.",
+            "verdict": "pass",
+            "note": "`secret_appears` searches every observed screen, the recorded engine-call log, the token store file, the proxy records and the scenario's check details; diagnostics redact the secret through `safe()`. The secret is taken from the owner-created token payload, not a constant."
+          },
+          {
+            "requirement": "**AC-8**: With an address and no token the terminal states a clear error naming the missing token, and with a token and no address it states a clear error naming the missing address.",
+            "verdict": "pass",
+            "note": "Separate real terminals are opened for each incomplete target with only one setting supplied; `remote_missing_piece_stated` requires the named piece plus a missing/empty/not-set marker, and its unit tests confirm it does not match the opposite setting's wording."
+          },
+          {
+            "requirement": "**AC-9**: In both incomplete remote targets no request reaches the daemon, no work is performed, no local daemon is started and no engine life-cycle operation is performed, no local access record is created, no client operation goes through the engine's command line and no local daemon is fallen back to.",
+            "verdict": "pass",
+            "note": "Each case compares the proxy snapshot, remote conversation and task signatures, bridge request/prompt counters, local daemon state, local access record and local work before and after; the scenario-wide engine-invocation judgement covers the command line, and the check requires at least the version report only."
+          },
+          {
+            "requirement": "**AC-10**: A wrong access token is refused by the daemon and the client states that refusal clearly in the terminal, with no work performed.",
+            "verdict": "pass",
+            "note": "A terminal is started with a wrong secret against the real proxy; the check requires a refusal statement naming the token/access subject, the proxy to have forwarded at least one request, and no change in remote history/tasks, bridge counters, local daemon, local access record or local work."
+          },
+          {
+            "requirement": "**AC-11**: After the owner revokes the token that had been served, a later attempt from the terminal with that token is refused clearly, performs no work, and the daemon keeps serving.",
+            "verdict": "pass",
+            "note": "The token the successful session used is revoked through the engine's own token administration; a further terminal attempt with that token must be forwarded and refused; afterwards `projects` still answers naming the remote project and the daemon status still reports running."
+          },
+          {
+            "requirement": "**AC-12**: After the refused attempts no local daemon has been started, no engine life-cycle operation has been performed, no local access record was created, and the daemon's recorded state holds no new work from them, the engine's own version report for the startup identity being the only direct use of the installed engine.",
+            "verdict": "pass",
+            "note": "The final check re-verifies local daemon absence, local access record absence, no local work, unchanged remote history/tasks and bridge counters relative to the post-success snapshot, and that the recorded engine invocations remain version-report only."
+          },
+          {
+            "requirement": "**AC-13**: The documentation describing the real-terminal run states this scenario and what it proves; its correctness is established by reading the text.",
+            "verdict": "pass",
+            "note": "tests/e2e/README.md gains a paragraph naming `remote_daemon` and stating the remote session, its startup identity, the protected channel, the absence of local service, the incomplete/wrong/revoked target failures and the secret's absence, and the isolation paragraph now distinguishes the remote scenario; the environment.yaml comment states the same behaviour. The wording matches what the code does and carries no volatile implementation detail; no test reads the documentation."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass is consistent with the recorded evidence: QA passed, both recorded checks passed, all acceptance criteria are reported met, and the verdict carries no blocking findings.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: The declared real-terminal scenario set names the remote-daemon scenario, the scenario can be selected on its own and as part of the whole set, and the project's expectations about that set remain satisfied.",
+            "**AC-2**: Running the scenario alone, inside the whole set and in another order yields the same outcome, and its outcome does not depend on elapsed time or machine speed.",
+            "**AC-3**: A step that cannot be exercised turns the scenario red with the broken behaviour named, nothing is skipped or reported as passed, and the scenario's start and finished outcome appear while the run proceeds.",
+            "**AC-4**: In the real terminal the installed client started with the explicit remote address and access token opens its session, shows its prompt and its startup identity with the logo, the client's own version and the engine version named by the engine's own version report, and sends the message the owner typed.",
+            "**AC-5**: In the real terminal the answer shown is the one the remotely addressed daemon produced, the daemon's recorded state shows the work performed there, and the observed evidence shows the connection passing through the protected-channel entry point while the daemon terminates no encrypted connection itself.",
+            "**AC-6**: No local daemon is started while the remote session runs, no engine life-cycle operation (starting a daemon, stopping it, reporting its state) is performed for it, no local access record is used or required, no client operation is carried out through the engine's command line, and no work is recorded locally for that session; the engine's own version report for the startup identity is the only direct use of the installed engine and the startup identity shows the engine version it names together with the client's version.",
+            "**AC-7**: The access token's secret appears nowhere on the terminal screen and nowhere in the run's recorded observations.",
+            "**AC-8**: With an address and no token the terminal states a clear error naming the missing token, and with a token and no address it states a clear error naming the missing address.",
+            "**AC-9**: In both incomplete remote targets no request reaches the daemon, no work is performed, no local daemon is started and no engine life-cycle operation is performed, no local access record is created, no client operation goes through the engine's command line and no local daemon is fallen back to.",
+            "**AC-10**: A wrong access token is refused by the daemon and the client states that refusal clearly in the terminal, with no work performed.",
+            "**AC-11**: After the owner revokes the token that had been served, a later attempt from the terminal with that token is refused clearly, performs no work, and the daemon keeps serving.",
+            "**AC-12**: After the refused attempts no local daemon has been started, no engine life-cycle operation has been performed, no local access record was created, and the daemon's recorded state holds no new work from them, the engine's own version report for the startup identity being the only direct use of the installed engine.",
+            "**AC-13**: The documentation describing the real-terminal run states this scenario and what it proves; its correctness is established by reading the text."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=remote_daemon python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_client_terminal_remote",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: The declared real-terminal scenario set names the remote-daemon scenario, the scenario can be selected on its own and as part of the whole set, and the project's expectations about that set remain satisfied.\"; '**AC-2**: Running the scenario alone, inside the whole set and in another order yields the same outcome, and its outcome does not depend on elapsed time or machine speed.'; \"**AC-3**: A step that cannot be exercised turns the scenario red with the broken behaviour named, nothing is skipped or reported as passed, and the scenario's start and finished outcome appear while the run proceeds.\"; \"**AC-4**: In the real terminal the installed client started with the explicit remote address and access token opens its session, shows its prompt and its startup identity with the logo, the client's own version and the engine version named by the engine's own version report, and sends the message the owner typed.\"; \"**AC-5**: In the real terminal the answer shown is the one the remotely addressed daemon produced, the daemon's recorded state shows the work performed there, and the observed evidence shows the connection passing through the protected-channel entry point while the daemon terminates no encrypted connection itself.\"; \"**AC-6**: No local daemon is started while the remote session runs, no engine life-cycle operation (starting a daemon, stopping it, reporting its state) is performed for it, no local access record is used or required, no client operation is carried out through the engine's command line, and no work is recorded locally for that session; the engine's own version report for the startup identity is the only direct use of the installed engine and the startup identity shows the engine version it names together with the client's version.\"; \"**AC-7**: The access token's secret appears nowhere on the terminal screen and nowhere in the run's recorded observations.\"; '**AC-8**: With an address and no token the terminal states a clear error naming the missing token, and with a token and no address it states a clear error naming the missing address.'; \"**AC-9**: In both incomplete remote targets no request reaches the daemon, no work is performed, no local daemon is started and no engine life-cycle operation is performed, no local access record is created, no client operation goes through the engine's command line and no local daemon is fallen back to.\"; '**AC-10**: A wrong access token is refused by the daemon and the client states that refusal clearly in the terminal, with no work performed.'; '**AC-11**: After the owner revokes the token that had been served, a later attempt from the terminal with that token is refused clearly, performs no work, and the daemon keeps serving.'; \"**AC-12**: After the refused attempts no local daemon has been started, no engine life-cycle operation has been performed, no local access record was created, and the daemon's recorded state holds no new work from them, the engine's own version report for the startup identity being the only direct use of the installed engine.\"; '**AC-13**: The documentation describing the real-terminal run states this scenario and what it proves; its correctness is established by reading the text.'"
+          ],
+          "at": "2026-12-27T06:54:36+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: The declared real-terminal scenario set names the remote-daemon scenario, the scenario can be selected on its own and as part of the whole set, and the project's expectations about that set remain satisfied.",
+              "**AC-2**: Running the scenario alone, inside the whole set and in another order yields the same outcome, and its outcome does not depend on elapsed time or machine speed.",
+              "**AC-3**: A step that cannot be exercised turns the scenario red with the broken behaviour named, nothing is skipped or reported as passed, and the scenario's start and finished outcome appear while the run proceeds.",
+              "**AC-4**: In the real terminal the installed client started with the explicit remote address and access token opens its session, shows its prompt and its startup identity with the logo, the client's own version and the engine version named by the engine's own version report, and sends the message the owner typed.",
+              "**AC-5**: In the real terminal the answer shown is the one the remotely addressed daemon produced, the daemon's recorded state shows the work performed there, and the observed evidence shows the connection passing through the protected-channel entry point while the daemon terminates no encrypted connection itself.",
+              "**AC-6**: No local daemon is started while the remote session runs, no engine life-cycle operation (starting a daemon, stopping it, reporting its state) is performed for it, no local access record is used or required, no client operation is carried out through the engine's command line, and no work is recorded locally for that session; the engine's own version report for the startup identity is the only direct use of the installed engine and the startup identity shows the engine version it names together with the client's version.",
+              "**AC-7**: The access token's secret appears nowhere on the terminal screen and nowhere in the run's recorded observations.",
+              "**AC-8**: With an address and no token the terminal states a clear error naming the missing token, and with a token and no address it states a clear error naming the missing address.",
+              "**AC-9**: In both incomplete remote targets no request reaches the daemon, no work is performed, no local daemon is started and no engine life-cycle operation is performed, no local access record is created, no client operation goes through the engine's command line and no local daemon is fallen back to.",
+              "**AC-10**: A wrong access token is refused by the daemon and the client states that refusal clearly in the terminal, with no work performed.",
+              "**AC-11**: After the owner revokes the token that had been served, a later attempt from the terminal with that token is refused clearly, performs no work, and the daemon keeps serving.",
+              "**AC-12**: After the refused attempts no local daemon has been started, no engine life-cycle operation has been performed, no local access record was created, and the daemon's recorded state holds no new work from them, the engine's own version report for the startup identity being the only direct use of the installed engine.",
+              "**AC-13**: The documentation describing the real-terminal run states this scenario and what it proves; its correctness is established by reading the text."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=remote_daemon python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_client_terminal_remote",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass is consistent with the recorded evidence: QA passed, both recorded checks passed, all acceptance criteria are reported met, and the verdict carries no blocking findings.",
+          "errors": [],
+          "at": "2026-12-27T06:54:46+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: The declared real-terminal scenario set names the remote-daemon scenario, the scenario can be selected on its own and as part of the whole set, and the project's expectations about that set remain satisfied.",
+              "**AC-2**: Running the scenario alone, inside the whole set and in another order yields the same outcome, and its outcome does not depend on elapsed time or machine speed.",
+              "**AC-3**: A step that cannot be exercised turns the scenario red with the broken behaviour named, nothing is skipped or reported as passed, and the scenario's start and finished outcome appear while the run proceeds.",
+              "**AC-4**: In the real terminal the installed client started with the explicit remote address and access token opens its session, shows its prompt and its startup identity with the logo, the client's own version and the engine version named by the engine's own version report, and sends the message the owner typed.",
+              "**AC-5**: In the real terminal the answer shown is the one the remotely addressed daemon produced, the daemon's recorded state shows the work performed there, and the observed evidence shows the connection passing through the protected-channel entry point while the daemon terminates no encrypted connection itself.",
+              "**AC-6**: No local daemon is started while the remote session runs, no engine life-cycle operation (starting a daemon, stopping it, reporting its state) is performed for it, no local access record is used or required, no client operation is carried out through the engine's command line, and no work is recorded locally for that session; the engine's own version report for the startup identity is the only direct use of the installed engine and the startup identity shows the engine version it names together with the client's version.",
+              "**AC-7**: The access token's secret appears nowhere on the terminal screen and nowhere in the run's recorded observations.",
+              "**AC-8**: With an address and no token the terminal states a clear error naming the missing token, and with a token and no address it states a clear error naming the missing address.",
+              "**AC-9**: In both incomplete remote targets no request reaches the daemon, no work is performed, no local daemon is started and no engine life-cycle operation is performed, no local access record is created, no client operation goes through the engine's command line and no local daemon is fallen back to.",
+              "**AC-10**: A wrong access token is refused by the daemon and the client states that refusal clearly in the terminal, with no work performed.",
+              "**AC-11**: After the owner revokes the token that had been served, a later attempt from the terminal with that token is refused clearly, performs no work, and the daemon keeps serving.",
+              "**AC-12**: After the refused attempts no local daemon has been started, no engine life-cycle operation has been performed, no local access record was created, and the daemon's recorded state holds no new work from them, the engine's own version report for the startup identity being the only direct use of the installed engine.",
+              "**AC-13**: The documentation describing the real-terminal run states this scenario and what it proves; its correctness is established by reading the text."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=remote_daemon python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_client_terminal_remote",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.22.0-alpha.2",
+      "tag": "v0.22.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.22.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
