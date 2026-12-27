@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Fix Forgel Code typing performance
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-27T14:32:32+00:00
 - Plan: `20261227142142_typing-letters-in-the-forgel-code-input-`
 
@@ -17,8 +17,8 @@ Typing letters in the Forgel Code input window is laggy again — the delay regr
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.22.0, releases 0.23.0
-- `code` — pending, preset python, base 0.14.0, releases 0.15.0
+- `main` — released, preset python, base 0.22.0, releases 0.23.0
+- `code` — released, preset python, base 0.14.0, releases 0.15.0
 
 ## Tasks
 

@@ -7,7 +7,7 @@
   "plan_id": "20261227142142_typing-letters-in-the-forgel-code-input-",
   "scope": {},
   "created_at": "2026-12-27T14:32:32+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261227143232_remove-the-returned-typing-delay-in-the-",
     "20261227143232_measure-forgel-code-typing-latency-in-th"
@@ -20,11 +20,13 @@
       "preset": "python",
       "planned_version": "0.15.0",
       "version": "0.15.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.15.0",
+      "sha": "271ca258198796ea4aef04862c1a87f1ed32bf03",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.15.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     },
     "main": {
       "base_sha": "817bf7480f9e1eceb93ec80ab103c3025949f562",
@@ -33,11 +35,13 @@
       "preset": "python",
       "planned_version": "0.23.0",
       "version": "0.23.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.23.0",
+      "sha": "1b2dc99f3c9896ebe3c27030f547fbb6ff8faee9",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.23.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -439,9 +443,9 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-27T16:37:32+00:00",
   "detail": "",
-  "revision": 11,
+  "revision": 14,
   "state_history": [
     {
       "status": "planned",
@@ -458,6 +462,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-27T16:37:01+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-27T16:37:32+00:00"
     }
   ],
   "roadmap_entry": {
