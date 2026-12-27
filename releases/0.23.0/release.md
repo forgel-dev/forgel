@@ -6,7 +6,7 @@
 - Release train: `20261227142041531447_typing-letters-in-the-forgel-code-input-window-i`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.23.0
 
 ## Tasks
 
