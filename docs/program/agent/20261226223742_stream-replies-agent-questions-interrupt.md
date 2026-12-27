@@ -3,8 +3,8 @@
 - Task: `20261226223742_stream-replies-agent-questions-interrupt`
 - Status: `done`
 - Repository: `code`
-- Steps: 139
-- Finished: 2026-12-27T03:01:48+00:00
+- Steps: 199
+- Finished: 2026-12-27T03:24:59+00:00
 
 ## Requirements
 
@@ -20,9 +20,7 @@
 
 ## Assumptions
 
-- Work-event snapshot and event fields are read flexibly from the daemon's structured state: project identity, tasks list and active work, and release stage from the release object; a snapshot updates activity baselines silently rather than reporting transitions.
-- The end of answer input is stated for a request when its stream ends or is interrupted and no question or proposal of that request still waits, and after the last waiting question or proposal is delivered; it is not sent after each individual answer so sequential questions on the same request remain deliverable.
-- With no project selected the feed subscribes without a project filter and aggregates every project's snapshot and events unfiltered; with a project selected it subscribes for that project only and ignores another project's state.
+- none
 
 ## Test Removals
 
@@ -33,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 139
-- Estimated input tokens (all calls): 28308412
-- Provider input/output tokens: 36019694 / 129788
-- Provider cache hit/miss tokens: 35683200 / 336494
-- Estimated prompt at the end: 346126 tokens
+- Model calls: 199
+- Estimated input tokens (all calls): 35721061
+- Provider input/output tokens: 45092968 / 207787
+- Provider cache hit/miss tokens: 44570112 / 522856
+- Estimated prompt at the end: 210475 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261226223742_stream-replies-agent-questions-interrupt.md`)
@@ -277,9 +275,15 @@ The owner works in the terminal exactly as today. They type a message and see th
 
 ## Summary
 
-Moved the client's live work display onto the daemon's documented live work-event feed through the SDK. Added a work-event feed reader that subscribes for the selected project or all projects, queues the daemon's acknowledgement, project snapshots and work events, and lets the session apply them on its own thread. Snapshots establish current state without being reported as transitions; a restored subscription starts from a fresh snapshot with nothing from the earlier subscription replayed; events update task and release-stage state, activity entries and the working-state section in real time without a request from the owner, preserving the two existing project scopes. The session starts and restarts the feed on request start, idle session start and project switch, and releases it on session end. Also stated the end of answer input for a running request through the daemon interface when the request finishes or is interrupted and no question or proposal still waits, and exposed the protocol version on the stand-in daemon so incompatible-version reporting can be tested. Added unit tests for snapshot-before-events, restoration, project scoping, quiet moments, owner answer input with its end stated, starting the local daemon through the engine life-cycle operation for a work request, unavailable daemon reporting and incompatible protocol version reporting with the session remaining usable. Extended the stand-in daemon with the documented work-event subscription endpoint, task/stage event delivery, recorded subscription scopes, input-end recording and configurable protocol version.
+Fixed the review defects on the daemon work-event feed handling and closed the missing coverage.
 
-Tests run: python3 -m unittest tests.test_work_feed; plus the affected existing suites (live_work, live_activity, live_order, work_as_it_moves, work_section, in_flight_indicator, idle_session, questions, proposal, actions, session_stream, project, minimum_engine, engine_confirmation, no_daemon, stub_contract, interactive, conversation, enter_send, prompt_echo, startup_history, task_list_view, paste, localization, redact*, cli, cli_extra, display, packaging, packaging_types, retained_text, release_audit_session), all passing.
+Client feed handling (forgel_code/interactive.py): event application is now driven by the released daemon's frame kinds instead of loose field sniffing. Snapshots no longer treat the `work` field (a work kind such as "task"/"release") as an active task, so no phantom task is appended. The released `activity`, `activity_progress` and `idle` frames are recognised as action/quiet-moment reports and never touch task status or the release stage. Work state moves only on `progress` frames: `work == "task"` updates that task through `id`/`title`/`stage`, and `work == "release"` updates the release stage from `stage`; the removed `feed_active_task` helper and the heuristic top-level state merge are gone.
+
+Request interruption (forgel_code/stream.py): Runner now records a completed outcome under its lock when the operation result arrives, and `interrupt()` refuses to mark a request interrupted once its completion has been recorded; the finish path lets completion win over a racing interrupt, so a completed request is never reported as interrupted. `end_input` is likewise guarded under the lock.
+
+Stand-in daemon (tests/fake_daemon.py): work-event snapshots now mirror the released frame shape (`work` kind, active `task`/`release` ids, `stage`, normalised tasks with `status` and `releases`), and state changes are delivered as `progress` frames for task and release work instead of synthetic non-contract event kinds. Added `push_event` to deliver real activity/activity_progress frames and an `abandon` script step that ends a stream before its outcome.
+
+Tests (tests/test_work_feed.py): added coverage that the snapshot's work kind never becomes a task, that activity/activity_progress frames with running/completed/failed state do not move task status or release stage, that an interrupted request reaches the daemon for the running request and keeps the shown text, that a completed request is not reported interrupted (session-level and Runner-level, including an interrupt racing the outcome), that an interrupt with no request running leaves the session unchanged, and that a failed stream and an early-ended stream after text was shown keep that text and leave the session accepting the next message. Existing suites across the repository's live-work, session, question, CLI and redaction tests were re-run against the updated fixture and pass.
 
 ## Files Changed
 
@@ -340,324 +344,322 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_cli_extra", "tests.test_display"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_feed", "tests.test_live_work.RunningWorkTest", "tests.test_live_activity"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_feed"]` → exit 0
+- `["python3", "-c", "import sdk, inspect, sdk.workfeed as w; print(inspect.getsource(w))"]` → exit 1
+- `["python3", "-c", "import sdk, pkgutil, inspect; print([m.name for m in pkgutil.iter_modules(sdk.__path__)])"]` → exit 0
+- `["python3", "-c", "import sdk.events as e, inspect; print(inspect.getsource(e))"]` → exit 0
+- `["python3", "-c", "import sdk.client as c, inspect; src=inspect.getsource(c); i=src.find('def work_events'); print(src[i:i+7000]); j=src.find('class WorkEventStream'); print(src[j:j+8000])"]` → exit 0
+- `["python3", "-c", "import sdk, os; print(os.path.dirname(sdk.__file__))"]` → exit 0
+- `["python3", "-c", "import importlib.util; print(importlib.util.find_spec('forgel'))"]` → exit 0
+- `["grep", "-rn", "activity_progress", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages"]` → exit 1
+- `["grep", "-rln", "v1/events", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages"]` → exit 0
+- `["grep", "-rn", "snapshot", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk/events.py"]` → exit 0
+- `["ls", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages"]` → exit 0
+- `["grep", "-rn", "task_changed\\|release_stage\\|activity", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk"]` → exit 1
+- `["ls", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499"]` → exit 0
+- `["grep", "-rn", "activity_progress\\|\"event\": \\\"activity\\\"\\|work_events\\|/v1/events\\|snapshot", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"]` → exit 0
+- `["grep", "-n", "-A", "60", "def _snapshot_frame", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"]` → exit 0
+- `["grep", "-n", "-A", "80", "if kind != \"snapshot\" and layout is not None", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"]` → exit 0
+- `["grep", "-n", "-A", "40", "class _Attribution\\|def _live_event\\|def _translate\\|work_kind", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"]` → exit 0
+- `["grep", "-n", "-A", "60", "def _active_work", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"]` → exit 0
+- `["grep", "-n", "-A", "70", "def _activity_progress_event", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-n", "-B", "5", "-A", "50", "ACTIVITY = \\|def _activity_event\\|EVENT_ACTIVITY", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-n", "\"event\":\\|event.*PROGRESS\\|_report\\|_transition\\|_emit(", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-n", "-A", "45", "def _progress_event\\|def _state_event\\|event = {", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-n", "-A", "150", "def _record_transitions", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-n", "-A", "50", "def _transition_key", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-n", "-B", "3", "-A", "30", "def event_frame", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 0
+- `["grep", "-n", "-B", "5", "-A", "25", "def record_action\\|def action(", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py"]` → exit 0
+- `["grep", "-n", "-B", "5", "-A", "60", "def list_releases", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-rn", "\"stage\":\\|\"status\":", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-n", "-B", "4", "-A", "20", "def begin(", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py"]` → exit 0
+- `["grep", "-rn", "-B", "5", "-A", "40", "def _status_reply\\|def status(\\|\"release\":", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/console.py"]` → exit 0
+- `["grep", "-rn", "-B", "3", "-A", "25", "KIND_RELEASE_STAGE\\|KIND_TASK_STATUS", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py"]` → exit 0
+- `["grep", "-rn", "-B", "5", "-A", "30", "def _status", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 1
+- `["grep", "-n", "status.*in (\\|\"planning\"\\|\"finalize\"\\|STAGE", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-rn", "-B", "4", "-A", "20", "def release_status\\|def _release_stage\\|\"stage\":", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-n", "release\\[\"stage\"\\]\\|\"stage\": stage\\|status.*=.*\"audit\"\\|\"audit\"\\|\"review\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-n", "-B", "3", "-A", "12", "def _release_stage\\|stage = \\|_stage(", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 1
+- `["grep", "-n", "-B", "8", "-A", "70", "if action == \"audit\":", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-rn", "\"stage\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 0
+- `["grep", "-rn", "-B", "5", "-A", "30", "def status(", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 1
+- `["grep", "-rln", "release_train\\|def say", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"]` → exit 0
+- `["grep", "-rn", "\"kind\": \"status\"\\|kind.*status\\|def status_result\\|def _status_result", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"]` → exit 0
+- `["grep", "-n", "-B", "4", "-A", "60", "def _op_status\\|\"release\":", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"]` → exit 1
+- `["grep", "-n", "-B", "4", "-A", "40", "def status\\|release_stage\\|stage", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/work_state.py"]` → exit 0
+- `["grep", "-rn", "-B", "5", "-A", "40", "\"status\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rn", "-B", "3", "-A", "30", "def status(", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/lib"]` → exit 2
+- `["grep", "-rn", "release_stage\\|\"stage\":\",\"/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"]` → exit 0
+- `["grep", "-n", "def .*status\\|def say\\|\"stage\"\\|release_stage", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rn", "\"release\":", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 0
+- `["grep", "-n", "-A", "80", "def status(settings: Settings, ledger: Ledger, args: Any) -> int:", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-n", "-B", "5", "-A", "45", "def say(settings: Settings, ledger: Ledger, args: Any) -> int:", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"]` → exit 0
+- `["grep", "-rn", "-B", "5", "-A", "60", "def release_view", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"]` → exit 0
+- `["grep", "-n", "-B", "4", "-A", "40", "def operation_status\\|def _op_status\\|operation == \"status\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"]` → exit 1
+- `["grep", "-n", "release\\[\"status\"\\] = ", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-n", "status.*planned\\|status.*running\\|\"finalizing\"\\|\"blocked\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"]` → exit 0
+- `["grep", "-n", "release_view\\|\"status\"\\|status\\b", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"]` → exit 0
+- `["grep", "-rn", "status", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 0
+- `["grep", "-rn", "daemon_api\\.\\|operations\\[", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"]` → exit 1
+- `["grep", "-n", "-B", "10", "-A", "40", "elif operation in {\"tasks\", \"questions\", \"status\"}:", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"]` → exit 0
+- `["grep", "-rn", "release_stage\\|\"stage\": stage\\|\"stage\": release", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/cli.py"]` → exit 1
+- `["grep", "-rn", "stage", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/cli.py"]` → exit 0
+- `["grep", "-rn", "\"stage\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/runtime_ops.py"]` → exit 1
+- `["grep", "-rn", "\"kind\": \"status\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"]` → exit 1
+- `["grep", "-n", "-B", "4", "-A", "30", "no result\\|ended without\\|malformed\\|for item in self._items\\|def __iter__\\|def _read_frame", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk/client.py"]` → exit 0
+- `["grep", "-n", "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"]` → exit 0
+- `["grep", "-n", "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"]` → exit 0
+- `["grep", "-rn", "-B", "3", "-A", "8", "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/tasks.py"]` → exit 1
+- `["grep", "-n", "-B", "3", "-A", "12", "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/project_resolution.py"]` → exit 0
+- `["grep", "-rn", "ACTIVE_RELEASE_STATES", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_feed", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work.RunningWorkTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_activity", "tests.test_live_order", "tests.test_work_as_it_moves", "tests.test_work_section", "tests.test_in_flight_indicator"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_idle_session", "tests.test_questions", "tests.test_proposal", "tests.test_actions", "tests.test_session_stream"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_feed", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_project", "tests.test_minimum_engine", "tests.test_engine_confirmation", "tests.test_no_daemon", "tests.test_stub_contract", "tests.test_conversation", "tests.test_enter_send", "tests.test_prompt_echo"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_startup_history", "tests.test_task_list_view", "tests.test_paste", "tests.test_localization", "tests.test_retained_text"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_cli", "tests.test_redact", "tests.test_redact_descriptor", "tests.test_redact_french_joined", "tests.test_redact_french_spanish", "tests.test_redact_quoted_bare"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_feed", "tests.test_live_work", "tests.test_session_stream"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_feed"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated", "type": "test_start"}
-passed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.086s)
-FORGEL_TEST_EVENT {"duration": 0.085866, "status": "passed", "test": "tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated", "type": "test_finish"}
+passed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.083s)
+FORGEL_TEST_EVENT {"duration": 0.082693, "status": "passed", "test": "tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running", "type": "test_start"}
 running tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running
-passed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.055s)
-running tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only
-FORGEL_TEST_EVENT {"duration": 0.054865, "status": "passed", "test": "tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running", "type": "test_finish"}
+passed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.054s)
+running tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted
+FORGEL_TEST_EVENT {"duration": 0.053966, "status": "passed", "test": "tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted", "type": "test_start"}
+passed tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted (0.060s)
+FORGEL_TEST_EVENT {"duration": 0.060241, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged", "type": "test_start"}
+running tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged
+passed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged (0.051s)
+running tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text
+FORGEL_TEST_EVENT {"duration": 0.051286, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text", "type": "test_start"}
+passed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text (0.084s)
+FORGEL_TEST_EVENT {"duration": 0.083965, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_start"}
-passed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.613s)
-FORGEL_TEST_EVENT {"duration": 0.612517, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_finish"}
+running tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only
+passed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.618s)
+FORGEL_TEST_EVENT {"duration": 0.618041, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered", "type": "test_start"}
 running tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered
-passed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.565s)
-running tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues
-FORGEL_TEST_EVENT {"duration": 0.564591, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered", "type": "test_finish"}
+passed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.564s)
+FORGEL_TEST_EVENT {"duration": 0.563823, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues", "type": "test_start"}
+running tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues
 passed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.073s)
 running tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues
-FORGEL_TEST_EVENT {"duration": 0.072537, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.072806, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_start"}
-passed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.121s)
-FORGEL_TEST_EVENT {"duration": 0.120785, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_start"}
+passed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.124s)
 running tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot
-passed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.377s)
-FORGEL_TEST_EVENT {"duration": 0.377387, "status": "passed", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.123508, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_start"}
+passed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.391s)
+FORGEL_TEST_EVENT {"duration": 0.391423, "status": "passed", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_finish"}
+running tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion", "type": "test_start"}
+passed tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000356, "status": "passed", "test": "tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed", "type": "test_start"}
+running tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed
+passed tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.00024, "status": "passed", "test": "tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed", "type": "test_finish"}
 running tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it
-passed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_start"}
+passed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.108s)
+running tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues
+FORGEL_TEST_EVENT {"duration": 0.107527, "status": "passed", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues", "type": "test_start"}
+passed tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues (0.070s)
+FORGEL_TEST_EVENT {"duration": 0.069772, "status": "passed", "test": "tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues", "type": "test_start"}
+running tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues
+passed tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues (0.085s)
+FORGEL_TEST_EVENT {"duration": 0.085009, "status": "passed", "test": "tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues", "type": "test_finish"}
+running tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage", "type": "test_start"}
+passed tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage (0.820s)
+FORGEL_TEST_EVENT {"duration": 0.820264, "status": "passed", "test": "tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage", "type": "test_finish"}
+running tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task", "type": "test_start"}
+passed tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task (0.055s)
+FORGEL_TEST_EVENT {"duration": 0.054609, "status": "passed", "test": "tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task", "type": "test_finish"}
 
-FORGEL_TEST_EVENT {"duration": 0.106348, "status": "passed", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_finish"}
 ----------------------------------------------------------------------
-Ran 8 tests in 1.996s
+Ran 17 tests in 3.241s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 8, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 17, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: wc -l forgel_code/*.py tests/*.py docs/engine-contract.md | tail -80 — Understand file sizes before reading
-- read_file: docs/engine-contract.md — Read the daemon contract documentation
-- read_file: docs/engine-contract.md — Continue reading engine contract
-- read_file: docs/engine-contract.md — Read the rest of engine contract
-- read_file: docs/engine-contract.md — Read events section of contract
-- read_file: docs/engine-contract.md — Read end of contract
-- bash: ls -la; ls -la tests; cat pyproject.toml — List repository root and tests, read pyproject
-- search_files: sdk|http|daemon_api|DaemonClient|import forgel|api @ . *.py — Search for existing SDK or HTTP usage
-- read_file: forgel_code/daemon.py — Read daemon client module
-- bash: python3 -c "import sdk, inspect; print(sdk.__file__); print(dir(sdk))" — Locate the installed sdk package and its API
-- run: ['python3', '-c', 'import sdk; print(sdk.__file__); print(dir(sdk))'] — Locate the installed SDK package and list its public API
-- read_file: forgel_code/daemon.py — Read the rest of daemon.py
-- run: ['wc', '-l', 'forgel_code/daemon.py', 'forgel_code/stream.py', 'forgel_code/engine.py', 'forgel_code/interactive.py', 'forgel_code/session.py', 'forgel_code/screen.py', 'forgel_code/render.py', 'forgel_code/commands.py', 'tests/fake_daemon.py', 'tests/stream_engine.py', 'tests/delivery_engine.py', 'tests/stub_engine.py', 'tests/test_questions.py', 'tests/test_session_stream.py', 'tests/test_live_work.py', 'tests/test_live_activity.py', 'tests/test_in_flight_indicator.py'] — Get sizes of relevant files
-- read_file: forgel_code/stream.py — Read stream.py header
-- read_file: forgel_code/stream.py — Read stream.py event parsing and classes
-- read_file: forgel_code/stream.py — Read stream.py stream reading logic
-- read_file: forgel_code/stream.py — Read stream reading loop
-- read_file: forgel_code/stream.py — Read end of stream.py
-- search_files: work_event|WorkEvent|subscribe|stream\.run|Runner|daemon\.stream|daemon\.call|live_work|live_progress|events\. @ forgel_code *.py — Find where the live work-event feed and streaming are used
-- search_files: work_event|WorkEvent|WorkEventStream|subscribe @ . *.py — Find work event feed usage in tests and code
-- search_files: def _poll|live|progress|status|task|refresh|schedule|after\(|tick|watch @ forgel_code/interactive.py *.py — Locate live progress logic in interactive client
-- search_files: questions_in|fetch_questions|pending_questions|answer_question|ask @ forgel_code *.py — Locate question handling in client
-- search_files: work_state|refresh_work|work_tick|poll|_tick|schedule|timer|self\.work|def .*work|def .*progress|subscription @ forgel_code/interactive.py *.py — Find live work logic in interactive.py
-- search_files: work_event|subscribe|work-events|work_events|WorkEvent @ tests *.py — Check whether tests cover the work event feed
-- search_files: work @ forgel_code/interactive.py *.py — Locate work display logic
-- search_files: events @ tests/fake_daemon.py *.py — See fake daemon endpoints including work events
-- search_files: work_event|WorkEvent|subscribe|events\. @ . *.py — Find work event feed references
-- search_files: def .*work|refresh|snapshot|poll @ forgel_code interactive.py — Locate live work refresh logic in interactive.py
-- run: ['python3', '-c', "import os,sdk; p=os.path.dirname(sdk.__file__); print(os.listdir(p)); [print(f, os.path.getsize(os.path.join(p,f))) for f in sorted(os.listdir(p)) if f.endswith('.py')]"] — List SDK modules and sizes
-- read_file: forgel_code/engine.py — Read engine.py for daemon lifecycle and version
-- search_files: \.run\(|engine\.command|subprocess|stream\.run|Runner\(|daemon\. @ forgel_code *.py — Find all engine-process usages and daemon calls in client code
-- search_files: class .*Test|def test_ @ tests test_live_work.py — List tests in test_live_work.py
-- read_file: tests/fake_daemon.py — Read fake daemon header and routing
-- search_files: def |path ==|/v1/|operation|stream|subscribe|events @ tests fake_daemon.py — Inspect fake daemon endpoints
-- read_file: forgel_code/interactive.py — Read session daemon sync and work reading
-- read_file: forgel_code/interactive.py — Read daemon work reading and follow logic
-- read_file: forgel_code/interactive.py — Read grouped work and show state
-- read_file: forgel_code/interactive.py — Read follow work loop and refresh
-- run: ['ls', '-la', 'docs'] — List docs directory
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.events))'] — Read the SDK events contract
-- run: ['python3', '-c', 'import sdk.client as c, inspect; src=inspect.getsource(c); print(src[:26000])'] — Read SDK client operations and streaming contract
-- run: ['python3', '-c', 'import sdk.client as c, inspect; print(inspect.getsource(c.OperationStream))'] — Read SDK OperationStream contract
-- run: ["python3", "-c", "import sdk.client as c, inspect; print(inspect.getsource(c.Client))"] — Read SDK Client methods contract
-- run: ['python3', '-c', 'import sdk.client as c, inspect; print(inspect.getsource(c.Client))'] — Read the SDK Client method contract
-- run: ['python3', '-c', 'import sdk.connection as c, inspect; print(inspect.getsource(c.Connection)[:12000])'] — Read SDK connection contract
-- read_file: tests/fake_daemon.py — Read fake daemon live work handler
-- read_file: tests/stream_engine.py — Read stream test fixture
-- search_files: stream_engine|stub_engine|delivery_engine|STREAM_SCRIPT|FAKE_DAEMON|fake_daemon @ tests *.py — Find which tests still use engine stand-ins vs fake daemon
-- search_files: work_events|work-event|WorkEvent|snapshot|subscribe @ tests *.py — Check for existing work-event feed test coverage
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', '-v'] — Run live work unit tests to see current state
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_session_stream', 'tests.test_actions'] — Run question, stream and action tests
-- search_files: self\.engine|Engine\(|subprocess|\.call\(|ensure_daemon|daemon_status|stop_daemon @ forgel_code *.py — Find all engine process usage in client
-- search_files: def _run_engine|proc\.|Popen|stream\.run|Runner @ forgel_code *.py — Find subprocess and runner usages
-- read_file: tests/test_live_work.py — Read live work tests setup and cases
-- read_file: tests/test_live_work.py — Read remaining live work tests
-- read_file: forgel_code/interactive.py — Read session initialization and state fields
-- read_file: forgel_code/interactive.py — Read refresh and follow loop
-- read_file: forgel_code/interactive.py — Read submit and stream request handling
-- read_file: forgel_code/interactive.py — Read worker request flow, interrupt and run loop
-- read_file: forgel_code/interactive.py — Read worker, interrupt and session run loop
-- read_file: forgel_code/interactive.py — Read session fields for interrupts and timers
-- read_file: forgel_code/interactive.py — Read end of session run loop
-- search_files: LIVE_STATE_INTERVAL|IDLE_STATE_INTERVAL|MAX_SECTION_ROWS|SECTION_SEPARATOR @ forgel_code interactive.py — Find polling constants and section config
-- run: ['python3', '-c', 'import sdk.events as e, inspect; src=inspect.getsource(e); print(src[6500:16500])'] — Read SDK work-event stream internals and frame handling
-- run: ["python3", "-c", "import sdk.events as e, inspect; src=inspect.getsource(e); print(src[16500:])"] — Read remaining SDK events implementation
-- run: ['python3', '-c', 'import sdk.client as c, inspect; print(inspect.getsource(c.OperationResult)); print(inspect.getsource(c.OutputPiece)); print(inspect.getsource(c.AnswerInputRequest)); print(inspect.getsource(c.VersionMismatchError))'] — Read SDK result and stream item contracts
-- run: ["python3", "-c", "import sdk; print(sdk.__version__); import inspect; print(inspect.getsource(sdk.connect))"] — Read SDK connect contract and version
-- run: ['python3', '-c', 'import sdk, inspect; print(sdk.__version__); print(inspect.getsource(sdk.connect))'] — Read SDK version and connect function
-- read_file: tests/fake_daemon.py — Read fake daemon request dispatch routing
-- read_file: tests/fake_daemon.py — Read fake daemon connection handling and dispatch
-- read_file: forgel_code/cli.py — Read CLI daemon usage
-- search_files: \.requests|WORK_LOG|LIVE_LOG|MOVING_STUB_LOG|SECTION_STUB_LOG|ACTIVITY_STUB_LOG|IDLE_STUB_LOG|wait_for|set_state @ tests test_work_section.py — Inspect work section test harness interactions
-- read_file: tests/test_work_section.py — Read work section test setup and handlers
-- read_file: tests/test_work_section.py — Read work section test harness and first tests
-- read_file: tests/test_work_section.py — Read multi-project work section tests
-- read_file: forgel_code/interactive.py — Read work_section composition
-- read_file: forgel_code/interactive.py — Read read_work implementation for state reads and question handling
-- read_file: tests/test_live_activity.py — Read live activity test harness
-- read_file: tests/test_live_activity.py — Read live activity test cases
-- read_file: tests/test_live_activity.py — Read idle activity and resize tests
-- read_file: tests/test_live_order.py — Read live order tests
-- search_files: ensure|work_events|snapshot|version_mismatch|refus|unavailable @ tests test_no_daemon.py — Read no-daemon tests coverage
-- read_file: tests/test_no_daemon.py — Read no-daemon tests
-- search_files: self\.calls\(\)|\.calls\(\)|requests\) @ tests *.py — Find tests asserting on recorded request calls
-- read_file: tests/test_work_as_it_moves.py — Read work-as-it-moves test setup
-- read_file: tests/test_work_as_it_moves.py — Read moving work test cases and assertions
-- read_file: tests/test_work_as_it_moves.py — Read work-as-it-moves test harness
-- read_file: releases/0.13.0/plan.md — Check previous release plan and scope
-- run: ['head', '-60', 'CHANGELOG.md'] — Read recent changelog entries
-- run: ['grep', '-ni', 'sdk', 'CHANGELOG.md'] — Find SDK-related changelog entries
-- run: ["grep", "-ni", "work-event\|live work\|stream", "CHANGELOG.md"] — Find changelog entries about streaming and live work
-- search_files: SDK|stream|daemon interface|live progress|work-event @ . CHANGELOG.md — Search changelog for SDK and streaming entries
-- run: ['head', '-30', 'releases/0.13.0/release.md'] — Read previous release record
-- search_files: follow_work|follow_project_work|read_reported_state|read_reported_beside_input|read_work\(|refresh\( @ tests *.py — Find tests calling session read/follow methods directly
-- search_files: work_events|events|subscribe|snapshot @ forgel_code *.py — Confirm no existing work event subscription code
-- run: ['python3', '-c', "import sdk, inspect; print(inspect.getsource(sdk.connection.DaemonUnavailableFailure)); print(inspect.getsource(sdk.connection.ConnectionFailure)); import sdk.client as c; print([n for n in dir(c) if 'Failure' in n or 'Error' in n])"] — Check SDK failure class hierarchy
-- run: ["python3", "-c", "import sdk.client as c, inspect; src=inspect.getsource(c); i=src.find('def _stream'); print(src[i:i+6500])"] — Read SDK _stream and _invoke behavior
-- search_files: state_lock|paint_lock|queue_lock @ forgel_code interactive.py — Check lock types in session
-- read_file: forgel_code/interactive.py — Read lock initialization
-- search_files: def read_keys|select\.select|timeout @ forgel_code interactive.py — Check run loop key read timeout
-- read_file: forgel_code/interactive.py — Read key reading and paint helpers
-- search_files: READ_TIMEOUT|LEAVING_GRACE @ forgel_code *.py — Check read timeout
-- read_file: forgel_code/interactive.py — Read read_keys and dispatch handling
-- read_file: tests/fake_daemon.py — Read close_session helper
-- read_file: tests/fake_daemon.py — Read start_daemon helper
-- search_files: def task_entries|def task_state|def task_name|TASK_WORKING_STATES|TASK_DONE_STATES|TASK_QUEUED_STATES|def project_key|def project_names @ forgel_code *.py — Locate task entry and project helpers
-- read_file: forgel_code/interactive.py — Read task constants and state helpers
-- read_file: forgel_code/interactive.py — Read task helpers
-- read_file: forgel_code/interactive.py — Read observe_tasks, observe_stage and report_activity
-- read_file: tests/test_idle_session.py — Read idle session tests for state reads
-- read_file: tests/test_work_as_it_moves.py — Read remaining moving tests around assertions
-- read_file: forgel_code/project.py — Read project helpers
-- read_file: forgel_code/commands.py — Read listing entries helper
-- read_file: tests/test_live_activity.py — Read activity test setup defaults
-- read_file: tests/test_idle_session.py — Read idle session test setup and fixture
-- read_file: tests/fake_daemon.py — Read conversation, idle, activity, indicator handlers
-- read_file: tests/fake_daemon.py — Read indicator/live order handlers
-- read_file: forgel_code/interactive.py — Read project switch handling
-- search_files: def close_session|stop_work|stopped = True @ forgel_code *.py — Find session stop paths
-- search_files: end_answer_input|answer_input|runner\.answer|waiting_for_answer @ forgel_code *.py — Inspect answer input delivery paths
-- read_file: forgel_code/interactive.py — Read question answering and delivery logic
-- read_file: forgel_code/interactive.py — Read answer delivery and submit/queue behavior
-- search_files: awaiting_input|answer_input|end_answer_input|runner\.answer @ forgel_code *.py — Find answer input routing in session
-- search_files: end_answer_input|stdin_eof|answer_input|AnswerInputRequest|need_input|need_stdin|input accepted|awaiting_input @ tests *.py — Find tests covering answer input and end of input
-- search_files: Runner\(|answer\(|end_answer|AnswerInputRequest @ . *.py — Find all answer input handling and tests
-- read_file: tests/test_questions.py — Read answer input delivery rule tests
-- read_file: tests/fake_daemon.py — Read stream say fixture need_input behavior
-- read_file: tests/fake_daemon.py — Read stream script answer fixture and questions kept
-- read_file: tests/test_questions.py — Read question stream tests for answer input
-- read_file: tests/test_questions.py — Read question test fixtures and scripts
-- read_file: tests/test_proposal.py — Read proposal test fixture and answer flow
-- read_file: forgel_code/interactive.py — Read question reporting and runner ownership
-- search_files: def runner_waits|def question_owner|waiting_for_answer|settle\( @ forgel_code interactive.py — Locate runner waiting and settle methods
-- read_file: forgel_code/interactive.py — Read runner_waits and question_owner
-- read_file: forgel_code/interactive.py — Read settle result handling
-- search_files: SHARED|MULTIPLE|await_answer @ tests test_questions.py — Inspect multi-question tests script
-- read_file: tests/test_questions.py — Read question fixtures
-- read_file: tests/test_live_work.py — Read settled outcome and terminal tests
-- read_file: tests/test_in_flight_indicator.py — Read indicator test setup and live action test
-- search_files: \.run\(\)|threading\.Thread\(.*run|target=.*run @ tests *.py — Find tests running InteractiveSession.run
-- search_files: submit\( @ tests *.py — Find tests submitting requests directly
-- read_file: tests/test_project.py — Read project session run tests
-- read_file: tests/test_work_as_it_moves.py — Read moving session run tests
-- read_file: tests/fake_daemon.py — Read place handler behavior
-- read_file: tests/test_project.py — Read project tests using run_session
-- read_file: tests/fake_daemon.py — Read activity/indicator handlers details
-- read_file: tests/fake_daemon.py — Read task list/startup handlers and event derivation concerns
-- write_file: forgel_code/work_feed.py — Add the live work-event feed reader over the SDK
-- edit_file: forgel_code/daemon.py — Add threading lock for connection setup
-- edit_file: forgel_code/daemon.py — Guard the shared connection from concurrent stream and feed setup
-- edit_file: forgel_code/daemon.py — Make daemon connection setup safe across the answer stream and work feed
-- edit_file: forgel_code/daemon.py — Expose the work-event subscription through the daemon channel
-- read_file: forgel_code/interactive.py — Read imports of interactive.py
-- edit_file: forgel_code/interactive.py — Import the live work-event feed reader
-- edit_file: forgel_code/interactive.py — Keep the work-feed subscription state on the session
-- edit_file: forgel_code/interactive.py — Add helpers that read the work state a snapshot or event carries
-- edit_file: forgel_code/interactive.py — Apply the live work-event feed to the working-state section
-- edit_file: forgel_code/interactive.py — Subscribe to live work events when a request starts
-- edit_file: forgel_code/interactive.py — Apply the live work-event feed while the answer runs
-- edit_file: forgel_code/interactive.py — Release the work-event feed when the session ends
-- edit_file: forgel_code/interactive.py — Open the live work-event subscription for an open session
-- edit_file: forgel_code/interactive.py — Apply live work events while the owner sits at the prompt
-- edit_file: forgel_code/interactive.py — Restart the work-event feed for the newly selected project
-- edit_file: forgel_code/interactive.py — Restart the work-event feed for the unfiltered scope
-- search_files: "tasks"|tasks=|\"status\" @ tests test_project.py — Check project test state usage for tasks
-- read_file: tests/test_project.py — Read project test state fixture
-- edit_file: tests/fake_daemon.py — Parse the work-event subscription scope from the request
-- edit_file: tests/fake_daemon.py — Support deriving event state from existing fixture handlers
-- edit_file: tests/fake_daemon.py — Track event subscription connections for restoration tests
-- edit_file: tests/fake_daemon.py — Track live work-event connections on the stand-in daemon
-- edit_file: tests/fake_daemon.py — Serve the daemon's documented work-event subscription endpoint
-- edit_file: tests/fake_daemon.py — Stream snapshots and change events from the stand-in daemon
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work.RunningWorkTest', '-v'] — Verify live work display through the new work-event feed
-- run: ['python3', '-m', 'unittest', 'tests.test_work_section.OpeningScreenTest'] — Check existing working-state section tests still pass
-- run: ['python3', '-c', "import json, os, tempfile, threading, time, sys\nfrom pathlib import Path\nsys.path.insert(0,'.')\nfrom tests.fake_daemon import start_daemon\nimport unittest\nclass T(unittest.TestCase):\n    def runTest(self): pass\nt=T()\ntmp=tempfile.TemporaryDirectory(); home=Path(tmp.name); state_file=home/'state.json'\nd=start_daemon(t, home/'eng', env={'LIVE_STUB_STATE':str(state_file),'LIVE_STUB_PROJECT':'acme'})\nos.environ['FORGEL_HOME']=str(d.home)\nimport sdk\nstate_file.write_text(json.dumps({'tasks':[{'id':'t-1','state':'running','title':'one'}],'stage':''}))\nc=sdk.connect(); s=c.work_events(project='acme')\nitems=[]\ndef rd():\n    try:\n        for it in s:\n            print('ITEM', type(it).__name__, it.to_dict() if hasattr(it,'to_dict') else it)\n            items.append(it)\n    except Exception as e:\n        print('ERR', type(e), e)\nth=threading.Thread(target=rd,daemon=True); th.start(); time.sleep(0.3)\nstate_file.write_text(json.dumps({'tasks':[{'id':'t-1','state':'done','title':'one'}],'stage':'audit'}))\ntime.sleep(0.5)\ns.stop(); th.join(1); d.close(); tmp.cleanup()"] — Verify the stand-in work-event stream directly
-- edit_file: tests/fake_daemon.py — Temporarily trace frames sent by the stand-in event feed
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work.RunningWorkTest.test_the_section_names_the_running_task_before_the_answer_arrives', '-v'] — Capture the event frames for a failing live-work test
-- edit_file: tests/fake_daemon.py — Remove the temporary tracing from the stand-in event feed
-- edit_file: forgel_code/interactive.py — Draw the section after the feed already recorded its new rows
-- edit_file: forgel_code/interactive.py — Redraw the working-state section after applying feed updates
-- edit_file: tests/fake_daemon.py — Remove the temporary tracing from the stand-in event feed
-- edit_file: forgel_code/interactive.py — Redraw the working-state section after applying feed updates
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work.RunningWorkTest', '-v'] — Rerun live work tests after fixing the section redraw
-- run: ['python3', '-m', 'unittest', 'tests.test_live_activity', 'tests.test_live_order'] — Verify live activity and ordering tests still pass
-- edit_file: forgel_code/stream.py — Track whether the end of answer input was stated for a request
-- edit_file: forgel_code/stream.py — State the end of answer input when a request is interrupted
-- edit_file: forgel_code/stream.py — State no more input follows once the answered request has ended
-- edit_file: forgel_code/stream.py — State the end of answer input when a finished request awaits no decision
-- edit_file: forgel_code/interactive.py — State the end of input after the last waiting decision is delivered
-- edit_file: forgel_code/interactive.py — State the end of input after an answered question no longer holds its request
-- edit_file: forgel_code/interactive.py — Keep a request alive while a proposal or question it asked still waits
-- edit_file: tests/fake_daemon.py — Record the end-of-input statements the client sends to the daemon
-- edit_file: tests/fake_daemon.py — Record the end-of-input marker on the stand-in daemon
-- read_file: tests/test_questions.py — Read three-question scripts
-- edit_file: tests/fake_daemon.py — Record the end-of-input statement even after the request finished
-- edit_file: tests/fake_daemon.py — Remove the duplicate end-of-input record
-- run: ['python3', '-m', 'unittest', 'tests.test_questions', 'tests.test_proposal', 'tests.test_session_stream', 'tests.test_actions'] — Verify question, proposal, streaming and action tests after feed and input changes
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_in_flight_indicator'] — Verify work area, section and indicator tests with the feed active
-- run: ['python3', '-m', 'unittest', 'tests.test_idle_session'] — Verify idle session tests with the live work-event feed
-- read_file: tests/test_work_as_it_moves.py — Read real terminal no-project test fixture
-- search_files: def project_label @ forgel_code *.py — Read project_label formatting
-- edit_file: forgel_code/interactive.py — Keep a project's readable name when an event does not name it
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', '-v'] — Rerun the real-terminal no-project tests after retaining the project name
-- read_file: tests/test_work_as_it_moves.py — Read the failing unfiltered listing test
-- read_file: tests/test_work_as_it_moves.py — Read real terminal test helpers
-- edit_file: forgel_code/interactive.py — Let a feed change refresh the daemon's own report without waiting for the interval
-- edit_file: forgel_code/interactive.py — Never block the input loop on feed state while a request holds the session lock
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest', '-v'] — Verify the listing stays current with live feed changes
-- search_files: version_mismatch|incompatible|api_version|unavailable|refused @ tests test_*.py — Find existing coverage of version mismatch, refusal and unavailable daemon
-- read_file: tests/test_session_stream.py — Read stream failure and retry tests
-- search_files: VersionMismatchError|incompatibility_text|api_version.*99|unsupported_api|protocol version @ tests *.py — Find protocol version mismatch tests
-- read_file: tests/test_stub_contract.py — Read stub contract tests for daemon interface failures
-- run: ['python3', '-c', "import sdk.connection as c, inspect; src=inspect.getsource(c); i=src.find('def _establish_local'); print(src[i:i+7000])"] — Read the SDK local connection handshake and version check
-- run: ['python3', '-c', 'import sdk.connection as c, inspect; print(inspect.getsource(c._daemon_handshake))'] — Check handshake version validation
-- edit_file: tests/fake_daemon.py — Let the stand-in daemon report a configurable protocol version
-- edit_file: tests/fake_daemon.py — Carry the configured protocol version on every operation frame
-- edit_file: tests/fake_daemon.py — Expose the configured protocol version and recorded subscriptions for tests
-- edit_file: tests/fake_daemon.py — Record each work-event subscription and its project scope
-- search_files: API_VERSION @ tests fake_daemon.py — Find remaining fixed protocol version references in the stand-in daemon
-- read_file: tests/fake_daemon.py — Read event frame construction lines
-- read_file: tests/fake_daemon.py — Read handshake and input response lines
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on snapshot frames
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on new-project snapshots
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on work events
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on stage events
-- edit_file: tests/fake_daemon.py — Report the configured protocol version in the handshake
-- edit_file: tests/fake_daemon.py — Use the configured protocol version on operation replies
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on unknown-path replies
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on input failures
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on malformed input
-- edit_file: tests/fake_daemon.py — Report the configured protocol version on accepted input
-- search_files: API_VERSION @ tests fake_daemon.py — Confirm only defaults reference the fixed protocol version
-- write_file: tests/test_work_feed.py — Add unit coverage for the live work-event feed, input end, lifecycle and protocol failures
-- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', '-v'] — Run the new work-feed and protocol tests
-- edit_file: tests/test_work_feed.py — Test a continuing event against the fresh snapshot's state
-- edit_file: tests/test_work_feed.py — Check the daemon's incompatibility report in its own wording
-- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', '-v'] — Rerun the new work-feed tests
-- edit_file: tests/test_work_feed.py — Compare the report case-insensitively
-- run: ['python3', '-m', 'unittest', 'tests.test_work_feed'] — Verify the new tests pass
-- edit_file: tests/test_work_feed.py — Match the daemon's incompatibility wording exactly
-- run: ['python3', '-m', 'unittest', 'tests.test_work_feed'] — Verify all new work-feed tests pass
-- run: ['python3', '-m', 'unittest', 'tests.test_work_as_it_moves', 'tests.test_live_work', 'tests.test_work_section', 'tests.test_in_flight_indicator'] — Verify work-area, live-work, section and indicator suites
-- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_minimum_engine', 'tests.test_engine_confirmation', 'tests.test_no_daemon', 'tests.test_stub_contract'] — Verify project, engine confirmation and daemon lifecycle suites
-- run: ["python3", "-m", "unittest", "tests.test_interactive", "tests.test_conversation", "tests.test_idle_session", "tests.test_enter_send", "tests.test_prompt_echo", "tests.test_startup_history", "tests.test_task_list_view"] — Run interactive, conversation and startup suites for regressions
-- run: ["python3", "-m", "unittest", "tests.test_live_activity", "tests.test_live_order", "tests.test_questions", "tests.test_proposal", "tests.test_actions", "tests.test_session_stream"] — Rerun live, question, proposal, action and stream suites
-- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_conversation', 'tests.test_idle_session', 'tests.test_enter_send', 'tests.test_prompt_echo', 'tests.test_startup_history', 'tests.test_task_list_view'] — Run interactive, conversation and startup suites for regressions
-- run: ['python3', '-m', 'unittest', 'tests.test_live_activity', 'tests.test_live_order', 'tests.test_questions', 'tests.test_proposal', 'tests.test_actions', 'tests.test_session_stream'] — Rerun live, question, proposal, action and stream suites after final changes
-- search_files: end_requests\( @ . *.py — Confirm end_requests is only used when ending a session
-- read_file: tests/test_slash.py — Check explicit end_requests use in slash tests
-- read_file: tests/test_task_list_view.py — Check explicit end_requests use in task list tests
-- read_file: pyproject.toml — Check packaging includes new module automatically
-- read_file: _build_backend.py — Check module list in build backend
-- edit_file: forgel_code/interactive.py — Read the active work a snapshot carries beside its task list
-- edit_file: forgel_code/interactive.py — Keep a project's name and active work across snapshots
-- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', 'tests.test_packaging', 'tests.test_packaging_types', 'tests.test_retained_text'] — Verify feed tests, packaging and retained-text behavior
-- run: ["python3", "-m", "unittest", "tests.test_paste", "tests.test_localization", "tests.test_redact", "tests.test_redact_descriptor"] — Verify paste, localization and redaction suites with the feed active
-- run: ['python3', '-m', 'unittest', 'tests.test_paste', 'tests.test_localization', 'tests.test_redact'] — Run paste, localization and redaction suites
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Verify installed-session release audit tests with the live work-event feed
-- run: ["python3", "-m", "unittest", "tests.test_cli", "tests.test_cli_extra", "tests.test_display", "tests.test_minimum_engine"] — Verify CLI, display and minimum-engine suites
-- run: ['python3', '-m', 'unittest', 'tests.test_cli'] — Verify CLI suite
-- read_file: tests/test_cli.py — Read the client import allowlist test
-- edit_file: forgel_code/work_feed.py — Use only the standard modules the client already imports
-- edit_file: forgel_code/work_feed.py — Keep delivered feed items in a guarded list
-- edit_file: forgel_code/work_feed.py — Queue delivered feed items without adding a new module import
-- run: ['python3', '-m', 'unittest', 'tests.test_cli', 'tests.test_work_feed'] — Verify CLI import rule and feed tests after using the guarded list
-- search_files: start_daemon|DaemonServer|response_handler|handler= @ tests test_release_audit_installed.py — Check how installed session tests drive the stand-in daemon
-- run: ["python3", "-m", "unittest", "tests.test_cli_extra", "tests.test_display", "tests.test_redact_french_joined", "tests.test_redact_french_spanish", "tests.test_redact_quoted_bare"] — Run remaining quick CLI, display and redaction suites
-- read_file: tests/test_release_audit_installed.py — Read installed capability-unavailable test handler
-- read_file: tests/test_release_audit_installed.py — Read installed session test setup
-- search_files: EVENTFRAME|TODO|FIXME|print\( @ forgel_code *.py — Check for leftover debug code in product sources
-- search_files: EVENTFRAME|Temp|debug @ tests fake_daemon.py — Check for leftover debug code in the stand-in daemon
-- run: ['python3', '-m', 'unittest', 'tests.test_cli_extra', 'tests.test_display'] — Run CLI extra and display suites
-- edit_file: tests/fake_daemon.py — Emit work events carrying the documented task attribution
-- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', 'tests.test_live_work.RunningWorkTest', 'tests.test_live_activity'] — Verify task-attributed work events with the feed tests and live suites
+- search_files: def feed_task_update|def feed_active_task|def interrupt|activity_progress @ forgel_code — Locate the feed handlers and interrupt code named in the review feedback
+- search_files: activity|work_events|work=|"work" @ forgel_code — Find where work feed events and snapshots are handled
+- search_files: work|activity|events|snapshot @ docs — Read documented daemon interface for the work-event feed shape
+- read_file: forgel_code/interactive.py — Read the feed payload helpers and event merge logic
+- read_file: forgel_code/interactive.py — Read the feed snapshot and event application logic
+- read_file: forgel_code/interactive.py — Read the Runner class including interrupt and completion handling
+- read_file: tests/fake_daemon.py — Read the stand-in daemon fixture to see the modelled work-event shapes
+- search_files: class Runner|def interrupt|self.interrupted|self.finished @ forgel_code — Locate Runner.interrupt and completion locking
+- bash: python3 -c "import sdk, inspect; from sdk import models; print([n for n in dir(models) if 'Work' in n or 'Event' in n or 'Snapshot' in n]); import sdk.events as e; print(inspect.getsource(e))" 2>&1 | head -200 — Inspect the SDK's work-event models to derive the released daemon's frame shape
+- run: ['python3', '-c', 'import sdk, inspect, sdk.workfeed as w; print(inspect.getsource(w))'] — Read the SDK work-feed frame definitions to derive the released event shape
+- read_file: forgel_code/stream.py — Read Runner's interrupt and completion handling
+- run: ['python3', '-c', 'import sdk, pkgutil, inspect; print([m.name for m in pkgutil.iter_modules(sdk.__path__)])'] — List SDK modules to find the work feed definitions
+- run: ['python3', '-c', 'import sdk.events as e, inspect; print(inspect.getsource(e))'] — Read the SDK event models defining work snapshots and events
+- run: ['python3', '-c', "import sdk.client as c, inspect; src=inspect.getsource(c); i=src.find('def work_events'); print(src[i:i+7000]); j=src.find('class WorkEventStream'); print(src[j:j+8000])"] — Read the SDK work_events client and WorkEventStream parsing
+- read_file: forgel_code/stream.py — Read the rest of Runner._read and _report locking
+- search_files: activity|"work"|work_kind|subscribed|snapshot @ tests — Find how the fake daemon and tests model work events and snapshots
+- search_files: work_events|_events|_work_state|snapshot|activity @ tests/fake_daemon.py — Locate the fake daemon work-event implementation
+- run: ['python3', '-c', 'import sdk, os; print(os.path.dirname(sdk.__file__))'] — Locate installed SDK package files for interface definitions
+- run: ['python3', '-c', 'import sdk, os, re, pathlib\nroot = pathlib.Path(sdk.__file__).parent\nfor p in root.rglob(\'*.py\'):\n    t = p.read_text()\n    for m in re.finditer(r\'.*(activity|work_kind|"work").*\', t):\n        print(p.name, m.group(0).strip())'] — Search the installed SDK for how work frames are documented or parsed
+- read_file: tests/fake_daemon.py — Read the fake daemon's work-event stream implementation
+- read_file: tests/fake_daemon.py — Read the rest of the fake daemon event diff loop
+- run: ['python3', '-c', "import importlib.util; print(importlib.util.find_spec('forgel'))"] — Check whether the released engine package is importable for its daemon API contract
+- read_file: tests/test_work_feed.py — Read the new work feed tests to extend them for the review defects
+- search_files: activity_progress|activity_progress|work_kind|"kind": "task"|event.*activity @ . — Search repository for the released daemon event kinds and snapshot shape
+- search_files: task_changed|activity|work_kind|snapshot @ forgel_code — See what event kinds the client currently expects
+- read_file: tests/test_work_feed.py — Read the remainder of the work feed tests
+- run: ['grep', '-rn', 'activity_progress', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages'] — Find the released daemon's work event frame definitions in the installed engine/SDK contract source
+- read_file: tests/test_work_feed.py — Read the rest of the new work feed tests
+- search_files: interrupt\(|interrupted|ended early|failed|malformed|failure|no_text|shown text @ tests — Find existing tests for interrupt and failed/early stream handling
+- run: ['grep', '-rln', 'v1/events', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages'] — Locate released daemon events endpoint source in installed engine package
+- run: ['grep', '-rn', 'snapshot', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk/events.py'] — Read SDK snapshot parse points for authoritative frame fields
+- run: ['ls', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages'] — List installed packages to find the released engine sources
+- run: ['grep', '-rn', 'task_changed\\|release_stage\\|activity', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk'] — Search SDK docs for documented work event kinds
+- run: ['ls', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499'] — Check whether the released engine source tree is present beside its venv
+- read_file: forgel_code/interactive.py — Read feed_stage and project_key helpers to fix snapshot stage handling
+- run: ['grep', '-rn', 'activity_progress\\|"event": \\"activity\\"\\|work_events\\|/v1/events\\|snapshot', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel'] — Read the released daemon's work-event frame emission as the authoritative contract
+- run: ['sed', '-n', '90,260p', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read the released daemon's snapshot and event frame construction
+- run: ['sed', '-n', '260,420p', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read the rest of the released daemon's event stream frame translation
+- run: ['sed', '-n', '1,120p', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/live.py'] — Read the documented live event kinds and fields
+- run: ['grep', '-n', '-A', '60', 'def _snapshot_frame', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read the released daemon snapshot frame builder contract
+- run: ['grep', '-n', '-A', '80', 'if kind != "snapshot" and layout is not None', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read how the released daemon decorates activity frames
+- run: ['grep', '-n', '-A', '40', 'class _Attribution\\|def _live_event\\|def _translate\\|work_kind', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read the attribution and work-kind fields on released daemon event frames
+- run: ['grep', '-n', '-A', '60', 'def _active_work', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read how the snapshot's work, task, release and stage values are derived
+- run: ['grep', '-n', '-A', '70', 'def _activity_progress_event', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Read the activity/activity_progress event record fields the daemon emits
+- run: ['grep', '-n', '-B', '5', '-A', '50', 'ACTIVITY = \\|def _activity_event\\|EVENT_ACTIVITY', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Read the activity event record fields the daemon emits
+- run: ['grep', '-n', '"event":\\|event.*PROGRESS\\|_report\\|_transition\\|_emit(', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Find all live event kinds the released daemon emits and their fields
+- run: ['grep', '-n', '-A', '45', 'def _progress_event\\|def _state_event\\|event = {', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Read the remaining live event record builders
+- search_files: RELEASE_STAGE_KEYS|TASK_WORKING_STATES|TASK_DONE_STATES|TASK_QUEUED_STATES|def task_entries|def task_state|def task_key @ forgel_code — Read task and stage helpers to align the feed with real snapshot fields
+- run: ['grep', '-n', '-A', '150', 'def _record_transitions', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Read how the released daemon emits task status, release stage and idle events
+- run: ['grep', '-n', '-A', '50', 'def _transition_key', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Read transition key shapes for task and release transitions
+- run: ['grep', '-n', '-B', '3', '-A', '30', 'def event_frame', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Confirm the top-level wire fields of every work event frame
+- read_file: tests/fake_daemon.py — Read the fake daemon stream handler to see how records/progress reach the client
+- read_file: forgel_code/stream.py — Read stream event classification to understand activity records and progress
+- read_file: tests/test_live_activity.py — See how existing live-activity tests drive activity through the daemon
+- read_file: tests/fake_daemon.py — Read fake daemon handlers for say/tasks/status and env fixtures
+- read_file: tests/fake_daemon.py — Read fake daemon environment handler routing and start_daemon
+- read_file: forgel_code/work_feed.py — Read the work feed reader implementation
+- read_file: tests/test_live_activity.py — See how the live-activity fixture drives state and the work feed
+- search_files: def _activity_handler|ACTIVITY_STUB_STATE|def _capture_operation|_event_snapshot @ tests/fake_daemon.py — See how fake daemon maps the activity fixture state to feed snapshots and events
+- search_files: def task_entries|def task_state|def task_key|def task_name @ forgel_code/interactive.py — Read task entry helpers to align with snapshot's status-based task objects
+- run: ['grep', '-n', '-B', '5', '-A', '25', 'def record_action\\|def action(', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py'] — Read what an activity record's stage field contains
+- read_file: forgel_code/interactive.py — Read task_entries/task_state/task_key to see status handling
+- read_file: tests/fake_daemon.py — Read the activity fixture handler and snapshot source state
+- run: ['grep', '-n', '-B', '5', '-A', '60', 'def list_releases', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Read what fields released daemon snapshots expose for releases
+- run: ['grep', '-rn', '"stage":\\|"status":', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Check release record status and stage fields
+- run: ['grep', '-n', '-B', '4', '-A', '20', 'def begin(', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py'] — Read how activity stage and state are recorded
+- run: ['grep', '-rn', '-B', '5', '-A', '40', 'def _status_reply\\|def status(\\|"release":', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/console.py'] — Check how the engine reports release stage in status versus release status field
+- run: ['grep', '-rn', '-B', '3', '-A', '25', 'KIND_RELEASE_STAGE\\|KIND_TASK_STATUS', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py'] — Read recorded task status and release stage activity records
+- run: ['grep', '-rn', '-B', '5', '-A', '30', 'def _status', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Read daemon status operation result shape
+- run: ['grep', '-n', 'status.*in (\\|"planning"\\|"finalize"\\|STAGE', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Check the release status values that form the release stage
+- run: ['grep', '-rn', '-B', '4', '-A', '20', 'def release_status\\|def _release_stage\\|"stage":', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — See whether release records carry a dedicated stage field
+- read_file: forgel_code/interactive.py — Read observe_tasks/observe_stage to see transition reporting expectations
+- run: ['grep', '-n', 'release\\["stage"\\]\\|"stage": stage\\|status.*=.*"audit"\\|"audit"\\|"review"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Find how the release record carries its stage
+- run: ['grep', '-n', '-B', '3', '-A', '12', 'def _release_stage\\|stage = \\|_stage(', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Find the release stage derivation in the engine
+- run: ["grep", "-rn", "\"stage\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_ops.py"] — See what the daemon status operation returns for release stage
+- run: ['grep', '-n', '-B', '8', '-A', '70', 'if action == "audit":', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Read the release stage names used by the engine
+- run: ['grep', '-rn', '"stage"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Check daemon API status operation output for release stage fields
+- run: ['grep', '-rn', '-B', '5', '-A', '30', 'def status(', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Read daemon API status operation output fields
+- run: ['grep', '-rln', 'release_train\\|def say', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel'] — Locate the released daemon operation implementations
+- run: ['grep', '-rn', '"kind": "status"\\|kind.*status\\|def status_result\\|def _status_result', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel'] — Find the status operation output builder in the released daemon
+- run: ['grep', '-n', '-B', '4', '-A', '60', 'def _op_status\\|"release":', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py'] — Read daemon status result release fields in the released engine
+- run: ['grep', '-n', '-B', '4', '-A', '40', 'def status\\|release_stage\\|stage', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/work_state.py'] — Read work state builder for release stage and task status shapes
+- run: ['grep', '-rn', '-B', '5', '-A', '40', '"status"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py'] — Read the released daemon API status result construction in the installed engine
+- run: ['grep', '-rn', '-B', '3', '-A', '30', 'def status(', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/lib'] — Find the daemon API client status result builder
+- run: ['grep', '-rn', 'release_stage\\|"stage":","/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py'] — Search the daemon implementation for stage fields in operation results
+- read_file: forgel_code/interactive.py — Read release_stage and status parsing helpers for the client's stage display
+- run: ['grep', '-n', 'def .*status\\|def say\\|"stage"\\|release_stage', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py'] — Locate the released daemon status operation result builder
+- run: ['grep', '-rn', '"release":', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Find operation result builders in daemon_api.py
+- run: ['grep', '-n', '-A', '80', 'def status(settings: Settings, ledger: Ledger, args: Any) -> int:', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py'] — Read the released daemon status operation result including release stage fields
+- run: ['grep', '-n', '-B', '5', '-A', '45', 'def say(settings: Settings, ledger: Ledger, args: Any) -> int:', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py'] — Read the released daemon say operation and how progress events are delivered
+- run: ['grep', '-rn', '-B', '5', '-A', '60', 'def release_view', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel'] — Read the release view fields including stage in the released daemon
+- run: ['grep', '-n', '-B', '4', '-A', '40', 'def operation_status\\|def _op_status\\|operation == "status"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py'] — Read the daemon's status operation result shape
+- run: ['grep', '-n', 'release\\["status"\\] = ', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — List the release statuses that the feed reports as release stage
+- run: ['grep', '-n', 'status.*planned\\|status.*running\\|"finalizing"\\|"blocked"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py'] — Confirm release statuses used for stage values
+- run: ['grep', '-n', 'release_view\\|"status"\\|status\\b', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py'] — Check how the released daemon serves the status operation and release stage
+- run: ["grep", "-rn", "release_view\\|work_state\\.release_stage\\|\"stage\"", "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"] — Check daemon API status result fields for release stage
+- run: ['grep', '-rn', 'status', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Find the status operation implementation in the released daemon API module
+- run: ['grep', '-rn', 'daemon_api\\.\\|operations\\[', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py'] — Find where the released daemon dispatches API operations
+- run: ['grep', '-n', '-B', '10', '-A', '40', 'elif operation in {"tasks", "questions", "status"}:', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py'] — Read how the released daemon maps status/tasks operations to engine commands
+- run: ['grep', '-rn', 'release_stage\\|"stage": stage\\|"stage": release', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/cli.py'] — Check what the engine status command reports for release stage
+- run: ['grep', '-rn', 'stage', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/cli.py'] — Check engine CLI status release stage reporting
+- run: ['grep', '-rn', '"stage"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/runtime_ops.py'] — Find status result release stage field in runtime operations
+- run: ['grep', '-rn', '"kind": "status"', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel'] — Locate the engine status result builder
+- read_file: docs/engine-contract.md — Read the documented status release fields including stage
+- read_file: tests/test_live_work.py — See the existing live work stage expectations
+- search_files: feed_task_update|feed_event_tasks|feed_active_task|feed_task_entries|feed_stage|feed_project_name|work_events|apply_feed_ @ tests — Find direct unit tests of the feed helpers and feed APIs
+- search_files: work_events|apply_feed|feed_ @ tests/fake_daemon.py — Check fake daemon references to feed helpers
+- search_files: task_changed|tasks_updated|release_stage_changed|work_events|_event_snapshot @ tests — Find tests depending on the fake daemon's synthetic event kinds
+- search_files: interrupt_pending|runner\.interrupt|def start_worker|Runner\( @ forgel_code — See how session applies pending interrupts and starts runners
+- search_files: interrupt\(\)|interrupted @ tests test_session_stream.py — Read existing interrupt session tests
+- read_file: forgel_code/interactive.py — Read speak/answer/runner creation to see interrupt handling
+- read_file: tests/fake_daemon.py — Read fake daemon HTTP request handling to add an early-stream-end fixture step
+- search_files: without a structured|ended before|malformed|_stream\( @ tests/test_session_stream.py — Read existing stream failure tests to extend with kept text
+- read_file: tests/test_session_stream.py — Read existing stream failure and interrupt tests
+- read_file: tests/test_session_stream.py — Read the stream test harness setup to reuse patterns
+- read_file: tests/test_session_stream.py — Read the rest of the failure tests
+- read_file: forgel_code/interactive.py — Read settle_section/settle and interrupt outcome handling in the session
+- run: ['grep', '-n', '-B', '4', '-A', '30', 'no result\\|ended without\\|malformed\\|for item in self._items\\|def __iter__\\|def _read_frame', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk/client.py'] — Check how the SDK handles a stream ending before the result frame
+- read_file: tests/test_work_feed.py — Re-read the test helpers to extend tests consistently
+- run: ['grep', '-n', 'ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py'] — Read the active task and release state sets used by snapshots
+- read_file: tests/fake_daemon.py — Read daemon server fields and helpers at the end of fake_daemon
+- read_file: tests/fake_daemon.py — Read DaemonServer __init__ fields including event connections and lock
+- run: ['grep', '-n', 'ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py'] — Read the active state sets the released daemon uses
+- run: ['grep', '-rn', '-B', '3', '-A', '8', 'ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/tasks.py'] — Read the engine's active task and release states definitions
+- run: ['grep', '-n', '-B', '3', '-A', '12', 'ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/project_resolution.py'] — Read active task and release state values in the released engine
+- run: ['grep', '-rn', 'ACTIVE_RELEASE_STATES', '/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel'] — Find where active release states are defined
+- read_file: forgel_code/interactive.py — Read the exact feed helper block before rewriting it
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: forgel_code/stream.py
+- edit_file: tests/fake_daemon.py
+- read_file: tests/fake_daemon.py — Read _say_steps remainder to add abandon step in the same place
+- read_file: tests/fake_daemon.py — Read exact fake daemon event stream code to rewrite it
+- read_file: tests/fake_daemon.py — Read the tail of the fake daemon event stream loop
+- edit_file: tests/fake_daemon.py
+- edit_file: tests/fake_daemon.py
+- edit_file: tests/fake_daemon.py
+- edit_file: tests/fake_daemon.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', '-v'] — Run the work feed tests after the client and fixture changes
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work.RunningWorkTest', '-v'] — Run the live work tests against the updated feed frames
+- run: ['python3', '-m', 'unittest', 'tests.test_live_activity', 'tests.test_live_order', 'tests.test_work_as_it_moves', 'tests.test_work_section', 'tests.test_in_flight_indicator'] — Verify the updated feed fixture with the live activity, order and work-section suites
+- run: ['python3', '-m', 'unittest', 'tests.test_idle_session', 'tests.test_questions', 'tests.test_proposal', 'tests.test_actions', 'tests.test_session_stream'] — Verify session suites against the updated daemon fixture
+- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session'] — Verify the release audit session suite with the updated feed frames
+- edit_file: tests/test_work_feed.py
+- edit_file: tests/test_work_feed.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', '-v'] — Run the enlarged work feed test suite
+- run: ['python3', '-m', 'unittest', 'tests.test_project', 'tests.test_minimum_engine', 'tests.test_engine_confirmation', 'tests.test_no_daemon', 'tests.test_stub_contract', 'tests.test_conversation', 'tests.test_enter_send', 'tests.test_prompt_echo'] — Check other session suites against the updated daemon fixture
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_startup_history', 'tests.test_task_list_view', 'tests.test_paste', 'tests.test_localization', 'tests.test_retained_text'] — Check remaining session and display suites after the fixture and stream changes
+- run: ['python3', '-m', 'unittest', 'tests.test_cli', 'tests.test_redact', 'tests.test_redact_descriptor', 'tests.test_redact_french_joined', 'tests.test_redact_french_spanish', 'tests.test_redact_quoted_bare'] — Check CLI and redaction suites after the fixture changes
+- search_files: feed_active_task @ . — Confirm the removed helper has no remaining references
+- search_files: task_changed|tasks_updated|release_stage_changed @ . — Confirm the fixture no longer emits non-contract event kinds
+- run: ['python3', '-m', 'unittest', 'tests.test_work_feed', 'tests.test_live_work', 'tests.test_session_stream'] — Final check of the focused suites touched by this change

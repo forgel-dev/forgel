@@ -98,7 +98,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -123,13 +123,21 @@
     {
       "status": "pending",
       "at": "2026-12-27T03:10:55+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T03:10:58+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T03:24:59+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-27T03:10:58+00:00",
+  "finished_at": "2026-12-27T03:24:59+00:00",
   "result": {
-    "summary": "Moved the client's live work display onto the daemon's documented live work-event feed through the SDK. Added a work-event feed reader that subscribes for the selected project or all projects, queues the daemon's acknowledgement, project snapshots and work events, and lets the session apply them on its own thread. Snapshots establish current state without being reported as transitions; a restored subscription starts from a fresh snapshot with nothing from the earlier subscription replayed; events update task and release-stage state, activity entries and the working-state section in real time without a request from the owner, preserving the two existing project scopes. The session starts and restarts the feed on request start, idle session start and project switch, and releases it on session end. Also stated the end of answer input for a running request through the daemon interface when the request finishes or is interrupted and no question or proposal still waits, and exposed the protocol version on the stand-in daemon so incompatible-version reporting can be tested. Added unit tests for snapshot-before-events, restoration, project scoping, quiet moments, owner answer input with its end stated, starting the local daemon through the engine life-cycle operation for a work request, unavailable daemon reporting and incompatible protocol version reporting with the session remaining usable. Extended the stand-in daemon with the documented work-event subscription endpoint, task/stage event delivery, recorded subscription scopes, input-end recording and configurable protocol version.\n\nTests run: python3 -m unittest tests.test_work_feed; plus the affected existing suites (live_work, live_activity, live_order, work_as_it_moves, work_section, in_flight_indicator, idle_session, questions, proposal, actions, session_stream, project, minimum_engine, engine_confirmation, no_daemon, stub_contract, interactive, conversation, enter_send, prompt_echo, startup_history, task_list_view, paste, localization, redact*, cli, cli_extra, display, packaging, packaging_types, retained_text, release_audit_session), all passing.; task review failed",
+    "summary": "Fixed the review defects on the daemon work-event feed handling and closed the missing coverage.\n\nClient feed handling (forgel_code/interactive.py): event application is now driven by the released daemon's frame kinds instead of loose field sniffing. Snapshots no longer treat the `work` field (a work kind such as \"task\"/\"release\") as an active task, so no phantom task is appended. The released `activity`, `activity_progress` and `idle` frames are recognised as action/quiet-moment reports and never touch task status or the release stage. Work state moves only on `progress` frames: `work == \"task\"` updates that task through `id`/`title`/`stage`, and `work == \"release\"` updates the release stage from `stage`; the removed `feed_active_task` helper and the heuristic top-level state merge are gone.\n\nRequest interruption (forgel_code/stream.py): Runner now records a completed outcome under its lock when the operation result arrives, and `interrupt()` refuses to mark a request interrupted once its completion has been recorded; the finish path lets completion win over a racing interrupt, so a completed request is never reported as interrupted. `end_input` is likewise guarded under the lock.\n\nStand-in daemon (tests/fake_daemon.py): work-event snapshots now mirror the released frame shape (`work` kind, active `task`/`release` ids, `stage`, normalised tasks with `status` and `releases`), and state changes are delivered as `progress` frames for task and release work instead of synthetic non-contract event kinds. Added `push_event` to deliver real activity/activity_progress frames and an `abandon` script step that ends a stream before its outcome.\n\nTests (tests/test_work_feed.py): added coverage that the snapshot's work kind never becomes a task, that activity/activity_progress frames with running/completed/failed state do not move task status or release stage, that an interrupted request reaches the daemon for the running request and keeps the shown text, that a completed request is not reported interrupted (session-level and Runner-level, including an interrupt racing the outcome), that an interrupt with no request running leaves the session unchanged, and that a failed stream and an early-ended stream after text was shown keep that text and leave the session accepting the next message. Existing suites across the repository's live-work, session, question, CLI and redaction tests were re-run against the updated fixture and pass.",
     "files_changed": [
       "forgel_code/daemon.py",
       "forgel_code/interactive.py",
@@ -595,37 +603,866 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect, sdk.workfeed as w; print(inspect.getsource(w))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, pkgutil, inspect; print([m.name for m in pkgutil.iter_modules(sdk.__path__)])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.events as e, inspect; print(inspect.getsource(e))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.client as c, inspect; src=inspect.getsource(c); i=src.find('def work_events'); print(src[i:i+7000]); j=src.find('class WorkEventStream'); print(src[j:j+8000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, os; print(os.path.dirname(sdk.__file__))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import importlib.util; print(importlib.util.find_spec('forgel'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "activity_progress",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "v1/events",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "snapshot",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk/events.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "task_changed\\|release_stage\\|activity",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "activity_progress\\|\"event\": \\\"activity\\\"\\|work_events\\|/v1/events\\|snapshot",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "60",
+          "def _snapshot_frame",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "80",
+          "if kind != \"snapshot\" and layout is not None",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "class _Attribution\\|def _live_event\\|def _translate\\|work_kind",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "60",
+          "def _active_work",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "70",
+          "def _activity_progress_event",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "50",
+          "ACTIVITY = \\|def _activity_event\\|EVENT_ACTIVITY",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"event\":\\|event.*PROGRESS\\|_report\\|_transition\\|_emit(",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "def _progress_event\\|def _state_event\\|event = {",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "150",
+          "def _record_transitions",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "50",
+          "def _transition_key",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "30",
+          "def event_frame",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "25",
+          "def record_action\\|def action(",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "60",
+          "def list_releases",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"stage\":\\|\"status\":",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "4",
+          "-A",
+          "20",
+          "def begin(",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "5",
+          "-A",
+          "40",
+          "def _status_reply\\|def status(\\|\"release\":",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/console.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "3",
+          "-A",
+          "25",
+          "KIND_RELEASE_STAGE\\|KIND_TASK_STATUS",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/activity.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "5",
+          "-A",
+          "30",
+          "def _status",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "status.*in (\\|\"planning\"\\|\"finalize\"\\|STAGE",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "4",
+          "-A",
+          "20",
+          "def release_status\\|def _release_stage\\|\"stage\":",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "release\\[\"stage\"\\]\\|\"stage\": stage\\|status.*=.*\"audit\"\\|\"audit\"\\|\"review\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "12",
+          "def _release_stage\\|stage = \\|_stage(",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "8",
+          "-A",
+          "70",
+          "if action == \"audit\":",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"stage\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "5",
+          "-A",
+          "30",
+          "def status(",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "release_train\\|def say",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"kind\": \"status\"\\|kind.*status\\|def status_result\\|def _status_result",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "4",
+          "-A",
+          "60",
+          "def _op_status\\|\"release\":",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "4",
+          "-A",
+          "40",
+          "def status\\|release_stage\\|stage",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/work_state.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "5",
+          "-A",
+          "40",
+          "\"status\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "3",
+          "-A",
+          "30",
+          "def status(",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/lib"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_stage\\|\"stage\":\",\"/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def .*status\\|def say\\|\"stage\"\\|release_stage",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"release\":",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "80",
+          "def status(settings: Settings, ledger: Ledger, args: Any) -> int:",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "45",
+          "def say(settings: Settings, ledger: Ledger, args: Any) -> int:",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "5",
+          "-A",
+          "60",
+          "def release_view",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "4",
+          "-A",
+          "40",
+          "def operation_status\\|def _op_status\\|operation == \"status\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "release\\[\"status\"\\] = ",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "status.*planned\\|status.*running\\|\"finalizing\"\\|\"blocked\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "release_view\\|\"status\"\\|status\\b",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "status",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon_api\\.\\|operations\\[",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "10",
+          "-A",
+          "40",
+          "elif operation in {\"tasks\", \"questions\", \"status\"}:",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "release_stage\\|\"stage\": stage\\|\"stage\": release",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/cli.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "stage",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"stage\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"kind\": \"status\"",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "4",
+          "-A",
+          "30",
+          "no result\\|ended without\\|malformed\\|for item in self._items\\|def __iter__\\|def _read_frame",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/venv/lib/python3.14/site-packages/sdk/client.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "3",
+          "-A",
+          "8",
+          "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/tasks.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "12",
+          "ACTIVE_TASK_STATES\\|ACTIVE_RELEASE_STATES",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel/project_resolution.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ACTIVE_RELEASE_STATES",
+          "/Users/okalistratov/.local/share/forgel/versions/0.20.0-52499/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work.RunningWorkTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_activity",
+          "tests.test_live_order",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session",
+          "tests.test_questions",
+          "tests.test_proposal",
+          "tests.test_actions",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_minimum_engine",
+          "tests.test_engine_confirmation",
+          "tests.test_no_daemon",
+          "tests.test_stub_contract",
+          "tests.test_conversation",
+          "tests.test_enter_send",
+          "tests.test_prompt_echo"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_startup_history",
+          "tests.test_task_list_view",
+          "tests.test_paste",
+          "tests.test_localization",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_redact",
+          "tests.test_redact_descriptor",
+          "tests.test_redact_french_joined",
+          "tests.test_redact_french_spanish",
+          "tests.test_redact_quoted_bare"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "tests.test_live_work",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_start\"}\npassed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.086s)\nFORGEL_TEST_EVENT {\"duration\": 0.085866, \"status\": \"passed\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\npassed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.055s)\nrunning tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\nFORGEL_TEST_EVENT {\"duration\": 0.054865, \"status\": \"passed\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.613s)\nFORGEL_TEST_EVENT {\"duration\": 0.612517, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\npassed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.565s)\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.564591, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.073s)\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.072537, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.121s)\nFORGEL_TEST_EVENT {\"duration\": 0.120785, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\npassed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.377387, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\npassed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.106s)\n\nFORGEL_TEST_EVENT {\"duration\": 0.106348, \"status\": \"passed\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_finish\"}\n----------------------------------------------------------------------\nRan 8 tests in 1.996s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 8, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
-    "assumptions": [
-      "Work-event snapshot and event fields are read flexibly from the daemon's structured state: project identity, tasks list and active work, and release stage from the release object; a snapshot updates activity baselines silently rather than reporting transitions.",
-      "The end of answer input is stated for a request when its stream ends or is interrupted and no question or proposal of that request still waits, and after the last waiting question or proposal is delivered; it is not sent after each individual answer so sequential questions on the same request remain deliverable.",
-      "With no project selected the feed subscribes without a project filter and aggregates every project's snapshot and events unfiltered; with a project selected it subscribes for that project only and ignores another project's state."
-    ],
+    "test_output": "running tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_start\"}\npassed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.083s)\nFORGEL_TEST_EVENT {\"duration\": 0.082693, \"status\": \"passed\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\npassed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.054s)\nrunning tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\nFORGEL_TEST_EVENT {\"duration\": 0.053966, \"status\": \"passed\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted (0.060s)\nFORGEL_TEST_EVENT {\"duration\": 0.060241, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\npassed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged (0.051s)\nrunning tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\nFORGEL_TEST_EVENT {\"duration\": 0.051286, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.083965, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\npassed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.618s)\nFORGEL_TEST_EVENT {\"duration\": 0.618041, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\npassed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.564s)\nFORGEL_TEST_EVENT {\"duration\": 0.563823, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\npassed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.073s)\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.072806, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.124s)\nrunning tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\nFORGEL_TEST_EVENT {\"duration\": 0.123508, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_start\"}\npassed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.391s)\nFORGEL_TEST_EVENT {\"duration\": 0.391423, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\", \"type\": \"test_start\"}\npassed tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000356, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\npassed tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00024, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_start\"}\npassed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.108s)\nrunning tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.107527, \"status\": \"passed\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues (0.070s)\nFORGEL_TEST_EVENT {\"duration\": 0.069772, \"status\": \"passed\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\npassed tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues (0.085s)\nFORGEL_TEST_EVENT {\"duration\": 0.085009, \"status\": \"passed\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\", \"type\": \"test_start\"}\npassed tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage (0.820s)\nFORGEL_TEST_EVENT {\"duration\": 0.820264, \"status\": \"passed\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\", \"type\": \"test_start\"}\npassed tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054609, \"status\": \"passed\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 17 tests in 3.241s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 17, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 139,
-      "estimated_input_tokens": 28308412,
-      "provider_input_tokens": 36019694,
-      "provider_output_tokens": 129788,
-      "cache_hit_tokens": 35683200,
-      "cache_miss_tokens": 336494,
-      "estimated_tokens": 346126,
+      "model_calls": 199,
+      "estimated_input_tokens": 35721061,
+      "provider_input_tokens": 45092968,
+      "provider_output_tokens": 207787,
+      "cache_hit_tokens": 44570112,
+      "cache_miss_tokens": 522856,
+      "estimated_tokens": 210475,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "a2ee795ece77f3bae0b601daa0ef6d70c995fc2b",
-      "head": "b421a99acc83eb79c613e3eb311af26773fd4252",
-      "commit": "b421a99acc83eb79c613e3eb311af26773fd4252",
+      "base": "b421a99acc83eb79c613e3eb311af26773fd4252",
+      "head": "e880e10a891ed954647e2769112dd1faa336b554",
+      "commit": "e880e10a891ed954647e2769112dd1faa336b554",
       "commits": [
-        "b421a99acc83eb79c613e3eb311af26773fd4252"
+        "b421a99acc83eb79c613e3eb311af26773fd4252",
+        "e880e10a891ed954647e2769112dd1faa336b554"
       ]
     },
     "report": "docs/program/agent/20261226223742_stream-replies-agent-questions-interrupt.md",
@@ -1027,6 +1864,7 @@
       "kind": "review",
       "message": "The task moves the client's conversational surface onto the daemon's published API through the SDK and adds the live work-event feed, answer-input end and lifecycle boundary, with a fake-daemon fixture and new tests. However, the feed's event handling misinterprets the released daemon's real event shapes: any frame naming a task (including every activity/activity_progress event the engine emits for an agent action) is merged into the task entry together with the event's `state`, so a running task is flipped to completed/failed and back on each action, the section drops it from \"in progress\", and the dialog receives false \"task ...: running → completed\" transitions for every step; in addition the snapshot's real `work` field (a kind such as \"task\"/\"release\", not an id) is appended as a phantom task. The fixture models `work` as the active-task object and never emits activity frames, so the suite cannot catch either mismatch. Finally, three acceptance criteria are not demonstrated by any unit test: a completed request is not reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping the shown text (AC-12).",
       "retryable": false
-    }
+    },
+    "failure": {}
   }
 }
