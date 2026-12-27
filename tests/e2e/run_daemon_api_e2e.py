@@ -2602,7 +2602,10 @@ def live_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             work.get("release_planning")
             and work.get("release_execution")
             and work.get("release_verification")
+            and work.get("release_audit")
+            and work.get("release_finalization")
             and work.get("counts_updated")
+            and work.get("counts_between_tasks")
             and work.get("counts_truthful")
             and work.get("task_done_truthful")
         ),
@@ -2622,6 +2625,8 @@ def live_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             and work.get("action_tool")
             and work.get("action_verification")
             and work.get("action_review")
+            and work.get("action_audit")
+            and work.get("action_finalization")
         ),
         "a subscriber joining mid-way receives the current state, counts and "
         "release history before later changes": (
@@ -2663,6 +2668,7 @@ LIVE_PARTS = [
     'part two."}',
 ]
 LIVE_WORK_TAG = "LIVE-WORK-REPORT"
+LIVE_FOLLOW_TAG = "LIVE-WORK-FOLLOW"
 LIVE_WORK_TASK = "T-LIVE-WORK-1"
 LIVE_WORK_SECOND = "T-LIVE-WORK-2"
 LIVE_WORK_RELEASE = "20261227000000_live-work-release"
@@ -2688,7 +2694,7 @@ def scenario_live_delivery() -> dict[str, Any]:
         state.add_pending_task(
             project,
             LIVE_WORK_SECOND,
-            "Deferred follow-up",
+            f"{LIVE_FOLLOW_TAG} follow-up",
             "Deliver the follow-up feature.",
         )
         layout = project["layout"]
@@ -2705,7 +2711,6 @@ def scenario_live_delivery() -> dict[str, Any]:
             release_id=LIVE_WORK_RELEASE,
             release_class="minor",
             order=2,
-            result={"retry_after": "2099-01-01T00:00:00+00:00"},
         )
         work_projects = {
             LIVE_WORK_TAG: {
@@ -2718,7 +2723,13 @@ def scenario_live_delivery() -> dict[str, Any]:
                     _write_action("live_work_feature.py", LIVE_WORK_TAG),
                     _done_action("live_work_feature.py", LIVE_WORK_TAG),
                 ]
-            }
+            },
+            LIVE_FOLLOW_TAG: {
+                "actions": [
+                    _write_action("live_follow_feature.py", LIVE_FOLLOW_TAG),
+                    _done_action("live_follow_feature.py", LIVE_FOLLOW_TAG),
+                ]
+            },
         }
 
         def work_extra(
@@ -2737,6 +2748,26 @@ def scenario_live_delivery() -> dict[str, Any]:
                     parts=LIVE_PARTS,
                     hold=hold,
                     released=released,
+                )
+            if "You audit a completed release" in system:
+                return Answer(
+                    json.dumps(
+                        {
+                            "verdict": "pass",
+                            "summary": "The release holds.",
+                            "findings": [],
+                        }
+                    )
+                )
+            if "You review one release audit result" in system:
+                return Answer(
+                    json.dumps(
+                        {
+                            "decision": "agree",
+                            "reason": "The audit result is correct.",
+                            "errors": [],
+                        }
+                    )
                 )
             return None
 
@@ -3053,8 +3084,43 @@ def scenario_live_delivery() -> dict[str, Any]:
                     and midway_snapshot.get("tasks_finished") == 0
                     and midway_snapshot.get("tasks_total") == 2
                 )
-                work["midway_history"] = bool(history_items) and (
-                    any(
+                def _first_history_index(predicate: Any) -> int:
+                    return next(
+                        (
+                            index
+                            for index, item in enumerate(history_items)
+                            if predicate(item)
+                        ),
+                        -1,
+                    )
+
+                history_order = [
+                    _first_history_index(
+                        lambda item: item.get("event") == "progress"
+                        and item.get("work") == "release"
+                        and item.get("release_stage") == "planning"
+                    ),
+                    _first_history_index(
+                        lambda item: item.get("event") == "progress"
+                        and item.get("work") == "release"
+                        and item.get("release_stage") == "execution"
+                    ),
+                    _first_history_index(
+                        lambda item: item.get("event") == "progress"
+                        and item.get("work") == "task"
+                        and item.get("id") == LIVE_WORK_TASK
+                        and item.get("stage") == "running"
+                    ),
+                    _first_history_index(
+                        lambda item: item.get("event") == "activity"
+                        and item.get("actor") == "coding agent"
+                        and item.get("action") in {"run", "write_file"}
+                        and item.get("state") == "running"
+                    ),
+                ]
+                work["midway_history"] = (
+                    bool(history_items)
+                    and any(
                         item.get("event") == "progress"
                         and item.get("work") == "release"
                         and item.get("release_stage")
@@ -3071,6 +3137,8 @@ def scenario_live_delivery() -> dict[str, Any]:
                         and item.get("id") == LIVE_WORK_TASK
                         for item in history_items
                     )
+                    and -1 not in history_order
+                    and history_order == sorted(history_order)
                 )
                 work_gate.write_text("release\n", encoding="utf-8")
                 work["task_verification"] = _wait_until(
@@ -3109,19 +3177,14 @@ def scenario_live_delivery() -> dict[str, Any]:
                     120.0,
                 )
 
-                def latest_release_report() -> dict[str, Any]:
-                    reports = [
-                        frame
-                        for frame in live_events()
-                        if frame.get("event") == "progress"
-                        and frame.get("work") == "release"
-                    ]
-                    return reports[-1] if reports else {}
-
                 work["counts_updated"] = _wait_until(
-                    lambda: latest_release_report().get("tasks_finished")
-                    == 1
-                    and latest_release_report().get("tasks_total") == 2
+                    lambda: any(
+                        frame.get("event") == "progress"
+                        and frame.get("work") == "release"
+                        and frame.get("tasks_finished") == 1
+                        and frame.get("tasks_total") == 2
+                        for frame in live_events()
+                    )
                     and _task_status(client, project["id"], LIVE_WORK_TASK)
                     == "done",
                     30.0,
@@ -3146,6 +3209,42 @@ def scenario_live_delivery() -> dict[str, Any]:
                 )
             finally:
                 midway.close()
+            work["second_task_done"] = _wait_until(
+                lambda: _task_status(
+                    client, project["id"], LIVE_WORK_SECOND
+                )
+                == "done",
+                120.0,
+            )
+            work["release_finished"] = _wait_until(
+                lambda: str(
+                    (
+                        release_train.load_release(
+                            layout, LIVE_WORK_RELEASE
+                        )
+                        or {}
+                    ).get("status")
+                    or ""
+                )
+                in {"released", "tagged", "failed", "blocked", "cancelled"},
+                120.0,
+            )
+            work["release_events_observed"] = _wait_until(
+                lambda: any(
+                    frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("release_stage") == "finalization"
+                    for frame in live_events()
+                )
+                and any(
+                    frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("id") == LIVE_WORK_SECOND
+                    and frame.get("stage") == "done"
+                    for frame in live_events()
+                ),
+                30.0,
+            )
             all_live = live_events()
             status_call = _bounded_call(
                 client, "status", {"project": project["id"]}, timeout=20.0
@@ -3168,6 +3267,17 @@ def scenario_live_delivery() -> dict[str, Any]:
                 ),
                 {},
             )
+            second_done_frame = next(
+                (
+                    frame
+                    for frame in all_live
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("id") == LIVE_WORK_SECOND
+                    and frame.get("stage") == "done"
+                ),
+                {},
+            )
             counts_frame = next(
                 (
                     frame
@@ -3179,21 +3289,132 @@ def scenario_live_delivery() -> dict[str, Any]:
                 ),
                 {},
             )
+            final_counts_frame = next(
+                (
+                    frame
+                    for frame in all_live
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("tasks_finished") == 2
+                    and frame.get("tasks_total") == 2
+                ),
+                {},
+            )
+            task1_done_index = next(
+                (
+                    index
+                    for index, frame in enumerate(all_live)
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("id") == LIVE_WORK_TASK
+                    and frame.get("stage") == "done"
+                ),
+                -1,
+            )
+            second_done_index = next(
+                (
+                    index
+                    for index, frame in enumerate(all_live)
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("id") == LIVE_WORK_SECOND
+                    and frame.get("stage") == "done"
+                ),
+                -1,
+            )
+            counts_one_index = next(
+                (
+                    index
+                    for index, frame in enumerate(all_live)
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("tasks_finished") == 1
+                    and frame.get("tasks_total") == 2
+                ),
+                -1,
+            )
+            audit_index = next(
+                (
+                    index
+                    for index, frame in enumerate(all_live)
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("release_stage") == "audit"
+                ),
+                -1,
+            )
+            finalization_index = next(
+                (
+                    index
+                    for index, frame in enumerate(all_live)
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("release_stage") == "finalization"
+                ),
+                -1,
+            )
+            audit_frames = [
+                frame
+                for frame in all_live
+                if frame.get("event") == "progress"
+                and frame.get("work") == "release"
+                and frame.get("release_stage") == "audit"
+            ]
+            release_record = (
+                release_train.load_release(layout, LIVE_WORK_RELEASE) or {}
+            )
+            audit_record = release_record.get("audit")
+            audit_record = audit_record if isinstance(audit_record, dict) else {}
+            release_states = {
+                str(item.get("status") or "")
+                for item in (release_record.get("state_history") or [])
+                if isinstance(item, dict)
+            }
             work["release_verification"] = any(
                 frame.get("event") == "progress"
                 and frame.get("work") == "release"
                 and frame.get("release_stage") == "verification"
                 for frame in all_live
             )
+            work["counts_between_tasks"] = (
+                counts_one_index >= 0
+                and task1_done_index >= 0
+                and second_done_index >= 0
+                and task1_done_index <= counts_one_index < second_done_index
+            )
+            work["release_audit"] = (
+                audit_index >= 0
+                and second_done_index >= 0
+                and audit_index > second_done_index
+                and bool(audit_frames)
+                and all(
+                    frame.get("tasks_finished") == 2
+                    and frame.get("tasks_total") == 2
+                    for frame in audit_frames
+                )
+                and str(audit_record.get("verdict") or "") == "pass"
+            )
+            work["release_finalization"] = (
+                finalization_index >= 0
+                and audit_index >= 0
+                and finalization_index > audit_index
+                and bool({"ready", "finalizing"} & release_states)
+                and str(release_record.get("status") or "")
+                in {"tagged", "released", "failed", "partial"}
+            )
             work["counts_truthful"] = (
-                finished == 1
+                finished == 2
                 and total == 2
-                and counts_frame.get("tasks_finished") == finished
-                and counts_frame.get("tasks_total") == total
+                and counts_frame.get("tasks_finished") == 1
+                and counts_frame.get("tasks_total") == 2
+                and final_counts_frame.get("tasks_finished") == finished
+                and final_counts_frame.get("tasks_total") == total
             )
             work["task_done_truthful"] = (
-                task_done_frame.get("tasks_finished") == finished
-                and task_done_frame.get("tasks_total") == total
+                task_done_frame.get("tasks_finished") == 1
+                and task_done_frame.get("tasks_total") == 2
+                and second_done_frame.get("tasks_finished") == 2
+                and second_done_frame.get("tasks_total") == 2
             )
             work["active_never_coarse"] = all(
                 str(frame.get("task_stage") or "")
@@ -3248,6 +3469,55 @@ def scenario_live_delivery() -> dict[str, Any]:
                 and bool(frame.get("actor"))
                 and frame.get("project") == project["id"]
                 for frame in all_live
+            )
+            audit_actions = {
+                "start the release audit",
+                "audit the release",
+                "examine the change set",
+                "audit the change set",
+                "conclude the release audit",
+                "review the audit result",
+            }
+            audit_activity = [
+                frame
+                for frame in all_live
+                if frame.get("event") == "activity"
+                and frame.get("project") == project["id"]
+                and bool(frame.get("actor"))
+                and bool(frame.get("target"))
+                and frame.get("action") in audit_actions
+            ]
+            work["action_audit"] = any(
+                frame.get("state") == "running"
+                for frame in audit_activity
+            ) and any(
+                frame.get("state") == "completed"
+                for frame in audit_activity
+            )
+            finalization_actions = {
+                "finalize the release versions",
+                "inspect the version files",
+                "conclude the release finalization",
+                "replace the internal release versions",
+                "publish repository main",
+                "publish the release",
+                "publish the release control records",
+            }
+            finalization_activity = [
+                frame
+                for frame in all_live
+                if frame.get("event") == "activity"
+                and frame.get("project") == project["id"]
+                and bool(frame.get("actor"))
+                and bool(frame.get("target"))
+                and frame.get("action") in finalization_actions
+            ]
+            work["action_finalization"] = any(
+                frame.get("state") == "running"
+                for frame in finalization_activity
+            ) and any(
+                frame.get("state") == "completed"
+                for frame in finalization_activity
             )
             work["all_work_events_attributed"] = all(
                 frame.get("project") == project["id"]

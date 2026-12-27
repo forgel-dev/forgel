@@ -187,7 +187,10 @@ def _live() -> dict[str, Any]:
             "release_planning": True,
             "release_execution": True,
             "release_verification": True,
+            "release_audit": True,
+            "release_finalization": True,
             "counts_updated": True,
+            "counts_between_tasks": True,
             "counts_truthful": True,
             "task_done_truthful": True,
             "task_execution": True,
@@ -201,6 +204,8 @@ def _live() -> dict[str, Any]:
             "action_tool": True,
             "action_verification": True,
             "action_review": True,
+            "action_audit": True,
+            "action_finalization": True,
             "midway_snapshot_first": True,
             "midway_current": True,
             "midway_history": True,
@@ -760,6 +765,41 @@ class FactRegressionTest(unittest.TestCase):
             lambda o: o["work"].update({"counts_truthful": False}),
             "the live stream reports the release stage and task counts as "
             "the release moves",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"release_audit": False}),
+            "the live stream reports the release stage and task counts as "
+            "the release moves",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"release_finalization": False}),
+            "the live stream reports the release stage and task counts as "
+            "the release moves",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"counts_between_tasks": False}),
+            "the live stream reports the release stage and task counts as "
+            "the release moves",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"action_audit": False}),
+            "the live stream reports concrete actions as they begin and end "
+            "at every stage",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"action_finalization": False}),
+            "the live stream reports concrete actions as they begin and end "
+            "at every stage",
         )
         self._assert_fact_turns_red(
             self.driver.live_facts,

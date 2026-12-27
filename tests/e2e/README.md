@@ -579,10 +579,10 @@ The `live_delivery` scenario proves the live work-event stream against a real
 running daemon with real work: a subscriber following a project receives, while
 the work runs and without asking again, the current release's stage from
 planning through the work on its tasks and their verification to its audit and
-finalization, the finished and total task counts as tasks finish, the current
-task's concrete stage including a return to an earlier stage, each concrete
-action as it begins, on-going progress while it runs and its end or its
-failure, and the ordered history of the release — its stages, its tasks and the
+finalization, the finished and total task counts as the first task finishes and
+again as the second finishes, the current task's concrete stage, each concrete
+action as it begins and ends including the release's audit and finalization
+actions, and the ordered history of the release — its stages, its tasks and the
 actions taken on it. A subscriber joining mid-way first receives the current
 state with the release stage and task counts and the current task's concrete
 stage, followed by the release history, before any later event. Every reported

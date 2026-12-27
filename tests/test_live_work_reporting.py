@@ -655,6 +655,71 @@ class ConcreteTaskStageTest(_Base):
         self.assertNotIn("running", active_stages)
 
 
+class ResumedTaskStageTest(_Base):
+    def test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage(self) -> None:
+        release_id = "20261227000004_resume"
+        release = self._release("running", release_id=release_id)
+        task_id = self._task("Resumed change", release_id, 1)
+        self._save_release(release)
+        self._move(
+            task_id,
+            "running",
+            result={
+                "summary": "resumed",
+                "resume_stage": "qa",
+                "qa": {"status": "pending"},
+            },
+        )
+        self._watch()
+        events = self._wait(
+            lambda seen: any(
+                item.get("work") == "task"
+                and item.get("id") == task_id
+                and item.get("stage") == "running"
+                and item.get("task_stage") == "verification"
+                for item in self._progress(seen, "task")
+            )
+        )
+        running = [
+            item
+            for item in self._progress(events, "task")
+            if item.get("id") == task_id
+            and item.get("stage") == "running"
+        ][-1]
+        self.assertEqual(running["task_stage"], "verification")
+        self.assertNotIn("executing", running.get("activity", "").lower())
+
+        review_id = "20261227000005_resume_review"
+        review_release = self._release("running", release_id=review_id)
+        review_task = self._task("Review resumed change", review_id, 1)
+        self._save_release(review_release)
+        self._move(
+            review_task,
+            "running",
+            result={
+                "summary": "resumed review",
+                "resume_stage": "review",
+                "qa": {"status": "pass"},
+            },
+        )
+        events = self._wait(
+            lambda seen: any(
+                item.get("work") == "task"
+                and item.get("id") == review_task
+                and item.get("stage") == "running"
+                and item.get("task_stage") == "review"
+                for item in self._progress(seen, "task")
+            )
+        )
+        resumed_review = [
+            item
+            for item in self._progress(events, "task")
+            if item.get("id") == review_task
+            and item.get("stage") == "running"
+        ][-1]
+        self.assertEqual(resumed_review["task_stage"], "review")
+
+
 class SnapshotAndHistoryTest(_Base):
     def _build_release_history(self) -> tuple[str, str, str]:
         release_id = "20261227000003_history"

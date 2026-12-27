@@ -1512,7 +1512,7 @@ class _Watch:
                     continue
                 title = str(record.get("title") or "")
                 if work == TASK:
-                    concrete = _transition_task_stage(status)
+                    concrete = ""
                 else:
                     concrete = _release_stage_value(
                         status,
@@ -1566,6 +1566,13 @@ class _Watch:
             concrete,
             key,
         ) in transitions:
+            if work == TASK:
+                task_record = states[project].tasks.get(work_id) or {}
+                concrete = (
+                    _stage_from_status(task_record, status)
+                    if task_record
+                    else _transition_task_stage(status)
+                )
             event = self._live_event(
                 project,
                 work,
