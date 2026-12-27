@@ -1,0 +1,168 @@
+{
+  "id": "20261227174240_prove-live-work-visibility-step-level-pi",
+  "title": "Prove live work visibility, step-level pickup and status answers in a real-terminal end-to-end run",
+  "spec": "docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md",
+  "summary": "The declared real-terminal end-to-end scenario set exercises the installed Forgel Code client against a real daemon and proves all five behaviours end to end: a sent message stays visible until its output appears, a message sent while an agent works is picked up at the next single step outside coding stages as well, the two-line block below the input window updates live through task and release stages with counts, the main area shows concrete actions, a diff shortened to one page with its truncation marker and the release work history, and the chat agent's answers about the state during planning and during work match reality without internal jargon. Scenarios have deterministic, reliably verifiable outcomes, fully reset state between them, and fail loudly on any regression of these behaviours. Needed so the delivered work is proven in the real terminal and cannot silently regress.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A sent message stays visible until its work output appears",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "An owner message is taken at the next single step at every stage",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The two-line block below the input window shows live project, release and task state",
+      "requirements": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The main area shows concrete actions, a one-page diff marked as shortened and the release work history",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "The chat agent answers truthfully and plainly about the live state, including while planning",
+      "requirements": [
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "The proof is deterministic, isolated and fails on regression",
+      "requirements": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "acceptance": [
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "title": "Every existing real-terminal scenario whose screen expectations the delivered screen invalidates is brought in line with it",
+      "requirements": [
+        20,
+        21
+      ],
+      "acceptance": [
+        18,
+        19,
+        20
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [
+    {
+      "name": "Xvfb virtual X display",
+      "interface": "Installed local executable on PATH, launched directly by the real-terminal driver as `subprocess.Popen([\"Xvfb\", display, \"-screen\", \"0\", \"1280x960x24\"], start_new_session=True)` (tests/e2e/terminal_driver.py lines 0762-0768), waited on until connectable (0769-0773, `_wait_for_display` 0810-0818), with `DISPLAY`/`TERM=xterm` exported to the launched client command (0774) and torn down in `Terminal.close()` (0881-0927). Screen/selection/pixel read-back goes through the machine's own X11 client library loaded by `x_libraries()` (1490-1524). Missing executable or failed display start raises `GateError` (0746-0751, 0769-0773), so it blocks instead of skipping. New scenarios reuse this driver unchanged; each scenario opens its own display (`Terminal.__init__`), so no display state is shared.",
+      "docs": "environment.yaml `build: environment` (line 172) and the terminal gate entry `tests/e2e/run_client_terminal_e2e.py` (line 180) with its declared scenario list (line 185); environment/Dockerfile image install line 0021-0024 (`xvfb xterm xfonts-base libx11-6 libxtst6`); tests/e2e/terminal_driver.py module docstring (0001-0013) and `Terminal` class (0730-0829); tests/e2e/README.md 'Client terminal gate' section (0434-0517); upstream Xvfb(1) man page https://www.x.org/releases/X11R7.7/doc/man/man1/Xvfb.1.xhtml",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile line 0023 installs `xvfb` and the X11 client libraries in the image the declared stack build produces; environment.yaml line 172 `build: environment`, line 180 declares the terminal e2e entry `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` and line 185 declares its scenarios (startup_identity, screen_regions, work_state, work_movement, ..., remote_daemon); tests/e2e/terminal_driver.py lines 0762-0773 start Xvfb on a private display and fail loudly if it does not start, lines 0774-0782 pass DISPLAY/TERM and launch xterm on it, lines 0810-0818 wait for the display to become connectable, lines 1490-1524 load libX11+libXtst or raise GateError, lines 0881-0927 tear the display down; tests/e2e/README.md lines 0434-0517 document the live-work, scenario isolation and no-skip behaviour of this gate.",
+      "stub": ""
+    },
+    {
+      "name": "xterm terminal emulator",
+      "interface": "Installed local executable on PATH, launched directly by the real-terminal driver as `subprocess.Popen([\"xterm\", \"-display\", display, \"-geometry\", f\"{columns}x{rows}\", \"-xrm\", \"XTerm*VT100.Translations: #override ... Shift Ctrl <Key>c: copy-selection(CLIPBOARD) ... Shift Ctrl <Key>v: insert-selection(CLIPBOARD) ... Shift Ctrl <Key>F5: select-start() ... Shift Ctrl <Key>F6: select-extend() select-end(PRIMARY)\", \"-e\", *command])` (tests/e2e/terminal_driver.py lines 0775-0798) with the scenario's installed client command as the child program. Its window is located on the display root and focused (0829-0850, 0801); keystrokes, pointer drags, wheel buttons 4/5 and resizes are delivered as real X events via XTest/XResizeWindow (0965-1027); screen text is read back through the terminal's own PRIMARY/CLIPBOARD selections (1030-1075), copy/paste use the terminal's own Shift+Ctrl+c/v bindings (1120-1152), and colours are judged on the terminal's painted pixels via XGetImage (1077-1118). Missing emulator or a window that never opens raises `GateError` (0746-0751, 0847-0850). New scenarios reuse this driver unchanged.",
+      "docs": "environment.yaml line 172 (`build: environment`), terminal gate entry line 180 and scenario list line 185; environment/Dockerfile image install line 0021-0024 (`xterm xfonts-base`); tests/e2e/terminal_driver.py module docstring (0001-0013) and `Terminal` class (0730-0850); tests/e2e/run_client_terminal_e2e.py module docstring (0001-0062) stating nothing on the terminal is simulated; tests/e2e/README.md 'Client terminal gate' section (0434-0517); upstream xterm(1) man page https://invisible-island.net/xterm/manpage/xterm.html",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile line 0023 installs `xterm xfonts-base` into the declared environment image; environment.yaml line 180 declares `tests/e2e/run_client_terminal_e2e.py` as the real-terminal gate and line 185 names its scenarios; tests/e2e/terminal_driver.py lines 0746-0751 raise GateError when `xterm` is not on PATH, lines 0775-0798 launch the real emulator with the scenario command as its child and the terminal's own copy/paste/selection key bindings, lines 0829-0850 locate its window or fail loudly, lines 0965-1027 deliver real XTest input events, lines 1030-1075 and 1077-1118 read the terminal's selections and painted pixels back; tests/e2e/README.md lines 0492-0517 require each scenario to open its own real terminal session and treat a missing terminal capability as a failure, never a skip.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "message_stays_visible",
+        "step_pickup_every_stage",
+        "live_state_block",
+        "work_actions_diff_history",
+        "status_answers",
+        "startup_identity",
+        "screen_regions",
+        "work_state",
+        "work_movement",
+        "live_progress",
+        "live_activity",
+        "bounded_history",
+        "resize",
+        "resize_live",
+        "resize_cleanup",
+        "typing",
+        "diff",
+        "select_and_copy",
+        "scrolling"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-27T17:42:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-27T17:42:41+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
