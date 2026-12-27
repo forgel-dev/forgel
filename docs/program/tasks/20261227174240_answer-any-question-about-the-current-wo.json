@@ -94,7 +94,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -123,11 +123,15 @@
     {
       "status": "running",
       "at": "2026-12-27T23:29:39+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T23:35:50+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-27T23:25:34+00:00",
-  "finished_at": "2026-12-27T23:29:39+00:00",
+  "finished_at": "2026-12-27T23:35:50+00:00",
   "result": {
     "summary": "Fixed the timing race in tests/test_owner_message_interruption.py: every test that submitted its owner message from a background thread and then released the held model step now opens the request connection first and only then releases the held step (and reads the reply from the opened connection), matching the deterministic pattern already used elsewhere in the module. This covers the command-agent yield test (plan command opened before release), the question-handling test, the other-agent yield test, the current-task requirements change, the new-request-during-release test, the queued-task requirements change, the respecified queued task, and the ambiguous and unmatched task reference tests. No assertions on model call order, step-boundary log order or stored task state were changed or weakened. The declared test command was run five consecutive times and passed every time.",
     "files_changed": [
@@ -1009,6 +1013,15 @@
         "tag": "v0.24.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
