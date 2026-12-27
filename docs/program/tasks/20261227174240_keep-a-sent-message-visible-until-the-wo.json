@@ -73,7 +73,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -110,11 +110,15 @@
     {
       "status": "running",
       "at": "2026-12-27T19:41:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T19:45:57+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-27T19:38:44+00:00",
-  "finished_at": "2026-12-27T19:41:18+00:00",
+  "finished_at": "2026-12-27T19:45:57+00:00",
   "result": {
     "summary": "Fixed the remaining review defect: the live answer block is no longer pinned directly after its owner block via add_answer(LIVE, after=owner_block). The `after` pinning was removed from Composition.add_answer and the call site now uses the same _insert_before_waiting() placement as other entries, so the live answer stays the last non-waiting block even when a notice, daemon message or activity entry is appended between sending the message and starting its request. Added three regression tests in tests/test_sent_message_visible.py covering interleaved entries after a sent message and after a waiting message, and an entry written before a request starts in a live session, verifying the answer completes in one block and no LIVE block is stranded.",
     "files_changed": [
