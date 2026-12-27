@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -97,11 +97,15 @@
     {
       "status": "running",
       "at": "2026-12-27T03:41:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T03:46:26+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T03:30:00+00:00",
-  "finished_at": "2026-12-27T03:41:45+00:00",
+  "finished_at": "2026-12-27T03:46:26+00:00",
   "result": {
     "summary": "Implemented explicit remote daemon targets (protected address plus access token) for Forgel Code across the interactive session and one-shot commands. Added remote settings resolution (--remote/--token with FORGEL_CODE_REMOTE/FORGEL_CODE_TOKEN fallback and direct-option precedence) and local validation that refuses missing, empty or unusable settings before any connection, operation or local action. Routed every operation through the existing SDK with explicit remote_address/token, eliminated local daemon fallback/start/query for remote targets, decided remote compatibility from the daemon's reported interface version, kept local engine use to the startup identity version report only on remote interactive runs (best-effort, unavailable when unreadable), and mapped remote refusals/failures (token refusal, unverified peer, unprotected channel, disabled remote access, unreachable daemon, version mismatch) to clear owner-facing statements with the exact token scrubbed from messages and structured payloads. Added real loopback-TLS integration tests plus validation, failure, secrecy, identity and unchanged same-machine coverage.",
     "files_changed": [
