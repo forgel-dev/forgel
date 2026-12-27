@@ -361,6 +361,24 @@ action was taken; a request that cannot be carried out is reported as not
 carried out with its reason and leaves the work unchanged. When one message asks
 for several of these, each is carried out and each appears in the answer.
 
+**Answers about the current work state.** The chat agent answers any question
+about the current state of the work from the live state as it stands at the
+moment of the answer: the current release and its concrete stage — including a
+release that has just been chosen and whose planning is under way, before any
+plan or task of it is recorded — the current task and its concrete stage, the
+agent working at that moment and what it is doing, and the later releases on
+the roadmap in recorded order. A change of release, stage, task, working agent
+or roadmap appears in the next answer without a restart, and answering a
+question changes no record of the work. The answer is put in ordinary product
+language about what is happening now, what has already happened and what comes
+next, never using the engine's internal stage names or agent role names as the
+explanation unless the owner asks for them, and it contradicts nothing in the
+state: no stage, task, working agent or release is presented as current when
+the state says otherwise, and no next step is promised that the state does not
+hold. When nothing is in progress the answer says so plainly and names no
+release or task; when the roadmap holds no later release or is not recorded
+the answer says so and names no entry.
+
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
 decides the next step. The runtime does not park work behind a dependency
@@ -465,7 +483,16 @@ confirm each of the following from the text above:
   project's work is undisturbed, the owner sees the step-boundary take-up and
   the resumption, the interrupted work is neither failed, paused, cancelled nor
   restarted, no message is left waiting when a working cycle ends, and a
-  message sent while nothing is working is handled at once.
+  message sent while nothing is working is handled at once;
+- a question about the current state is answered from the live state as it
+  stands at the moment of the answer — the current release and its concrete
+  stage including a release chosen and being planned, the current task and its
+  concrete stage, the agent working at that moment and what it is doing, and
+  the later releases on the roadmap in recorded order — in ordinary product
+  language about what is happening, what has happened and what comes next,
+  without internal stage names or role names as the explanation, contradicting
+  nothing in the state, with a change showing up in the next answer without a
+  restart and with the answer changing no record of the work.
 
 ## 3. Model communication
 

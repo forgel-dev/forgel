@@ -1479,6 +1479,52 @@ def prove(steps: Steps) -> None:
             "no provider credential",
         )
 
+        # 0. A status question when no work is in progress.
+        def idle_status_step() -> tuple[bool, str]:
+            before = recorded(layout)
+            _request, said, outcome = ask(STATUS_REQUEST)
+            after = recorded(layout)
+            wanted = [
+                "Current release: no release is in progress.",
+                "Current task: no task is in progress.",
+                "Working now: nobody is working at this moment.",
+                "Work in progress: none.",
+            ]
+            missing = [item for item in wanted if item not in said]
+            named = [
+                line.strip()
+                for line in said.splitlines()
+                if line.strip().startswith(
+                    ("Current release:", "Current task:")
+                )
+            ]
+            facts = {
+                "the answer says plainly that nothing is in progress": (
+                    outcome["outcome"] == "completed" and not missing
+                ),
+                "the answer named no release or task": named
+                == [
+                    "Current release: no release is in progress.",
+                    "Current task: no task is in progress.",
+                ],
+                "answering changed no record of the work": before == after,
+            }
+            return (
+                all(facts.values()),
+                "with nothing in progress the session said so plainly "
+                f"({said.strip()[:160]!r})"
+                if all(facts.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in facts.items() if not ok)
+                + (f"; missing: {missing}" if missing else ""),
+            )
+
+        steps.run(
+            "a status question with no work in progress says so plainly and "
+            "changes nothing",
+            idle_status_step,
+        )
+
         # 1. The sizing statement of a large request, before any plan exists.
         session.send(LARGE_REQUEST)
         large_request = session.request(LARGE_REQUEST)
@@ -1819,7 +1865,12 @@ def prove(steps: Steps) -> None:
                     and "Task status: running" in answer
                     and f"Current task: {running['id']} —" in answer
                     and "Current release: " in answer
-                    and "Release stage: execution" in answer
+                    and "Release stage: execution — working on the release "
+                    "tasks" in answer
+                    and "Task stage: execution — implementing the change"
+                    in answer
+                    and "Working now: the coder — decide the next "
+                    "implementation step" in answer
                 ),
                 "the daemon reported the step boundary and then the resume": (
                     start >= 0 and resume > start
@@ -1899,13 +1950,21 @@ def prove(steps: Steps) -> None:
                 if str(current.get("status")) == "planned"
                 else "execution"
             )
-            task_stage = "Task stage: execution (developer)"
+            task_stage = "Task stage: execution — implementing the change"
+            tasks_in_release = _release_tasks(now, current["id"])
+            finished = sum(
+                1
+                for item in tasks_in_release
+                if str(item.get("status") or "") == "done"
+            )
             wanted = [
                 f"Current release: {current['id']} — {current['title']}",
                 "Release stage: " + stage,
+                f"({finished} of {len(tasks_in_release)} tasks done)",
                 f"Current task: {task['id']} — {task['title']}",
                 "Task status: running",
                 task_stage,
+                "Working now: nobody is working at this moment.",
                 f"Current stage: {stage} — owner: {_owner(stage)}",
             ]
             wanted += [
@@ -5009,10 +5068,12 @@ def scenario_owner_message_step_boundary() -> dict[str, Any]:
         ]
         wanted = [
             f"Current release: {OWNER_RELEASE_ID} — Owner step release",
-            "Release stage: execution",
+            "Release stage: execution — working on the release tasks "
+            "(0 of 1 tasks done)",
             f"Current task: {OWNER_TASK_ID} — Owner step task",
             "Task status: running",
-            "Task stage: execution (developer)",
+            "Task stage: execution — implementing the change",
+            "Working now: the coder — decide the next implementation step",
             "Later release — Later release functionality.",
             "Control flow, in order:",
         ] + [f"- {stage}: {owner}" for stage, owner, _detail in PROCESS]
@@ -5099,7 +5160,96 @@ def scenario_owner_message_step_boundary() -> dict[str, Any]:
         }
     finally:
         run.close()
-    return _result(checks, signature, run.reset_seconds)
+    # The same real interactive session surface asked while a release has
+    # been chosen and its planning is under way: the planner of the running
+    # daemon is held, so no plan, release or task is recorded yet.
+    planning = OwnerMessageRun(
+        "owner_message_step_boundary_planning", hold_role="planner"
+    )
+    planning_signature: dict[str, Any] = {}
+    try:
+        _owner_product_state(
+            planning.layout,
+            [("Show the recent commands", CONFINED_REPLAN_ADDED)],
+        )
+        process = planning.start_daemon(once=True)
+        started = _wait_for(
+            lambda: planning.bridge.started.is_set(), 90.0
+        )
+        session = Session(planning.home, planning.project_id)
+        try:
+            _request, answer, outcome = session.answer(STATUS_REQUEST)
+            attached = session.attached
+            recorded_while_planning = recorded(planning.layout)
+        finally:
+            session.close()
+        planning.bridge.release.set()
+        code, daemon_log = planning.wait_daemon(process)
+        report = recorded(planning.layout)
+        chosen = report["releases"][-1] if report["releases"] else {}
+        planned_tasks = _release_tasks(report, str(chosen.get("id") or ""))
+        matters = {
+            "the question was answered in a real interactive session": (
+                attached and outcome.get("outcome") == "completed"
+            ),
+            "the answer named the release being planned": (
+                "Current release: " in answer
+                and "Show the recent commands" in answer
+                and str(chosen.get("id") or "") in answer
+                and not recorded_while_planning["releases"]
+            ),
+            "the answer said planning is under way": (
+                "Release stage: planning — planning the release "
+                "(the plan and its tasks are not recorded yet)" in answer
+                and "Current task: no task is in progress." in answer
+            ),
+            "the answer named the agent planning it": (
+                "Working now: the planner — plan the release tasks" in answer
+            ),
+            "the answer never said no release is in progress": (
+                "no release is in progress" not in answer
+            ),
+            "planning carried on to its recorded plan": (
+                bool(chosen)
+                and str(chosen.get("title") or "")
+                == "Show the recent commands"
+                and bool(planned_tasks)
+                and code == 0
+            ),
+        }
+        _fact(
+            checks,
+            "with a release chosen and its planning under way, the real "
+            "interactive session answers with that release named and planning "
+            "under way, never that no release is in progress",
+            all(matters.values()),
+            (
+                "every checked fact holds"
+                if all(matters.values())
+                else "not holding: "
+                + ", ".join(key for key, ok in matters.items() if not ok)
+            )
+            + f"; answer {answer.strip()[:300]!r}",
+        )
+        planning_signature = {
+            "facts": {key: bool(value) for key, value in matters.items()},
+            "answer_named_release": "Show the recent commands" in answer,
+            "answer_said_planning": (
+                "Release stage: planning — planning the release" in answer
+            ),
+            "answer_named_planner": (
+                "Working now: the planner — plan the release tasks" in answer
+            ),
+            "task_count": len(planned_tasks),
+            "release_recorded": bool(chosen),
+        }
+    finally:
+        planning.close()
+    return _result(
+        checks,
+        {**signature, "planning": planning_signature},
+        run.reset_seconds + planning.reset_seconds,
+    )
 
 
 def scenario_owner_message_other_agent() -> dict[str, Any]:
@@ -7521,6 +7671,13 @@ def scenario_owner_message_planning() -> dict[str, Any]:
         )
         facts["planning carried on to its own outcome"] = (
             bool(report["releases"]) and len(report["tasks"]) >= 1
+        )
+        facts["the answer named the release being planned as in planning"] = (
+            "Current release: " in answer
+            and "Show the recent commands" in answer
+            and "Release stage: planning — planning the release" in answer
+            and "Working now: the planner — plan the release tasks" in answer
+            and "no release is in progress" not in answer
         )
         _owner_stage_check(checks, "planning", facts, roles)
         signature = {

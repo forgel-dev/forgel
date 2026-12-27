@@ -5,8 +5,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from forgel import product, tasks, work_state
-from forgel.agent import ProjectAgent, build_context
+from forgel import activity, product, tasks, work_state
+from forgel.agent import (
+    NATIVE_AGENT_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+    ProjectAgent,
+    build_context,
+)
 from forgel.artifacts import write_json
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
@@ -96,10 +101,15 @@ class WorkStateTest(unittest.TestCase):
         text = work_state.render(self.layout)
 
         self.assertIn("Current release: r1 — Release one", text)
-        self.assertIn("Release stage: execution", text)
+        self.assertIn(
+            "Release stage: execution — working on the release tasks "
+            "(0 of 1 tasks done)",
+            text,
+        )
         self.assertIn(f"Current task: {task['id']} — The current task", text)
         self.assertIn("Task status: running", text)
-        self.assertIn("Task stage: execution (developer)", text)
+        self.assertIn("Task stage: execution — implementing the change", text)
+        self.assertIn("Working now: nobody is working at this moment.", text)
         self.assertIn("Later reports", text)
         self.assertIn("statements and exports", text)
         self.assertLess(text.index("Later reports"), text.index("Later settings"))
@@ -183,12 +193,12 @@ class WorkStateTest(unittest.TestCase):
         task = self._task(status="running")
         first = work_state.render(self.layout)
         self.assertIn("Release stage: execution", first)
-        self.assertIn("Task stage: execution (developer)", first)
+        self.assertIn("Task stage: execution — implementing the change", first)
 
         tasks.update_task(self.layout, str(task["id"]), status="review")
         second = work_state.render(self.layout)
         self.assertIn("Release stage: verification", second)
-        self.assertIn("Task stage: verification (review)", second)
+        self.assertIn("Task stage: review — in independent review", second)
         self.assertNotIn("Task stage: execution", second)
 
     def test_the_next_answer_reflects_a_changed_roadmap(self) -> None:
@@ -408,7 +418,7 @@ class WorkStateTest(unittest.TestCase):
         text = work_state.render(self.layout)
 
         self.assertIn("Current release: r1 — Release one", text)
-        self.assertIn("(status: stopped)", text)
+        self.assertIn("Release stage: stopped", text)
         self.assertIn(
             "Release stopped by the owner at task: "
             f"{task['id']} — The current task",
@@ -422,7 +432,311 @@ class WorkStateTest(unittest.TestCase):
         text = work_state.render(self.layout)
 
         self.assertIn("Current task: no task is in progress.", text)
-        self.assertIn("Release stage: execution (status: blocked)", text)
+        self.assertIn("Release stage: blocked", text)
+
+    # -------------------------------------- chosen, planning and working
+
+    def _snapshot(self) -> dict[str, bytes]:
+        return {
+            path.relative_to(self.layout.root).as_posix(): path.read_bytes()
+            for path in sorted(self.layout.root.rglob("*"))
+            if path.is_file()
+        }
+
+    def _roadmap_entry(self) -> None:
+        self._roadmap(
+            [
+                {
+                    "title": "Show the recent commands",
+                    "status": product.RECORDED_RELEASE,
+                    "functionality": (
+                        "show the ten most recent commands above the palette "
+                        "list"
+                    ),
+                }
+            ]
+        )
+
+    def test_a_release_chosen_for_planning_is_named_and_never_reported_absent(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        planning = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="show the ten most recent commands above the palette list",
+            work="release",
+            work_id="20261227_show-recent",
+            title="show the ten most recent commands above the palette list",
+        )
+        self.addCleanup(planning.finish)
+        before = self._snapshot()
+
+        text = work_state.render(self.layout)
+
+        self.assertEqual(self._snapshot(), before)
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            text,
+        )
+        self.assertIn(
+            "Release stage: planning — planning the release "
+            "(the plan and its tasks are not recorded yet)",
+            text,
+        )
+        self.assertIn(
+            "Working now: the planner — plan the release tasks", text
+        )
+        self.assertIn("Current task: no task is in progress.", text)
+        self.assertNotIn("no release is in progress", text)
+        self.assertNotIn("Work in progress: none.", text)
+
+        planning.finish()
+        write_json(
+            self.layout.artifact(
+                "docs/program/releases/20261227_show-recent/release.json"
+            ),
+            {
+                "id": "20261227_show-recent",
+                "title": "Show the recent commands",
+                "status": "planned",
+                "plan_id": "",
+                "tasks": [],
+                "repos": {},
+            },
+        )
+        after = work_state.render(self.layout)
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            after,
+        )
+        self.assertIn("Release stage: planning — planning the release", after)
+        self.assertNotIn("not recorded yet", after)
+        self.assertIn(
+            "Working now: nobody is working at this moment.", after
+        )
+
+    def test_planning_continues_while_the_task_requirements_are_written(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        planning = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="show the ten most recent commands above the palette list",
+            work="release",
+            work_id="20261227_show-recent",
+            title="show the ten most recent commands above the palette list",
+        )
+        planning.finish()
+        between = work_state.render(self.layout)
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            between,
+        )
+        self.assertNotIn("no release is in progress", between)
+
+        spec = activity.begin(
+            self.layout,
+            actor="requirements writer",
+            stage="planning",
+            action="write the task specification",
+            target="Show the recent commands",
+        )
+        self.addCleanup(spec.finish)
+        writing = work_state.render(self.layout)
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            writing,
+        )
+        self.assertIn("Release stage: planning", writing)
+        self.assertIn(
+            "Working now: the requirements writer — write the task "
+            "specification",
+            writing,
+        )
+
+    def test_a_failed_plan_is_not_reported_as_a_release_in_progress(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        planning = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="show the ten most recent commands above the palette list",
+            work="release",
+            work_id="20261227_failed",
+            title="show the ten most recent commands above the palette list",
+        )
+        planning.fail("the planner model call failed")
+
+        text = work_state.render(self.layout)
+
+        self.assertIn("Current release: no release is in progress.", text)
+        self.assertIn("Working now: nobody is working at this moment.", text)
+
+    def test_the_release_stage_follows_the_whole_release_life(self) -> None:
+        release_id = "r1"
+        self._release(status="planned", release_id=release_id)
+        self.assertIn(
+            "Release stage: planning — planning the release",
+            work_state.render(self.layout),
+        )
+
+        task = self._task(status="running", release_id=release_id)
+        self._release(status="running", release_id=release_id)
+        execution = work_state.render(self.layout)
+        self.assertIn(
+            "Release stage: execution — working on the release tasks "
+            "(0 of 1 tasks done)",
+            execution,
+        )
+        self.assertIn(
+            "Task stage: execution — implementing the change", execution
+        )
+
+        tasks.update_task(self.layout, str(task["id"]), status="review")
+        verification = work_state.render(self.layout)
+        self.assertIn(
+            "Release stage: verification — verifying the release tasks",
+            verification,
+        )
+        self.assertIn(
+            "Task stage: review — in independent review", verification
+        )
+
+        tasks.update_task(self.layout, str(task["id"]), status="done")
+        activity.step(
+            self.layout,
+            actor="release auditor",
+            stage="release",
+            action="audit the change set",
+            work="release",
+            work_id=release_id,
+            title="Release one",
+        )
+        audit = work_state.render(self.layout)
+        self.assertIn(
+            "Release stage: audit — auditing the change set "
+            "(1 of 1 tasks done)",
+            audit,
+        )
+        self.assertIn("Current task: no task is in progress.", audit)
+
+        self._release(status="finalizing", release_id=release_id)
+        finalization = work_state.render(self.layout)
+        self.assertIn(
+            "Release stage: finalization — finalizing and publishing the "
+            "release",
+            finalization,
+        )
+
+    def test_the_working_agent_and_its_activity_follow_the_actions(
+        self,
+    ) -> None:
+        self._release(status="running")
+        coding = activity.begin(
+            self.layout,
+            actor="coding agent",
+            stage="execution",
+            action="decide the next implementation step",
+            work="task",
+            work_id="t1",
+            title="The task",
+        )
+        first = work_state.render(self.layout)
+        self.assertIn(
+            "Working now: the coder — decide the next implementation step",
+            first,
+        )
+
+        coding.finish()
+        review = activity.begin(
+            self.layout,
+            actor="reviewer",
+            stage="review",
+            action="review the task change",
+            work="task",
+            work_id="t1",
+            title="The task",
+        )
+        second = work_state.render(self.layout)
+        self.assertIn(
+            "Working now: the reviewer — review the task change", second
+        )
+        self.assertNotIn("the coder", second)
+
+        review.finish()
+        idle = work_state.render(self.layout)
+        self.assertIn(
+            "Working now: nobody is working at this moment.", idle
+        )
+
+        chat = activity.begin(
+            self.layout,
+            actor="project agent",
+            stage="intake and control",
+            action="classify the owner's message",
+        )
+        self.addCleanup(chat.finish)
+        handling = work_state.render(self.layout)
+        self.assertIn(
+            "Working now: nobody is working at this moment.", handling
+        )
+
+    def test_an_action_left_open_by_a_stopped_process_is_not_working(
+        self,
+    ) -> None:
+        self._release(status="running")
+        abandoned = activity.begin(
+            self.layout,
+            actor="coding agent",
+            stage="execution",
+            action="decide the next implementation step",
+            work="task",
+            work_id="t1",
+            title="The task",
+        )
+        self.assertIn(
+            "Working now: the coder — decide the next implementation step",
+            work_state.render(self.layout),
+        )
+
+        closed = activity.close_open()
+
+        self.assertGreaterEqual(closed, 1)
+        after = work_state.render(self.layout)
+        self.assertIn("Working now: nobody is working at this moment.", after)
+        self.assertNotIn("the coder", after)
+        journal_path = activity.journal_path(self.layout)
+        self.assertTrue(journal_path.is_file())
+        lines = [
+            json.loads(line)
+            for line in journal_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        closed_record = next(
+            item for item in lines if item.get("id") == abandoned.id
+            and item.get("state") == "failed"
+        )
+        self.assertIn("stopped", str(closed_record.get("detail") or ""))
+
+    def test_a_running_task_without_an_active_step_claims_no_working_agent(
+        self,
+    ) -> None:
+        self._release(status="running")
+        self._task(status="running")
+
+        text = work_state.render(self.layout)
+
+        self.assertIn("Working now: nobody is working at this moment.", text)
+        self.assertNotIn("Working now: the coder", text)
 
 
 class WorkStateInTheChatPromptTest(unittest.TestCase):
@@ -503,7 +817,7 @@ class WorkStateInTheChatPromptTest(unittest.TestCase):
         self.assertIn("Live work state (read from the project's records", user)
         self.assertIn("Current release: r1 — Release one", user)
         self.assertIn("Current task: " + str(task["id"]), user)
-        self.assertIn("Task stage: execution (developer)", user)
+        self.assertIn("Task stage: execution — implementing the change", user)
         self.assertIn("Later reports — statements and exports", user)
         self.assertIn(
             "Current stage: execution — owner: daemon and coding agent", user
@@ -541,12 +855,12 @@ class WorkStateInTheChatPromptTest(unittest.TestCase):
     def test_the_context_reads_fresh_work_state_each_time(self) -> None:
         task = self._live_work()
         cold = build_context(self.layout, self.project, self.ledger)
-        self.assertIn("Task stage: execution (developer)", cold)
+        self.assertIn("Task stage: execution — implementing the change", cold)
 
         tasks.update_task(self.layout, str(task["id"]), status="review")
         warm = build_context(self.layout, self.project, self.ledger)
 
-        self.assertIn("Task stage: verification (review)", warm)
+        self.assertIn("Task stage: review — in independent review", warm)
         self.assertNotIn("Task stage: execution", warm)
 
     def test_answering_a_question_changes_no_work_record(self) -> None:
@@ -589,6 +903,22 @@ class WorkStateInTheChatPromptTest(unittest.TestCase):
         stored = tasks.get_task(self.layout, str(task["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "running")
+
+    def test_the_chat_prompt_asks_for_plain_language_matching_the_state(
+        self,
+    ) -> None:
+        for prompt in (SYSTEM_PROMPT, NATIVE_AGENT_SYSTEM_PROMPT):
+            self.assertIn("planning is under way", prompt)
+            self.assertIn(
+                "agent working at the moment and what it is doing", prompt
+            )
+            self.assertIn("ordinary product language", prompt)
+            self.assertIn(
+                "internal stage names or agent role names", prompt
+            )
+            self.assertIn(
+                "never promise a next step it does not hold", prompt
+            )
 
     def test_the_chat_prompt_states_an_absent_work_state_plainly(self) -> None:
         client = ScriptedModelClient(

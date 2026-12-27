@@ -16,6 +16,15 @@ from typing import Any, Callable, Iterator
 
 from . import api_requests
 
+# The announcements the runtime records when it takes up an owner message and
+# when the background work resumes. They describe the message handling, not
+# the work itself.
+ANNOUNCE_TAKEN_UP = (
+    "an owner message was taken up at a step boundary; "
+    "background work is suspended"
+)
+ANNOUNCE_RESUMED = "background work resumes from the step it reached"
+
 _state = threading.local()
 
 
@@ -137,10 +146,7 @@ class Controller:
             if current is not None:
                 slot = current
         if handled and message:
-            self._announce(
-                slot,
-                "background work resumes from the step it reached",
-            )
+            self._announce(slot, ANNOUNCE_RESUMED)
 
     def _serve_request(
         self,
@@ -150,11 +156,7 @@ class Controller:
         connection, reader, request = item
         owner_message = request.get("operation") == "say"
         if owner_message:
-            self._announce(
-                slot,
-                "an owner message was taken up at a step boundary; "
-                "background work is suspended",
-            )
+            self._announce(slot, ANNOUNCE_TAKEN_UP)
             # Only another owner message waits for this one. Work the daemon
             # performs for a submitted command yields to a waiting message at
             # its own step boundary, so it never holds that message to the
@@ -289,11 +291,7 @@ class Controller:
         except Exception:  # noqa: BLE001 - keep the message for later
             return ""
         slot.set_client(client)
-        self._announce(
-            slot,
-            "an owner message was taken up at a step boundary; background "
-            "work is suspended",
-        )
+        self._announce(slot, ANNOUNCE_TAKEN_UP)
         self.handling += 1
         taken = True
         try:

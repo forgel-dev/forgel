@@ -2859,6 +2859,14 @@ def run_daemon(
         log("[daemon] stopped")
         return cycles
     finally:
+        from . import activity
+
+        try:
+            # The worker threads stop with the process; an action one of them
+            # left open must not stay reported as running afterwards.
+            activity.close_open()
+        except Exception:  # noqa: BLE001 - stopping never fails on a report
+            pass
         for signum, handler in previous.items():
             signal.signal(signum, handler)
         release_daemon(ledger, lease, delete_lock=not stopped_by_signal)

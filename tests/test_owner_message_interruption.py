@@ -447,19 +447,11 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10), "coding step did not start")
 
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say("what is happening?")
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say("what is happening?")
         client.message_sent.set()
-        ask_thread.join(20)
+        reply = self._read_say(connection)
         thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertIn("reply", reply_box)
-        reply = reply_box["reply"]
         self.assertEqual(reply.get("kind"), "answer", reply)
         self.assertIn("The task is running.", reply.get("text", ""))
         calls = client.calls
@@ -551,18 +543,12 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10), "spec step did not start")
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say("how is it going?")
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say("how is it going?")
         client.message_sent.set()
-        ask_thread.join(20)
+        reply = self._read_say(connection)
         thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        self.assertEqual(reply.get("ok"), True, reply)
         self.assertEqual(client.calls[:4], ["spec", "agent", "spec", "coding"])
         self.assertEqual(client.calls.count("spec"), 2)
         stored = get_task(self.layout, str(task["id"]))
@@ -709,15 +695,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             self.assertTrue(
                 client.started.wait(10), "coding step did not start"
             )
-            plan_reply: dict = {}
-
-            def run_plan() -> None:
-                plan_reply["reply"] = self._read_say(
-                    self._open_plan("Add a widget")
-                )
-
-            plan_thread = threading.Thread(target=run_plan, daemon=True)
-            plan_thread.start()
+            plan_connection = self._open_plan("Add a widget")
             # The command is taken up at the step boundary of the coding
             # agent; its own role then holds its first step.
             client.message_sent.set()
@@ -728,11 +706,10 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             connection = self._open_say("how is the plan going?")
             client.continue_planner.set()
             message_reply = self._read_say(connection)
-            plan_thread.join(20)
+            plan_reply = self._read_say(plan_connection)
             thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertIn("reply", plan_reply)
-        self.assertEqual(plan_reply["reply"].get("ok"), True, plan_reply)
+        self.assertEqual(plan_reply.get("ok"), True, plan_reply)
         self.assertEqual(message_reply.get("kind"), "answer", message_reply)
         self.assertIn("Planning.", message_reply.get("text", ""))
         # The message is handled after the command's completed step and
@@ -1220,17 +1197,9 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         ids_before = sorted(
             str(item["id"]) for item in listed_tasks(self.layout)
         )
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say(
-                "change this task's requirements"
-            )
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say("change this task's requirements")
         client.message_sent.set()
-        ask_thread.join(20)
+        reply = self._read_say(connection)
         running_during = get_task(self.layout, str(task["id"]))
         assert running_during is not None
         self.assertEqual(running_during["status"], "running")
@@ -1246,7 +1215,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         )
         thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        self.assertEqual(reply.get("ok"), True, reply)
         stored = get_task(self.layout, str(task["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "done", stored)
@@ -1346,20 +1315,12 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say(
-                "also add billing exports later"
-            )
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say("also add billing exports later")
         client.message_sent.set()
-        ask_thread.join(20)
+        reply = self._read_say(connection)
         thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        self.assertEqual(reply.get("ok"), True, reply)
         milestones = product.load(self.layout)["roadmap"]["milestones"]
         self.assertTrue(
             any(
@@ -1581,10 +1542,11 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         wanted = [
             "Live work state (read from the project's records",
             f"Current release: {release['id']} — The live release",
-            "Release stage: execution",
+            "Release stage: execution — working on the release tasks",
             f"Current task: {task['id']} — The live task",
             "Task status: running",
-            "Task stage: execution (developer)",
+            "Task stage: execution — implementing the change",
+            "Working now: the coder — decide the next implementation step",
             "Later release — Later release functionality.",
             "Control flow, in order:",
             f"Current stage: execution — owner: {owners['execution']}",
@@ -1915,10 +1877,11 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         prompt = prompts[0]
         for item in (
             f"Current release: {release['id']} — The action release",
-            "Release stage: execution",
+            "Release stage: execution — working on the release tasks",
             f"Current task: {running['id']} — The running task",
             "Task status: running",
-            "Task stage: execution (developer)",
+            "Task stage: execution — implementing the change",
+            "Working now: the coder — decide the next implementation step",
             "Control flow, in order:",
             "Current stage: execution",
             "Next stage: verification",
@@ -2125,17 +2088,11 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         )
         assert first_pending is not None
         self.assertEqual(first_pending["id"], queued["id"])
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say(
-                f"change task {queued['id']} requirements"
-            )
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say(
+            f"change task {queued['id']} requirements"
+        )
         client.message_sent.set()
-        ask_thread.join(20)
+        reply = self._read_say(connection)
         during_running = get_task(self.layout, str(running["id"]))
         assert during_running is not None
         self.assertEqual(during_running["status"], "running")
@@ -2153,7 +2110,7 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         self.assertEqual(during_queued["started_at"], "")
         thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        self.assertEqual(reply.get("ok"), True, reply)
         stored = get_task(self.layout, str(queued["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "pending")
@@ -2318,20 +2275,14 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say(
-                f"change task {queued['id']} requirements"
-            )
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say(
+            f"change task {queued['id']} requirements"
+        )
         client.message_sent.set()
-        ask_thread.join(20)
+        reply = self._read_say(connection)
         thread.join(30)
         self.assertFalse(errors, errors)
-        self.assertEqual(reply_box["reply"].get("ok"), True, reply_box)
+        self.assertEqual(reply.get("ok"), True, reply)
         waiting = get_task(self.layout, str(queued["id"]))
         assert waiting is not None
         self.assertEqual(waiting["status"], "pending")
@@ -2431,18 +2382,9 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say(
-                "change the build task's requirements"
-            )
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say("change the build task's requirements")
         client.message_sent.set()
-        ask_thread.join(20)
-        reply = reply_box["reply"]
+        reply = self._read_say(connection)
         answer = str(reply.get("text") or "")
         self.assertIn("could not be completed", answer)
         self.assertIn("ambiguous", answer)
@@ -2505,18 +2447,9 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         logs: list[str] = []
         thread, errors = self._start_daemon(client, logs)
         self.assertTrue(client.started.wait(10))
-        reply_box: dict = {}
-
-        def ask() -> None:
-            reply_box["reply"] = self._send_say(
-                "change the missing task's requirements"
-            )
-
-        ask_thread = threading.Thread(target=ask, daemon=True)
-        ask_thread.start()
+        connection = self._open_say("change the missing task's requirements")
         client.message_sent.set()
-        ask_thread.join(20)
-        reply = reply_box["reply"]
+        reply = self._read_say(connection)
         answer = str(reply.get("text") or "")
         self.assertIn("could not be completed", answer)
         self.assertIn("matches no task", answer)

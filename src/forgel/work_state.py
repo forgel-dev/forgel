@@ -2,10 +2,13 @@
 
 The chat agent answers where the work stands from this state and not from the
 conversation it remembers: the roadmap of later releases, the current release
-and its stage, the current task and its stage, and the order in which control
-passes between agents. Every value is read from the project's own record at
-the moment the answer is built, so a change in the release, the task or the
-roadmap appears in the next answer. Reading the state never changes it.
+and its concrete stage — including a release that has just been chosen and
+whose planning is under way — the current task and its concrete stage, the
+agent working at the moment and what it is doing, and the order in which
+control passes between agents. Every value is read from the project's own
+records at the moment the answer is built, so a change in the release, the
+task, the working agent or the roadmap appears in the next answer. Reading the
+state never changes it.
 """
 
 from __future__ import annotations
@@ -13,8 +16,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Mapping
 
-from . import product, tasks
+from . import activity, preemption, product, progress, tasks
 from .documents import created_after
+from .i18n import has as _has
+from .i18n import t as _t
 from .layout import ProjectLayout
 from .release_train import (
     TERMINAL_RELEASE_STATUSES,
@@ -31,12 +36,41 @@ _TASK_PIPELINE = {
     "qa": "verification",
     "review": "verification",
 }
-_TERMINAL_RELEASE_STAGES = {
+# The process stage each concrete release stage belongs to in the code-owned
+# process map.
+_PROCESS_FOR_CONCRETE = {
+    "planning": "planning",
+    "execution": "execution",
+    "verification": "verification",
+    "review": "verification",
+    "audit": "release",
+    "finalization": "release",
     "released": "release",
-    "tagged": "release",
-    "cancelled": "release",
-    "ready": "release",
-    "finalizing": "release",
+}
+# The roles whose actions write a release's plan and its task requirements.
+_PLANNING_ACTORS = frozenset(
+    {"planner", "requirements writer", "release requirements gate"}
+)
+# How a working role is named in ordinary product language.
+_ACTOR_WORDS = {
+    "coding agent": "the coder",
+    "reviewer": "the reviewer",
+    "release auditor": "the release auditor",
+    "release finalizer": "the release finalizer",
+    "planner": "the planner",
+    "requirements writer": "the requirements writer",
+    "release requirements gate": "the plan reviewer",
+    "product agent": "the product planner",
+    "project agent": "the assistant",
+    "controlling agent": "the controller",
+    "dependency scout": "the dependency researcher",
+    activity.ACTOR_RUNTIME: "the engine",
+}
+_LANG = "en"
+# A concrete stage whose shared client wording still names a stage the process
+# no longer has (review is the last stage of a task).
+_STAGE_WORDS = {
+    (progress.TASK, "review"): "in independent review",
 }
 
 
@@ -103,7 +137,7 @@ def _current_task(
 
 
 def task_stage(task: Mapping[str, Any]) -> str:
-    """The stage one task is actually at: developer, qa or review."""
+    """The working role one task is at: developer, qa or review."""
 
     status = str(task.get("status") or "")
     result = task.get("result") or {}
@@ -142,7 +176,7 @@ def release_stage(
     task: Mapping[str, Any] | None,
     candidates: list[dict[str, Any]],
 ) -> str:
-    """The process stage the release is actually at."""
+    """The process stage a release that is not at a concrete work stage is at."""
 
     status = str(release.get("status") or "")
     if status == "planned":
@@ -162,7 +196,7 @@ def release_stage(
         if waiting is not None:
             return _TASK_PIPELINE.get(task_stage(waiting), "release")
         return "release"
-    return _TERMINAL_RELEASE_STAGES.get(status, "release")
+    return "release"
 
 
 def roadmap(
@@ -200,35 +234,238 @@ def _next_stage(
     return None
 
 
+def _open_actions(
+    journal: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The actions the journal recorded as begun and not yet ended."""
+
+    open_by_id: dict[str, dict[str, Any]] = {}
+    for record in journal:
+        if str(record.get("kind") or "") != activity.KIND_ACTION:
+            continue
+        action_id = str(record.get("id") or "")
+        if not action_id:
+            continue
+        if (
+            str(record.get("state") or activity.STATE_RUNNING)
+            == activity.STATE_RUNNING
+        ):
+            open_by_id[action_id] = record
+        else:
+            open_by_id.pop(action_id, None)
+    return list(open_by_id.values())
+
+
+def _is_background(record: Mapping[str, Any]) -> bool:
+    """Whether a journal record describes the work, not handling a message."""
+
+    if str(record.get("actor") or "") == "project agent":
+        return False
+    if str(record.get("stage") or "") == "intake and control":
+        return False
+    action = str(record.get("action") or "")
+    if action in {preemption.ANNOUNCE_TAKEN_UP, preemption.ANNOUNCE_RESUMED}:
+        return False
+    return True
+
+
+def _is_planning_action(record: Mapping[str, Any]) -> bool:
+    if str(record.get("kind") or "") != activity.KIND_ACTION:
+        return False
+    if str(record.get("stage") or "") != "planning":
+        return False
+    return (
+        str(record.get("work") or "") == progress.RELEASE
+        or str(record.get("actor") or "") in _PLANNING_ACTORS
+    )
+
+
+def _is_planning_for(
+    record: Mapping[str, Any], release_id: str, known: set[str]
+) -> bool:
+    if not _is_planning_action(record):
+        return False
+    work_id = str(record.get("work_id") or "")
+    if work_id:
+        return work_id == release_id and work_id not in known
+    return True
+
+
+def _planned_release(
+    layout: ProjectLayout, record: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The release a planning record names, with the roadmap's own title."""
+
+    release_id = str(record.get("work_id") or "").strip()
+    title = str(record.get("title") or record.get("target") or "").strip()
+    if title:
+        data = product.load(layout)
+        for item in (data.get("roadmap") or {}).get("milestones") or []:
+            item_title = str(item.get("title") or "").strip()
+            functionality = str(item.get("functionality") or "").strip()
+            if not item_title:
+                continue
+            if title == item_title or (
+                functionality and title == functionality
+            ):
+                title = item_title
+                break
+    return {"id": release_id, "title": title}
+
+
+def _planning_release(
+    layout: ProjectLayout,
+    releases: list[dict[str, Any]],
+    journal: list[dict[str, Any]],
+    open_actions: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """The release chosen for planning that has no record yet, if planning runs.
+
+    A release is recorded only once its plan is written, so while it is being
+    planned the project's activity journal is the live record that names it:
+    the release-planning action carries the release's id and the goal being
+    planned, and the planning roles carry the plan's steps.
+    """
+
+    known = {str(item.get("id") or "") for item in releases}
+    chosen: dict[str, Any] | None = None
+    for record in journal:
+        if str(record.get("kind") or "") != activity.KIND_ACTION:
+            continue
+        if str(record.get("stage") or "") != "planning":
+            continue
+        if str(record.get("work") or "") != progress.RELEASE:
+            continue
+        work_id = str(record.get("work_id") or "")
+        if not work_id or work_id in known:
+            continue
+        chosen = record
+    if chosen is None:
+        return None
+    release_id = str(chosen.get("work_id") or "")
+    if any(
+        _is_planning_for(record, release_id, known)
+        for record in open_actions
+    ):
+        return _planned_release(layout, chosen)
+    background = [record for record in journal if _is_background(record)]
+    if not background:
+        return None
+    last = background[-1]
+    if str(last.get("state") or "") == activity.STATE_FAILED:
+        return None
+    if last is chosen or _is_planning_for(last, release_id, known):
+        return _planned_release(layout, chosen)
+    return None
+
+
+def _working(
+    open_actions: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """The agent working at this moment and the action it is performing."""
+
+    for record in reversed(open_actions):
+        if not _is_background(record):
+            continue
+        actor = str(record.get("actor") or "").strip()
+        action = str(record.get("action") or "").strip()
+        if not actor and not action:
+            continue
+        return {
+            "actor": actor,
+            "actor_words": _ACTOR_WORDS.get(actor, actor),
+            "action": action,
+            "target": str(record.get("target") or "").strip(),
+            "stage": str(record.get("stage") or "").strip(),
+        }
+    return None
+
+
+def _stage_words(work: str, concrete: str, status: str = "") -> str:
+    """What the work is doing at a concrete stage, in the project's words."""
+
+    if (work, concrete) in _STAGE_WORDS:
+        return _STAGE_WORDS[(work, concrete)]
+    keys: list[str] = []
+    if concrete:
+        keys.append(f"live_activity_{work}_{concrete}")
+    if status and status != concrete:
+        keys.append(f"live_activity_{work}_{status}")
+    for key in keys:
+        if _has(_LANG, key):
+            return _t(_LANG, key)
+    return ""
+
+
+def _task_concrete_stage(
+    task: Mapping[str, Any], live: progress.LiveState
+) -> str:
+    task_id = str(task.get("id") or "")
+    stage = str(live.task_stages.get(task_id) or "")
+    if stage:
+        return stage
+    return progress.concrete_task_stage(task, live.hints)
+
+
 def state(
     layout: ProjectLayout, initialized: datetime | None = None
 ) -> dict[str, Any]:
     """The live work state an answer is built from."""
 
-    release = current_release(layout, initialized)
-    candidates = (
-        _release_tasks(layout, release, initialized)
-        if release is not None
-        else [
+    releases = list_releases(layout)
+    all_tasks = tasks.listed_tasks(layout)
+    journal = progress.read_journal(layout)
+    hints = progress.JournalHints()
+    for record in journal:
+        hints.observe(record)
+    live = progress.LiveState(all_tasks, releases, hints)
+    open_actions = _open_actions(journal)
+    planning = _planning_release(layout, releases, journal, open_actions)
+    release = (
+        None if planning is not None else current_release(layout, initialized)
+    )
+    if planning is not None:
+        candidates: list[dict[str, Any]] = []
+    elif release is not None:
+        candidates = _release_tasks(layout, release, initialized)
+    else:
+        candidates = [
             task
-            for task in tasks.listed_tasks(layout)
+            for task in all_tasks
             if created_after(task.get("created_at"), initialized)
         ]
-    )
     task = _current_task(candidates)
-    if release is not None:
-        stage = release_stage(release, task, candidates)
+    concrete_release = ""
+    finished: int | None = None
+    total: int | None = None
+    if planning is not None:
+        concrete_release = "planning"
+        process_stage = "planning"
+    elif release is not None:
+        info = live.release_info.get(str(release.get("id") or "")) or {}
+        concrete_release = str(
+            info.get("stage") or str(release.get("status") or "")
+        )
+        finished = info.get("finished")
+        total = info.get("total")
+        if concrete_release in _PROCESS_FOR_CONCRETE:
+            process_stage = _PROCESS_FOR_CONCRETE[concrete_release]
+        else:
+            process_stage = release_stage(release, task, candidates)
     elif task is not None:
-        stage = _TASK_PIPELINE.get(task_stage(task), "execution")
+        process_stage = _PROCESS_FOR_CONCRETE.get(
+            _task_concrete_stage(task, live), "execution"
+        )
     else:
         waiting = _queued_task(candidates) or _stopped_task(candidates)
-        stage = (
-            _TASK_PIPELINE.get(task_stage(waiting), "execution")
-            if waiting is not None
-            else "intake and control"
-        )
+        if waiting is not None:
+            process_stage = _PROCESS_FOR_CONCRETE.get(
+                _task_concrete_stage(waiting, live), "execution"
+            )
+        else:
+            process_stage = "intake and control"
     stages = pipeline()
-    index = _position(stages, stage)
+    index = _position(stages, process_stage)
     current = stages[index] if stages else ("", "")
     upcoming = _next_stage(stages, index)
     queued = sorted(
@@ -254,17 +491,32 @@ def state(
                 ),
                 None,
             ) or tasks.get_task(layout, stopped_id)
+    task_concrete = (
+        _task_concrete_stage(task, live) if task is not None else ""
+    )
     return {
         "release": release,
-        "release_stage": stage if release is not None else "",
+        "release_planning": planning,
+        "release_stage": concrete_release,
+        "release_stage_words": _stage_words(
+            progress.RELEASE,
+            concrete_release,
+            str((release or {}).get("status") or "") if release else "",
+        ),
+        "release_finished": finished,
+        "release_total": total,
         "stopped_task": stopped_task,
         "task": task,
-        "task_stage": task_stage(task) if task is not None else "",
-        "task_process_stage": (
-            _TASK_PIPELINE.get(task_stage(task), "execution")
-            if task is not None
-            else ""
-        ),
+        "task_stage": task_concrete,
+        "task_stage_words": _stage_words(
+            progress.TASK,
+            task_concrete,
+            str((task or {}).get("status") or ""),
+        )
+        if task is not None
+        else "",
+        "task_process_stage": process_stage if task is not None else "",
+        "working": _working(open_actions),
         "queued": queued,
         "roadmap": items,
         "roadmap_recorded": recorded,
@@ -284,6 +536,18 @@ def _release_line(release: Mapping[str, Any]) -> str:
     return "Current release: an unnamed release is in progress"
 
 
+def _planned_line(planning: Mapping[str, Any]) -> str:
+    release_id = str(planning.get("id") or "").strip()
+    title = str(planning.get("title") or "").strip()
+    if release_id and title:
+        return f"Current release: {release_id} — {title}"
+    if release_id:
+        return f"Current release: {release_id}"
+    if title:
+        return f"Current release: {title}"
+    return "Current release: a release is being planned"
+
+
 def _task_line(task: Mapping[str, Any]) -> str:
     task_id = str(task.get("id") or "").strip()
     title = str(task.get("title") or "").strip()
@@ -292,6 +556,17 @@ def _task_line(task: Mapping[str, Any]) -> str:
     if task_id:
         return f"Current task: {task_id}"
     return "Current task: an unnamed task is in progress"
+
+
+def _stage_line(
+    label: str, concrete: str, words: str, suffix: str = ""
+) -> str:
+    line = f"{label}: {concrete}"
+    if words:
+        line += f" — {words}"
+    if suffix:
+        line += f" {suffix}"
+    return line
 
 
 def render(
@@ -305,15 +580,37 @@ def render(
         "this answer; reading it changes nothing):"
     ]
     release = data["release"]
-    if release is None:
+    planning = data["release_planning"]
+    if planning is not None:
+        lines.append(_planned_line(planning))
+        lines.append(
+            _stage_line(
+                "Release stage",
+                data["release_stage"],
+                data["release_stage_words"],
+                "(the plan and its tasks are not recorded yet)",
+            )
+        )
+    elif release is None:
         lines.append("Current release: no release is in progress.")
     else:
         lines.append(_release_line(release))
-        status = str(release.get("status") or "").strip()
-        stage = data["release_stage"]
-        lines.append(
-            "Release stage: " + stage + (f" (status: {status})" if status else "")
+        total = data.get("release_total")
+        finished = data.get("release_finished")
+        suffix = (
+            f"({finished} of {total} tasks done)"
+            if isinstance(total, int) and total > 0
+            else ""
         )
+        lines.append(
+            _stage_line(
+                "Release stage",
+                data["release_stage"],
+                data["release_stage_words"],
+                suffix,
+            )
+        )
+        status = str(release.get("status") or "").strip()
         if status == "stopped":
             stopped_task = data.get("stopped_task")
             if stopped_task is None:
@@ -331,15 +628,27 @@ def render(
         lines.append("Current task: no task is in progress.")
     else:
         lines.append(_task_line(task))
+        status = str(task.get("status") or "").strip()
+        if status:
+            lines.append("Task status: " + status)
         lines.append(
-            "Task status: " + (str(task.get("status") or "").strip() or "unknown")
+            _stage_line(
+                "Task stage",
+                data["task_stage"],
+                data["task_stage_words"],
+            )
         )
-        lines.append(
-            "Task stage: "
-            + data["task_process_stage"]
-            + (f" ({data['task_stage']})" if data["task_stage"] else "")
+    working = data.get("working")
+    if working is None:
+        lines.append("Working now: nobody is working at this moment.")
+    else:
+        line = "Working now: " + (
+            str(working.get("actor_words") or "") or "an agent"
         )
-    if release is None and task is None:
+        if working.get("action"):
+            line += " — " + str(working["action"])
+        lines.append(line)
+    if release is None and planning is None and task is None:
         lines.append("Work in progress: none.")
     queued = data.get("queued") or []
     if queued:

@@ -14,6 +14,7 @@ source of truth; the journal only records the actions taken on the way.
 
 from __future__ import annotations
 
+import atexit
 import itertools
 import json
 import os
@@ -46,6 +47,8 @@ _TEXT_LIMIT = 400
 _counter = itertools.count(1)
 _counter_lock = threading.Lock()
 _write_lock = threading.Lock()
+_open_handles: dict[int, "ActivityHandle"] = {}
+_open_lock = threading.Lock()
 
 
 def journal_path(layout: ProjectLayout) -> Path:
@@ -148,6 +151,8 @@ class ActivityHandle:
             if self._done:
                 return
             self._done = True
+        with _open_lock:
+            _open_handles.pop(id(self), None)
         record = dict(self._record)
         record["time"] = time.time()
         record["at"] = _now_iso()
@@ -191,7 +196,38 @@ def begin(
         attempt=attempt,
     )
     _append(layout, record)
-    return ActivityHandle(layout, record)
+    handle = ActivityHandle(layout, record)
+    with _open_lock:
+        _open_handles[id(handle)] = handle
+    return handle
+
+
+def close_open(detail: str = "") -> int:
+    """Close every action this process began and never ended.
+
+    A process that stops while an action runs leaves its running record in the
+    project's journal; closing it keeps the journal from claiming that action
+    still runs after the process is gone. Returns how many actions were closed.
+    """
+
+    with _open_lock:
+        handles = list(_open_handles.values())
+    closed = 0
+    for handle in handles:
+        handle.finish(
+            STATE_FAILED,
+            detail or "the process stopped while the action ran",
+        )
+        closed += 1
+    return closed
+
+
+@atexit.register
+def _close_open_on_exit() -> None:
+    try:
+        close_open()
+    except Exception:  # noqa: BLE001 - a report never stops the exit
+        return
 
 
 def step(

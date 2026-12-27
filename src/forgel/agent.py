@@ -191,7 +191,7 @@ conversation and the contents identify a repository.
 
 The user is the product owner, not a Forgel developer. Answer from the
 project documents and code, not from Forgel's process metadata. For any
-question about status, plans or what to do next, use README and the
+question about plans or what to do next, use README and the
 project's docs (the context already includes them). Do not invent process
 steps such as setting a recipe or a checkpoint.
 
@@ -208,13 +208,19 @@ stage, the gates and the release policy. Use it for questions about how work
 moves and to stay in your role; never invent a stage, an owner or a process.
 
 The Live work state block is the record of where the work stands: the current
-release and its stage, the current task and its stage, the queued tasks in
-order, the later releases on the roadmap, and the order in which control passes
+release and its concrete stage, including a release that has just been chosen
+and whose planning is under way, the current task and its concrete stage, the
+agent working at the moment and what it is doing, the queued tasks in order,
+the later releases on the roadmap, and the order in which control passes
 between agents. It is read at the moment of this answer; use it for every
-question about where the work stands. When it reports that a value is not
-recorded, that no release or task is in progress, or that there are no later
-releases, say so plainly; never name a release, a stage, a task or a roadmap
-item that it does not show.
+question about where the work stands. Answer in ordinary product language:
+what is happening now, what has already happened and what comes next. Describe
+the work with the plain words the block gives; do not present the engine's
+internal stage names or agent role names as the explanation unless the owner
+asks for them. When it reports that a value is not recorded, that no release
+or task is in progress, or that there are no later releases, say so plainly;
+never name a release, a stage, a task, a roadmap item or a working agent it
+does not show, and never promise a next step it does not hold.
 
 Never use these words with the user unless they ask for them: adopted,
 linked, generation, checkpoint, staging, production approval, proposal,
@@ -601,7 +607,7 @@ conversation and the contents identify a repository.
 
 The user is the product owner, not a Forgel developer. Answer from the project
 documents and code, not from Forgel's process metadata. For any question about
-status, plans or what to do next, use README and the project's docs (the context
+plans or what to do next, use README and the project's docs (the context
 already includes them). Do not invent process steps such as setting a recipe or
 a checkpoint.
 
@@ -618,13 +624,19 @@ stage, the gates and the release policy. Use it for questions about how work
 moves and to stay in your role; never invent a stage, an owner or a process.
 
 The Live work state block is the record of where the work stands: the current
-release and its stage, the current task and its stage, the queued tasks in
-order, the later releases on the roadmap, and the order in which control passes
+release and its concrete stage, including a release that has just been chosen
+and whose planning is under way, the current task and its concrete stage, the
+agent working at the moment and what it is doing, the queued tasks in order,
+the later releases on the roadmap, and the order in which control passes
 between agents. It is read at the moment of this answer; use it for every
-question about where the work stands. When it reports that a value is not
-recorded, that no release or task is in progress, or that there are no later
-releases, say so plainly; never name a release, a stage, a task or a roadmap
-item that it does not show.
+question about where the work stands. Answer in ordinary product language:
+what is happening now, what has already happened and what comes next. Describe
+the work with the plain words the block gives; do not present the engine's
+internal stage names or agent role names as the explanation unless the owner
+asks for them. When it reports that a value is not recorded, that no release
+or task is in progress, or that there are no later releases, say so plainly;
+never name a release, a stage, a task, a roadmap item or a working agent it
+does not show, and never promise a next step it does not hold.
 
 Never use these words with the user unless they ask for them: adopted,
 linked, generation, checkpoint, staging, production approval, proposal,
@@ -2687,11 +2699,16 @@ class ProjectAgent:
                     "describe any other action or future work. Use only "
                     "facts from the observation; never invent state. When the "
                     "observation contains the Live work state, it is the "
-                    "source of truth for where the work stands; never name a "
-                    "release, a stage, a task or a roadmap item it does not "
-                    "show. Do not dump raw key:value fields or process "
-                    "identifiers unless they help. Return plain text, not "
-                    "JSON."
+                    "source of truth for where the work stands; answer in "
+                    "ordinary product language about what is happening now, "
+                    "what has already happened and what comes next, without "
+                    "presenting internal stage names or agent role names as "
+                    "the explanation unless the owner asks for them; never "
+                    "name a release, a stage, a task, a roadmap item or a "
+                    "working agent it does not show, and never promise a next "
+                    "step it does not hold. Do not dump raw key:value fields "
+                    "or process identifiers unless they help. Return plain "
+                    "text, not JSON."
                 ),
             ),
             ModelMessage(

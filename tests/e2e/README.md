@@ -175,6 +175,9 @@ outside the stack, through the engine's file bridge.
 The session reports, step by step, with the expected outcome and the observed
 one:
 
+0. a status question with no work in progress answered plainly that no release
+   and no task is in progress and that nobody is working, naming none and
+   changing no record of the work;
 1. a large product request answered, before any plan of it exists, with the
    sizing that was taken and with every resulting release named together with
    the functionality it covers;
@@ -187,17 +190,19 @@ one:
    stays open;
 4. a message the owner writes while the task is worked: the daemon takes it up
    after the single step in progress while the task is still running, answers it
-   from the live work state, reports the step boundary and the resumption, and
-   the task then continues from the step it reached to its own recorded result
-   without a step lost or repeated;
+   from the live work state — naming the release stage, the task and its
+   concrete stage, and the coder and what it is doing at that moment — reports
+   the step boundary and the resumption, and the task then continues from the
+   step it reached to its own recorded result without a step lost or repeated;
 5. each of the three planned tasks followed to the end of its life: the task
    completing through its own checks and its independent review, the tasks
    taken in the order the release's own queue decides and none of them chosen,
    skipped or cancelled by the run;
 6. the release still running after the second planned task and taking up the
    third, so it does not end with the second;
-7. a status question answered with the current release and its stage, the
-   current task and its stage and the roadmap, matching the state the project
+7. a status question answered with the current release and its concrete stage
+   with its task counts, the current task and its concrete stage, the roadmap,
+   and that nobody is working at that moment, matching the state the project
    recorded at the moment of the answer;
 8. a question about the order in which control passes between the agents
    answered from the project's process description;
@@ -258,13 +263,18 @@ or the set in another order:
   stay unchanged;
 - `owner_message_step_boundary` — with the real daemon working on a task, two
   owner messages are taken up in order after the single step in progress while
-  the task still runs, answered from the roadmap, release, task and control
-  flow, and the task then resumes from the step it reached to completion;
+  the task still runs, answered from the roadmap, release, task, concrete task
+  stage and working agent, and the task then resumes from the step it reached
+  to completion; then, in the real interactive session, a status question asked
+  while the daemon plans a chosen release whose plan and tasks are not recorded
+  yet is answered with that release named and planning under way, never that no
+  release is in progress;
 - `owner_message_other_agent` — the same step-level interruption holds for the
   requirements writer, whose interrupted work is kept and continues;
 - `owner_message_planning` — a message sent while the planner works is taken up
-  after the planner's single step and before its next step, and planning carries
-  on to its recorded plan;
+  after the planner's single step and before its next step, answered with the
+  chosen release named and planning under way, and planning carries on to its
+  recorded plan;
 - `owner_message_quality_verification` — a message sent while a task's check
   command runs waits for that command to finish, is taken up before the next
   step, and the task completes;
