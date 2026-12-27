@@ -183,6 +183,30 @@ def _live() -> dict[str, Any]:
             "has_user_message": True,
             "has_answer": True,
         },
+        "work": {
+            "release_planning": True,
+            "release_execution": True,
+            "release_verification": True,
+            "counts_updated": True,
+            "counts_truthful": True,
+            "task_done_truthful": True,
+            "task_execution": True,
+            "task_verification": True,
+            "task_review": True,
+            "task_done": True,
+            "active_never_coarse": True,
+            "action_running": True,
+            "action_completed": True,
+            "action_model": True,
+            "action_tool": True,
+            "action_verification": True,
+            "action_review": True,
+            "midway_snapshot_first": True,
+            "midway_current": True,
+            "midway_history": True,
+            "midway_before_later": True,
+            "all_work_events_attributed": True,
+        },
     }
 
 
@@ -729,6 +753,20 @@ class FactRegressionTest(unittest.TestCase):
             lambda o: o["stream"].update({"client_frames": 4}),
             "events arrive by subscription without the client asking "
             "repeatedly",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"counts_truthful": False}),
+            "the live stream reports the release stage and task counts as "
+            "the release moves",
+        )
+        self._assert_fact_turns_red(
+            self.driver.live_facts,
+            _live(),
+            lambda o: o["work"].update({"midway_history": False}),
+            "a subscriber joining mid-way receives the current state, counts "
+            "and release history before later changes",
         )
 
     def test_the_question_facts_fail_on_a_regression(self) -> None:

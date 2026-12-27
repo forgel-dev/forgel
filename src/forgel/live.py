@@ -48,8 +48,12 @@ request runs:
   caller that follows it: ``work`` is ``task`` or ``release``, ``project`` is
   the project whose work it is, ``id`` and ``title`` name it, ``stage`` is the
   state the work itself recorded, ``activity`` says what it is doing there, and
-  ``final`` says the work has stopped in that state. The stage already reached
-  is reported when the caller starts following, every later state follows it in
+  ``final`` says the work has stopped in that state. A task report carries
+   ``task_stage``, the concrete stage the task is at, and a release report
+   carries ``release_stage``, the concrete stage the release is at; both carry
+   the release's finished and total task counts when they apply. The stage
+  already reached is reported when the caller starts following, every later
+  state follows it in
   the order the work recorded them, and the state that ends the work is reported
   once;
 - ``activity`` — one actual action of a model role or of the runtime, in the
@@ -60,6 +64,10 @@ request runs:
   one action, and a retried action names the failed one in ``retry_of``;
 - ``activity_progress`` — on-going progress for an action whose ``id`` is still
   running, so work in progress is distinguishable from a stall;
+- ``history`` — when the caller starts following a release that is already
+  under way: ``release`` and ``title`` name it, and ``entries`` lists the
+  release's stages, its tasks' state changes and the actions taken on it in the
+  order they happened, in the same form as the progress and activity reports;
 - ``idle`` — nothing is running for this session's project, both when the caller
   starts following and again when the last work stops. No report ever carries
   another project's work. A session opened for all projects instead states that
@@ -305,10 +313,15 @@ class LiveSession:
                 watch: ProgressWatch | AllProjectsWatch | None = None
                 if self.layout is not None and self.progress:
                     watch = ProgressWatch(
-                        self.layout, self._emit, project=self.project_id
+                        self.layout,
+                        self._emit,
+                        project=self.project_id,
+                        history_event=True,
                     )
                 elif self.project is None:
-                    watch = AllProjectsWatch(self.projects, self._emit)
+                    watch = AllProjectsWatch(
+                        self.projects, self._emit, history_event=True
+                    )
                 if watch is not None:
                     # The stream opens with the stage the work already reached,
                     # or with the statement that nothing runs.

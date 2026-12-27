@@ -50,6 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # from the engine and reaches the daemon through the documented contract.
 from forgel import (  # noqa: E402
     daemon_config,
+    release_train,
     specs,
     tasks,
     test_wrapper,
@@ -2550,6 +2551,7 @@ def scenario_contract_errors() -> dict[str, Any]:
 
 def live_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
     stream = observed["stream"]
+    work = observed.get("work") or {}
     return {
         "the subscribed client is acknowledged and receives the snapshot "
         "first": (
@@ -2595,6 +2597,42 @@ def live_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             and observed["history"]["has_user_message"]
             and observed["history"]["has_answer"]
         ),
+        "the live stream reports the release stage and task counts as the "
+        "release moves": (
+            work.get("release_planning")
+            and work.get("release_execution")
+            and work.get("release_verification")
+            and work.get("counts_updated")
+            and work.get("counts_truthful")
+            and work.get("task_done_truthful")
+        ),
+        "the live stream reports the concrete stage of the task being "
+        "worked and never a coarse state alone": (
+            work.get("task_execution")
+            and work.get("task_verification")
+            and work.get("task_review")
+            and work.get("task_done")
+            and work.get("active_never_coarse")
+        ),
+        "the live stream reports concrete actions as they begin and end at "
+        "every stage": (
+            work.get("action_running")
+            and work.get("action_completed")
+            and work.get("action_model")
+            and work.get("action_tool")
+            and work.get("action_verification")
+            and work.get("action_review")
+        ),
+        "a subscriber joining mid-way receives the current state, counts and "
+        "release history before later changes": (
+            work.get("midway_snapshot_first")
+            and work.get("midway_current")
+            and work.get("midway_history")
+            and work.get("midway_before_later")
+        ),
+        "every reported work report names its project": work.get(
+            "all_work_events_attributed"
+        ),
     }
 
 
@@ -2624,17 +2662,68 @@ LIVE_PARTS = [
     '{"kind": "answer", "reply": "Streamed answer part one, ',
     'part two."}',
 ]
+LIVE_WORK_TAG = "LIVE-WORK-REPORT"
+LIVE_WORK_TASK = "T-LIVE-WORK-1"
+LIVE_WORK_SECOND = "T-LIVE-WORK-2"
+LIVE_WORK_RELEASE = "20261227000000_live-work-release"
 
 
 def scenario_live_delivery() -> dict[str, Any]:
     state = ScenarioState("live_delivery")
     try:
         state.start_daemon(paused=True)
-        project = state.add_project("demo", "A small local tool.")
+        project = state.add_adopted_project("demo", "A small local tool.")
         hold = threading.Event()
         released = threading.Event()
+        gates = state.home / "gates"
+        gates.mkdir(parents=True, exist_ok=True)
+        work_started = gates / "live-work-started"
+        work_gate = gates / "live-work-release"
+        state.add_pending_task(
+            project,
+            LIVE_WORK_TASK,
+            f"{LIVE_WORK_TAG} live work",
+            "Deliver the live work feature.",
+        )
+        state.add_pending_task(
+            project,
+            LIVE_WORK_SECOND,
+            "Deferred follow-up",
+            "Deliver the follow-up feature.",
+        )
+        layout = project["layout"]
+        tasks.update_task(
+            layout,
+            LIVE_WORK_TASK,
+            release_id=LIVE_WORK_RELEASE,
+            release_class="minor",
+            order=1,
+        )
+        tasks.update_task(
+            layout,
+            LIVE_WORK_SECOND,
+            release_id=LIVE_WORK_RELEASE,
+            release_class="minor",
+            order=2,
+            result={"retry_after": "2099-01-01T00:00:00+00:00"},
+        )
+        work_projects = {
+            LIVE_WORK_TAG: {
+                "actions": [
+                    {
+                        "action": "run",
+                        "command": _long_command(work_started, work_gate),
+                        "reason": "run the held live work command",
+                    },
+                    _write_action("live_work_feature.py", LIVE_WORK_TAG),
+                    _done_action("live_work_feature.py", LIVE_WORK_TAG),
+                ]
+            }
+        }
 
-        def answer(role: str, system: str, prompt: str, messages: list[Any]):
+        def work_extra(
+            role: str, system: str, prompt: str, messages: list[Any]
+        ) -> Answer | None:
             if role == "classify":
                 return Answer(
                     json.dumps({"kind": "question", "reason": "a question"})
@@ -2651,7 +2740,8 @@ def scenario_live_delivery() -> dict[str, Any]:
                 )
             return None
 
-        state.start_bridge(answer)
+        task_bridge = TaskWorkBridge(work_projects, extra=work_extra)
+        state.start_bridge(task_bridge.answer)
         client = state.client
         observed: dict[str, Any] = {}
 
@@ -2843,6 +2933,339 @@ def scenario_live_delivery() -> dict[str, Any]:
                 for _seq, frame in events
             )
             observed["stream"]["client_frames"] = subscription.connection.sent
+
+            def live_events() -> list[dict[str, Any]]:
+                return [
+                    frame for _seq, frame in subscription.events()
+                ]
+
+            release = {
+                "id": LIVE_WORK_RELEASE,
+                "project": project["id"],
+                "title": "Live work release",
+                "request": "Deliver and report the live work truthfully.",
+                "release_class": "minor",
+                "plan_id": "",
+                "created_at": "2026-12-27T00:00:00+00:00",
+                "status": "planned",
+                "tasks": [LIVE_WORK_TASK, LIVE_WORK_SECOND],
+                "repos": {},
+                "audit": {
+                    "rounds": 0,
+                    "verdict": "",
+                    "summary": "",
+                    "report": "",
+                    "task_ids": [],
+                },
+                "control_push": {},
+                "finalized_at": "",
+                "detail": "",
+            }
+            release_train.save_release(layout, release)
+            observed["work"] = {}
+            work = observed["work"]
+            work["release_planning"] = _wait_until(
+                lambda: any(
+                    frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("stage") == "planned"
+                    and frame.get("release_stage") == "planning"
+                    and frame.get("tasks_finished") == 0
+                    and frame.get("tasks_total") == 2
+                    for frame in live_events()
+                ),
+                30.0,
+            )
+            release = (
+                release_train.load_release(layout, LIVE_WORK_RELEASE)
+                or release
+            )
+            release["status"] = "running"
+            release_train.save_release(layout, release)
+            work["release_execution"] = _wait_until(
+                lambda: any(
+                    frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("stage") == "running"
+                    and frame.get("release_stage") == "execution"
+                    and frame.get("tasks_finished") == 0
+                    and frame.get("tasks_total") == 2
+                    for frame in live_events()
+                ),
+                30.0,
+            )
+            resumed = client.call("resume", {"session": "local"}, timeout=20.0)
+            resumed_ok = bool(
+                resumed.ok and resumed.payload.get("paused") is False
+            )
+            _bounded_call(client, "projects", timeout=20.0)
+            work_ran = _wait_until(lambda: work_started.exists(), 60.0)
+            work["task_execution"] = _wait_until(
+                lambda: any(
+                    frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("id") == LIVE_WORK_TASK
+                    and frame.get("stage") == "running"
+                    and frame.get("task_stage") == "execution"
+                    and frame.get("tasks_finished") == 0
+                    and frame.get("tasks_total") == 2
+                    for frame in live_events()
+                ),
+                30.0,
+            )
+            midway = client.subscribe(project["id"])
+            try:
+                midway.wait_ack(timeout=20.0)
+                midway_snapshot_ready = _wait_until(
+                    lambda: any(
+                        frame.get("event") == "snapshot"
+                        for _seq, frame in midway.events()
+                    ),
+                    20.0,
+                )
+                midway_first = [
+                    frame for _seq, frame in midway.events()
+                ]
+                midway_snapshot = next(
+                    (
+                        frame
+                        for frame in midway_first
+                        if frame.get("event") == "snapshot"
+                    ),
+                    {},
+                )
+                work["midway_snapshot_first"] = bool(
+                    midway_snapshot_ready
+                    and midway_first
+                    and midway_first[0].get("event") == "snapshot"
+                )
+                history = midway_snapshot.get("history")
+                history_items = (
+                    history if isinstance(history, list) else []
+                )
+                work["midway_current"] = (
+                    midway_snapshot.get("project") == project["id"]
+                    and midway_snapshot.get("release") == LIVE_WORK_RELEASE
+                    and midway_snapshot.get("task") == LIVE_WORK_TASK
+                    and midway_snapshot.get("stage") == "running"
+                    and midway_snapshot.get("release_stage") == "execution"
+                    and midway_snapshot.get("task_stage") == "execution"
+                    and midway_snapshot.get("tasks_finished") == 0
+                    and midway_snapshot.get("tasks_total") == 2
+                )
+                work["midway_history"] = bool(history_items) and (
+                    any(
+                        item.get("event") == "progress"
+                        and item.get("work") == "release"
+                        and item.get("release_stage")
+                        in {"planning", "execution"}
+                        for item in history_items
+                    )
+                    and any(
+                        item.get("event") == "activity"
+                        for item in history_items
+                    )
+                    and any(
+                        item.get("event") == "progress"
+                        and item.get("work") == "task"
+                        and item.get("id") == LIVE_WORK_TASK
+                        for item in history_items
+                    )
+                )
+                work_gate.write_text("release\n", encoding="utf-8")
+                work["task_verification"] = _wait_until(
+                    lambda: any(
+                        frame.get("event") == "progress"
+                        and frame.get("work") == "task"
+                        and frame.get("id") == LIVE_WORK_TASK
+                        and frame.get("stage") == "running"
+                        and frame.get("task_stage") == "verification"
+                        for frame in live_events()
+                    )
+                    and any(
+                        frame.get("event") == "progress"
+                        and frame.get("work") == "release"
+                        and frame.get("release_stage") == "verification"
+                        for frame in live_events()
+                    ),
+                    30.0,
+                )
+                work["task_review"] = _wait_until(
+                    lambda: any(
+                        frame.get("event") == "progress"
+                        and frame.get("work") == "task"
+                        and frame.get("id") == LIVE_WORK_TASK
+                        and frame.get("stage") == "running"
+                        and frame.get("task_stage") == "review"
+                        for frame in live_events()
+                    ),
+                    30.0,
+                )
+                work["task_done"] = _wait_until(
+                    lambda: _task_status(
+                        client, project["id"], LIVE_WORK_TASK
+                    )
+                    == "done",
+                    120.0,
+                )
+
+                def latest_release_report() -> dict[str, Any]:
+                    reports = [
+                        frame
+                        for frame in live_events()
+                        if frame.get("event") == "progress"
+                        and frame.get("work") == "release"
+                    ]
+                    return reports[-1] if reports else {}
+
+                work["counts_updated"] = _wait_until(
+                    lambda: latest_release_report().get("tasks_finished")
+                    == 1
+                    and latest_release_report().get("tasks_total") == 2
+                    and _task_status(client, project["id"], LIVE_WORK_TASK)
+                    == "done",
+                    30.0,
+                )
+                work["midway_before_later"] = _wait_until(
+                    lambda: any(
+                        frame.get("event") == "progress"
+                        and frame.get("work") == "task"
+                        and frame.get("id") == LIVE_WORK_TASK
+                        and frame.get("stage") == "done"
+                        for _seq, frame in midway.events()
+                    ),
+                    30.0,
+                )
+                midway_events = [
+                    frame for _seq, frame in midway.events()
+                ]
+                work["midway_before_later"] = bool(
+                    work["midway_before_later"]
+                    and midway_events
+                    and midway_events[0].get("event") == "snapshot"
+                )
+            finally:
+                midway.close()
+            all_live = live_events()
+            status_call = _bounded_call(
+                client, "status", {"project": project["id"]}, timeout=20.0
+            )
+            status_tasks = _project_tasks(status_call)
+            finished = sum(
+                1
+                for item in status_tasks.values()
+                if str(item.get("status") or "") == "done"
+            )
+            total = len(status_tasks)
+            task_done_frame = next(
+                (
+                    frame
+                    for frame in all_live
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "task"
+                    and frame.get("id") == LIVE_WORK_TASK
+                    and frame.get("stage") == "done"
+                ),
+                {},
+            )
+            counts_frame = next(
+                (
+                    frame
+                    for frame in all_live
+                    if frame.get("event") == "progress"
+                    and frame.get("work") == "release"
+                    and frame.get("tasks_finished") == 1
+                    and frame.get("tasks_total") == 2
+                ),
+                {},
+            )
+            work["release_verification"] = any(
+                frame.get("event") == "progress"
+                and frame.get("work") == "release"
+                and frame.get("release_stage") == "verification"
+                for frame in all_live
+            )
+            work["counts_truthful"] = (
+                finished == 1
+                and total == 2
+                and counts_frame.get("tasks_finished") == finished
+                and counts_frame.get("tasks_total") == total
+            )
+            work["task_done_truthful"] = (
+                task_done_frame.get("tasks_finished") == finished
+                and task_done_frame.get("tasks_total") == total
+            )
+            work["active_never_coarse"] = all(
+                str(frame.get("task_stage") or "")
+                in {"planning", "execution", "verification", "review"}
+                for frame in all_live
+                if frame.get("event") == "progress"
+                and frame.get("work") == "task"
+                and frame.get("stage") in {"running", "review"}
+            )
+            work["action_running"] = any(
+                frame.get("event") == "activity"
+                and frame.get("state") == "running"
+                and frame.get("project") == project["id"]
+                and bool(frame.get("actor"))
+                and bool(frame.get("target"))
+                for frame in all_live
+            )
+            work["action_completed"] = any(
+                frame.get("event") == "activity"
+                and frame.get("state") == "completed"
+                and frame.get("project") == project["id"]
+                and bool(frame.get("actor"))
+                and bool(frame.get("target"))
+                for frame in all_live
+            )
+            work["action_model"] = any(
+                frame.get("event") == "activity"
+                and frame.get("actor") == "coding agent"
+                and frame.get("stage") == "execution"
+                and frame.get("state") in {"running", "completed"}
+                and frame.get("project") == project["id"]
+                for frame in all_live
+            )
+            work["action_tool"] = any(
+                frame.get("event") == "activity"
+                and frame.get("actor") == "coding agent"
+                and frame.get("action") in {"run", "write_file"}
+                and frame.get("state") in {"running", "completed"}
+                and bool(frame.get("target"))
+                for frame in all_live
+            )
+            work["action_verification"] = any(
+                frame.get("event") == "activity"
+                and frame.get("stage") == "verification"
+                and frame.get("actor") == "runtime"
+                and frame.get("project") == project["id"]
+                for frame in all_live
+            )
+            work["action_review"] = any(
+                frame.get("event") == "activity"
+                and frame.get("stage") == "review"
+                and bool(frame.get("actor"))
+                and frame.get("project") == project["id"]
+                for frame in all_live
+            )
+            work["all_work_events_attributed"] = all(
+                frame.get("project") == project["id"]
+                for frame in all_live
+                if frame.get("event") != "idle"
+            )
+            work["resumed"] = resumed_ok
+            work["work_ran"] = work_ran
+            observed["stream"]["all_attributed"] = all(
+                frame.get("api_version") == API_VERSION
+                and frame.get("type") == "event"
+                and isinstance(frame.get("project"), str)
+                and isinstance(frame.get("release"), str)
+                and isinstance(frame.get("task"), str)
+                and isinstance(frame.get("stage"), str)
+                and bool(frame.get("event"))
+                for _seq, frame in subscription.events()
+            )
         finally:
             subscription.close()
 

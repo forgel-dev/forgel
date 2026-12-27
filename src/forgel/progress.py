@@ -58,10 +58,40 @@ PROGRESS = "progress"
 IDLE = "idle"
 ACTIVITY = "activity"
 ACTIVITY_PROGRESS = "activity_progress"
+HISTORY = "history"
 
 # The recorded release states in which the release train is doing the work. The
 # record itself says when it starts and stops working.
 RELEASE_WORKING_STATES = ("running", "ready", "finalizing")
+
+# The concrete stages a task passes through, named by the stage of the action
+# its own record carries: writing the requirements, implementing the change,
+# running the quality checks and the independent review.
+TASK_STAGE_ACTIVITY = {
+    "planning": "planning",
+    "execution": "execution",
+    "verification": "verification",
+    "review": "review",
+}
+
+# Actions that record the release audit; an action of the auditor or the audit
+# verdict gate, or a runtime step naming the audit, means the release is in its
+# audit stage.
+AUDIT_ACTORS = frozenset({"release auditor", "audit verdict gate"})
+AUDIT_ACTIONS = frozenset(
+    {
+        "start the release audit",
+        "run the project unit suite",
+        "run the project end-to-end checks",
+        "examine the change set",
+        "split the change set for reviewer subagents",
+        "review delegated change chunk",
+        "audit the change set",
+        "audit the release",
+        "conclude the release audit",
+        "review the audit result",
+    }
+)
 
 # Reports are written in the project's own language of its artifacts.
 LANG = "en"
@@ -192,12 +222,26 @@ class _Reader:
     def __init__(self, layout: ProjectLayout) -> None:
         self.layout = layout
         self._records: dict[str, tuple[tuple[int, int], Any]] = {}
+        self._task_records: dict[str, dict[str, Any]] = {}
+        self._release_records: dict[str, dict[str, Any]] = {}
 
     def works(self) -> list[Work]:
         """Every task and release of the project, in a stable order."""
 
+        self._task_records = {}
+        self._release_records = {}
         items = list(self._tasks()) + list(self._releases())
         return sorted(items, key=lambda item: (item.work, item.id))
+
+    def task_records(self) -> dict[str, dict[str, Any]]:
+        """The full task records read for the latest works() call."""
+
+        return dict(self._task_records)
+
+    def release_records(self) -> dict[str, dict[str, Any]]:
+        """The full release records read for the latest works() call."""
+
+        return dict(self._release_records)
 
     def _tasks(self) -> Iterable[Work]:
         directory = tasks.tasks_dir(self.layout)
@@ -205,6 +249,7 @@ class _Reader:
             record = self._record(path)
             if record is None or not record.get("id"):
                 continue
+            self._task_records[str(record["id"])] = record
             history = _task_history(record)
             if history:
                 yield Work(
@@ -220,6 +265,7 @@ class _Reader:
             record = self._record(path)
             if record is None or not record.get("id"):
                 continue
+            self._release_records[str(record["id"])] = record
             history = _release_history(record)
             if history:
                 yield Work(
@@ -300,10 +346,668 @@ class _Journal:
         return records
 
 
-def _activity(work: str, stage: str) -> str:
+def read_journal(layout: ProjectLayout) -> list[dict[str, Any]]:
+    """Every record of a project's journal, oldest first."""
+
+    return _Journal(layout).read_new()
+
+
+class JournalHints:
+    """What the recorded actions say about the stages of each work item."""
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.task_action_order: dict[str, int] = {}
+        self.task_action_stage: dict[str, str] = {}
+        self.planning_order: dict[str, int] = {}
+        self.task_transition_order: dict[str, int] = {}
+        self.release_action: dict[str, dict[str, Any]] = {}
+
+    def observe(self, record: Mapping[str, Any]) -> None:
+        self.count += 1
+        kind = str(record.get("kind") or "")
+        work = str(record.get("work") or "")
+        work_id = str(record.get("work_id") or "")
+        if kind == activity.KIND_ACTION:
+            stage = str(record.get("stage") or "")
+            if work == TASK and work_id:
+                concrete = TASK_STAGE_ACTIVITY.get(stage)
+                if concrete:
+                    self.task_action_order[work_id] = self.count
+                    self.task_action_stage[work_id] = concrete
+            elif (
+                not work
+                and not work_id
+                and stage == "planning"
+                and str(record.get("actor") or "") == "requirements writer"
+            ):
+                target = str(record.get("target") or "")
+                if target:
+                    self.planning_order[target] = self.count
+            if work == RELEASE and work_id:
+                self.release_action[work_id] = dict(record)
+        elif kind == activity.KIND_TASK_STATUS and work_id:
+            self.task_transition_order[work_id] = self.count
+
+
+def _first_state(record: Mapping[str, Any]) -> str:
+    for item in record.get("state_history") or []:
+        if isinstance(item, Mapping) and str(item.get("status") or ""):
+            return str(item["status"])
+    return ""
+
+
+def _stage_from_status(record: Mapping[str, Any], status: str) -> str:
+    """The concrete stage the task's own record names for its state."""
+
+    result = record.get("result")
+    result = result if isinstance(result, Mapping) else {}
+    resume = str(result.get("resume_stage") or "")
+    if status in {"pending", "running"} and resume == "qa":
+        return "verification"
+    if status in {"pending", "running"} and resume == "review":
+        return "review"
+    if status == "review":
+        return "review"
+    if status != "running":
+        return status
+    review = result.get("review")
+    review = review if isinstance(review, Mapping) else {}
+    qa = result.get("qa")
+    qa = qa if isinstance(qa, Mapping) else {}
+    review_status = str(review.get("status") or "")
+    qa_status = str(qa.get("status") or "")
+    if review_status == "error":
+        return "review"
+    if review_status == "fail":
+        return "execution"
+    if qa_status == "pass" and not review_status:
+        return "review"
+    return "execution"
+
+
+def concrete_task_stage(
+    record: Mapping[str, Any],
+    hints: JournalHints,
+    status_override: str = "",
+) -> str:
+    """The concrete stage a task is at, from its record and its actions."""
+
+    status = status_override or str(record.get("status") or "")
+    if status not in ACTIVE_TASK_STATES:
+        return status
+    task_id = str(record.get("id") or "")
+    title = str(record.get("title") or "")
+    transition = hints.task_transition_order.get(task_id)
+    best_order: int | None = None
+    best_stage = ""
+    action_order = hints.task_action_order.get(task_id)
+    if action_order is not None and (
+        transition is None or action_order > transition
+    ):
+        best_order = action_order
+        best_stage = hints.task_action_stage.get(task_id, "")
+    if title:
+        plan_order = hints.planning_order.get(title)
+        if plan_order is not None and (
+            transition is None or plan_order > transition
+        ):
+            if best_order is None or plan_order > best_order:
+                best_order = plan_order
+                best_stage = "planning"
+    if best_stage:
+        return best_stage
+    return _stage_from_status(record, status)
+
+
+def _transition_task_stage(status: str) -> str:
+    """The concrete stage a recorded task state transition enters."""
+
+    if status not in ACTIVE_TASK_STATES:
+        return status
+    if status == "review":
+        return "review"
+    return "execution"
+
+
+def release_task_records(
+    release: Mapping[str, Any], task_list: Iterable[Mapping[str, Any]]
+) -> list[Mapping[str, Any]]:
+    """The tasks the current plan of one release carries."""
+
+    release_id = str(release.get("id") or "")
+    if not release_id:
+        return []
+    plan_id = str(release.get("plan_id") or "")
+    superseded = {
+        str(item) for item in (release.get("superseded_tasks") or [])
+    }
+    items: list[Mapping[str, Any]] = []
+    for task in task_list:
+        if str(task.get("release_id") or "") != release_id:
+            continue
+        task_id = str(task.get("id") or "")
+        if task_id in superseded:
+            continue
+        result = task.get("result")
+        result = result if isinstance(result, Mapping) else {}
+        if str(result.get("superseded_by") or "") == "release_replan":
+            continue
+        task_plan = str(task.get("plan_id") or "")
+        if plan_id and task_plan and task_plan != plan_id:
+            continue
+        items.append(task)
+
+    def order(task: Mapping[str, Any]) -> tuple[int, str]:
+        try:
+            number = int(task.get("order") or 0)
+        except (TypeError, ValueError):
+            number = 0
+        return (number, str(task.get("id") or ""))
+
+    return sorted(items, key=order)
+
+
+def audit_started(
+    release: Mapping[str, Any],
+    release_action: Mapping[str, Any] | None,
+) -> bool:
+    """Whether the release's own record or actions show its audit began."""
+
+    audit = release.get("audit")
+    if isinstance(audit, Mapping):
+        try:
+            rounds = int(audit.get("rounds") or 0)
+        except (TypeError, ValueError):
+            rounds = 0
+        if (
+            rounds > 0
+            or str(audit.get("phase") or "")
+            or str(audit.get("verdict") or "")
+            or audit.get("task_ids")
+        ):
+            return True
+    if not release_action:
+        return False
+    actor = str(release_action.get("actor") or "")
+    action = str(release_action.get("action") or "").lower()
+    if actor in AUDIT_ACTORS:
+        return True
+    if action in AUDIT_ACTIONS:
+        return True
+    return actor == activity.ACTOR_RUNTIME and "audit" in action
+
+
+def _release_stage_value(
+    status: str,
+    tasks_state: Iterable[tuple[str, str]],
+    auditing: bool,
+) -> str:
+    if status == "planned":
+        return "planning"
+    if status in {"ready", "finalizing"}:
+        return "finalization"
+    if status in {"released", "tagged"}:
+        return "released"
+    if status in {"failed", "blocked", "stopped", "cancelled", "partial"}:
+        return status
+    if status != "running":
+        return status
+    states = list(tasks_state)
+    active = [
+        stage for task_status, stage in states
+        if task_status in ACTIVE_TASK_STATES
+    ]
+    if active:
+        if any(stage in {"verification", "review"} for stage in active):
+            return "verification"
+        return "execution"
+    unfinished = [
+        task_status for task_status, _stage in states
+        if task_status not in {"done", "cancelled"}
+    ]
+    if unfinished:
+        return "execution"
+    if auditing:
+        return "audit"
+    return "execution"
+
+
+class LiveState:
+    """The derived concrete stages and task counts of one project's records."""
+
+    def __init__(
+        self,
+        task_list: Iterable[Mapping[str, Any]],
+        releases: Iterable[Mapping[str, Any]],
+        hints: JournalHints | None = None,
+    ) -> None:
+        self.task_list = list(task_list)
+        self.release_list = list(releases)
+        self.tasks = {
+            str(task.get("id") or ""): task
+            for task in self.task_list
+            if str(task.get("id") or "")
+        }
+        self.releases = {
+            str(release.get("id") or ""): release
+            for release in self.release_list
+            if str(release.get("id") or "")
+        }
+        self.hints = hints if hints is not None else JournalHints()
+        self.task_stages = {
+            task_id: concrete_task_stage(record, self.hints)
+            for task_id, record in self.tasks.items()
+        }
+        self.release_info: dict[str, dict[str, Any]] = {}
+        for release_id, release in self.releases.items():
+            items = release_task_records(release, self.task_list)
+            task_states = [
+                (
+                    str(task.get("status") or ""),
+                    self.task_stages.get(str(task.get("id") or ""), ""),
+                )
+                for task in items
+            ]
+            stage = _release_stage_value(
+                str(release.get("status") or ""),
+                task_states,
+                audit_started(release, self.hints.release_action.get(release_id)),
+            )
+            self.release_info[release_id] = {
+                "stage": stage,
+                "finished": sum(
+                    1
+                    for task in items
+                    if str(task.get("status") or "") == "done"
+                ),
+                "total": len(items),
+            }
+        for task_id, task in self.tasks.items():
+            release_id = str(task.get("release_id") or "")
+            if not release_id or release_id in self.release_info:
+                continue
+            items = [
+                item
+                for item in self.task_list
+                if str(item.get("release_id") or "") == release_id
+            ]
+            self.release_info[release_id] = {
+                "stage": "",
+                "finished": sum(
+                    1
+                    for item in items
+                    if str(item.get("status") or "") == "done"
+                ),
+                "total": len(items),
+            }
+
+    def task_release(self, task_id: str) -> str:
+        task = self.tasks.get(task_id) or {}
+        return str(task.get("release_id") or "")
+
+    def counts_for(
+        self,
+        release_id: str,
+        task_id: str = "",
+        status_override: str = "",
+    ) -> tuple[int, int] | None:
+        """The finished and total task counts, with one task's status given."""
+
+        if not release_id:
+            return None
+        release = self.releases.get(release_id)
+        if release is not None:
+            items = release_task_records(release, self.task_list)
+        else:
+            items = [
+                task
+                for task in self.task_list
+                if str(task.get("release_id") or "") == release_id
+            ]
+        if not items and release is None:
+            return None
+        finished = 0
+        for task in items:
+            item_id = str(task.get("id") or "")
+            status = (
+                status_override
+                if task_id and item_id == task_id
+                else str(task.get("status") or "")
+            )
+            if status == "done":
+                finished += 1
+        return finished, len(items)
+
+
+def progress_fields(
+    state: LiveState, work: str, work_id: str
+) -> dict[str, Any]:
+    """The concrete stage and task counts a progress report carries."""
+
+    fields: dict[str, Any] = {}
+    if work == TASK:
+        if work_id in state.task_stages:
+            fields["task_stage"] = state.task_stages[work_id]
+        release_id = state.task_release(work_id)
+        info = state.release_info.get(release_id)
+        if info:
+            fields["tasks_finished"] = info["finished"]
+            fields["tasks_total"] = info["total"]
+    elif work == RELEASE:
+        info = state.release_info.get(work_id)
+        if info:
+            fields["release_stage"] = info["stage"]
+            fields["tasks_finished"] = info["finished"]
+            fields["tasks_total"] = info["total"]
+    return fields
+
+
+class _ReplayHistory:
+    """The history of one release, in the order its journal recorded it."""
+
+    def __init__(
+        self,
+        project: str,
+        release: Mapping[str, Any],
+        task_list: Iterable[Mapping[str, Any]],
+    ) -> None:
+        self.project = project
+        self.release = release
+        self.release_id = str(release.get("id") or "")
+        self.release_title = str(release.get("title") or "")
+        all_tasks = list(task_list)
+        self.task_records = {
+            str(task.get("id") or ""): task
+            for task in all_tasks
+            if str(task.get("id") or "")
+        }
+        self.release_items = release_task_records(release, all_tasks)
+        self.task_ids = {
+            str(task.get("id") or "") for task in self.release_items
+        }
+        self.task_titles = {
+            str(task.get("id") or ""): str(task.get("title") or "")
+            for task in self.release_items
+        }
+        self.hints = JournalHints()
+        self.release_status = _first_state(release) or str(
+            release.get("status") or ""
+        )
+        self.task_status = {
+            task_id: _first_state(self.task_records.get(task_id) or {})
+            or "pending"
+            for task_id in self.task_ids
+        }
+        self.auditing = False
+        self.last_release_stage = self._release_stage()
+        self.last_task_stage = {
+            task_id: concrete_task_stage(
+                self.task_records.get(task_id) or {},
+                self.hints,
+                status_override=self.task_status[task_id],
+            )
+            for task_id in self.task_ids
+        }
+
+    def _task_stage(self, task_id: str) -> str:
+        record = self.task_records.get(task_id) or {
+            "id": task_id,
+            "title": self.task_titles.get(task_id, ""),
+        }
+        return concrete_task_stage(
+            record,
+            self.hints,
+            status_override=self.task_status.get(task_id, ""),
+        )
+
+    def _release_stage(self) -> str:
+        states = [
+            (self.task_status.get(task_id, "pending"), self._task_stage(task_id))
+            for task_id in self.task_ids
+        ]
+        return _release_stage_value(
+            self.release_status, states, self.auditing
+        )
+
+    def _counts(self) -> tuple[int, int]:
+        finished = sum(
+            1 for status in self.task_status.values() if status == "done"
+        )
+        return finished, len(self.task_ids)
+
+    def _belongs(self, record: Mapping[str, Any]) -> bool:
+        kind = str(record.get("kind") or "")
+        work = str(record.get("work") or "")
+        work_id = str(record.get("work_id") or "")
+        if kind == activity.KIND_RELEASE_STAGE:
+            return work_id == self.release_id
+        if kind == activity.KIND_TASK_STATUS:
+            return (work == TASK or not work) and work_id in self.task_ids
+        if kind != activity.KIND_ACTION:
+            return False
+        if work == RELEASE:
+            return work_id == self.release_id
+        if work == TASK:
+            return work_id in self.task_ids
+        if work or work_id:
+            return False
+        target = str(record.get("target") or "")
+        return (
+            str(record.get("actor") or "") == "requirements writer"
+            and bool(target)
+            and (
+                target == self.release_title
+                or target in self.task_titles.values()
+            )
+        )
+
+    def entries(
+        self, journal_records: Iterable[Mapping[str, Any]]
+    ) -> list[dict[str, Any]]:
+        entries: list[dict[str, Any]] = []
+        for record in journal_records:
+            if not self._belongs(record):
+                continue
+            kind = str(record.get("kind") or "")
+            if kind == activity.KIND_RELEASE_STAGE:
+                self.release_status = str(
+                    record.get("state") or self.release_status
+                )
+                self.hints.observe(record)
+                stage = self._release_stage()
+                entries.append(self._release_entry(record, stage))
+                self.last_release_stage = stage
+            elif kind == activity.KIND_TASK_STATUS:
+                task_id = str(record.get("work_id") or "")
+                self.task_status[task_id] = str(record.get("state") or "")
+                self.hints.observe(record)
+                stage = self._task_stage(task_id)
+                entries.append(self._task_entry(record, task_id, stage))
+                self.last_task_stage[task_id] = stage
+                self._note_release(record, entries)
+            else:
+                self.hints.observe(record)
+                if _audit_action(record):
+                    self.auditing = True
+                entries.append(
+                    _activity_event(self.project, record, history=True)
+                )
+                self._note_task_stages(record, entries)
+                self._note_release(record, entries)
+        return entries
+
+    def _release_entry(
+        self, record: Mapping[str, Any], stage: str
+    ) -> dict[str, Any]:
+        finished, total = self._counts()
+        return _history_progress(
+            self.project,
+            RELEASE,
+            self.release_id,
+            self.release_title,
+            self.release_status,
+            record,
+            _ends(RELEASE, self.release_status),
+            release_stage=stage,
+            finished=finished,
+            total=total,
+        )
+
+    def _task_entry(
+        self, record: Mapping[str, Any], task_id: str, stage: str
+    ) -> dict[str, Any]:
+        finished, total = self._counts()
+        status = self.task_status.get(task_id, "")
+        return _history_progress(
+            self.project,
+            TASK,
+            task_id,
+            self.task_titles.get(task_id, ""),
+            status,
+            record,
+            _ends(TASK, status),
+            task_stage=stage,
+            finished=finished,
+            total=total,
+        )
+
+    def _note_task_stages(
+        self, record: Mapping[str, Any], entries: list[dict[str, Any]]
+    ) -> None:
+        finished, total = self._counts()
+        for task_id in self.task_ids:
+            status = self.task_status.get(task_id, "pending")
+            if status not in ACTIVE_TASK_STATES:
+                continue
+            stage = self._task_stage(task_id)
+            if self.last_task_stage.get(task_id) == stage:
+                continue
+            self.last_task_stage[task_id] = stage
+            entries.append(
+                _history_progress(
+                    self.project,
+                    TASK,
+                    task_id,
+                    self.task_titles.get(task_id, ""),
+                    status,
+                    record,
+                    False,
+                    task_stage=stage,
+                    finished=finished,
+                    total=total,
+                )
+            )
+
+    def _note_release(
+        self, record: Mapping[str, Any], entries: list[dict[str, Any]]
+    ) -> None:
+        stage = self._release_stage()
+        if stage == self.last_release_stage:
+            return
+        self.last_release_stage = stage
+        entries.append(self._release_entry(record, stage))
+
+
+def _audit_action(record: Mapping[str, Any]) -> bool:
+    actor = str(record.get("actor") or "")
+    action = str(record.get("action") or "").lower()
+    if actor in AUDIT_ACTORS:
+        return True
+    if action in AUDIT_ACTIONS:
+        return True
+    return actor == activity.ACTOR_RUNTIME and "audit" in action
+
+
+def _history_progress(
+    project: str,
+    work: str,
+    work_id: str,
+    title: str,
+    status: str,
+    record: Mapping[str, Any],
+    final: bool,
+    *,
+    task_stage: str = "",
+    release_stage: str = "",
+    finished: int | None = None,
+    total: int | None = None,
+) -> dict[str, Any]:
+    moment = str(record.get("at") or "")
+    event = _progress_event(
+        project,
+        work,
+        work_id,
+        title,
+        {"status": status, "at": moment},
+        final,
+        task_stage=task_stage,
+        release_stage=release_stage,
+        finished=finished,
+        total=total,
+    )
+    event["history"] = True
+    return event
+
+
+def release_history(
+    project: str,
+    release: Mapping[str, Any] | None,
+    task_list: Iterable[Mapping[str, Any]],
+    journal_records: Iterable[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """The history of one release: its stages, tasks and actions in order."""
+
+    if release is None:
+        return []
+    replay = _ReplayHistory(project, release, task_list)
+    entries = replay.entries(journal_records)
+    if entries:
+        return entries
+    fallback: list[dict[str, Any]] = []
+    release_id = str(release.get("id") or "")
+    title = str(release.get("title") or "")
+    for item in _release_history(release):
+        start = str(item.get("status") or "")
+        fallback.append(
+            _history_progress(
+                project,
+                RELEASE,
+                release_id,
+                title,
+                start,
+                item,
+                _ends(RELEASE, start),
+                release_stage=_release_stage_value(start, [], False),
+            )
+        )
+    for task in release_task_records(release, list(task_list)):
+        task_id = str(task.get("id") or "")
+        task_title = str(task.get("title") or "")
+        for item in _task_history(task):
+            start = str(item.get("status") or "")
+            fallback.append(
+                _history_progress(
+                    project,
+                    TASK,
+                    task_id,
+                    task_title,
+                    start,
+                    item,
+                    _ends(TASK, start),
+                    task_stage=_stage_from_status(task, start),
+                )
+            )
+    return fallback
+
+
+def _activity(work: str, stage: str, concrete: str = "") -> str:
     """What the work does in a recorded stage, in the project's language."""
 
-    keys = (f"live_activity_{work}_{stage}", f"live_activity_{stage}", stage)
+    keys: list[str] = []
+    if concrete and concrete != stage:
+        keys.append(f"live_activity_{work}_{concrete}")
+    keys.extend((f"live_activity_{work}_{stage}", f"live_activity_{stage}", stage))
     for key in keys:
         if _has(LANG, key):
             return _t(LANG, key)
@@ -317,11 +1021,17 @@ def _progress_event(
     title: str,
     entry: Mapping[str, str],
     final: bool,
+    *,
+    task_stage: str = "",
+    release_stage: str = "",
+    finished: int | None = None,
+    total: int | None = None,
 ) -> dict[str, Any]:
     """One task status or release stage the work's own record entered."""
 
     stage = str(entry.get("status") or "")
-    activity_text = _activity(work, stage)
+    concrete = task_stage if work == TASK else release_stage
+    activity_text = _activity(work, stage, concrete)
     event: dict[str, Any] = {
         "event": PROGRESS,
         "work": work,
@@ -338,9 +1048,43 @@ def _progress_event(
             activity=activity_text,
         ),
     }
+    if work == TASK:
+        event["task_stage"] = task_stage
+    elif work == RELEASE:
+        event["release_stage"] = release_stage
+    if finished is not None and total is not None:
+        event["tasks_finished"] = int(finished)
+        event["tasks_total"] = int(total)
     moment = str(entry.get("at") or "")
     if moment:
         event["at"] = moment
+    return event
+
+
+def _with_concrete(
+    event: dict[str, Any],
+    work: str,
+    status: str,
+    title: str,
+    work_id: str,
+    concrete: str,
+) -> dict[str, Any]:
+    """State the concrete stage the recorded transition entered."""
+
+    if work == TASK:
+        event["task_stage"] = concrete
+    elif work == RELEASE:
+        event["release_stage"] = concrete
+    else:
+        return event
+    activity_text = _activity(work, status, concrete)
+    event["activity"] = activity_text
+    event["text"] = _t(
+        LANG,
+        f"live_progress_{work}",
+        title=title or work_id,
+        activity=activity_text,
+    )
     return event
 
 
@@ -453,6 +1197,7 @@ class _Watch:
         interval: float = INTERVAL,
         all_projects: bool = False,
         heartbeat: float = HEARTBEAT,
+        history_event: bool = False,
     ) -> None:
         self._targets = [
             (str(project), layout) for project, layout in projects
@@ -467,6 +1212,7 @@ class _Watch:
         self._interval = interval
         self._all_projects = bool(all_projects)
         self._heartbeat = float(heartbeat)
+        self._history_event = bool(history_event)
         # How many states of each work were already reported, so a state is
         # reported once and in the order the work recorded it.
         self._seen: dict[tuple[str, str, str], int] = {}
@@ -479,6 +1225,12 @@ class _Watch:
         self._active: dict[str, dict[str, dict[str, Any]]] = {
             project: {} for project, _layout in self._targets
         }
+        # What the recorded actions say about each work item's stage.
+        self._hints = {
+            project: JournalHints() for project, _layout in self._targets
+        }
+        # The concrete stage and counts last reported for each active work.
+        self._live: dict[tuple[str, str, str], tuple[Any, ...]] = {}
         self._busy = False
         self._lock = threading.RLock()
         self._stop = threading.Event()
@@ -500,10 +1252,13 @@ class _Watch:
         journal_actions: list[
             tuple[float, int, int, str, dict[str, Any]]
         ] = []
+        journal_records: dict[str, list[dict[str, Any]]] = {}
         for project_order, (project, _layout) in enumerate(self._targets):
             entries = self._journals[project].read_new()
+            journal_records[project] = entries
             active: dict[str, dict[str, Any]] = {}
             for index, record in enumerate(entries):
+                self._hints[project].observe(record)
                 if str(record.get("kind") or "") != activity.KIND_ACTION:
                     continue
                 journal_actions.append(
@@ -527,6 +1282,7 @@ class _Watch:
                 else:
                     active.pop(aid, None)
             self._active[project] = active
+        states = self._states()
         busy = any(work.running for _, work in works)
         has_active = any(self._active[project] for project, _ in self._targets)
         if busy or has_active:
@@ -537,7 +1293,20 @@ class _Watch:
                 self._emit(_activity_event(project, record, history=True))
         for project, work in works:
             if work.running:
-                self._publish(project, work, work.history[-1], final=False)
+                self._publish(
+                    project,
+                    work,
+                    work.history[-1],
+                    final=False,
+                    state=states[project],
+                )
+            else:
+                self._live.pop((project, work.work, work.id), None)
+        if self._history_event:
+            for project, _layout in self._targets:
+                self._publish_history(
+                    project, journal_records.get(project, [])
+                )
         self._seen.update(
             {
                 (project, work.work, work.id): len(work.history)
@@ -602,16 +1371,102 @@ class _Watch:
     ) -> tuple[str, str, str, str, str, str]:
         return (project, work, work_id, status, at, str(position))
 
+    def _states(self) -> dict[str, LiveState]:
+        """The derived live state of every followed project."""
+
+        return {
+            project: LiveState(
+                list(self._readers[project].task_records().values()),
+                list(self._readers[project].release_records().values()),
+                self._hints[project],
+            )
+            for project, _layout in self._targets
+        }
+
+    def _live_event(
+        self,
+        project: str,
+        work: str,
+        work_id: str,
+        title: str,
+        state: LiveState,
+        status: str,
+        final: bool,
+        at: str = "",
+    ) -> dict[str, Any]:
+        fields = progress_fields(state, work, work_id)
+        return _progress_event(
+            project,
+            work,
+            work_id,
+            title,
+            {"status": status, "at": at},
+            final,
+            task_stage=str(fields.get("task_stage") or ""),
+            release_stage=str(fields.get("release_stage") or ""),
+            finished=fields.get("tasks_finished"),
+            total=fields.get("tasks_total"),
+        )
+
+    def _remember_live(self, event: Mapping[str, Any]) -> None:
+        if event.get("event") != PROGRESS:
+            return
+        project = str(event.get("project") or "")
+        work = str(event.get("work") or "")
+        work_id = str(event.get("id") or "")
+        if not project or not work_id:
+            return
+        if work == TASK:
+            self._live[(project, work, work_id)] = (
+                "task",
+                str(event.get("task_stage") or ""),
+            )
+        elif work == RELEASE:
+            self._live[(project, work, work_id)] = (
+                "release",
+                str(event.get("release_stage") or ""),
+                event.get("tasks_finished"),
+                event.get("tasks_total"),
+            )
+
+    def _live_signature(
+        self, work: str, state: LiveState, work_id: str
+    ) -> tuple[Any, ...]:
+        if work == TASK:
+            return ("task", state.task_stages.get(work_id, ""))
+        info = state.release_info.get(work_id) or {}
+        return (
+            "release",
+            info.get("stage", ""),
+            info.get("finished"),
+            info.get("total"),
+        )
+
     def _cycle(self) -> None:
         """Report every action and transition gained since the last read."""
 
         now_wall = time.time()
-        candidates: list[
+        actions: list[
             tuple[
                 float,
                 int,
                 dict[str, Any],
                 tuple[str, str, str, str, str, str] | None,
+            ]
+        ] = []
+        transitions: list[
+            tuple[
+                float,
+                int,
+                str,
+                str,
+                str,
+                str,
+                str,
+                str,
+                bool,
+                str,
+                tuple[str, str, str, str, str, str],
             ]
         ] = []
         order = 0
@@ -621,13 +1476,14 @@ class _Watch:
         for project, _layout in self._targets:
             entries = self._journals[project].read_new()
             for record in entries:
+                self._hints[project].observe(record)
                 kind = str(record.get("kind") or "")
                 when = _float(record.get("time"), 0.0)
                 if not when:
                     when = _parse_at(record.get("at"), now_wall)
                 if kind == activity.KIND_ACTION:
                     order += 1
-                    candidates.append(
+                    actions.append(
                         (
                             when,
                             order,
@@ -654,6 +1510,18 @@ class _Watch:
                 status = str(record.get("state") or "")
                 if not work_id or not status:
                     continue
+                title = str(record.get("title") or "")
+                if work == TASK:
+                    concrete = _transition_task_stage(status)
+                else:
+                    concrete = _release_stage_value(
+                        status,
+                        [],
+                        audit_started(
+                            {},
+                            self._hints[project].release_action.get(work_id),
+                        ),
+                    )
                 moment = str(record.get("at") or "")
                 key = self._transition_key(
                     project,
@@ -667,25 +1535,61 @@ class _Watch:
                 if key in self._emitted_transitions:
                     continue
                 order += 1
-                candidates.append(
+                transitions.append(
                     (
                         when,
                         order,
-                        _progress_event(
-                            project,
-                            work,
-                            work_id,
-                            str(record.get("title") or ""),
-                            {"status": status, "at": moment},
-                            _ends(work, status),
-                        ),
+                        project,
+                        work,
+                        work_id,
+                        title,
+                        status,
+                        moment,
+                        _ends(work, status),
+                        concrete,
                         key,
                     )
                 )
         works = self._works()
+        states = self._states()
+        candidates = list(actions)
+        for (
+            when,
+            order_no,
+            project,
+            work,
+            work_id,
+            title,
+            status,
+            moment,
+            final,
+            concrete,
+            key,
+        ) in transitions:
+            event = self._live_event(
+                project,
+                work,
+                work_id,
+                title,
+                states[project],
+                status,
+                final,
+                at=moment,
+            )
+            event = _with_concrete(
+                event, work, status, title, work_id, concrete
+            )
+            if work == TASK:
+                state = states[project]
+                release_id = state.task_release(work_id)
+                counts = state.counts_for(release_id, work_id, status)
+                if counts is not None:
+                    event["tasks_finished"] = counts[0]
+                    event["tasks_total"] = counts[1]
+            candidates.append((when, order_no, event, key))
         for project, work in works:
             for when, event, key in self._record_transitions(
-                project, work, now_wall
+                project, work, now_wall, states[project]
             ):
                 if (
                     key in self._emitted_transitions
@@ -701,6 +1605,27 @@ class _Watch:
                     continue
                 self._emitted_transitions.add(key)
             self._emit(event)
+            self._remember_live(event)
+        for project, work in works:
+            live_key = (project, work.work, work.id)
+            if not work.running:
+                self._live.pop(live_key, None)
+                continue
+            state = states[project]
+            signature = self._live_signature(work.work, state, work.id)
+            if self._live.get(live_key) == signature:
+                continue
+            event = self._live_event(
+                project,
+                work.work,
+                work.id,
+                work.title,
+                state,
+                work.stage,
+                False,
+            )
+            self._emit(event)
+            self._remember_live(event)
         busy = any(work.running for _, work in works)
         if self._busy and not busy:
             self._idle()
@@ -708,7 +1633,11 @@ class _Watch:
         self._pump_progress()
 
     def _record_transitions(
-        self, project: str, work: Work, now: float
+        self,
+        project: str,
+        work: Work,
+        now: float,
+        state: LiveState,
     ) -> list[
         tuple[
             float,
@@ -744,14 +1673,24 @@ class _Watch:
             entry = history[index]
             latest = index == len(history) - 1
             moment = str(entry.get("at") or "")
-            event = _progress_event(
+            status = str(entry.get("status") or "")
+            event = self._live_event(
                 project,
                 work.work,
                 work.id,
                 work.title,
-                entry,
+                state,
+                status,
                 final=bool(latest and _ends(work.work, entry["status"])),
+                at=moment,
             )
+            if work.work == TASK:
+                counts = state.counts_for(
+                    state.task_release(work.id), work.id, status
+                )
+                if counts is not None:
+                    event["tasks_finished"] = counts[0]
+                    event["tasks_total"] = counts[1]
             fingerprint = self._transition_key(
                 project,
                 work.work,
@@ -801,18 +1740,65 @@ class _Watch:
                     _activity_progress_event(project, record, elapsed)
                 )
 
+    def _publish_history(
+        self, project: str, journal: Iterable[Mapping[str, Any]]
+    ) -> None:
+        """Report the ordered history of the project's current release."""
+
+        releases = list(self._readers[project].release_records().values())
+        active = [
+            release
+            for release in releases
+            if str(release.get("status") or "") in RELEASE_WORKING_STATES
+        ]
+        if not active:
+            return
+        release = max(active, key=lambda item: str(item.get("id") or ""))
+        title = str(release.get("title") or release.get("id") or "")
+        entries = release_history(
+            project,
+            release,
+            list(self._readers[project].task_records().values()),
+            journal,
+        )
+        if not entries:
+            return
+        self._emit(
+            {
+                "event": HISTORY,
+                "project": project,
+                "release": str(release.get("id") or ""),
+                "title": title,
+                "entries": entries,
+                "text": _t(
+                    LANG,
+                    "live_history",
+                    title=title,
+                    count=len(entries),
+                ),
+            }
+        )
+
     def _publish(
         self,
         project: str,
         work: Work,
         entry: Mapping[str, str],
         final: bool,
+        state: LiveState,
     ) -> None:
-        self._emit(
-            _progress_event(
-                project, work.work, work.id, work.title, entry, final
-            )
+        event = self._live_event(
+            project,
+            work.work,
+            work.id,
+            work.title,
+            state,
+            str(entry.get("status") or ""),
+            final,
+            at=str(entry.get("at") or ""),
         )
+        self._emit(event)
+        self._remember_live(event)
 
     def _idle(self) -> None:
         """State that nothing runs: for the project, or for every project."""
@@ -846,12 +1832,14 @@ class ProgressWatch(_Watch):
         project: str = "",
         interval: float = INTERVAL,
         heartbeat: float = HEARTBEAT,
+        history_event: bool = False,
     ) -> None:
         super().__init__(
             [(str(project), layout)],
             emit,
             interval=interval,
             heartbeat=heartbeat,
+            history_event=history_event,
         )
 
 
@@ -864,6 +1852,7 @@ class AllProjectsWatch(_Watch):
         emit: Callable[[dict[str, Any]], None],
         interval: float = INTERVAL,
         heartbeat: float = HEARTBEAT,
+        history_event: bool = False,
     ) -> None:
         super().__init__(
             projects,
@@ -871,4 +1860,5 @@ class AllProjectsWatch(_Watch):
             interval=interval,
             all_projects=True,
             heartbeat=heartbeat,
+            history_event=history_event,
         )

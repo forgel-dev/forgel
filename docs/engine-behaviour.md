@@ -890,6 +890,18 @@ naming what it acts on and whether it is running, completed or failed. A failed
 action states the reason it failed, and a failed action does not end the
 session.
 
+**Live work reporting.** While the work runs the session reports where the work
+stands: the current release and its stage from planning through the work on its
+tasks and their verification to the release's audit and finalization, together
+with how many of its tasks are finished out of the total; the current task and
+the concrete stage it is passing through, naming the role or stage it is at,
+including a return to an earlier stage; each concrete action as it begins and
+ends or fails; and the ordered history of the work on the release — its stages,
+its tasks and the actions taken on it. A caller that starts following while work
+is already running first receives the current state and the release's history
+before any later change, and every reported value is the one the project's own
+record holds at that moment.
+
 **File changes.** A request that would change the project's files writes
 nothing by itself. The session states each change as its own proposal naming the
 file and the lines it adds and removes, and waits for a decision. Each proposal

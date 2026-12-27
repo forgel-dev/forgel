@@ -104,12 +104,24 @@ def _active_work(
         work = "release"
         stage = str(active_release.get("status") or "")
         title = str(active_release.get("title") or "")
+    release_record = None
+    if release_id:
+        release_record = next(
+            (
+                item
+                for item in releases
+                if str(item.get("id") or "") == release_id
+            ),
+            None,
+        )
     return {
         "task": task_id,
         "release": release_id,
         "stage": stage,
         "work": work,
         "title": title,
+        "task_record": active_task,
+        "release_record": release_record,
     }
 
 
@@ -126,32 +138,70 @@ def _snapshot_frame(
         releases = release_train.list_releases(layout)
     except Exception:  # noqa: BLE001 - a snapshot never stops the stream
         releases = []
+    try:
+        journal = progress.read_journal(layout)
+    except Exception:  # noqa: BLE001 - a snapshot never stops the stream
+        journal = []
+    hints = progress.JournalHints()
+    for record in journal:
+        hints.observe(record)
+    state = progress.LiveState(task_list, releases, hints)
     active = _active_work(task_list, releases)
+    task_id = str(active["task"] or "")
+    release_id = str(active["release"] or "")
+    task_stage = state.task_stages.get(task_id, "") if task_id else ""
+    info = state.release_info.get(release_id) if release_id else None
+    release_stage = str((info or {}).get("stage") or "")
+    finished = (info or {}).get("finished")
+    total = (info or {}).get("total")
+    release_record = active.get("release_record")
+    history = (
+        progress.release_history(
+            project_id, release_record, task_list, journal
+        )
+        if release_record is not None
+        else []
+    )
+    task_rows = [
+        {
+            "id": str(item.get("id") or ""),
+            "title": str(item.get("title") or ""),
+            "status": str(item.get("status") or ""),
+            "stage": state.task_stages.get(str(item.get("id") or ""), ""),
+            "release": str(item.get("release_id") or ""),
+        }
+        for item in task_list
+    ]
+    release_rows: list[dict[str, Any]] = []
+    for item in releases:
+        release_info = state.release_info.get(
+            str(item.get("id") or "")
+        ) or {}
+        release_rows.append(
+            {
+                "id": str(item.get("id") or ""),
+                "title": str(item.get("title") or ""),
+                "status": str(item.get("status") or ""),
+                "stage": str(release_info.get("stage") or ""),
+                "finished": release_info.get("finished"),
+                "total": release_info.get("total"),
+            }
+        )
     return {
         "event": "snapshot",
         "project": project_id,
-        "release": active["release"],
-        "task": active["task"],
+        "release": release_id,
+        "task": task_id,
         "stage": active["stage"],
         "work": active["work"],
+        "release_stage": release_stage,
+        "task_stage": task_stage,
+        "tasks_finished": finished,
+        "tasks_total": total,
+        "history": history,
         "at": _now_iso(),
-        "tasks": [
-            {
-                "id": str(item.get("id") or ""),
-                "title": str(item.get("title") or ""),
-                "status": str(item.get("status") or ""),
-                "release": str(item.get("release_id") or ""),
-            }
-            for item in task_list
-        ],
-        "releases": [
-            {
-                "id": str(item.get("id") or ""),
-                "title": str(item.get("title") or ""),
-                "status": str(item.get("status") or ""),
-            }
-            for item in releases
-        ],
+        "tasks": task_rows,
+        "releases": release_rows,
     }
 
 

@@ -794,8 +794,10 @@ client with an answer it cannot read.
 The daemon exposes one live work-event stream through this contract. A
 connected subscriber receives events describing the work the daemon performs
 while it performs it — the actions of models and of the runtime at every work
-stage, task status changes and release stage changes — without asking for
-status and without reading command output.
+stage, task status changes and release stage changes, the concrete stages of
+the release and of its tasks, the finished and total task counts of the release
+and the history of the work on the release — without asking for status and
+without reading command output.
 
 The stream is part of the versioned contract. A subscriber that names an
 incompatible contract version receives the structured `version_mismatch` result
@@ -837,11 +839,38 @@ a client never has to parse it.
 
 | `event` | Meaning and fields |
 |---|---|
-| `snapshot` | The current state of one project in scope; a subscriber receives one for each project in scope before any other event. Carries `work` (the active work kind, `task`, `release` or empty), `tasks` (each with `id`, `title`, `status` and `release`) and `releases` (each with `id`, `title` and `status`). Its `task`, `release` and `stage` fields name the work the project is on right now, or are empty when nothing is running. |
-| `activity` | One actual action of a model role or of the runtime: `id` marks the action, `actor` names the role or `runtime`, `action` and `target` say what was done, `state` is `running`, `completed` or `failed`, and `detail` carries the result or cause. The same `id` marks the start and the end of one action; a retried action names the failed action in `retry_of`, and a repeated attempt carries `attempt`. It carries `work` (`task` or `release`) when the recorded action names its work item, and `work_id`, `title` and `history` (`true` for an action recorded before the subscription) when they apply. |
+| `snapshot` | The current state of one project in scope; a subscriber receives one for each project in scope before any other event. Carries `work` (the active work kind, `task`, `release` or empty), `tasks` (each with `id`, `title`, `status`, `stage` and `release`) and `releases` (each with `id`, `title`, `status`, `stage`, `finished` and `total`). Its `task`, `release` and `stage` fields name the work the project is on right now, or are empty when nothing is running. It also carries `release_stage` (the concrete stage of the current release), `task_stage` (the concrete stage of the current task), `tasks_finished` and `tasks_total` (the finished and total task counts of the current release, `null` when no release is reported) and `history` (the ordered history of the work on the current release: its stages, its tasks and the actions taken on it, each entry in the form of a `progress` or `activity` event and marked `history`: `true`). |
+| `activity` | One actual action of a model role or of the runtime: `id` marks the action, `actor` names the role or `runtime`, `action` and `target` say what was done, `state` is `running`, `completed` or `failed`, and `detail` carries the result or cause. The same `id` marks the start and the end of one action; a retried action names the failed action in `retry_of`, and a repeated attempt carries `attempt`. It carries `work` (`task` or `release`) when the recorded action names its work item, and `work_id`, `title` and `history` (`true` for an action recorded before the subscription) when they apply. Actions are reported at every stage of the work, including the release audit and finalization. |
 | `activity_progress` | On-going progress for an `activity` whose `id` is still running: `id`, `actor`, `action`, `target`, `state` `running`, and `elapsed` in seconds, so work in progress is distinguishable from a stalled action. |
-| `progress` | One task status or release stage the work entered: `work` is `task` or `release`, `id` names the task or release, `title` names it, `stage` is the status or stage entered, `activity` says what the work does there, and `final` says whether the work stops in that state. |
+| `progress` | One task status or release stage the work entered: `work` is `task` or `release`, `id` names the task or release, `title` names it, `stage` is the recorded status or stage entered, `activity` says what the work does there, and `final` says whether the work stops in that state. A task report carries `task_stage`, the concrete stage the task is at; a release report carries `release_stage`, the concrete stage the release is at; both carry `tasks_finished` and `tasks_total` when the task belongs to a release or the report is about a release. A report is sent when the recorded state changes and again when the concrete stage or the task counts change while the recorded state stays the same, so a coarse state alone is never reported as the concrete stage of a task being worked. |
 | `idle` | Nothing is running for the subscription's scope: `project` is empty when every project is streamed and names the project when one project is streamed. |
+
+Concrete task stages name what the task is doing: `planning` (writing its
+requirements), `execution` (implementing its change), `verification` (running
+its quality checks) and `review` (its independent review). A task that is not
+being worked on reports its recorded state — `pending`, `done`, `failed`,
+`paused`, `blocked` or `cancelled` — and a task that returns to an earlier
+stage, for example back to implementation after review, is reported at that
+stage again.
+
+Concrete release stages cover the life of the release: `planning`,
+`execution` (work on its tasks), `verification` (checking its tasks' work),
+`audit`, `finalization` and `released`; a release that stops reports its
+recorded state (`failed`, `blocked`, `stopped` or `cancelled`). The recorded
+release status remains in `stage`.
+
+### Release history
+
+A subscriber receives the history of the work on the current release in the
+order it happened: the stages the release passed through, the tasks that went
+through it, each recorded task state change, and the actions taken on it, with
+the concrete stage at each of them. While the subscriber follows, the same
+information arrives as `progress` and `activity` events as the work moves. A
+subscriber that joins while work is already under way receives the current
+release's history in the `history` list of the first `snapshot` before any
+later event, so joining mid-way gives the same picture as following from the
+start. The history comes from the project's own record and does not depend on
+when a subscriber joined.
 
 ### Ordering, state and disconnection
 
@@ -858,10 +887,12 @@ a client never has to parse it.
   or reorders another project's events. The statement that nothing is running
   is made per scope, as the `idle` event describes.
 - A client that subscribes while work is already running first receives the
-  `snapshot` of each project in scope's current state, then the recent recorded
-  actions marked `history` and the stage running work has already reached for
-  that project, and then the live events. It never receives an incomplete
-  picture of the work already done.
+  `snapshot` of each project in scope's current state with the current release
+  and its stage and task counts, the current task and its concrete stage and
+  the release's history, then the recent recorded actions marked `history` and
+  the stage running work has already reached for that project, and then the
+  live events. It never receives an incomplete picture of the work already
+  done.
 - The same work is reported to every subscribed client. Several clients may
   subscribe at once; subscribing or disconnecting never affects another client
   or the running work.
