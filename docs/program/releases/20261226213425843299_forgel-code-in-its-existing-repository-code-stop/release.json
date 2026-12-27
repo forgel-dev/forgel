@@ -46,9 +46,9 @@
     }
   },
   "audit": {
-    "rounds": 1,
+    "rounds": 2,
     "verdict": "fail",
-    "summary": "The audited release (Forgel Code rewritten on the Python SDK for the HTTP REST daemon API; roadmap places the new Telegram bot in a later release, outside scope) delivers what was asked: the client repository's 1217 unit tests pass and the SDK's 136 pass, and the real-terminal end-to-end gate is green with 47 scenarios driven on a real terminal against a real daemon through the real SDK, including the new remote_daemon scenario (explicit protected address and access token through a real TLS-terminating reverse proxy, no local daemon, no local access record, secret absent from every screen and observation, only the engine's version report on the command line). The client gate and the daemon-API gate record the same invocation judgement (engine binary used only for the local daemon life cycle and the version report). Documentation was rewritten to the SDK path and judged by reading. Every owner question in the record is answered and the answers are followed. The release nevertheless fails its audit because the engine repository's unit suite, run for this audit, exits 1 with one failure (test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams): a required check of a repository in the change set is red and unexplained by the visible diff, so it is reported as a blocking defect to be resolved before publication. The remaining findings are advisory.",
+    "summary": "The release delivers what the owner asked for: Forgel Code in the `code` repository now performs every client operation through the Python SDK over the daemon HTTP REST API, keeps the user-visible behaviour (messages, streaming replies, questions and answers, interruption, project handling, slash commands with suggestions, terminal interface), adds an explicit remote daemon target (protected address plus access token) with clear refusals, ships the SDK through its installer, pulls no engine into the SDK, leaves the engine command line only for the local daemon life cycle and the version report, and updates both the unit suites and the real-terminal end-to-end gate. All checks the runtime ran for this audit are green: sites/metaharness 2682 tests OK, sites/code 1217 tests OK, sites/sdk 136 tests OK, and e2e 1-8 all exit 0, including the real-terminal gate with 47/47 named scenarios (now including `remote_daemon` against a real daemon behind a real TLS-terminating reverse proxy) and the client gate confirming the engine executable is invoked only for `version --json` and `daemon --ensure --json`. No recorded ambiguity is unanswered, and every product decision the work rests on is present in the owner's real conversation (the roadmap message recorded at page 108 of the record, plus the recorded answers q-24b0d1eda298, q-136e7a969092, q-054640e167b9, q-a22cce43658b). The roadmap item for the Telegram bot is a later release and was not treated as in scope.\n\nOne blocking defect was found in the new remote path: `forgel_code/daemon.py` caches the SDK connection and client, and the new remote branches of `call()` and `stream()` report a `ConnectionFailure` without discarding that cached connection, while `_connect()` returns the cached client whenever it is set. The same-machine path retries through `_reconnect()`/`_reset()`; the remote path has neither a reset nor a retry, so once an established remote connection drops the session keeps reusing the dead connection and every later message fails with \"the remote daemon ... did not answer\" until the client is restarted — contradicting the documented behaviour that the session keeps accepting messages and that a later message works once the daemon is reachable again.\n\nA few non-blocking observations from reviewing the diff: the installer's SDK placement copies every top-level entry of the staged SDK while save/remove/restore only cover `sdk` and `sdk-*.dist-info`; the terminal gate's protected-channel assertion accepts TLS 1.0/1.1; the gate's failure-path terminal dump is not token-redacted; and one validation branch in `remote.py` is unreachable.",
     "report": "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit.md",
     "task_ids": [
       "20261226223742_connect-the-client-to-a-remote-daemon-by",
@@ -64,19 +64,19 @@
       "20261226223742_describe-the-sdk-based-client-in-its-doc": "done|f4c5684f1b314723d2b1b0e3c215a7d0344b0745|0",
       "20261226223742_perform-every-client-operation-over-the-": "done|87548f385f1d87def3c5cc085ea5a9c450875ae5|0",
       "20261226223742_prove-remote-daemon-connection-from-the-": "done|d98f006eac5c973b9275c4336b248800e4ccfe5b|0",
-      "20261226223742_prove-the-installed-client-on-the-sdk-pa": "done|2a8c5446e74b6712d0193160338bae67e3439bd6|0",
+      "20261226223742_prove-the-installed-client-on-the-sdk-pa": "done|530d09615313cf850a0907f4b89f5687984c7c8a|0",
       "20261226223742_ship-the-sdk-with-the-forgel-code-instal": "done|181d94a1e0b9a24abd6f1931a2873e43dffc53a2|0",
       "20261226223742_stream-replies-agent-questions-interrupt": "done|e880e10a891ed954647e2769112dd1faa336b554|0"
     },
-    "at": "2026-12-27T08:09:11+00:00",
+    "at": "2026-12-27T10:04:23+00:00",
     "phase": "done",
-    "calls": 28,
+    "calls": 35,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict is consistent with the recorded evidence: a required unit check of the release's main repository exited 1 with a real single failure, which the release rules treat as a release defect, and the blocking finding carries a usable rework action while the other findings are supported advisory observations.",
+        "reason": "The fail verdict rests on a real, in-scope code defect confirmed in the delivered diff, its blocking finding carries a usable rework action, and the four minor observations are all borne out by the recorded code and the green run evidence.",
         "errors": [],
-        "at": "2026-12-27T08:09:11+00:00",
+        "at": "2026-12-27T10:04:23+00:00",
         "verdict": "fail",
         "findings": 5,
         "retained_findings": [
@@ -85,23 +85,22 @@
             "finding": {
               "kind": "code_defect",
               "severity": "major",
-              "repo_id": "main",
-              "issue": "The engine repository's unit suite fails one check, test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams: the input written for the alpha request never reached it, so two overlapping requests do not each keep their own input stream.",
-              "behavior": "Two requests running at the same time in one daemon each keep their own input stream: text written for one request is delivered to that request and to no other, and no request is left without its input.",
-              "task_id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
-              "evidence": "output:unit:1 (cwd sites/metaharness, exit 1) tail: 'FAIL: test_overlapping_requests_keep_their_own_input_streams (test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams)' at tests/test_supervisor_routing.py:1831, 'AssertionError: None != \\'for alpha\\\\n\\''; 'Ran 2682 tests ... FAILED (failures=1)'. The visible diff of main touches only environment.yaml, pyproject.toml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py and tests/test_client_terminal_remote.py, so the failure is not explained by the diff; the only task of this release that changed the engine's daemon request-handling sources (src/forgel/daemon_api.py, src/forgel/forwarding.py, src/forgel/client_cli.py) is the one that proves the installed client on the SDK path (task index 4).",
-              "suggestion": "Re-run the failing check in isolation first; whichever way the owner's routing behaves, the engine's full unit suite must be green for the release.",
+              "repo_id": "code",
+              "issue": "The new remote branches of Daemon.call()/stream() never discard the cached SDK connection after a connection failure, so a remote session can never re-establish a connection that dropped.",
+              "behavior": "Once an established connection to a remote daemon drops (the daemon restarts, or the network blips), every later message in the same client session keeps reporting that the remote daemon did not answer, even after the daemon is reachable again; the owner has to restart the client. The same-machine session recovers on its own, and the client documentation promises that the session keeps accepting messages and that a later message works once a supported daemon is in place.",
+              "task_id": "20261226223742_connect-the-client-to-a-remote-daemon-by",
+              "evidence": "forgel_code/daemon.py (task 0, diff:code pages 10-11): _connect() returns self._client whenever it is not None, so _connect_remote() only runs once; the added remote block in call() catches sdk.ConnectionFailure and immediately raises self.connection_error(exc), and the added remote block in stream() does the same, neither calling self._reset() nor retrying through _reconnect() as the local loop does; connection_error()'s remote branch only formats an EngineError, and Daemon.connect() (used by interactive.py confirm_engine) delegates straight to _connect(), which returns the stale cached client. No test in tests/test_remote_target.py covers a lost connection that later becomes reachable.",
+              "suggestion": "Discard the cached remote connection and client when a remote operation or stream fails at the connection level, so the next request establishes a fresh connection and re-verifies the daemon identity and interface version, as the same-machine path already does on reconnect.",
               "action": "rework",
               "feedback": [
-                "The engine repository's unit suite is red: tests/test_supervisor_routing.py::SupervisorRoutingTest::test_overlapping_requests_keep_their_own_input_streams fails at line 1831 with 'None != for alpha' (the input written for the alpha request never reached it).",
-                "Make overlapping requests keep their own input streams again, or - if the check cannot pass deterministically - make it prove that behaviour reliably; do not weaken or skip it.",
-                "Run the full unit suite of the engine repository and leave it green before finishing this task."
+                "In the remote branches of Daemon.call() and Daemon.stream(), reset the cached connection and client (the same way the local reconnect path does through _reset()) when a connection-level failure is reported, so a subsequent request dials the remote daemon again instead of reusing the broken connection; Daemon.connect() used by the session's confirmation must then also re-establish the connection rather than returning the cached client.",
+                "Add unit coverage for a remote session whose connection is lost and then becomes reachable again: the next request must succeed in the same session without restarting the client, and the failure that was reported before must have been stated clearly."
               ]
             },
-            "text": "The engine repository's unit suite fails one check, test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams: the input written for the alpha request never reached it, so two overlapping requests do not each keep their own input stream.",
+            "text": "The new remote branches of Daemon.call()/stream() never discard the cached SDK connection after a connection failure, so a remote session can never re-establish a connection that dropped.",
             "supported": true,
-            "reason": "The recorded required unit command in the main repository exited 1 with exactly this failure, and the project rule that the release audit runs each repository's unit suite once and counts a failed command as a release defect makes it a blocking release defect; the finding carries an action (rework) with concrete feedback. The file-level attribution in its evidence paragraph is not visible in diff:main (which touches only environment.yaml, pyproject.toml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py and tests/test_client_terminal_remote.py), but the finding's core claim — the repository's unit suite is red — is directly recorded.",
-            "evidence": "output:unit:1 (cwd sites/metaharness, exit 1) tail: 'FAIL: test_overlapping_requests_keep_their_own_input_streams (test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams) ... AssertionError: None != \\'for alpha\\\\n\\'' at tests/test_supervisor_routing.py:1831, 'Ran 2682 tests ... FAILED (failures=1)'; required_checks records this unit command with exit_code 1; project rules: 'Unit tests belong to the repository gate ... the release audit runs each repository's unit suite once' and 'counts a failed command as a release defect'."
+            "reason": "The delivered client caches the SDK connection/client, and the new remote branches of call() and stream() re-raise a connection failure without resetting or retrying, so a dropped remote connection is never re-dialled in the same session; the same-machine loop does reset and reconnect, and the client documentation this release delivers promises the session keeps accepting messages and that a later message works once a supported daemon is in place. The finding is in scope (remote daemon connection is part of the release request) and the blocking action names the concrete fix and the missing test.",
+            "evidence": "diff:code pages 10-11 (forgel_code/daemon.py): _connect() returns self._client whenever it is not None and dispatches to _connect_remote() only on first connect; the remote branch of call() and of stream() catches sdk.ConnectionFailure and raises self.connection_error(exc) with no self._reset() and no _reconnect() attempt, while the local loop uses _reconnect()/CONNECT_ATTEMPTS; connect() simply returns _connect(), so a stale cached client is returned; README.md in diff:code page 4 states 'A daemon that cannot be reached ... does not close the session either ... keeps accepting messages, and retries the check so a later message works once a supported daemon or engine is in place'."
           },
           {
             "index": 2,
@@ -109,71 +108,71 @@
               "kind": "code_defect",
               "severity": "minor",
               "repo_id": "code",
-              "issue": "The remote branch of Daemon.call and Daemon.stream keeps the cached remote client after a connection failure and never resets it or retries, unlike the local branch which resets and reconnects up to CONNECT_ATTEMPTS times, so a remote session has no recovery path if a connection drops.",
-              "behavior": "A remote session recovers after a transient connection failure or a restarted remote daemon: the next request re-establishes the connection and completes instead of reporting the same connection failure until the client is restarted, while still starting no local daemon.",
-              "evidence": "forgel_code/daemon.py diff (diff:code page 11): in call() and stream() the remote branch is `client = self._connect()` followed by `except sdk.ConnectionFailure as exc: raise self.connection_error(exc)`; connection_error() for a remote target returns _remote_failure(exc) without calling _reset(), and _connect() returns the cached self._client when it is not None. The local branch immediately below instead runs CONNECT_ATTEMPTS attempts with self._reconnect(). Whether the cached sdk client is reusable after a failure is not visible in this change set, so the finding is advisory.",
-              "suggestion": "Drop the cached remote connection after a connection failure and apply the same bounded retry the same-machine target uses, so a remote session recovers instead of failing until restart.",
-              "action": "none",
-              "feedback": []
+              "issue": "publish_sdk copies every top-level entry of the staged SDK directory while save/remove/restore only handle `sdk` and `sdk-*.dist-info`.",
+              "behavior": "If an SDK distribution ever ships another top-level directory, a repeat installation nests a copy inside the existing directory instead of replacing it, leaves stale files behind, and a rollback after a failed placement does not restore them.",
+              "task_id": "20261226233742_ship-the-sdk-with-the-forgel-code-instal",
+              "evidence": "install.sh publish_sdk: `for entry in \"$STAGE/sdk-site\"/*; ... cp -Rp \"$entry\" \"$site/$name\"` while remove_sdk_files/has_sdk_files/copy_sdk_files glob only `$dir/sdk` and `$dir/sdk-*.dist-info`. With the shipped SDK (only `sdk` and `sdk-0.1.0.dist-info`) the behaviour is correct; the exposure is latent.",
+              "suggestion": "Restrict placement to the set that save/remove/restore cover, or extend save/remove/restore to every top-level entry of the staged SDK and remove an existing destination entry before copying.",
+              "action": "none"
             },
-            "text": "The remote branch of Daemon.call and Daemon.stream keeps the cached remote client after a connection failure and never resets it or retries, unlike the local branch which resets and reconnects up to CONNECT_ATTEMPTS times, so a remote session has no recovery path if a connection drops.",
+            "text": "publish_sdk copies every top-level entry of the staged SDK directory while save/remove/restore only handle `sdk` and `sdk-*.dist-info`.",
             "supported": true,
-            "reason": "The recorded diff of the client confirms that the remote branch of Daemon.call and Daemon.stream calls self._connect() once and converts sdk.ConnectionFailure through connection_error, which for a remote target returns _remote_failure/_remote_error without calling _reset(), while _connect() returns the cached self._client when it is not None; the local branch below runs CONNECT_ATTEMPTS attempts with _reconnect(). Advisory/minor and marked action none, so it is correctly non-blocking.",
-            "evidence": "diff:code pages 10-11 (forgel_code/daemon.py): '_connect' returns 'if self._client is not None: return self._client'; call(): 'if self.is_remote: client = self._connect(); try: result = client.call(operation, clean) except sdk.ConnectionFailure as exc: raise self.connection_error(exc) from None'; connection_error(): 'if self.is_remote: ... return self._remote_failure(exc)' with no _reset(); local path: 'for attempt in range(CONNECT_ATTEMPTS): client = self._reconnect() if attempt else self._connect()'."
+            "reason": "The observation matches the installer code exactly and is correctly marked latent and non-blocking: the placement loop iterates every entry of the staged SDK while save/remove/has/copy cover only sdk and sdk-*.dist-info.",
+            "evidence": "diff:code page 16 (install.sh): publish_sdk does 'for entry in \"$STAGE/sdk-site\"/* ... cp -Rp \"$entry\" \"$site/$name\"' (skipping only bin), whereas has_sdk_files/copy_sdk_files/remove_sdk_files loop over \"$directory\"/sdk and \"$directory\"/sdk-*.dist-info."
           },
           {
             "index": 3,
             "finding": {
               "kind": "code_defect",
               "severity": "minor",
-              "repo_id": "code",
-              "issue": "install.sh stages the SDK with --no-deps --no-index and verifies only that the sdk module imports and reports the expected version, so an SDK whose metadata declares runtime dependencies would be reported as successfully placed while the environment lacks those dependencies.",
-              "behavior": "An installation from a released SDK that declares runtime dependencies reports success and states the placed SDK version, but the dependency environment holds only the SDK's own files, so the installed client cannot use it; the checks never see this because every test supplies a synthetic SDK with no dependency metadata.",
-              "evidence": "install.sh stage_sdk(): 'pip install --target \"$STAGE/sdk-site\" ... --no-deps --no-index ... \"$SDK_SOURCE_PATH\"'; publish_sdk() verifies only `import sdk` and importlib.metadata.version('sdk'); tests/test_install_sdk.py builds its SDK sources without dependency metadata.",
-              "suggestion": "After staging, check the SDK's declared runtime dependencies are present in the prepared environment and fail with a clear report when they are not.",
-              "action": "none",
-              "feedback": []
+              "repo_id": "main",
+              "issue": "The protected-channel assertion accepts any TLS version beginning with TLSv1., including the deprecated TLS 1.0 and 1.1.",
+              "behavior": "None observed; the scenario still proves the connection went through the TLS-terminating proxy, but the evidence check is weaker than the security claim it backs.",
+              "task_id": "20261226223742_prove-remote-daemon-connection-from-the-",
+              "evidence": "tests/e2e/run_client_terminal_e2e.py remote_protected_channel_ok: `any(version.startswith(\"TLSv1.\") for version in versions)`.",
+              "suggestion": "Require TLS 1.2 or newer when asserting the protected channel was verified.",
+              "action": "none"
             },
-            "text": "install.sh stages the SDK with --no-deps --no-index and verifies only that the sdk module imports and reports the expected version, so an SDK whose metadata declares runtime dependencies would be reported as successfully placed while the environment lacks those dependencies.",
+            "text": "The protected-channel assertion accepts any TLS version beginning with TLSv1., including the deprecated TLS 1.0 and 1.1.",
             "supported": true,
-            "reason": "The recorded installer stages the SDK with --no-deps --no-index, so no declared runtime dependency of the SDK is placed, and the publication check verifies only that 'sdk' imports and reports its version; the finding correctly notes that no test supplies an SDK with dependency metadata. Advisory/minor and marked action none.",
-            "evidence": "diff:code page 16 (install.sh): stage_sdk(): '\"$PYTHON\" -m pip install --target \"$STAGE/sdk-site\" --upgrade --no-cache-dir --no-build-isolation --no-compile --no-deps --no-index ... \"$SDK_SOURCE_PATH\"'; publish_sdk(): checks '\"$env/bin/python\" -I -c 'import sdk; import importlib.metadata; print(importlib.metadata.version(\"sdk\"))'' and compares the version only."
+            "reason": "The assertion literally accepts any TLSv1.x, including the deprecated 1.0 and 1.1, so the stated weakness is accurate; it is a non-blocking observation about the strength of the e2e evidence, not a claim that the scenario failed.",
+            "evidence": "diff:main page 3 (tests/e2e/run_client_terminal_e2e.py): remote_protected_channel_ok returns 'any(version.startswith(\"TLSv1.\") for version in versions)'."
           },
           {
             "index": 4,
             "finding": {
               "kind": "code_defect",
               "severity": "minor",
-              "repo_id": "code",
-              "issue": "An SDK requirement the installer's comparison cannot parse (extras, wildcard specifiers, a single-component compatible release) is rejected and reported as the available SDK version not satisfying the client's requirement.",
-              "behavior": "When the client's declared SDK requirement uses a form the comparison does not understand, the owner is told the offered SDK version is wrong and to supply one that satisfies the requirement, although no SDK version could satisfy it as written.",
-              "evidence": "install.sh prepare_sdk(): the specifier is derived with sed 's/^[A-Za-z0-9._-]*//' so an extras form leaves '[extra]>=x', and the version helper's exit 2 for an unreadable specifier is handled by the same 'does not satisfy' report branch.",
-              "suggestion": "Distinguish an unreadable requirement from an unsatisfying version in the report so the owner is told the requirement form is unsupported.",
-              "action": "none",
-              "feedback": []
+              "repo_id": "main",
+              "issue": "The terminal helper embeds up to 700 characters of raw terminal screen in its GateError without the scenario's token redaction, and the secret-absence check is not applied on that failure path.",
+              "behavior": "No leak was observed in this run (the token is absent from every screen and observation), but a client that echoed the access token in an error would put the secret into the run's recorded check details only on the timeout path.",
+              "task_id": "20261226223742_prove-remote-daemon-connection-from-the-",
+              "evidence": "tests/e2e/run_client_terminal_e2e.py _remote_terminal: `raise GateError(\"... the terminal showed: %s\" % (timeout, tail(screen, 700)))`; the redaction helper used in remote_daemon is not applied here.",
+              "suggestion": "Route terminal text that becomes a recorded check detail through the same redaction and keep the secret-absence assertion on the failure paths too.",
+              "action": "none"
             },
-            "text": "An SDK requirement the installer's comparison cannot parse (extras, wildcard specifiers, a single-component compatible release) is rejected and reported as the available SDK version not satisfying the client's requirement.",
+            "text": "The terminal helper embeds up to 700 characters of raw terminal screen in its GateError without the scenario's token redaction, and the secret-absence check is not applied on that failure path.",
             "supported": true,
-            "reason": "The recorded installer strips only the leading package name from the client's declared SDK requirement and feeds the remainder to a specifier helper that returns exit 2 for anything it cannot parse (extras such as '[extra]>=0.1.0', a single-component '~=', wildcards), and prepare_sdk handles every non-zero result through the same 'does not satisfy the client's requirement' sdk_failure report. Advisory/minor and marked action none.",
-            "evidence": "diff:code pages 14-16: install.sh prepare_sdk(): 'specifier=$(printf ... \"$SDK_REQUIREMENT\" | sed 's/^[A-Za-z0-9._-]*//; s/^[[:space:]]*//')' then 'if ! version_compare satisfies \"$specifier\" \"$SDK_VERSION\"; then sdk_failure \"the available SDK version $SDK_VERSION does not satisfy the client's requirement $SDK_REQUIREMENT\" ...'; satisfies() returns None (exit 2) on a part not matching '^(===|==|!=|>=|<=|~=|>|<)\\s*(.+)$' or on a '~=' with a single component; SDK_REQUIREMENT_HELPER prints 'sdk' + rest where rest keeps any extras."
+            "reason": "The helper does embed un-redacted terminal text in its GateError, while the scenario elsewhere routes screen details through safe(); the finding correctly notes no leak was observed and limits the exposure to the timeout path.",
+            "evidence": "diff:main page 3 (tests/e2e/run_client_terminal_e2e.py): _remote_terminal raises GateError('... the terminal showed: %s' % (timeout, tail(screen, 700))) with no safe()/scrub, whereas the scenario's other check details use safe(tail(screen, 800)) and the secret-absence assertion builds its observation list only from normal-path screens and details."
           },
           {
             "index": 5,
             "finding": {
-              "kind": "requirement_gap",
+              "kind": "code_defect",
               "severity": "minor",
-              "repo_id": "main",
-              "issue": "The protected-channel evidence of the remote_daemon terminal scenario exercises only the trusted-certificate happy path, since the client is always started trusting the proxy's own certificate, so that scenario alone cannot separate a verifying client from one accepting any certificate.",
-              "behavior": "A remote client that did not verify the protected channel's certificate would still satisfy the scenario's protected-channel evidence, although the scenario is presented as showing a verified protected connection.",
-              "evidence": "tests/e2e/run_client_terminal_e2e.py: client_values() points SSL_CERT_FILE at the proxy's own certificate for every client start and remote_protected_channel_ok() judges only the proxy's counters plus the daemon's plain-listener probe; tests/test_client_terminal_remote.py exercises the helper on synthetic records only.",
-              "suggestion": "Advisory: certificate verification is already demonstrated at the library level (tests/test_remote_target.py::test_unverified_peer_states_token_was_not_sent and the SDK's untrusted-peer checks), so no work is required; a terminal step that expects a clear refusal for a client trusting a different certificate would make the terminal evidence discriminating.",
-              "action": "none",
-              "feedback": []
+              "repo_id": "code",
+              "issue": "remote.validate() contains an unreachable non-text-token branch because the missing-setting check already rejects any non-string token.",
+              "behavior": "None; no user-visible behaviour is affected and the statement can never be produced.",
+              "task_id": "20261226223742_connect-the-client-to-a-remote-daemon-by",
+              "evidence": "forgel_code/remote.py validate(): `token_missing = not isinstance(token, str) or token == \"\"` returns MISSING_REMOTE_SETTING first, so the later `if not isinstance(token, str): ... INVALID_REMOTE_TOKEN` block is dead code.",
+              "suggestion": "Remove the unreachable branch, or move the non-text token check ahead of the missing-setting decision if that message is intended to be reachable.",
+              "action": "none"
             },
-            "text": "The protected-channel evidence of the remote_daemon terminal scenario exercises only the trusted-certificate happy path, since the client is always started trusting the proxy's own certificate, so that scenario alone cannot separate a verifying client from one accepting any certificate.",
+            "text": "remote.validate() contains an unreachable non-text-token branch because the missing-setting check already rejects any non-string token.",
             "supported": true,
-            "reason": "The recorded remote_daemon e2e scenario supplies the client's trust for the proxy's own certificate and judges the protected channel from the proxy's counters plus the daemon's plain-listener handshake probe, so the terminal scenario alone does not discriminate a verifying client from one accepting any certificate; certificate verification is covered only at the library level. Advisory requirement_gap marked action none, so no work is required.",
-            "evidence": "diff:main pages 5-7 (tests/e2e/run_client_terminal_e2e.py): remote_daemon sets up an owner-created token and a real TLS-terminating reverse proxy, starts the client with client_values(remote_address, secret, ...) and judges 'the daemon itself terminates no encrypted connection' and the proxy's forwarded/request counters; diff:main page 11 (tests/test_client_terminal_remote.py) exercises remote_protected_channel_ok on synthetic records; auditor cites tests/test_remote_target.py for the library-level unverified-peer test."
+            "reason": "The non-text token branch is genuinely unreachable because the missing-setting check has already returned for any non-string token; the finding correctly states no user-visible behaviour is affected.",
+            "evidence": "diff:code page 12 (forgel_code/remote.py): validate() computes token_missing = not isinstance(token, str) or token == \"\" and returns MISSING_REMOTE_SETTING when it is true, so the later 'if not isinstance(token, str): return ... INVALID_REMOTE_TOKEN' can never be reached."
           }
         ],
         "rejected_findings": [],
@@ -182,7 +181,7 @@
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "unit",
@@ -305,35 +304,299 @@
       }
     ],
     "scope": {},
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "code",
+        "issue": "The new remote branches of Daemon.call()/stream() never discard the cached SDK connection after a connection failure, so a remote session can never re-establish a connection that dropped.",
+        "behavior": "Once an established connection to a remote daemon drops (the daemon restarts, or the network blips), every later message in the same client session keeps reporting that the remote daemon did not answer, even after the daemon is reachable again; the owner has to restart the client. The same-machine session recovers on its own, and the client documentation promises that the session keeps accepting messages and that a later message works once a supported daemon is in place.",
+        "task_id": "20261226223742_connect-the-client-to-a-remote-daemon-by",
+        "evidence": "forgel_code/daemon.py (task 0, diff:code pages 10-11): _connect() returns self._client whenever it is not None, so _connect_remote() only runs once; the added remote block in call() catches sdk.ConnectionFailure and immediately raises self.connection_error(exc), and the added remote block in stream() does the same, neither calling self._reset() nor retrying through _reconnect() as the local loop does; connection_error()'s remote branch only formats an EngineError, and Daemon.connect() (used by interactive.py confirm_engine) delegates straight to _connect(), which returns the stale cached client. No test in tests/test_remote_target.py covers a lost connection that later becomes reachable.",
+        "suggestion": "Discard the cached remote connection and client when a remote operation or stream fails at the connection level, so the next request establishes a fresh connection and re-verifies the daemon identity and interface version, as the same-machine path already does on reconnect.",
+        "action": "rework",
+        "feedback": [
+          "In the remote branches of Daemon.call() and Daemon.stream(), reset the cached connection and client (the same way the local reconnect path does through _reset()) when a connection-level failure is reported, so a subsequent request dials the remote daemon again instead of reusing the broken connection; Daemon.connect() used by the session's confirmation must then also re-establish the connection rather than returning the cached client.",
+          "Add unit coverage for a remote session whose connection is lost and then becomes reachable again: the next request must succeed in the same session without restarting the client, and the failure that was reported before must have been stated clearly."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "code",
+        "issue": "publish_sdk copies every top-level entry of the staged SDK directory while save/remove/restore only handle `sdk` and `sdk-*.dist-info`.",
+        "behavior": "If an SDK distribution ever ships another top-level directory, a repeat installation nests a copy inside the existing directory instead of replacing it, leaves stale files behind, and a rollback after a failed placement does not restore them.",
+        "task_id": "20261226233742_ship-the-sdk-with-the-forgel-code-instal",
+        "evidence": "install.sh publish_sdk: `for entry in \"$STAGE/sdk-site\"/*; ... cp -Rp \"$entry\" \"$site/$name\"` while remove_sdk_files/has_sdk_files/copy_sdk_files glob only `$dir/sdk` and `$dir/sdk-*.dist-info`. With the shipped SDK (only `sdk` and `sdk-0.1.0.dist-info`) the behaviour is correct; the exposure is latent.",
+        "suggestion": "Restrict placement to the set that save/remove/restore cover, or extend save/remove/restore to every top-level entry of the staged SDK and remove an existing destination entry before copying.",
+        "action": "none"
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The protected-channel assertion accepts any TLS version beginning with TLSv1., including the deprecated TLS 1.0 and 1.1.",
+        "behavior": "None observed; the scenario still proves the connection went through the TLS-terminating proxy, but the evidence check is weaker than the security claim it backs.",
+        "task_id": "20261226223742_prove-remote-daemon-connection-from-the-",
+        "evidence": "tests/e2e/run_client_terminal_e2e.py remote_protected_channel_ok: `any(version.startswith(\"TLSv1.\") for version in versions)`.",
+        "suggestion": "Require TLS 1.2 or newer when asserting the protected channel was verified.",
+        "action": "none"
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The terminal helper embeds up to 700 characters of raw terminal screen in its GateError without the scenario's token redaction, and the secret-absence check is not applied on that failure path.",
+        "behavior": "No leak was observed in this run (the token is absent from every screen and observation), but a client that echoed the access token in an error would put the secret into the run's recorded check details only on the timeout path.",
+        "task_id": "20261226223742_prove-remote-daemon-connection-from-the-",
+        "evidence": "tests/e2e/run_client_terminal_e2e.py _remote_terminal: `raise GateError(\"... the terminal showed: %s\" % (timeout, tail(screen, 700)))`; the redaction helper used in remote_daemon is not applied here.",
+        "suggestion": "Route terminal text that becomes a recorded check detail through the same redaction and keep the secret-absence assertion on the failure paths too.",
+        "action": "none"
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "code",
+        "issue": "remote.validate() contains an unreachable non-text-token branch because the missing-setting check already rejects any non-string token.",
+        "behavior": "None; no user-visible behaviour is affected and the statement can never be produced.",
+        "task_id": "20261226223742_connect-the-client-to-a-remote-daemon-by",
+        "evidence": "forgel_code/remote.py validate(): `token_missing = not isinstance(token, str) or token == \"\"` returns MISSING_REMOTE_SETTING first, so the later `if not isinstance(token, str): ... INVALID_REMOTE_TOKEN` block is dead code.",
+        "suggestion": "Remove the unreachable branch, or move the non-text token check ahead of the missing-setting decision if that message is intended to be reachable.",
+        "action": "none"
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "Forgel Code stops calling the engine CLI as a subprocess and parsing its output for every client operation; all client operations go through the Python SDK over the daemon HTTP REST API",
+        "tasks": [
+          2,
+          6,
+          0
+        ],
+        "acceptance": [
+          "Task 2: each operation returns through the daemon channel the same result as before and no client operation is carried out by using the engine's interface or reading text it prints",
+          "Task 2: the engine binary is used only for the local daemon's life cycle and the engine's own version report",
+          "Task 6: the answer, questions, interruption and live progress are delivered by the SDK instead of a parsed engine process",
+          "Task 0: a remote target performs the same operations through the daemon channel"
+        ],
+        "evidence": "output:unit:2 (sites/code, 1217 tests OK), output:unit:3 (sites/sdk, 136 tests OK); reviews of tasks 2, 6, 0 pass; output:e2e:6 (47/47 real-terminal scenarios PASS) and output:e2e:2 PASS with 'the client used the engine executable only for the local daemon's life cycle and the engine's own version report ... recorded engine invocations: version --json; daemon --ensure --json; forbidden: none'"
+      },
+      {
+        "requirement": "User-visible behaviour unchanged: messages (typing, sending, receiving the reply)",
+        "tasks": [
+          2,
+          6,
+          4
+        ],
+        "acceptance": [
+          "Task 2: the typed message is submitted to the daemon and starts the request there, with no engine program run and no engine output read",
+          "Task 4 AC2/AC4: the answer text appears while written and after it ends; with no project active every daemon message appears unfiltered"
+        ],
+        "evidence": "output:e2e:6 real-terminal scenarios typing, enter_send, empty_task_list, free_text, multi_line, answer, continuing, long_answer PASS on the installed client; output:unit:2 1217 tests OK"
+      },
+      {
+        "requirement": "Streaming replies keep working on the new path",
+        "tasks": [
+          6,
+          4
+        ],
+        "acceptance": [
+          "Task 6: the answer text is displayed as it arrives, in order, and the completed outcome is shown as today",
+          "Task 4 AC2: answers shown while written and after they end"
+        ],
+        "evidence": "output:e2e:6 scenarios answer, continuing, long_answer PASS; output:e2e:3 session e2e (pipes and terminal) PASS: 'answer arrives in pieces before its end', 'no piece arrives after the end is reported'"
+      },
+      {
+        "requirement": "Agent questions and answers (single choice, multi-select, several questions as a list, free-text answer)",
+        "tasks": [
+          6,
+          4
+        ],
+        "acceptance": [
+          "Task 6: waiting questions are displayed without the owner asking; an answer reaches the daemon carrying the chosen option(s) or text; an undeliverable answer is reported as today",
+          "Task 4 AC2: questions and answers in every form"
+        ],
+        "evidence": "output:e2e:6 scenarios question_pick, question_typed, question_multi, question_list PASS on the real terminal; output:e2e:7 questions_and_answers PASS; output:unit:2 OK"
+      },
+      {
+        "requirement": "Request interruption keeps working on the new path",
+        "tasks": [
+          6,
+          4
+        ],
+        "acceptance": [
+          "Task 6: the interrupt action reaches the daemon for the running request; an interrupt with nothing running leaves the session unchanged",
+          "Task 4 AC2: interruption of a request in flight and continuing afterwards"
+        ],
+        "evidence": "output:e2e:6 scenario interrupt PASS; output:e2e:7 interrupt_in_flight PASS; output:e2e:3 'an interrupted answer keeps its delivered part and is marked' (pipes and terminal)"
+      },
+      {
+        "requirement": "Project handling: two project modes, project list, active project, folder-derived project, project-scoped work display, accepting and sending back tasks",
+        "tasks": [
+          2,
+          6,
+          4
+        ],
+        "acceptance": [
+          "Task 2: project list, choosing the active project and folder resolution return the same result through the daemon channel; the two project modes behave as before",
+          "Task 6: project scoping of the work display is kept",
+          "Task 4 AC2/AC4: both project modes, answer attribution to the active project, unfiltered view with no project"
+        ],
+        "evidence": "output:e2e:6 scenarios folder_project, project_command, no_inheritance, other_project, task_accept, task_send_back PASS; output:unit:2 OK"
+      },
+      {
+        "requirement": "Slash commands with suggestions keep working on the new path (arrow and Enter handling, hand-typing, ordinary input untouched)",
+        "tasks": [
+          2,
+          4
+        ],
+        "acceptance": [
+          "Task 2: commands entered after a slash are carried out by the daemon and the suggestion list behaves as before",
+          "Task 4 AC5: a forwarded slash entry shows its answer and a failing one reports the daemon's stated reason"
+        ],
+        "evidence": "output:e2e:6 scenarios command, slash, hand_typed, ordinary_input PASS on the real terminal; output:e2e:2 forwarded-command contract PASS; output:unit:2 OK"
+      },
+      {
+        "requirement": "Terminal interface unchanged (regions and colours, border, work state, live progress, resize, selection and copy, markup and diffs, bounded history)",
+        "tasks": [
+          2,
+          6,
+          4
+        ],
+        "acceptance": [
+          "Task 2: the terminal interface behaves as before on the new channel",
+          "Task 6: snapshots, subscriptions and live progress update the work display in real time with today's scoping",
+          "Task 4 AC2: screen regions, work state, bounded startup history, editing, scrolling and resize behaviours"
+        ],
+        "evidence": "output:e2e:6 scenarios startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, in_flight_indicator, resize_live, resize, resize_cleanup, select_and_copy, diff, markup, scrolling, details, bounded_history, task_list, idle, session_exit PASS on the real terminal"
+      },
+      {
+        "requirement": "Forgel Code can additionally connect to a remote daemon by an explicit address and access token",
+        "tasks": [
+          0,
+          3
+        ],
+        "acceptance": [
+          "Task 0: a protected remote address and access token direct both the interactive session and one-shot commands to the remote daemon; no local daemon is started, stopped or queried and no fallback to the same-machine daemon",
+          "Task 0: incomplete or unusable settings, a refused token, an unverified identity, an unprotected channel, an unreachable daemon and an incompatible protocol version each reach the owner as a clear statement naming what is missing",
+          "Task 3 AC1/AC4/AC5: in the real terminal the installed client with the remote address and token opens its session against the remotely addressed daemon and the answer shown is the one that daemon produced; missing address or token and wrong or revoked token fail clearly with nothing performed locally"
+        ],
+        "evidence": "Unit tests of task 0 (tests/test_remote_target.py, 16 tests OK in task record); output:e2e:6 scenario remote_daemon PASS (prompt, identity block, remote answer, secret absent, no local daemon or access record, wrong and revoked token refusals, daemon keeps serving); output:e2e:7 http_remote_token_access, http_access_refusals, remote_target_validation PASS"
+      },
+      {
+        "requirement": "The Forgel Code installer ships the SDK, with no manual dependency or environment step and working from a new terminal",
+        "tasks": [
+          5,
+          4
+        ],
+        "acceptance": [
+          "Task 5 AC0/AC1: after one installation run the installed client runs from the environment the installation owns and finds the SDK there; a locally supplied copy installs with no network access",
+          "Task 5 AC3/AC8: a client-only installation places the client and the SDK and installs nothing of the engine; a failed SDK step leaves the previous installation working",
+          "Task 4 AC1: the declared real-terminal run provisions the installed client together with the real client library in its own isolated environment"
+        ],
+        "evidence": "tests/test_install_sdk.py and tests/test_install.py in output:unit:2 (1217 tests OK); output:e2e:2 and output:e2e:6 provisioning PASS ('the library ... reports 0.1.0 and came from file://.../sites/sdk; both live inside the run's own environment')"
+      },
+      {
+        "requirement": "The SDK does not pull in the engine, and the engine CLI remains the engine's own interface (local daemon life cycle and version report only)",
+        "tasks": [
+          5,
+          2,
+          1,
+          4
+        ],
+        "acceptance": [
+          "Task 5: a client-only installation places the client and the SDK and installs nothing of the engine; the SDK brings no engine of its own",
+          "Task 2: the client contains no engine code and uses the engine's interface only for the local daemon's life cycle and the engine's own version report",
+          "Task 1: the documentation names the engine command line only for the local daemon's life cycle and the engine version report",
+          "Task 4 AC8: every engine invocation recorded on behalf of the client is a local daemon life-cycle operation or the version report, and any other invocation makes the scenario red"
+        ],
+        "evidence": "output:e2e:2 and output:e2e:6 per-scenario invocation judgement PASS ('recorded engine invocations: version --json; daemon --ensure --json; forbidden: none'); README.md and docs/engine-contract.md in diff:code read: only the local daemon life cycle and the version report remain; tests/test_cli.py NoEngineImportTest in output:unit:2 OK"
+      },
+      {
+        "requirement": "Same-machine use stays configuration-free and starts a local daemon when none is running",
+        "tasks": [
+          2,
+          6,
+          0,
+          4
+        ],
+        "acceptance": [
+          "Task 2: with no daemon running a same-machine operation makes a local daemon available without configuration or a separate start step",
+          "Task 6: when no local daemon runs, a work request starts it through the engine's life-cycle operation and then submits the request",
+          "Task 0: with no remote address and no token the interactive session and a one-shot command connect to the same-machine daemon with nothing configured",
+          "Task 4 AC3: each scenario begins with no daemon serving the run's home and the client's first operation starts exactly one local daemon"
+        ],
+        "evidence": "output:e2e:2 'same-machine access: the client reached the daemon with nothing configured for access' and 'exactly one local daemon' PASS; output:e2e:6 same-machine scenarios PASS with no configured access variables; output:unit:2 OK"
+      },
+      {
+        "requirement": "Unit tests are updated to prove the same behaviour on the new path without losing coverage",
+        "tasks": [
+          2,
+          6,
+          0,
+          5
+        ],
+        "acceptance": [
+          "Task 2: the client's verification suites pass and prove the same behaviours against the daemon channel, with no behaviour losing coverage and no check removed, skipped or weakened",
+          "Task 6: assertions covering the in-scope behaviours are neither deleted nor weakened and no unit test relies on a separate engine process or its output",
+          "Task 0: no existing test is deleted, skipped or weakened",
+          "Task 5 AC10: the client's own checks demonstrate the SDK installation entirely from locally supplied inputs"
+        ],
+        "evidence": "output:unit:2 (sites/code, 1217 tests, 0 skipped, OK), output:unit:3 (sites/sdk, 136 tests, OK), output:unit:1 (sites/metaharness, 2682 tests, OK); reviews of tasks 2, 6, 0, 5 pass and confirm preserved coverage"
+      },
+      {
+        "requirement": "The real-terminal end-to-end verification is updated to prove the same behaviour on the new path, with deterministic scenarios and freshly reset state",
+        "tasks": [
+          4,
+          3
+        ],
+        "acceptance": [
+          "Task 4 AC0/AC1/AC3: the declared real-terminal run installs the client and the real library, drives the installed client against a real running daemon through the daemon API, and is red on a fallback to the engine command line; scenarios alone, repeatedly and in another order give the same outcomes",
+          "Task 4 AC9: the check refuses a stand-in client, library, engine or daemon",
+          "Task 3 AC1/AC2: the remote scenario is declared, selectable alone and in the whole set, deterministic and fully reported"
+        ],
+        "evidence": "output:e2e:6 47/47 scenarios PASS including remote_daemon, 'scenario progress: started 47 of 47', 'state reset ... 54.41s (limit 192.66s)', 'cleanup: no terminal, display or engine process remains'; output:e2e:2 PASS confirming a stand-in library is refused"
+      },
+      {
+        "requirement": "The client documentation presents Forgel Code as an SDK-based client and no longer describes reading the engine's command-line output",
+        "tasks": [
+          1
+        ],
+        "acceptance": [
+          "Task 1: README.md and docs/engine-contract.md describe every operation through the SDK over the daemon API, the remote target with address and token, the SDK delivered by the installer, and the remaining engine command-line boundary; the replaced description is gone"
+        ],
+        "evidence": "README.md and docs/engine-contract.md read in diff:code (pages 1-9); task 1 review pass (text cross-checked against the delivered client); task 1 QA skipped as documentation-only, which is correct; no documentation-reading test added"
+      }
+    ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict is consistent with the recorded evidence: a required unit check of the release's main repository exited 1 with a real single failure, which the release rules treat as a release defect, and the blocking finding carries a usable rework action while the other findings are supported advisory observations.",
+      "reason": "The fail verdict rests on a real, in-scope code defect confirmed in the delivered diff, its blocking finding carries a usable rework action, and the four minor observations are all borne out by the recorded code and the green run evidence.",
       "errors": [],
-      "at": "2026-12-27T08:09:11+00:00",
-      "calls": 11,
+      "at": "2026-12-27T10:04:23+00:00",
+      "calls": 12,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
             "kind": "code_defect",
             "severity": "major",
-            "repo_id": "main",
-            "issue": "The engine repository's unit suite fails one check, test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams: the input written for the alpha request never reached it, so two overlapping requests do not each keep their own input stream.",
-            "behavior": "Two requests running at the same time in one daemon each keep their own input stream: text written for one request is delivered to that request and to no other, and no request is left without its input.",
-            "task_id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
-            "evidence": "output:unit:1 (cwd sites/metaharness, exit 1) tail: 'FAIL: test_overlapping_requests_keep_their_own_input_streams (test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams)' at tests/test_supervisor_routing.py:1831, 'AssertionError: None != \\'for alpha\\\\n\\''; 'Ran 2682 tests ... FAILED (failures=1)'. The visible diff of main touches only environment.yaml, pyproject.toml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py and tests/test_client_terminal_remote.py, so the failure is not explained by the diff; the only task of this release that changed the engine's daemon request-handling sources (src/forgel/daemon_api.py, src/forgel/forwarding.py, src/forgel/client_cli.py) is the one that proves the installed client on the SDK path (task index 4).",
-            "suggestion": "Re-run the failing check in isolation first; whichever way the owner's routing behaves, the engine's full unit suite must be green for the release.",
+            "repo_id": "code",
+            "issue": "The new remote branches of Daemon.call()/stream() never discard the cached SDK connection after a connection failure, so a remote session can never re-establish a connection that dropped.",
+            "behavior": "Once an established connection to a remote daemon drops (the daemon restarts, or the network blips), every later message in the same client session keeps reporting that the remote daemon did not answer, even after the daemon is reachable again; the owner has to restart the client. The same-machine session recovers on its own, and the client documentation promises that the session keeps accepting messages and that a later message works once a supported daemon is in place.",
+            "task_id": "20261226223742_connect-the-client-to-a-remote-daemon-by",
+            "evidence": "forgel_code/daemon.py (task 0, diff:code pages 10-11): _connect() returns self._client whenever it is not None, so _connect_remote() only runs once; the added remote block in call() catches sdk.ConnectionFailure and immediately raises self.connection_error(exc), and the added remote block in stream() does the same, neither calling self._reset() nor retrying through _reconnect() as the local loop does; connection_error()'s remote branch only formats an EngineError, and Daemon.connect() (used by interactive.py confirm_engine) delegates straight to _connect(), which returns the stale cached client. No test in tests/test_remote_target.py covers a lost connection that later becomes reachable.",
+            "suggestion": "Discard the cached remote connection and client when a remote operation or stream fails at the connection level, so the next request establishes a fresh connection and re-verifies the daemon identity and interface version, as the same-machine path already does on reconnect.",
             "action": "rework",
             "feedback": [
-              "The engine repository's unit suite is red: tests/test_supervisor_routing.py::SupervisorRoutingTest::test_overlapping_requests_keep_their_own_input_streams fails at line 1831 with 'None != for alpha' (the input written for the alpha request never reached it).",
-              "Make overlapping requests keep their own input streams again, or - if the check cannot pass deterministically - make it prove that behaviour reliably; do not weaken or skip it.",
-              "Run the full unit suite of the engine repository and leave it green before finishing this task."
+              "In the remote branches of Daemon.call() and Daemon.stream(), reset the cached connection and client (the same way the local reconnect path does through _reset()) when a connection-level failure is reported, so a subsequent request dials the remote daemon again instead of reusing the broken connection; Daemon.connect() used by the session's confirmation must then also re-establish the connection rather than returning the cached client.",
+              "Add unit coverage for a remote session whose connection is lost and then becomes reachable again: the next request must succeed in the same session without restarting the client, and the failure that was reported before must have been stated clearly."
             ]
           },
-          "text": "The engine repository's unit suite fails one check, test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams: the input written for the alpha request never reached it, so two overlapping requests do not each keep their own input stream.",
+          "text": "The new remote branches of Daemon.call()/stream() never discard the cached SDK connection after a connection failure, so a remote session can never re-establish a connection that dropped.",
           "supported": true,
-          "reason": "The recorded required unit command in the main repository exited 1 with exactly this failure, and the project rule that the release audit runs each repository's unit suite once and counts a failed command as a release defect makes it a blocking release defect; the finding carries an action (rework) with concrete feedback. The file-level attribution in its evidence paragraph is not visible in diff:main (which touches only environment.yaml, pyproject.toml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py and tests/test_client_terminal_remote.py), but the finding's core claim — the repository's unit suite is red — is directly recorded.",
-          "evidence": "output:unit:1 (cwd sites/metaharness, exit 1) tail: 'FAIL: test_overlapping_requests_keep_their_own_input_streams (test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams) ... AssertionError: None != \\'for alpha\\\\n\\'' at tests/test_supervisor_routing.py:1831, 'Ran 2682 tests ... FAILED (failures=1)'; required_checks records this unit command with exit_code 1; project rules: 'Unit tests belong to the repository gate ... the release audit runs each repository's unit suite once' and 'counts a failed command as a release defect'."
+          "reason": "The delivered client caches the SDK connection/client, and the new remote branches of call() and stream() re-raise a connection failure without resetting or retrying, so a dropped remote connection is never re-dialled in the same session; the same-machine loop does reset and reconnect, and the client documentation this release delivers promises the session keeps accepting messages and that a later message works once a supported daemon is in place. The finding is in scope (remote daemon connection is part of the release request) and the blocking action names the concrete fix and the missing test.",
+          "evidence": "diff:code pages 10-11 (forgel_code/daemon.py): _connect() returns self._client whenever it is not None and dispatches to _connect_remote() only on first connect; the remote branch of call() and of stream() catches sdk.ConnectionFailure and raises self.connection_error(exc) with no self._reset() and no _reconnect() attempt, while the local loop uses _reconnect()/CONNECT_ATTEMPTS; connect() simply returns _connect(), so a stale cached client is returned; README.md in diff:code page 4 states 'A daemon that cannot be reached ... does not close the session either ... keeps accepting messages, and retries the check so a later message works once a supported daemon or engine is in place'."
         },
         {
           "index": 2,
@@ -341,71 +604,71 @@
             "kind": "code_defect",
             "severity": "minor",
             "repo_id": "code",
-            "issue": "The remote branch of Daemon.call and Daemon.stream keeps the cached remote client after a connection failure and never resets it or retries, unlike the local branch which resets and reconnects up to CONNECT_ATTEMPTS times, so a remote session has no recovery path if a connection drops.",
-            "behavior": "A remote session recovers after a transient connection failure or a restarted remote daemon: the next request re-establishes the connection and completes instead of reporting the same connection failure until the client is restarted, while still starting no local daemon.",
-            "evidence": "forgel_code/daemon.py diff (diff:code page 11): in call() and stream() the remote branch is `client = self._connect()` followed by `except sdk.ConnectionFailure as exc: raise self.connection_error(exc)`; connection_error() for a remote target returns _remote_failure(exc) without calling _reset(), and _connect() returns the cached self._client when it is not None. The local branch immediately below instead runs CONNECT_ATTEMPTS attempts with self._reconnect(). Whether the cached sdk client is reusable after a failure is not visible in this change set, so the finding is advisory.",
-            "suggestion": "Drop the cached remote connection after a connection failure and apply the same bounded retry the same-machine target uses, so a remote session recovers instead of failing until restart.",
-            "action": "none",
-            "feedback": []
+            "issue": "publish_sdk copies every top-level entry of the staged SDK directory while save/remove/restore only handle `sdk` and `sdk-*.dist-info`.",
+            "behavior": "If an SDK distribution ever ships another top-level directory, a repeat installation nests a copy inside the existing directory instead of replacing it, leaves stale files behind, and a rollback after a failed placement does not restore them.",
+            "task_id": "20261226233742_ship-the-sdk-with-the-forgel-code-instal",
+            "evidence": "install.sh publish_sdk: `for entry in \"$STAGE/sdk-site\"/*; ... cp -Rp \"$entry\" \"$site/$name\"` while remove_sdk_files/has_sdk_files/copy_sdk_files glob only `$dir/sdk` and `$dir/sdk-*.dist-info`. With the shipped SDK (only `sdk` and `sdk-0.1.0.dist-info`) the behaviour is correct; the exposure is latent.",
+            "suggestion": "Restrict placement to the set that save/remove/restore cover, or extend save/remove/restore to every top-level entry of the staged SDK and remove an existing destination entry before copying.",
+            "action": "none"
           },
-          "text": "The remote branch of Daemon.call and Daemon.stream keeps the cached remote client after a connection failure and never resets it or retries, unlike the local branch which resets and reconnects up to CONNECT_ATTEMPTS times, so a remote session has no recovery path if a connection drops.",
+          "text": "publish_sdk copies every top-level entry of the staged SDK directory while save/remove/restore only handle `sdk` and `sdk-*.dist-info`.",
           "supported": true,
-          "reason": "The recorded diff of the client confirms that the remote branch of Daemon.call and Daemon.stream calls self._connect() once and converts sdk.ConnectionFailure through connection_error, which for a remote target returns _remote_failure/_remote_error without calling _reset(), while _connect() returns the cached self._client when it is not None; the local branch below runs CONNECT_ATTEMPTS attempts with _reconnect(). Advisory/minor and marked action none, so it is correctly non-blocking.",
-          "evidence": "diff:code pages 10-11 (forgel_code/daemon.py): '_connect' returns 'if self._client is not None: return self._client'; call(): 'if self.is_remote: client = self._connect(); try: result = client.call(operation, clean) except sdk.ConnectionFailure as exc: raise self.connection_error(exc) from None'; connection_error(): 'if self.is_remote: ... return self._remote_failure(exc)' with no _reset(); local path: 'for attempt in range(CONNECT_ATTEMPTS): client = self._reconnect() if attempt else self._connect()'."
+          "reason": "The observation matches the installer code exactly and is correctly marked latent and non-blocking: the placement loop iterates every entry of the staged SDK while save/remove/has/copy cover only sdk and sdk-*.dist-info.",
+          "evidence": "diff:code page 16 (install.sh): publish_sdk does 'for entry in \"$STAGE/sdk-site\"/* ... cp -Rp \"$entry\" \"$site/$name\"' (skipping only bin), whereas has_sdk_files/copy_sdk_files/remove_sdk_files loop over \"$directory\"/sdk and \"$directory\"/sdk-*.dist-info."
         },
         {
           "index": 3,
           "finding": {
             "kind": "code_defect",
             "severity": "minor",
-            "repo_id": "code",
-            "issue": "install.sh stages the SDK with --no-deps --no-index and verifies only that the sdk module imports and reports the expected version, so an SDK whose metadata declares runtime dependencies would be reported as successfully placed while the environment lacks those dependencies.",
-            "behavior": "An installation from a released SDK that declares runtime dependencies reports success and states the placed SDK version, but the dependency environment holds only the SDK's own files, so the installed client cannot use it; the checks never see this because every test supplies a synthetic SDK with no dependency metadata.",
-            "evidence": "install.sh stage_sdk(): 'pip install --target \"$STAGE/sdk-site\" ... --no-deps --no-index ... \"$SDK_SOURCE_PATH\"'; publish_sdk() verifies only `import sdk` and importlib.metadata.version('sdk'); tests/test_install_sdk.py builds its SDK sources without dependency metadata.",
-            "suggestion": "After staging, check the SDK's declared runtime dependencies are present in the prepared environment and fail with a clear report when they are not.",
-            "action": "none",
-            "feedback": []
+            "repo_id": "main",
+            "issue": "The protected-channel assertion accepts any TLS version beginning with TLSv1., including the deprecated TLS 1.0 and 1.1.",
+            "behavior": "None observed; the scenario still proves the connection went through the TLS-terminating proxy, but the evidence check is weaker than the security claim it backs.",
+            "task_id": "20261226223742_prove-remote-daemon-connection-from-the-",
+            "evidence": "tests/e2e/run_client_terminal_e2e.py remote_protected_channel_ok: `any(version.startswith(\"TLSv1.\") for version in versions)`.",
+            "suggestion": "Require TLS 1.2 or newer when asserting the protected channel was verified.",
+            "action": "none"
           },
-          "text": "install.sh stages the SDK with --no-deps --no-index and verifies only that the sdk module imports and reports the expected version, so an SDK whose metadata declares runtime dependencies would be reported as successfully placed while the environment lacks those dependencies.",
+          "text": "The protected-channel assertion accepts any TLS version beginning with TLSv1., including the deprecated TLS 1.0 and 1.1.",
           "supported": true,
-          "reason": "The recorded installer stages the SDK with --no-deps --no-index, so no declared runtime dependency of the SDK is placed, and the publication check verifies only that 'sdk' imports and reports its version; the finding correctly notes that no test supplies an SDK with dependency metadata. Advisory/minor and marked action none.",
-          "evidence": "diff:code page 16 (install.sh): stage_sdk(): '\"$PYTHON\" -m pip install --target \"$STAGE/sdk-site\" --upgrade --no-cache-dir --no-build-isolation --no-compile --no-deps --no-index ... \"$SDK_SOURCE_PATH\"'; publish_sdk(): checks '\"$env/bin/python\" -I -c 'import sdk; import importlib.metadata; print(importlib.metadata.version(\"sdk\"))'' and compares the version only."
+          "reason": "The assertion literally accepts any TLSv1.x, including the deprecated 1.0 and 1.1, so the stated weakness is accurate; it is a non-blocking observation about the strength of the e2e evidence, not a claim that the scenario failed.",
+          "evidence": "diff:main page 3 (tests/e2e/run_client_terminal_e2e.py): remote_protected_channel_ok returns 'any(version.startswith(\"TLSv1.\") for version in versions)'."
         },
         {
           "index": 4,
           "finding": {
             "kind": "code_defect",
             "severity": "minor",
-            "repo_id": "code",
-            "issue": "An SDK requirement the installer's comparison cannot parse (extras, wildcard specifiers, a single-component compatible release) is rejected and reported as the available SDK version not satisfying the client's requirement.",
-            "behavior": "When the client's declared SDK requirement uses a form the comparison does not understand, the owner is told the offered SDK version is wrong and to supply one that satisfies the requirement, although no SDK version could satisfy it as written.",
-            "evidence": "install.sh prepare_sdk(): the specifier is derived with sed 's/^[A-Za-z0-9._-]*//' so an extras form leaves '[extra]>=x', and the version helper's exit 2 for an unreadable specifier is handled by the same 'does not satisfy' report branch.",
-            "suggestion": "Distinguish an unreadable requirement from an unsatisfying version in the report so the owner is told the requirement form is unsupported.",
-            "action": "none",
-            "feedback": []
+            "repo_id": "main",
+            "issue": "The terminal helper embeds up to 700 characters of raw terminal screen in its GateError without the scenario's token redaction, and the secret-absence check is not applied on that failure path.",
+            "behavior": "No leak was observed in this run (the token is absent from every screen and observation), but a client that echoed the access token in an error would put the secret into the run's recorded check details only on the timeout path.",
+            "task_id": "20261226223742_prove-remote-daemon-connection-from-the-",
+            "evidence": "tests/e2e/run_client_terminal_e2e.py _remote_terminal: `raise GateError(\"... the terminal showed: %s\" % (timeout, tail(screen, 700)))`; the redaction helper used in remote_daemon is not applied here.",
+            "suggestion": "Route terminal text that becomes a recorded check detail through the same redaction and keep the secret-absence assertion on the failure paths too.",
+            "action": "none"
           },
-          "text": "An SDK requirement the installer's comparison cannot parse (extras, wildcard specifiers, a single-component compatible release) is rejected and reported as the available SDK version not satisfying the client's requirement.",
+          "text": "The terminal helper embeds up to 700 characters of raw terminal screen in its GateError without the scenario's token redaction, and the secret-absence check is not applied on that failure path.",
           "supported": true,
-          "reason": "The recorded installer strips only the leading package name from the client's declared SDK requirement and feeds the remainder to a specifier helper that returns exit 2 for anything it cannot parse (extras such as '[extra]>=0.1.0', a single-component '~=', wildcards), and prepare_sdk handles every non-zero result through the same 'does not satisfy the client's requirement' sdk_failure report. Advisory/minor and marked action none.",
-          "evidence": "diff:code pages 14-16: install.sh prepare_sdk(): 'specifier=$(printf ... \"$SDK_REQUIREMENT\" | sed 's/^[A-Za-z0-9._-]*//; s/^[[:space:]]*//')' then 'if ! version_compare satisfies \"$specifier\" \"$SDK_VERSION\"; then sdk_failure \"the available SDK version $SDK_VERSION does not satisfy the client's requirement $SDK_REQUIREMENT\" ...'; satisfies() returns None (exit 2) on a part not matching '^(===|==|!=|>=|<=|~=|>|<)\\s*(.+)$' or on a '~=' with a single component; SDK_REQUIREMENT_HELPER prints 'sdk' + rest where rest keeps any extras."
+          "reason": "The helper does embed un-redacted terminal text in its GateError, while the scenario elsewhere routes screen details through safe(); the finding correctly notes no leak was observed and limits the exposure to the timeout path.",
+          "evidence": "diff:main page 3 (tests/e2e/run_client_terminal_e2e.py): _remote_terminal raises GateError('... the terminal showed: %s' % (timeout, tail(screen, 700))) with no safe()/scrub, whereas the scenario's other check details use safe(tail(screen, 800)) and the secret-absence assertion builds its observation list only from normal-path screens and details."
         },
         {
           "index": 5,
           "finding": {
-            "kind": "requirement_gap",
+            "kind": "code_defect",
             "severity": "minor",
-            "repo_id": "main",
-            "issue": "The protected-channel evidence of the remote_daemon terminal scenario exercises only the trusted-certificate happy path, since the client is always started trusting the proxy's own certificate, so that scenario alone cannot separate a verifying client from one accepting any certificate.",
-            "behavior": "A remote client that did not verify the protected channel's certificate would still satisfy the scenario's protected-channel evidence, although the scenario is presented as showing a verified protected connection.",
-            "evidence": "tests/e2e/run_client_terminal_e2e.py: client_values() points SSL_CERT_FILE at the proxy's own certificate for every client start and remote_protected_channel_ok() judges only the proxy's counters plus the daemon's plain-listener probe; tests/test_client_terminal_remote.py exercises the helper on synthetic records only.",
-            "suggestion": "Advisory: certificate verification is already demonstrated at the library level (tests/test_remote_target.py::test_unverified_peer_states_token_was_not_sent and the SDK's untrusted-peer checks), so no work is required; a terminal step that expects a clear refusal for a client trusting a different certificate would make the terminal evidence discriminating.",
-            "action": "none",
-            "feedback": []
+            "repo_id": "code",
+            "issue": "remote.validate() contains an unreachable non-text-token branch because the missing-setting check already rejects any non-string token.",
+            "behavior": "None; no user-visible behaviour is affected and the statement can never be produced.",
+            "task_id": "20261226223742_connect-the-client-to-a-remote-daemon-by",
+            "evidence": "forgel_code/remote.py validate(): `token_missing = not isinstance(token, str) or token == \"\"` returns MISSING_REMOTE_SETTING first, so the later `if not isinstance(token, str): ... INVALID_REMOTE_TOKEN` block is dead code.",
+            "suggestion": "Remove the unreachable branch, or move the non-text token check ahead of the missing-setting decision if that message is intended to be reachable.",
+            "action": "none"
           },
-          "text": "The protected-channel evidence of the remote_daemon terminal scenario exercises only the trusted-certificate happy path, since the client is always started trusting the proxy's own certificate, so that scenario alone cannot separate a verifying client from one accepting any certificate.",
+          "text": "remote.validate() contains an unreachable non-text-token branch because the missing-setting check already rejects any non-string token.",
           "supported": true,
-          "reason": "The recorded remote_daemon e2e scenario supplies the client's trust for the proxy's own certificate and judges the protected channel from the proxy's counters plus the daemon's plain-listener handshake probe, so the terminal scenario alone does not discriminate a verifying client from one accepting any certificate; certificate verification is covered only at the library level. Advisory requirement_gap marked action none, so no work is required.",
-          "evidence": "diff:main pages 5-7 (tests/e2e/run_client_terminal_e2e.py): remote_daemon sets up an owner-created token and a real TLS-terminating reverse proxy, starts the client with client_values(remote_address, secret, ...) and judges 'the daemon itself terminates no encrypted connection' and the proxy's forwarded/request counters; diff:main page 11 (tests/test_client_terminal_remote.py) exercises remote_protected_channel_ok on synthetic records; auditor cites tests/test_remote_target.py for the library-level unverified-peer test."
+          "reason": "The non-text token branch is genuinely unreachable because the missing-setting check has already returned for any non-string token; the finding correctly states no user-visible behaviour is affected.",
+          "evidence": "diff:code page 12 (forgel_code/remote.py): validate() computes token_missing = not isinstance(token, str) or token == \"\" and returns MISSING_REMOTE_SETTING when it is true, so the later 'if not isinstance(token, str): return ... INVALID_REMOTE_TOKEN' can never be reached."
         }
       ],
       "rejected_findings": [],
@@ -414,7 +677,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "unit",
@@ -534,282 +797,12 @@
           "sdk"
         ]
       }
-    },
-    "errors": 0,
-    "findings": [
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The engine repository's unit suite fails one check, test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams: the input written for the alpha request never reached it, so two overlapping requests do not each keep their own input stream.",
-        "behavior": "Two requests running at the same time in one daemon each keep their own input stream: text written for one request is delivered to that request and to no other, and no request is left without its input.",
-        "task_id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
-        "evidence": "output:unit:1 (cwd sites/metaharness, exit 1) tail: 'FAIL: test_overlapping_requests_keep_their_own_input_streams (test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams)' at tests/test_supervisor_routing.py:1831, 'AssertionError: None != \\'for alpha\\\\n\\''; 'Ran 2682 tests ... FAILED (failures=1)'. The visible diff of main touches only environment.yaml, pyproject.toml, tests/e2e/README.md, tests/e2e/run_client_terminal_e2e.py, tests/e2e/terminal_driver.py and tests/test_client_terminal_remote.py, so the failure is not explained by the diff; the only task of this release that changed the engine's daemon request-handling sources (src/forgel/daemon_api.py, src/forgel/forwarding.py, src/forgel/client_cli.py) is the one that proves the installed client on the SDK path (task index 4).",
-        "suggestion": "Re-run the failing check in isolation first; whichever way the owner's routing behaves, the engine's full unit suite must be green for the release.",
-        "action": "rework",
-        "feedback": [
-          "The engine repository's unit suite is red: tests/test_supervisor_routing.py::SupervisorRoutingTest::test_overlapping_requests_keep_their_own_input_streams fails at line 1831 with 'None != for alpha' (the input written for the alpha request never reached it).",
-          "Make overlapping requests keep their own input streams again, or - if the check cannot pass deterministically - make it prove that behaviour reliably; do not weaken or skip it.",
-          "Run the full unit suite of the engine repository and leave it green before finishing this task."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "code",
-        "issue": "The remote branch of Daemon.call and Daemon.stream keeps the cached remote client after a connection failure and never resets it or retries, unlike the local branch which resets and reconnects up to CONNECT_ATTEMPTS times, so a remote session has no recovery path if a connection drops.",
-        "behavior": "A remote session recovers after a transient connection failure or a restarted remote daemon: the next request re-establishes the connection and completes instead of reporting the same connection failure until the client is restarted, while still starting no local daemon.",
-        "evidence": "forgel_code/daemon.py diff (diff:code page 11): in call() and stream() the remote branch is `client = self._connect()` followed by `except sdk.ConnectionFailure as exc: raise self.connection_error(exc)`; connection_error() for a remote target returns _remote_failure(exc) without calling _reset(), and _connect() returns the cached self._client when it is not None. The local branch immediately below instead runs CONNECT_ATTEMPTS attempts with self._reconnect(). Whether the cached sdk client is reusable after a failure is not visible in this change set, so the finding is advisory.",
-        "suggestion": "Drop the cached remote connection after a connection failure and apply the same bounded retry the same-machine target uses, so a remote session recovers instead of failing until restart.",
-        "action": "none",
-        "feedback": []
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "code",
-        "issue": "install.sh stages the SDK with --no-deps --no-index and verifies only that the sdk module imports and reports the expected version, so an SDK whose metadata declares runtime dependencies would be reported as successfully placed while the environment lacks those dependencies.",
-        "behavior": "An installation from a released SDK that declares runtime dependencies reports success and states the placed SDK version, but the dependency environment holds only the SDK's own files, so the installed client cannot use it; the checks never see this because every test supplies a synthetic SDK with no dependency metadata.",
-        "evidence": "install.sh stage_sdk(): 'pip install --target \"$STAGE/sdk-site\" ... --no-deps --no-index ... \"$SDK_SOURCE_PATH\"'; publish_sdk() verifies only `import sdk` and importlib.metadata.version('sdk'); tests/test_install_sdk.py builds its SDK sources without dependency metadata.",
-        "suggestion": "After staging, check the SDK's declared runtime dependencies are present in the prepared environment and fail with a clear report when they are not.",
-        "action": "none",
-        "feedback": []
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "code",
-        "issue": "An SDK requirement the installer's comparison cannot parse (extras, wildcard specifiers, a single-component compatible release) is rejected and reported as the available SDK version not satisfying the client's requirement.",
-        "behavior": "When the client's declared SDK requirement uses a form the comparison does not understand, the owner is told the offered SDK version is wrong and to supply one that satisfies the requirement, although no SDK version could satisfy it as written.",
-        "evidence": "install.sh prepare_sdk(): the specifier is derived with sed 's/^[A-Za-z0-9._-]*//' so an extras form leaves '[extra]>=x', and the version helper's exit 2 for an unreadable specifier is handled by the same 'does not satisfy' report branch.",
-        "suggestion": "Distinguish an unreadable requirement from an unsatisfying version in the report so the owner is told the requirement form is unsupported.",
-        "action": "none",
-        "feedback": []
-      },
-      {
-        "kind": "requirement_gap",
-        "severity": "minor",
-        "repo_id": "main",
-        "issue": "The protected-channel evidence of the remote_daemon terminal scenario exercises only the trusted-certificate happy path, since the client is always started trusting the proxy's own certificate, so that scenario alone cannot separate a verifying client from one accepting any certificate.",
-        "behavior": "A remote client that did not verify the protected channel's certificate would still satisfy the scenario's protected-channel evidence, although the scenario is presented as showing a verified protected connection.",
-        "evidence": "tests/e2e/run_client_terminal_e2e.py: client_values() points SSL_CERT_FILE at the proxy's own certificate for every client start and remote_protected_channel_ok() judges only the proxy's counters plus the daemon's plain-listener probe; tests/test_client_terminal_remote.py exercises the helper on synthetic records only.",
-        "suggestion": "Advisory: certificate verification is already demonstrated at the library level (tests/test_remote_target.py::test_unverified_peer_states_token_was_not_sent and the SDK's untrusted-peer checks), so no work is required; a terminal step that expects a clear refusal for a client trusting a different certificate would make the terminal evidence discriminating.",
-        "action": "none",
-        "feedback": []
-      }
-    ],
-    "coverage": [
-      {
-        "requirement": "Forgel Code stops calling the engine CLI as a subprocess and parsing its output for every client operation; all client operations go through the Python SDK over the daemon HTTP REST API",
-        "tasks": [
-          2,
-          6,
-          0
-        ],
-        "acceptance": [
-          "Task 2 (perform every client operation over the daemon HTTP API through the SDK): each operation returns through the daemon channel the same result as before, in scripted and interactive use, and no client operation is carried out by using the engine's interface or reading text it prints",
-          "Task 2: the engine binary is used only for the local daemon's life cycle and the engine's own version report",
-          "Task 6 (stream replies, questions, interruption, live progress through the SDK): the answer, questions, interruption and live progress are delivered by the SDK instead of a parsed engine process",
-          "Task 0 (connect the client to a remote daemon): a remote target performs the same operations through the daemon channel"
-        ],
-        "acceptance_note": "",
-        "evidence": "Unit suites of repository code: 1217 tests OK (output:unit:2, cwd sites/code); 136 tests OK (output:unit:3, cwd sites/sdk); reviews of tasks 2, 6, 0 pass; real-terminal gate e2e:6 47/47 PASS and client gate e2e:2 PASS with 'the client used the engine executable only for the local daemon's life cycle and the engine's own version report ... forbidden: none'"
-      },
-      {
-        "requirement": "User-visible behaviour unchanged: messages (typing, sending, receiving the reply)",
-        "tasks": [
-          2,
-          6,
-          4
-        ],
-        "acceptance": [
-          "Task 2: the typed message is submitted to the daemon and starts the request there, with no engine program run and no engine output read",
-          "Task 4 (prove the installed client on the SDK path in the real-terminal run) AC2: each scenario shows the behaviour it proves today",
-          "Task 4 AC4: with a project active the answer text appears while it is written and after it ends; with no project active every daemon message appears unfiltered"
-        ],
-        "evidence": "e2e:6 real-terminal scenarios typing, enter_send, empty_task_list, free_text, multi_line, answer, continuing, long_answer all PASS on the installed client; unit suites of sites/code 1217 OK"
-      },
-      {
-        "requirement": "Streaming replies keep working on the new path",
-        "tasks": [
-          6,
-          4
-        ],
-        "acceptance": [
-          "Task 6: the answer text is displayed as it arrives, in order, and the completed outcome is shown as today",
-          "Task 4 AC2: answers shown while written and after they end"
-        ],
-        "evidence": "e2e:6 scenarios answer, continuing, long_answer, streaming evidence in real terminal; e2e:3 session e2e (pipes and terminal) PASS: answer arrives in pieces before its end, no piece after the outcome"
-      },
-      {
-        "requirement": "Agent questions and answers (single choice, multi-select, several questions as a list, free-text answer)",
-        "tasks": [
-          6,
-          4
-        ],
-        "acceptance": [
-          "Task 6: questions the daemon waits on are displayed without the owner asking; an answer reaches the daemon carrying the chosen option(s) or text; an undeliverable answer is reported as today",
-          "Task 4 AC2: questions and answers in every form",
-          "Task 4 AC5: a forwarded slash entry shows its answer and a failing one reports the daemon's stated reason"
-        ],
-        "evidence": "e2e:6 scenarios question_pick, question_typed, question_multi, question_list PASS on the real terminal; e2e:7 questions_and_answers PASS; unit suites of sites/code OK"
-      },
-      {
-        "requirement": "Request interruption keeps working on the new path",
-        "tasks": [
-          6,
-          4
-        ],
-        "acceptance": [
-          "Task 6: the interrupt action reaches the daemon for the running request and the interrupted request is reported as interrupted with the shown text kept; an interrupt with nothing running leaves the session unchanged",
-          "Task 4 AC2: interruption of a request in flight and continuing the session afterwards"
-        ],
-        "evidence": "e2e:6 scenario interrupt PASS; e2e:7 interrupt_in_flight PASS; e2e:3 interrupted answer keeps its delivered part and is marked (pipes and terminal)"
-      },
-      {
-        "requirement": "Project handling: two project modes, project list, active project, folder-derived project, project-scoped work display, accepting and sending back tasks",
-        "tasks": [
-          2,
-          6,
-          4
-        ],
-        "acceptance": [
-          "Task 2: project list, choosing the active project and folder resolution return the same result through the daemon channel; the two project modes behave as before",
-          "Task 6: project scoping of the work display is kept",
-          "Task 4 AC2/AC4: both project modes, answer attribution to the active project, unfiltered view with no project"
-        ],
-        "evidence": "e2e:6 scenarios folder_project, project_command, no_inheritance, other_project, task_accept, task_send_back PASS; unit suites of sites/code OK; tasks reviews pass"
-      },
-      {
-        "requirement": "Slash commands with suggestions keep working on the new path (arrow and Enter handling, hand-typing, ordinary input untouched)",
-        "tasks": [
-          2,
-          4
-        ],
-        "acceptance": [
-          "Task 2: commands entered after a slash are carried out by the daemon and the suggestion list behaves as before",
-          "Task 4 AC5: a slash entry forwarded by the installed client shows its answer on the terminal, and a failing one is reported as a failure with the daemon's stated reason rather than an unreadable answer"
-        ],
-        "evidence": "e2e:6 scenarios command, slash, hand_typed, ordinary_input PASS on the real terminal; e2e:2 forwarded-command contract PASS; unit suites of sites/code OK"
-      },
-      {
-        "requirement": "Terminal interface unchanged (regions and colours, border, work state, live progress, resize, selection and copy, markup and diffs, bounded history)",
-        "tasks": [
-          2,
-          6,
-          4
-        ],
-        "acceptance": [
-          "Task 2: the terminal interface behaves as before on the new channel",
-          "Task 6: snapshots, subscriiptions and live progress update the work display in real time with today's scoping",
-          "Task 4 AC2: screen regions, work state, bounded startup history, editing, scrolling and resize behaviours"
-        ],
-        "evidence": "e2e:6 scenarios startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, in_flight_indicator, resize_live, resize, resize_cleanup, select_and_copy, diff, markup, scrolling, details, bounded_history, task_list, idle, session_exit PASS on the real terminal"
-      },
-      {
-        "requirement": "Forgel Code can additionally connect to a remote daemon by an explicit address and access token",
-        "tasks": [
-          0,
-          3
-        ],
-        "acceptance": [
-          "Task 0: a protected remote address and access token direct both the interactive session and one-shot commands to the remote daemon; no local daemon is started, stopped or queried and no fallback to the same-machine daemon",
-          "Task 0: incomplete or unusable settings, a refused token, an unverified identity, an unprotected channel, an unreachable daemon and an incompatible protocol version each reach the owner as a clear statement naming what is missing",
-          "Task 3 AC1/AC4/AC5: in the real terminal the installed client with the remote address and token opens its session against the remotely addressed daemon and the answer shown is the one that daemon produced; a missing address or token and a wrong or revoked token fail clearly with nothing performed locally"
-        ],
-        "evidence": "Unit tests of task 0 (tests/test_remote_target.py, 16 tests OK in task record); e2e:6 scenario remote_daemon PASS (prompt, identity block, remote answer, secret absent, no local daemon or access record, wrong and revoked token refusals, daemon keeps serving); e2e:7 http_remote_token_access, http_access_refusals, remote_target_validation PASS"
-      },
-      {
-        "requirement": "The Forgel Code installer ships the SDK, with no manual dependency or environment step and working from a new terminal",
-        "tasks": [
-          5,
-          4
-        ],
-        "acceptance": [
-          "Task 5 AC0/AC1: after one installation run the installed client runs from the environment the installation owns and finds the SDK there; a locally supplied copy installs with no network access",
-          "Task 5 AC3/AC8: a client-only installation places the client and the SDK and installs nothing of the engine; a failed SDK step leaves the previous installation working",
-          "Task 4 AC1: the declared real-terminal run provisions the installed client together with the real client library in its own isolated environment from the project's repositories"
-        ],
-        "evidence": "tests/test_install_sdk.py and tests/test_install.py in the unit suite of sites/code (1217 tests OK, output:unit:2); e2e:2 and e2e:6 provisioning PASS ('the library ... came from file://.../sites/sdk; both live inside the run's own environment')"
-      },
-      {
-        "requirement": "The SDK does not pull in the engine, and the engine CLI remains the engine's own interface (local daemon life cycle and version report only)",
-        "tasks": [
-          5,
-          2,
-          1,
-          4
-        ],
-        "acceptance": [
-          "Task 5: a client-only installation places the client and the SDK and installs nothing of the engine; the SDK brings no engine of its own",
-          "Task 2: the client contains no engine code and uses the engine's interface only for the local daemon's life cycle and the engine's own version report",
-          "Task 1: the documentation names the engine command line only for the local daemon's life cycle and the engine version report; docs/engine-contract.md lists only what the client still uses",
-          "Task 4 AC8: every engine invocation recorded on behalf of the client is a local daemon life-cycle operation or the version report, and any other invocation makes the scenario red"
-        ],
-        "evidence": "e2e:2 and e2e:6 per-scenario invocation judgement PASS ('recorded engine invocations: version --json; daemon --ensure --json; forbidden: none'); README.md and docs/engine-contract.md read: only the local daemon life cycle and the version report remain as engine interfaces; unit suites of sites/code OK"
-      },
-      {
-        "requirement": "Same-machine use stays configuration-free and starts a local daemon when none is running",
-        "tasks": [
-          2,
-          6,
-          0,
-          4
-        ],
-        "acceptance": [
-          "Task 2: with no daemon running a same-machine operation makes a local daemon available without configuration or a separate start step",
-          "Task 6: when no local daemon runs, a work request starts it through the engine's life-cycle operation and then submits the request",
-          "Task 0: with no remote address and no token the interactive session and a one-shot command connect to the same-machine daemon with nothing configured",
-          "Task 4 AC3: each scenario begins with no daemon serving the run's home and the client's first operation starts exactly one local daemon, with nothing configured for access"
-        ],
-        "evidence": "e2e:2 'same-machine access: the client reached the daemon with nothing configured for access' and 'exactly one local daemon' PASS; e2e:6 same-machine scenarios PASS with no configured access variables; unit suites of sites/code OK"
-      },
-      {
-        "requirement": "Unit tests are updated to prove the same behaviour on the new path without losing coverage",
-        "tasks": [
-          2,
-          6,
-          0,
-          5
-        ],
-        "acceptance": [
-          "Task 2: the client's verification suites pass and prove the same behaviours against the daemon channel, with no behaviour losing coverage and no check removed, skipped or weakened",
-          "Task 6: assertions covering the in-scope behaviours are neither deleted nor weakened and no unit test relies on a separate engine process or its output",
-          "Task 0: no existing test is deleted, skipped or weakened and same-machine start stays covered",
-          "Task 5 AC10: the client's own checks demonstrate the SDK installation entirely from locally supplied inputs"
-        ],
-        "evidence": "Unit suite of sites/code: 1217 tests, OK (output:unit:2); unit suite of sites/sdk: 136 tests, OK (output:unit:3); reviews of tasks 2, 6, 0, 5 pass and confirm preserved coverage (task 2 review: one removed test has its two named replacements)"
-      },
-      {
-        "requirement": "The real-terminal end-to-end verification is updated to prove the same behaviour on the new path, with deterministic scenarios and freshly reset state",
-        "tasks": [
-          4,
-          3
-        ],
-        "acceptance": [
-          "Task 4 AC0/AC1/AC3: the declared real-terminal run installs the client and the real library, drives the installed client against a real running daemon through the daemon API, and is red on a fallback to the engine command line; scenarios alone, repeatedly and in another order give the same outcomes",
-          "Task 4 AC9: the check refuses a stand-in client, library, engine or daemon",
-          "Task 3 AC1/AC2: the remote scenario is declared, selectable alone and in the whole set, deterministic and fully reported"
-        ],
-        "evidence": "e2e:6 run_client_terminal_e2e.py 47/47 scenarios PASS (including remote_daemon), 'scenario progress: started 47 of 47', 'state reset ... 48.07s (limit 187.19s)', 'cleanup: no terminal, display or engine process remains'; e2e:2 run_client_e2e.py PASS (provisioning refuses a stand-in)"
-      },
-      {
-        "requirement": "The client documentation presents Forgel Code as an SDK-based client and no longer describes reading the engine's command-line output",
-        "tasks": [
-          1
-        ],
-        "acceptance": [
-          "Task 1: README.md and docs/engine-contract.md describe every operation through the SDK over the daemon API, the remote target with address and token, the SDK delivered by the installer, and the remaining engine command-line boundary; the replaced description is gone",
-          "Documentation is judged by reading the text (no documentation-reading test)"
-        ],
-        "evidence": "README.md and docs/engine-contract.md read in the diff of sites/code; task 1 review pass (text cross-checked against the delivered client); task 1 QA skipped as documentation-only, which is correct"
-      }
-    ]
+    }
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 8,
+  "revision": 13,
   "state_history": [
     {
       "status": "planned",

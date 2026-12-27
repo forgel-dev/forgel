@@ -22,16 +22,16 @@ Forgel Code in its existing repository `code` stops calling the engine CLI as a 
 
 ## Tasks
 
-- `20261226223742_connect-the-client-to-a-remote-daemon-by` — Connect the client to a remote daemon by explicit address and access token (code, done)
+- `20261226223742_connect-the-client-to-a-remote-daemon-by` — Connect the client to a remote daemon by explicit address and access token (code, pending)
 - `20261226223742_describe-the-sdk-based-client-in-its-doc` — Describe the SDK-based client in its documentation (code, done)
 - `20261226223742_perform-every-client-operation-over-the-` — Perform every client operation over the daemon HTTP API through the SDK (code, done)
 - `20261226223742_prove-remote-daemon-connection-from-the-` — Prove remote-daemon connection from the real terminal client end-to-end (main, done)
-- `20261226223742_prove-the-installed-client-on-the-sdk-pa` — Prove the installed client on the SDK path in the real-terminal end-to-end run (main, pending)
+- `20261226223742_prove-the-installed-client-on-the-sdk-pa` — Prove the installed client on the SDK path in the real-terminal end-to-end run (main, done)
 - `20261226223742_ship-the-sdk-with-the-forgel-code-instal` — Ship the SDK with the Forgel Code installer (code, done)
 - `20261226223742_stream-replies-agent-questions-interrupt` — Stream replies, agent questions, interruption and live progress through the SDK (code, done)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit.md`
