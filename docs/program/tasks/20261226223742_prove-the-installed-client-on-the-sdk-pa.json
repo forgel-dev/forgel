@@ -183,7 +183,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -232,11 +232,15 @@
     {
       "status": "running",
       "at": "2026-12-27T08:29:40+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T08:48:39+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T08:09:12+00:00",
-  "finished_at": "2026-12-27T08:29:40+00:00",
+  "finished_at": "2026-12-27T08:48:39+00:00",
   "result": {
     "summary": "Addressed the reviewer's defect: the overlapping-request input-stream test in the engine suite failed because a forwarded command in the JSON surface now runs in the engine's machine-readable form on the daemon's engine home, so its argv carries `--json` and `--home` and no longer ends with the project id. The test's execute side effect now identifies the request's project by matching the project id among the forwarded arguments instead of assuming it is the last argument; every assertion and the behaviour it proves (two overlapping project requests each read their own input stream on their own worker thread) is unchanged. The earlier attempt's daemon contract changes (project attribution of streamed answer text, one output frame per complete output line, readable forwarded commands with stated failure reason, documentation update, and the added unit and real-terminal checks) remain in the change set. Verified by running the full engine unit suite (`python3 -m unittest discover -s tests`): 2682 tests, all green, including `tests.test_supervisor_routing`, `tests.test_client_path_gate` and `tests.test_daemon_questions_interrupt`.",
     "files_changed": [
@@ -1838,7 +1842,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
