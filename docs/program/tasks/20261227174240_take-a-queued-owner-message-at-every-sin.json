@@ -1,0 +1,1214 @@
+{
+  "id": "20261227174240_take-a-queued-owner-message-at-every-sin",
+  "title": "Take a queued owner message at every single step of every agent at every stage",
+  "spec": "docs/program/specs/20261227174240_take-a-queued-owner-message-at-every-sin.md",
+  "summary": "An owner message sent while work is running is picked up at the next completed single step of whatever agent is working — one model call, one tool call or one command — regardless of the agent and the stage, including planning, requirements writing, coding, quality verification, review, release audit and release finalization, not only at handovers between agents, task ends or stage ends. The handling agent takes control, handles the message, and the interrupted work resumes from the exact step it reached without losing work. Needed because the owner must never wait for an agent to finish or hand over.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Uptake between individual steps at every stage",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "The interrupted work keeps its result and resumes from the step it reached",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Order, completeness and record of owner messages inside the daemon",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Stages outside task work and per-project isolation",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Truthful process description and the real-run proof",
+      "requirements": [
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_every_stage_owner_message_uptake",
+    "tests.test_owner_message_interruption",
+    "tests.test_runtime_model"
+  ],
+  "assumptions": [],
+  "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "Model provider completion service (text and native tool-calling completions)",
+      "interface": "The engine never calls a provider directly; every agent step goes through its own model-client boundary, which this task leaves unchanged and which tests can satisfy deterministically. Contract: `forgel.model.ModelClient` protocol (src/forgel/model.py:266-280) with `complete(messages, model=None) -> str` for text completions and `complete_with_tools(messages, tools, model=None) -> ModelReply` returning `ModelReply(text, tool_calls=(ToolCall(id, name, arguments),), finish_reason)` for native tool-calling (src/forgel/model.py:103-122, 630-640, 1004-1015). The client is selected by `build_model_client(home, environ=..., log=..., watch=..., gate=...)` (src/forgel/model.py:1158-1180) from these deterministic local interfaces:\n(1) `FORGEL_MODEL_MODE=script` — reads `home/model-script.json` (a list or `{\"responses\": [...]}`) and returns `ScriptedModelClient` (src/forgel/model.py:1018-1046, 1081-1098); the classifier prompt is answered automatically with `{\"kind\": ...}`.\n(2) `FORGEL_MODEL_MODE=bridge` (or `subagent`) — `BridgeModelClient(directory)` where directory is `FORGEL_MODEL_BRIDGE_DIR` or `home/model-bridge`: each call writes `<id>.request.json` and waits for `<id>.response.json` (`{\"content\": ...}`), `<id>.response.txt` or `<id>.error.json` (src/forgel/model.py:654-705, 740-798, 1076-1080).\n(3) `FORGEL_MODEL_MODE=auto` against a local HTTP stand-in: `StubModelService` binds 127.0.0.1 on an ephemeral port and serves `http://127.0.0.1:<port>/v1` with OpenAI-compatible request/response bodies, wired to the real engine through `FORGEL_MODEL_MODE=auto`, `FORGEL_MODEL_BASE_URL=<base_url>`, `FORGEL_MODEL_API_KEY=...`, `FORGEL_MODEL_RETRIES=0`, `FORGEL_MODEL_RETRY_BACKOFF=0` (tests/e2e/run_planner_gates_native_e2e.py:371-483, 526-541), replying with `tool_reply()` / `text_reply()` in the provider's own native shape (`choices[0].message.tool_calls[].function.{name,arguments}`) (same file, 216-257).\n(4) In-process unit-test doubles implementing the same protocol: e.g. `StepClient` with `answers_local = True` and per-role scripted answers (tests/test_owner_message_interruption.py:40-120), `ScriptedModelClient` via `FORGEL_MODEL_MODE=script` plus a written `model-script.json` (tests/test_pending_messages.py:30, 66-71), and `ToolCallingModelStub` with `selected_tool=(name, arguments)` / `text_response` and `supports_tools` (tests/verdict_gate_model_stub.py:18-84).\nFor this task's new tests, answers for every agent and stage (planner, requirements writer, coder, quality check, reviewer, release audit, release_tool train, release finalizer, project agent) are supplied through these same fixtures; the interrupt-at-step-boundary timing is driven by a test double that blocks inside one model call (as `StepClient` already does with `hold_role`/`started`/`message_sent` events) rather than by a live provider.",
+      "docs": "Repository documentation of the contract: src/forgel/model.py module docstring (lines 1-7: \"Production uses an OpenAI-compatible endpoint ... Local runs and tests can use a scripted client, which returns pre-generated responses\"), docs/native-tools-real-run.md (the live run of the converted roles against the configured live model service through native tool calling), tests/e2e/README.md (self-hosting gate lines 25-54 \"plan a milestone with the scripted model (FORGEL_MODEL_MODE=script)\" and \"No network, Docker or provider model is used\" lines 88-93; session gate lines 108-111 \"It answers the session's model requests through the engine's file bridge, so the run is offline and uses no container, cloud resource or provider credential\"; release-session gate lines 170-173 \"Only the answers of the external model service come from outside the stack, through the engine's file bridge\"), and the environment contract environment.yaml (e2e commands with FORGEL_MODEL_MODE=script, lines 175-176; the declared comment that \"No scenario touches the network, Docker or cloud resources\", lines 168-171).",
+      "mode": "direct",
+      "evidence": "1. environment.yaml:175-176 declares `env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py` and the same for `run_client_e2e.py`, and environment.yaml:168-171 states \"Every scenario starts from a fresh engine home ... No scenario touches the network, Docker or cloud resources\". 2. tests/e2e/README.md:38 \"plan a milestone with the scripted model (`FORGEL_MODEL_MODE=script`)\"; :93 \"No network, Docker or provider model is used.\"; :108-111 \"It answers the session's model requests through the engine's file bridge, so the run is offline and uses no container, cloud resource or provider credential.\"; :170-173 \"Only the answers of the external model service come from outside the stack, through the engine's file bridge.\" 3. src/forgel/model.py:266-280 `class ModelClient(Protocol)` with `complete`; :103-122 `ToolCall`/`ModelReply`/`ModelMessage`; :630-640 `OpenAICompatibleClient.complete_with_tools`; :654-683 `BridgeModelClient` (\"File bridge for local runs driven by an external subagent ... keeps a local run from spending provider budget\", `answers_local = True`); :740-798 `_complete_once` reading `<id>.response.json` / `.response.txt` / `.error.json`; :1018-1046 `ScriptedModelClient` (\"Return canned responses and record the prompts for inspection\", `answers_local = True`); :1065-1098 `_build_model_client` handling `FORGEL_MODEL_MODE` off/bridge/subagent/script and reading `home / \"model-script.json\"`; :1158-1180 `build_model_client`. 4. tests/e2e/run_planner_gates_native_e2e.py:1-8 docstring \"the real planner, the real release audit and the real model client over HTTP. Only the external model service is a local deterministic stand-in; it speaks the provider's native structured-call protocol\"; :371-483 `class StubModelService` (`ThreadingHTTPServer((\"127.0.0.1\", 0), Handler)`, `base_url` = `http://{host}:{port}/v1`, records `requests`); :526-541 `model_client()` wiring the stand-in through `FORGEL_MODEL_MODE=auto`, `FORGEL_MODEL_BASE_URL`, `FORGEL_MODEL_API_KEY`, `FORGEL_MODEL_RETRIES=0`, `FORGEL_MODEL_RETRY_BACKOFF=0`; :216-257 `tool_reply`/`text_reply` emitting `choices[0].message.tool_calls[].function.{name,arguments}` and `usage`. 5. Existing owner-message tests use these same deterministic doubles: tests/test_owner_message_interruption.py:40-120 `class StepClient` (`answers_local = True`, per-role answer lists for coding/agent/specs/plans/gates/requests, `hold_role`, `started`/`message_sent` threading events to hold one model call while the owner message arrives); tests/test_pending_messages.py:30,66-71 imports `ScriptedModelClient` and runs with `FORGEL_MODEL_MODE=script`; tests/verdict_gate_model_stub.py:18-84 `ToolCallingModelStub` (\"Deterministic in-memory model service double ... No network, provider SDK, credentials or external process is used\"). 6. The declared owner-message e2e scenarios name the same mechanism: environment.yaml:186 lists `owner_message_step_boundary,owner_message_other_agent,owner_message_task_respec,owner_message_confined_replan,...` under `run_release_session_e2e.py`, whose docstring (tests/e2e/run_release_session_e2e.py:1-8) states \"The external model's answers are supplied through the engine's file bridge, so the run is offline\", with role markers and scripted answers defined at :2338-2360 (`CLASSIFY_MARKER` ... `REQUEST_MARKER`) and `CLASSIFICATIONS` at :365-376.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "owner_message_step_boundary",
+        "owner_message_other_agent",
+        "owner_message_work_actions"
+      ]
+    },
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+      "scenarios": [
+        "parallel_invariants"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-27T17:42:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T18:37:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T19:11:56+00:00"
+    }
+  ],
+  "created_at": "2026-12-27T17:42:41+00:00",
+  "started_at": "2026-12-27T18:37:11+00:00",
+  "finished_at": "2026-12-27T19:11:56+00:00",
+  "result": {
+    "summary": "Extended step-level owner-message uptake so a waiting owner message is taken up after every single step (one model call, one tool call or one command) of every agent at every stage, not only at task boundaries:\n\nEngine:\n- Command steps: `watchdog.run_command` and the docker sandbox command runner now checkpoint before and after each command, so quality verification and release-audit commands, and search/verification commands of any agent, are step boundaries (a running command is never cut short; the message is taken after it ends and before the next command or step).\n- Tool-call steps: added a step checkpoint at the top of each individual tool-call handling in the role loops that own their dispatch (planner, requirements writer, reviewer and its verdict gate, controlling agent, release auditor, release verdict gate, chat/project agent), so a message arriving during one tool call of a batched reply is taken before the next tool call. Field rules that already run through the shared native runner keep their existing checkpoints.\n- Stage scope: the project worker iteration now runs inside the project's own preemption scope, so any step boundary inside or between stages takes up that project's waiting message and records the uptake and resumption in the project's work record; stages driven apart from task work (product, sizing, next-release selection, planning, requirements writing, release audit with its review parts and verdict gate, release finalization with per-repository and per-file decisions) take messages at their own step boundaries and remain per-project isolated.\n\nProcess description and documentation:\n- `runtime_model.process_model` now delivers an \"Owner messages\" statement to every role saying a waiting message is taken up between the individual steps of whichever agent is working — after one model call, one tool call or one command — at every stage and not only at a handover; the work resumes from the step it reached.\n- `docs/engine-behaviour.md` and `docs/daemon-api.md` describe step-level uptake at every named stage truthfully; `tests/e2e/README.md` documents the new scenarios.\n\nTests:\n- New `tests/test_every_stage_owner_message_uptake.py`: sizing and planning, requirements-write tool-call batch, quality verification/audit commands (between two real commands, message never before the running command ends), release audit and verdict gate, release finalization, next-release selection, and uptake between the audit's own step and its separate review part — each asserting the exact step order and normal stage outcome.\n- `tests/test_owner_message_interruption.py`: added a daemon-level test proving the reviewer stage yields after its model step and the task completes, with the kept-message queue drained.\n- `tests/test_runtime_model.py`: asserts every role receives the step-level owner-message statement.\n- `tests/e2e/run_release_session_e2e.py`: added and declared five new owner-message scenarios (`owner_message_planning`, `owner_message_quality_verification`, `owner_message_review`, `owner_message_release_audit`, `owner_message_release_finalization`) driving the real daemon and real project records with fresh state reset each, naming the stage in their check so a stage that stops yielding turns the run red; `environment.yaml` declares them in the scenario list. All five new scenarios, plus the existing step-boundary/other-agent scenarios, ran green.",
+    "files_changed": [
+      "docs/daemon-api.md",
+      "docs/engine-behaviour.md",
+      "environment.yaml",
+      "src/forgel/agent.py",
+      "src/forgel/controller.py",
+      "src/forgel/daemon.py",
+      "src/forgel/planner.py",
+      "src/forgel/release_train.py",
+      "src/forgel/runtime_model.py",
+      "src/forgel/sandbox.py",
+      "src/forgel/specs.py",
+      "src/forgel/task_review.py",
+      "src/forgel/verdict_gate.py",
+      "src/forgel/watchdog.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_every_stage_owner_message_uptake.py",
+      "tests/test_owner_message_interruption.py",
+      "tests/test_runtime_model.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "message|preempt|step",
+          "tests/scenarios/session-release.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "def .*message|owner_message|owner message|message_during|take_up|preempt",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "owner|message|step|stage|def ",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^def scenario_|^SCENARIOS|^    \"owner_message",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "class OwnerMessageRun|def _owner_|OWNER_TASK_ID|OWNER_RELEASE_ID|OWNER_SECOND_QUESTION|STATUS_REQUEST|def _fact|def _result",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "def audit_release|def _audit|subagent|review part|chunk",
+          "src/forgel/release.py",
+          "src/forgel/release_train.py",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "class |def test_",
+          "tests/test_owner_message_interruption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "class .*Test|def test_",
+          "tests/test_parallel_projects.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "plan_project\\(|size_request\\(|product\\.(refresh|update|size)|process_task_result\\(|run_selection\\(",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-R",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "take-a-queued-owner-message-at-every-sin",
+          "docs/program/releases/20261227170300647839_make-forgel-code-and-the-engine-report-work-trut/plan.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "25",
+          "take-a-queued-owner-message-at-every-sin",
+          "docs/program/releases/20261227170300647839_make-forgel-code-and-the-engine-report-work-trut/release.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "10",
+          "## End-to-end Scope",
+          "docs/program/specs/20261227174240_keep-a-sent-message-visible-until-the-wo.md",
+          "docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md",
+          "docs/program/specs/20261227174240_answer-any-question-about-the-current-wo.md",
+          "docs/program/specs/20261227174240_report-the-concrete-task-stage-release-s.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "client|def |run_command|watchdog|checkpoint",
+          "src/forgel/task_qa.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "hold_planner|hold_first_agent|hold_role=|free_text_spec|task_qa=|task_review=",
+          "tests/test_owner_message_interruption.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "watchdog\\.run_command|run_command\\(|subprocess\\.run\\(|session\\.run\\(|run_test\\(",
+          "src/forgel/coding_tools.py",
+          "src/forgel/coding_agent.py",
+          "src/forgel/watchdog.py",
+          "src/forgel/release_train.py",
+          "src/forgel/task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "run_command|watch_process|_audit_process\\(|def _audit_process|def _run_reviews|finalize_versions|build_model_client|subprocess\\.run",
+          "src/forgel/prerelease.py",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "audit-units|audit-e2e|unit_suite|run_checks|run_test_command|_run_audit|watch",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "complete_with_tools|complete\\(|run_role|def _run|while True|build_model_client|client =",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "complete_with_tools|run_role\\(",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "native_tools",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "run_role\\(|run_decision\\(",
+          "src/forgel",
+          "--include=*.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^OPERATIONS|    \"[a-z_]+\": |release_audit|release_finalize|run_task_qa|run_task_review|process_releases|audit_release",
+          "src/forgel/runtime_ops.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "keep_when_running|CommandRouter\\(",
+          "src/forgel/forwarding.py",
+          "src/forgel/chat.py",
+          "src/forgel/daemon.py",
+          "src/forgel/console.py",
+          "src/forgel/client_cli.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "say",
+          "src/forgel/forwarding.py",
+          "src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^(AUDITOR|AUDIT|REVIEW|FINALIZER|PLANNER|PRODUCT|SIZING|SPEC|CODING|AGENT|SELECTION|VERDICT|NARRATE|RELEASE|COMPLETION|REQUEST|GATE)_?[A-Z_]* *=|_PROMPT *= ",
+          "src/forgel/release_train.py",
+          "src/forgel/prerelease.py",
+          "src/forgel/coding_agent.py",
+          "src/forgel/task_review.py",
+          "src/forgel/planner.py",
+          "src/forgel/product.py",
+          "src/forgel/specs.py",
+          "src/forgel/agent.py",
+          "src/forgel/selection.py",
+          "src/forgel/verdict_gate.py",
+          "src/forgel/controller.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def finalize|def _finalize|class _Finalize|preemption\\.checkpoint",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def run\\(|def run_test\\(|class .*Session|def __enter__|def __exit__",
+          "src/forgel/sandbox.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "for (call|action|item|call_data) in |for call in ",
+          "src/forgel/planner.py",
+          "src/forgel/specs.py",
+          "src/forgel/task_review.py",
+          "src/forgel/controller.py",
+          "src/forgel/release_train.py",
+          "src/forgel/verdict_gate.py",
+          "src/forgel/agent.py",
+          "src/forgel/prerelease.py",
+          "src/forgel/selection.py",
+          "src/forgel/coding_agent.py",
+          "src/forgel/repo_init.py",
+          "src/forgel/adopt_layout.py",
+          "src/forgel/dependencies.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "for item in actions|for action in actions|for item in calls|review_chunk",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "\\.complete\\(|\\.complete_with_tools\\(",
+          "src/forgel/release_train.py",
+          "src/forgel/task_review.py",
+          "src/forgel/planner.py",
+          "src/forgel/specs.py",
+          "src/forgel/prerelease.py",
+          "src/forgel/selection.py",
+          "src/forgel/controller.py",
+          "src/forgel/agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def test_|class |process_model\\(",
+          "tests/test_runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "owner message|user message|step boundary",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "one model call or one action|one model call, one tool call",
+          "docs/engine-behaviour.md",
+          "docs/daemon-api.md",
+          "src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "Acceptance|message",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_model",
+          "tests.test_owner_message_interruption",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "AUDIT|_audit|finaliz|FINALIZ",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def test_.*(audit|finaliz|release)|class |isolate_github|process_releases\\(",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^(PASS_AUDIT|GATE_AGREE|GATE_RETURN|FAIL_AUDIT|FINALIZER|CONTROL_FINALIZER|AUDIT_)",
+          "tests/test_release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def _selection_settings|TASK_TEST_COMMAND|def _child_environment",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^(PREPARE|EXERCISE|FEATURE_TESTS|PREPARE_SCRIPT) *=",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "product_agent|task_qa|task_review|free_text_spec",
+          "src/forgel/config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def plan_project|def _plan_with|product_agent|free_text_spec|needs_refresh|has_product",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "select_release|def run_selection|def _offer|def candidates|def _choose",
+          "src/forgel/selection.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "def needs_refresh",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "def has_product|def _digest|def _conversation",
+          "src/forgel/product.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "produce_plan|complete_with_tools|list_files|ToolCall\\(",
+          "tests/test_planner_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "CAPABILITY|ActionDeclaration\\(|ToolCall\\(",
+          "src/forgel/specs.py",
+          "tests/test_specs_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "\"action\": \"pass\"|action_args|REVIEW_PASS_REPLY|PASS_REVIEW",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "action.*pass|action_args|def _pass|PASS",
+          "tests/test_task_review.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "70",
+          "def review_result_errors",
+          "src/forgel/verdict_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_reviewer_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_reviewer_yields_after_its_step_and_continues",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "PRODUCE_PLAN *=|PLAN *=|^PLAN",
+          "tests/test_planner_native.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "PRODUCE_PLAN",
+          "tests/test_planner_native.py",
+          "src/forgel/planner.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_a_batch_of_tool_calls_takes_a_message_between_the_calls",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_runtime_model",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "\"test\"|test_command|set_entries|program.yaml|write_program",
+          "src/forgel/adopt.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "def _confined_plan_response",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "def _confined_spec_response",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "25",
+          "def update_task",
+          "src/forgel/tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "def _repo_path",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "def _accepted",
+          "src/forgel/release_train.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_planning",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_quality_verification,owner_message_review",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "    def load(",
+          "src/forgel/config.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "12",
+          "test_command",
+          "src/forgel/coding_agent.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_quality_verification",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_quality_verification",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_release_audit,owner_message_release_finalization",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_release_finalization",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake",
+          "tests.test_owner_message_interruption",
+          "tests.test_parallel_projects",
+          "tests.test_pending_messages",
+          "tests.test_runtime_model",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_task_qa",
+          "tests.test_release_train",
+          "tests.test_planner",
+          "tests.test_planner_native",
+          "tests.test_task_review",
+          "tests.test_coding_agent",
+          "tests.test_sandbox",
+          "tests.test_specs",
+          "tests.test_product"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_chat_router",
+          "tests.test_chat_runtime",
+          "tests.test_controller",
+          "tests.test_controller_native",
+          "tests.test_command_forwarding",
+          "tests.test_daemon_event_stream",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_selection",
+          "tests.test_next_release_selection"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "6",
+          "^lint:",
+          "Makefile"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "OWNER_STAGE_ANSWER|OWNER_AUDIT_PASS|OWNER_AUDIT_GATE_AGREE|AUDIT_MARKER|AUDIT_GATE_MARKER",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_daemon_request_failures",
+          "tests.test_runtime_ops",
+          "tests.test_release_version_timing",
+          "tests.test_escalation_routing",
+          "tests.test_confined_replan",
+          "tests.test_live_work_reporting",
+          "tests.test_work_state",
+          "tests.test_native_tools",
+          "tests.test_task_review_native",
+          "tests.test_specs_native",
+          "tests.test_converted_roles_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "tests.test_e2e_policy",
+          "tests.test_e2e_layout",
+          "tests.test_release_selection_gate",
+          "tests.test_release_train_prerelease_native",
+          "tests.test_prerelease",
+          "tests.test_question_native",
+          "tests.test_inspection_observation_delivery"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "2",
+          "-A",
+          "40",
+          "run_release_session_e2e.py",
+          "environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_selection_gate",
+          "tests.test_e2e_policy",
+          "tests.test_converted_roles_native"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "owner_message|run_release_session_e2e",
+          "docs/scenarios.md",
+          "tests/e2e/README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          ".{89}",
+          "tests/test_every_stage_owner_message_uptake.py",
+          "src/forgel/watchdog.py",
+          "src/forgel/sandbox.py",
+          "src/forgel/daemon.py",
+          "src/forgel/planner.py",
+          "src/forgel/specs.py",
+          "src/forgel/task_review.py",
+          "src/forgel/controller.py",
+          "src/forgel/release_train.py",
+          "src/forgel/verdict_gate.py",
+          "src/forgel/agent.py",
+          "src/forgel/runtime_model.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_every_stage_owner_message_uptake",
+          "tests.test_owner_message_interruption",
+          "tests.test_runtime_model"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_a_batch_of_tool_calls_takes_a_message_between_the_calls\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_a_batch_of_tool_calls_takes_a_message_between_the_calls\", \"type\": \"test_start\"}\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_a_batch_of_tool_calls_takes_a_message_between_the_calls (0.349s)\nFORGEL_TEST_EVENT {\"duration\": 0.348855, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_a_batch_of_tool_calls_takes_a_message_between_the_calls\", \"type\": \"test_finish\"}\nrunning tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_next_release_selection_takes_a_message_between_its_steps\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_next_release_selection_takes_a_message_between_its_steps\", \"type\": \"test_start\"}\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_next_release_selection_takes_a_message_between_its_steps (0.356s)\nFORGEL_TEST_EVENT {\"duration\": 0.355818, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_next_release_selection_takes_a_message_between_its_steps\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_quality_verification_takes_a_message_between_its_commands\", \"type\": \"test_start\"}\nrunning tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_quality_verification_takes_a_message_between_its_commands\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_quality_verification_takes_a_message_between_its_commands (0.688s)\nFORGEL_TEST_EVENT {\"duration\": 0.687959, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_quality_verification_takes_a_message_between_its_commands\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_audit_takes_a_message_between_its_steps\", \"type\": \"test_start\"}\nrunning tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_audit_takes_a_message_between_its_steps\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_audit_takes_a_message_between_its_steps (0.473s)\nrunning tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_finalization_takes_a_message_between_its_steps\nFORGEL_TEST_EVENT {\"duration\": 0.47298, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_audit_takes_a_message_between_its_steps\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_finalization_takes_a_message_between_its_steps\", \"type\": \"test_start\"}\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_finalization_takes_a_message_between_its_steps (0.871s)\nFORGEL_TEST_EVENT {\"duration\": 0.870968, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_release_finalization_takes_a_message_between_its_steps\", \"type\": \"test_finish\"}\nrunning tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_sizing_and_planning_take_a_message_between_their_steps\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_sizing_and_planning_take_a_message_between_their_steps\", \"type\": \"test_start\"}\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_sizing_and_planning_take_a_message_between_their_steps (0.320s)\nFORGEL_TEST_EVENT {\"duration\": 0.320185, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_sizing_and_planning_take_a_message_between_their_steps\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_the_release_audit_takes_a_message_between_its_review_parts\", \"type\": \"test_start\"}\nrunning tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_the_release_audit_takes_a_message_between_its_review_parts\npassed tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_the_release_audit_takes_a_message_between_its_review_parts (0.408s)\nFORGEL_TEST_EVENT {\"duration\": 0.407737, \"status\": \"passed\", \"test\": \"tests.test_every_stage_owner_message_uptake.EveryStageUptakeTest.test_the_release_audit_takes_a_message_between_its_review_parts\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues (1.333s)\nFORGEL_TEST_EVENT {\"duration\": 1.332545, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_command_agent_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once (0.535s)\nFORGEL_TEST_EVENT {\"duration\": 0.535209, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_message_sent_while_nothing_runs_is_handled_at_once\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap (0.876s)\nFORGEL_TEST_EVENT {\"duration\": 0.876022, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_new_request_during_a_release_is_recorded_on_the_roadmap\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action (0.826s)\nFORGEL_TEST_EVENT {\"duration\": 0.825654, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_carries_out_only_the_decided_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing (0.758s)\nFORGEL_TEST_EVENT {\"duration\": 0.757757, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_non_question_message_that_needs_no_operation_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues (0.733s)\nFORGEL_TEST_EVENT {\"duration\": 0.733137, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_is_handled_after_one_step_and_work_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state (1.098s)\nFORGEL_TEST_EVENT {\"duration\": 1.09804, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_question_taken_up_mid_work_is_answered_from_live_state\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_release_change_message_replans_the_running_release_at_the_boundary\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_release_change_message_replans_the_running_release_at_the_boundary\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_release_change_message_replans_the_running_release_at_the_boundary (1.174s)\nFORGEL_TEST_EVENT {\"duration\": 1.173874, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_release_change_message_replans_the_running_release_at_the_boundary\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_respecified_queued_task_runs_under_its_new_requirements\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_respecified_queued_task_runs_under_its_new_requirements\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_respecified_queued_task_runs_under_its_new_requirements (1.057s)\nFORGEL_TEST_EVENT {\"duration\": 1.05692, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_respecified_queued_task_runs_under_its_new_requirements\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled (0.755s)\nFORGEL_TEST_EVENT {\"duration\": 0.75545, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_a_tool_call_step_finishes_before_the_message_is_handled\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_ambiguous_task_reference_changes_nothing_and_is_reported\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_ambiguous_task_reference_changes_nothing_and_is_reported\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_ambiguous_task_reference_changes_nothing_and_is_reported (0.769s)\nFORGEL_TEST_EVENT {\"duration\": 0.769038, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_ambiguous_task_reference_changes_nothing_and_is_reported\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_unmatched_task_reference_changes_nothing_and_is_reported\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_unmatched_task_reference_changes_nothing_and_is_reported\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_unmatched_task_reference_changes_nothing_and_is_reported (0.721s)\nFORGEL_TEST_EVENT {\"duration\": 0.720531, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_an_unmatched_task_reference_changes_nothing_and_is_reported\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues (0.819s)\nFORGEL_TEST_EVENT {\"duration\": 0.819011, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_another_agent_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished (0.702s)\nFORGEL_TEST_EVENT {\"duration\": 0.701765, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_cancelling_the_current_task_is_carried_out_and_not_finished\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task (0.924s)\nFORGEL_TEST_EVENT {\"duration\": 0.923661, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_current_task_requirements_change_continues_the_same_task\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order (1.024s)\nFORGEL_TEST_EVENT {\"duration\": 1.024067, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_messages_are_handled_one_at_a_time_in_arrival_order\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes (0.963s)\nFORGEL_TEST_EVENT {\"duration\": 0.962984, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_queued_task_requirements_change_leaves_it_queued_and_resumes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state\", \"type\": \"test_start\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state (0.959s)\nFORGEL_TEST_EVENT {\"duration\": 0.958552, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_next_message_is_answered_from_the_changed_work_state\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_reviewer_yields_after_its_step_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_reviewer_yields_after_its_step_and_continues\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_reviewer_yields_after_its_step_and_continues (1.049s)\nFORGEL_TEST_EVENT {\"duration\": 1.048812, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_reviewer_yields_after_its_step_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles\", \"type\": \"test_start\"}\npassed tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles (0.917s)\nFORGEL_TEST_EVENT {\"duration\": 0.916703, \"status\": \"passed\", \"test\": \"tests.test_owner_message_interruption.OwnerMessageInterruptionTest.test_the_suspended_work_stays_suspended_while_the_chat_agent_handles\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_hand_a_replan\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_hand_a_replan\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_hand_a_replan (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000154, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_hand_a_replan\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_stop_or_change_running_work\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_stop_or_change_running_work\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_stop_or_change_running_work (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000166, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.ReplanHandoffTest.test_the_project_agent_can_stop_or_change_running_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_a_long_attempt_hands_over_and_can_continue\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_a_long_attempt_hands_over_and_can_continue\npassed tests.test_runtime_model.RuntimeModelTest.test_a_long_attempt_hands_over_and_can_continue (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000614, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_a_long_attempt_hands_over_and_can_continue\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_a_role_sees_where_it_is_and_its_next_handoff\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_a_role_sees_where_it_is_and_its_next_handoff\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_a_role_sees_where_it_is_and_its_next_handoff (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000934, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_a_role_sees_where_it_is_and_its_next_handoff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_a_role_without_an_owned_stage_is_located_where_it_is_called\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_a_role_without_an_owned_stage_is_located_where_it_is_called\npassed tests.test_runtime_model.RuntimeModelTest.test_a_role_without_an_owned_stage_is_located_where_it_is_called (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001499, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_a_role_without_an_owned_stage_is_located_where_it_is_called\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_handoff_names_a_known_actor\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_every_handoff_names_a_known_actor\npassed tests.test_runtime_model.RuntimeModelTest.test_every_handoff_names_a_known_actor (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00052, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_handoff_names_a_known_actor\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_role_is_reachable_from_the_entry_points\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_every_role_is_reachable_from_the_entry_points\npassed tests.test_runtime_model.RuntimeModelTest.test_every_role_is_reachable_from_the_entry_points (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000441, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_role_is_reachable_from_the_entry_points\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_e2e_rules\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_e2e_rules\npassed tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_e2e_rules (0.007s)\nFORGEL_TEST_EVENT {\"duration\": 0.006847, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_e2e_rules\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_step_level_owner_message_rule\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_step_level_owner_message_rule\npassed tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_step_level_owner_message_rule (0.007s)\nFORGEL_TEST_EVENT {\"duration\": 0.006589, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_every_role_receives_the_step_level_owner_message_rule\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_named_roles_keep_every_existing_e2e_rule\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_named_roles_keep_every_existing_e2e_rule\npassed tests.test_runtime_model.RuntimeModelTest.test_named_roles_keep_every_existing_e2e_rule (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.003535, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_named_roles_keep_every_existing_e2e_rule\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_named_roles_receive_both_obligations_intact\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_named_roles_receive_both_obligations_intact\npassed tests.test_runtime_model.RuntimeModelTest.test_named_roles_receive_both_obligations_intact (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002407, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_named_roles_receive_both_obligations_intact\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_rules_require_deterministic_outcomes_and_both_remedies\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_rules_require_deterministic_outcomes_and_both_remedies\npassed tests.test_runtime_model.RuntimeModelTest.test_rules_require_deterministic_outcomes_and_both_remedies (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000579, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_rules_require_deterministic_outcomes_and_both_remedies\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_rules_require_state_isolation_and_proportionate_cost\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_rules_require_state_isolation_and_proportionate_cost\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_rules_require_state_isolation_and_proportionate_cost (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000487, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_rules_require_state_isolation_and_proportionate_cost\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_coding_agent_does_not_own_the_commit_or_the_review\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_coding_agent_does_not_own_the_commit_or_the_review\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_the_coding_agent_does_not_own_the_commit_or_the_review (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000657, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_coding_agent_does_not_own_the_commit_or_the_review\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_completion_step_owns_only_the_change_set\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_completion_step_owns_only_the_change_set\npassed tests.test_runtime_model.RuntimeModelTest.test_the_completion_step_owns_only_the_change_set (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000868, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_completion_step_owns_only_the_change_set\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_controller_does_not_send_artifact_instructions\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_controller_does_not_send_artifact_instructions\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_the_controller_does_not_send_artifact_instructions (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000613, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_controller_does_not_send_artifact_instructions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_e2e_flag_is_rendered_in_the_map\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_e2e_flag_is_rendered_in_the_map\npassed tests.test_runtime_model.RuntimeModelTest.test_the_e2e_flag_is_rendered_in_the_map (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00147, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_e2e_flag_is_rendered_in_the_map\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_gate_may_not_narrow_a_recorded_decision\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_gate_may_not_narrow_a_recorded_decision\npassed tests.test_runtime_model.RuntimeModelTest.test_the_gate_may_not_narrow_a_recorded_decision (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00068, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_gate_may_not_narrow_a_recorded_decision\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_map_covers_every_main_stage_and_gate\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_map_covers_every_main_stage_and_gate\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_the_map_covers_every_main_stage_and_gate (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000597, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_map_covers_every_main_stage_and_gate\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_map_lists_the_current_releases\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_map_lists_the_current_releases\npassed tests.test_runtime_model.RuntimeModelTest.test_the_map_lists_the_current_releases (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.002834, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_map_lists_the_current_releases\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_map_states_where_e2e_tests_live\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_map_states_where_e2e_tests_live\npassed tests.test_runtime_model.RuntimeModelTest.test_the_map_states_where_e2e_tests_live (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001763, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_map_states_where_e2e_tests_live\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_owner_answers_one_clarification_batch\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_owner_answers_one_clarification_batch\npassed tests.test_runtime_model.RuntimeModelTest.test_the_owner_answers_one_clarification_batch (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00098, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_owner_answers_one_clarification_batch\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_project_agent_never_restates_a_work_request\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_project_agent_never_restates_a_work_request\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_the_project_agent_never_restates_a_work_request (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001688, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_project_agent_never_restates_a_work_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_compares_with_the_owner_statement\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_compares_with_the_owner_statement\npassed tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_compares_with_the_owner_statement (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001554, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_compares_with_the_owner_statement\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_sends_every_finding_back_to_work\", \"type\": \"test_start\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_sends_every_finding_back_to_work\npassed tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_sends_every_finding_back_to_work (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001041, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_release_audit_sends_every_finding_back_to_work\", \"type\": \"test_finish\"}\nrunning tests.test_runtime_model.RuntimeModelTest.test_the_release_gate_verifies_against_the_conversation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_release_gate_verifies_against_the_conversation\", \"type\": \"test_start\"}\npassed tests.test_runtime_model.RuntimeModelTest.test_the_release_gate_verifies_against_the_conversation (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001017, \"status\": \"passed\", \"test\": \"tests.test_runtime_model.RuntimeModelTest.test_the_release_gate_verifies_against_the_conversation\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 53 tests in 21.503s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 53, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "A command step is any command run through the shared command runners (local watchdog command execution and the docker sandbox session); stage-internal bookkeeping that runs neither a model call, a tool call nor a command is part of the nearest such step.",
+      "Tool-call steps inside a batched model reply are uptake points before each individual tool call; every model call is already bracketed by the daemon's checkpoint, so the boundary after the model reply exists as well.",
+      "The engine-side declared real end-to-end run for this behaviour is the release-session run (tests/e2e/run_release_session_e2e.py) whose owner-message scenarios now cover planning, quality verification, review, release audit and release finalization in addition to requirements writing and coding; the real-terminal client proof at every stage belongs to the sibling task of this release.",
+      "The step in progress is never interrupted: checkpoints only run after a model call returns, before/after a tool call dispatch, or before/after a command finishes, and message handling is nested inside the daemon worker so the stage continues from the exact step it reached."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 215,
+      "estimated_input_tokens": 47092438,
+      "provider_input_tokens": 61072406,
+      "provider_output_tokens": 144365,
+      "cache_hit_tokens": 60734080,
+      "cache_miss_tokens": 338326,
+      "estimated_tokens": 348561,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "5f8e79d224c7e71d555d89350746b65225c9b19c",
+      "head": "8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb",
+      "commit": "8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb",
+      "commits": [
+        "8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261227174240_take-a-queued-owner-message-at-every-sin.md"
+  }
+}
