@@ -80,7 +80,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -117,11 +117,15 @@
     {
       "status": "running",
       "at": "2026-12-27T10:07:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T10:12:04+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T10:04:24+00:00",
-  "finished_at": "2026-12-27T10:07:57+00:00",
+  "finished_at": "2026-12-27T10:12:04+00:00",
   "result": {
     "summary": "Implemented explicit remote daemon targets (protected address plus access token) for Forgel Code across the interactive session and one-shot commands: settings resolution with direct-option precedence and environment fallback, local validation refusing incomplete or unusable settings before any connection, operation or local action, all client operations routed through the SDK to the remote daemon with no local daemon life cycle or fallback, remote compatibility decided from the daemon-reported interface version, best-effort local engine version in the startup identity block, and token-scrubbing owner-facing statements for every remote refusal or failure.\n\nAddressed the reviewer feedback on connection loss: remote connection-level failures now reset the cached connection and client in Daemon.call(), Daemon.stream() and Daemon.connection_error(), and Daemon.connect() re-establishes the connection instead of returning a cached client. Added tests covering a remote session whose daemon stops answering and returns at the same address (the failure is stated clearly, the cached connection is cleared, and the next request in the same session succeeds without restarting the client) and covering Daemon.connect() dialling the remote daemon anew. The loopback TLS test certificate now also carries the 127.0.0.1 IP subject alternative name so an unreachable daemon test never resolves another address.",
     "files_changed": [
