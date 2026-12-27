@@ -134,6 +134,7 @@ class _ResultSink:
 
 
 _result_state = threading.local()
+_reported_state = threading.local()
 
 
 @contextlib.contextmanager
@@ -149,8 +150,26 @@ def capture_result() -> Iterator[_ResultSink]:
         _result_state.sink = previous
 
 
+@contextlib.contextmanager
+def reported_result() -> Iterator[_ResultSink]:
+    """Record the answer a client command reports while it prints it."""
+
+    sink = _ResultSink()
+    previous = getattr(_reported_state, "sink", None)
+    _reported_state.sink = sink
+    try:
+        yield sink
+    finally:
+        _reported_state.sink = previous
+
+
 def _result_sink() -> _ResultSink | None:
     sink = getattr(_result_state, "sink", None)
+    return sink if isinstance(sink, _ResultSink) else None
+
+
+def _reported_sink() -> _ResultSink | None:
+    sink = getattr(_reported_state, "sink", None)
     return sink if isinstance(sink, _ResultSink) else None
 
 
@@ -158,11 +177,15 @@ def _record_result(data: dict[str, Any]) -> None:
     sink = _result_sink()
     if sink is not None:
         sink.result = data
+    reported = _reported_sink()
+    if reported is not None:
+        reported.result = data
 
 
 def write(data: dict[str, Any]) -> None:
     """Write exactly one JSON object."""
 
+    _record_result(data)
     print(json.dumps(data, ensure_ascii=False))
 
 
@@ -514,6 +537,7 @@ def say(settings: Settings, ledger: Ledger, args: Any) -> int:
                                 "kind": "text",
                                 "text": piece,
                                 "live": bool(live),
+                                "project": str(project["id"]),
                             },
                             ensure_ascii=False,
                         ),

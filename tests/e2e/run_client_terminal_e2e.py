@@ -6547,6 +6547,34 @@ class Steps:
             "remain; the screen shows: %s" % ("/zzz", tail(screen, 700)),
         )
         terminal.kill_line()
+        terminal.type("/task")
+        self._wait_list(
+            terminal,
+            lambda value: "task" in " ".join(value)
+            and not any(
+                command in " ".join(value)
+                for command in SLASH_COMMANDS
+                if command != "task"
+            ),
+            timeout=40.0,
+        )
+        terminal.press("Return")
+        screen = terminal.wait_for(
+            lambda value: "invalid arguments" in value,
+            timeout=SEND_TIMEOUT,
+        )
+        self._add(
+            "slash: a failing forwarded command is reported as a failure with "
+            "the daemon's stated reason rather than as an unreadable answer",
+            "invalid arguments" in screen
+            and "the engine said" in screen
+            and "engine printed no JSON object" not in screen,
+            "expected the daemon's stated failure reason %r on the terminal, "
+            "reported as a failure and never as an unreadable answer; the "
+            "screen shows: %s" % ("invalid arguments", tail(screen, 700)),
+        )
+        self._ready()
+        terminal.kill_line()
         self._ready()
 
     def hand_typed(self) -> None:

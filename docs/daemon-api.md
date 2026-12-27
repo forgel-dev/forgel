@@ -279,7 +279,7 @@ input request; the operation ends with exactly one terminal result frame.
 
 | `type` | Meaning |
 |---|---|
-| `output` | A piece of the operation's output or a progress event. Fields: `stream` (`"stdout"` or `"stderr"`) and `data` (string). The client relays or renders it in the order received. |
+| `output` | A piece of the operation's output or a progress event. Fields: `stream` (`"stdout"` or `"stderr"`) and `data` (string). The client relays or renders it in the order received. A structured progress event is one JSON object with a `kind` field, written as one complete line of output. |
 | `need_stdin` | The operation reads the client's answer input. The client delivers the input for the request and states when it has no more input. |
 | `subscribed` | Acknowledges an accepted event-stream subscription: it carries the `operation` and the selected `project` (empty when every project is streamed). |
 | `event` | One event of the live work-event stream; see [Live work-event stream](#live-work-event-stream). |
@@ -417,8 +417,12 @@ carries no decision changes no file.
 A `say` request that names a `request_id` can be interrupted while it is in
 flight. While its answer is written, the answer's own text is reported on the
 output stream as progress events, each a JSON object with `kind` `text`, `text`
-(one piece of the answer) and `live` (`true` when the piece is the answer's own
-text as it was written, `false` when the answer arrived whole). An interrupted
+(one piece of the answer), `live` (`true` when the piece is the answer's own
+text as it was written, `false` when the answer arrived whole) and `project`,
+the identifier of the project the request belongs to. A client that shows one
+project's messages attributes each piece of answer text to that project, so the
+answer is shown while it is written and after it ends; a client with no project
+active shows every message unfiltered. An interrupted
 `say` request ends with the terminal frame's `ok` `false` and error code
 `interrupted`; its `result` carries `ok` `false`, `kind` `interrupted`,
 `interrupted` `true`, `text` the part of the answer already delivered (empty
@@ -723,6 +727,16 @@ operations; a client implements the base client operations above.
 
 Result: `kind` `command` and `exit_code`. A non-zero status is reported with
 `ok` `false` and the error code `operation_failed`.
+
+When the caller's `surface` is `"json"` and the named command is one the engine
+serves in a machine-readable form, the daemon runs that command in that form on
+its own engine home. The command's own structured answer envelope is written to
+the output stream as a progress event carrying the answer's fields (`ok`,
+`kind`, `text`, `error` and the command's own fields), so a client reports the
+answer text of a successful command. On a non-zero status the error's `message`
+is the command's own stated reason when it gave one, so a failing command is
+reported as a failure with that reason. A forwarded command never leaves the
+client with an answer it cannot read.
 
 ## Ordering and concurrency
 

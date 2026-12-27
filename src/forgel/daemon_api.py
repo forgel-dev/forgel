@@ -381,6 +381,7 @@ def terminal_frame(
     result: Mapping[str, Any] | None,
     code: int,
     failure: str = "",
+    reason: str = "",
     system_exit: bool = False,
     client_operation: bool = True,
     request_id: str = "",
@@ -426,10 +427,13 @@ def terminal_frame(
     ok = code == 0 and not failure
     error = None
     if not ok:
-        error = {
-            "code": INTERNAL_ERROR if failure else OPERATION_FAILED,
-            "message": failure or f"the command exited with status {code}",
-        }
+        if failure:
+            error = {"code": INTERNAL_ERROR, "message": failure}
+        else:
+            error = {
+                "code": OPERATION_FAILED,
+                "message": reason or f"the command exited with status {code}",
+            }
     return result_frame(
         operation,
         ok=ok,
@@ -645,6 +649,35 @@ def request_from_argv(
     return frame
 
 
+def _forwarded_command_argv(
+    argv: list[str], surface: str, home: Path | str
+) -> list[str]:
+    """Run a forwarded engine command in a form the client can read.
+
+    A command the engine serves in a machine-readable form runs in that form
+    when the caller reads JSON, on the daemon's engine home, so the command's
+    structured answer envelope reaches the client as its answer; any other
+    command line runs unchanged.
+    """
+
+    if not argv:
+        return argv
+    from . import client
+
+    name = argv[0]
+    machine_readable = name in client.CLIENT_COMMANDS or (
+        name in client.JSON_COMMANDS and name != "daemon"
+    )
+    if not machine_readable:
+        return argv
+    result = list(argv)
+    if surface == "json" and "--json" not in result:
+        result.append("--json")
+    if home and "--home" not in result:
+        result.extend(["--home", str(home)])
+    return result
+
+
 def argv_for_operation(
     operation: str,
     params: Mapping[str, Any],
@@ -655,7 +688,11 @@ def argv_for_operation(
 
     if operation == COMMAND_OPERATION:
         raw = params.get("argv") or []
-        return [str(item) for item in raw]
+        return _forwarded_command_argv(
+            [str(item) for item in raw],
+            str(context.get("surface") or "json"),
+            home,
+        )
 
     def flag(name: str, value: Any) -> None:
         argv.extend([name, str(value)])

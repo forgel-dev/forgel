@@ -145,6 +145,8 @@ class _ReplyOutput(io.TextIOBase):
         super().__init__()
         self._sender = sender
         self._name = name
+        self._pending = ""
+        self._lock = threading.Lock()
 
     @property
     def encoding(self) -> str:  # type: ignore[override]
@@ -156,22 +158,41 @@ class _ReplyOutput(io.TextIOBase):
     def isatty(self) -> bool:
         return False
 
+    def _send(self, text: str) -> None:
+        if not text:
+            return
+        self._sender.send(
+            {
+                "api_version": daemon_api.API_VERSION,
+                "type": "output",
+                "stream": self._name,
+                "data": text,
+            }
+        )
+
     def write(self, text: str) -> int:  # type: ignore[override]
         if not isinstance(text, str):
             text = str(text)
-        if text:
-            self._sender.send(
-                {
-                    "api_version": daemon_api.API_VERSION,
-                    "type": "output",
-                    "stream": self._name,
-                    "data": text,
-                }
-            )
+        if not text:
+            return 0
+        with self._lock:
+            self._pending += text
+            # One output frame carries one complete line, so a progress
+            # record and the newline that ends it reach the client together
+            # and the newline is never read as a piece of output text.
+            while "\n" in self._pending:
+                index = self._pending.index("\n") + 1
+                line = self._pending[:index]
+                self._pending = self._pending[index:]
+                self._send(line)
         return len(text)
 
     def flush(self) -> None:
-        return None
+        with self._lock:
+            if self._pending:
+                line = self._pending
+                self._pending = ""
+                self._send(line)
 
     def fileno(self) -> int:
         raise io.UnsupportedOperation("fileno")
@@ -1406,7 +1427,16 @@ class DaemonRequestServer:
             if operation == "say"
             else contextlib.nullcontext()
         )
-        capture = client_cli.capture_result() if client_operation else None
+        if client_operation:
+            capture: Any = client_cli.capture_result()
+        elif operation == daemon_api.COMMAND_OPERATION:
+            # A forwarded command's answer is written to its output; record
+            # the envelope it reports without keeping it off that output.
+            capture = client_cli.reported_result()
+        else:
+            capture = None
+        stdout_relay = _ReplyOutput(sender, "stdout")
+        stderr_relay = _ReplyOutput(sender, "stderr")
         operation_handle = event_stream.begin_operation(
             self.home, operation, params, context
         )
@@ -1418,8 +1448,8 @@ class DaemonRequestServer:
                 process_state.request_view(
                     cwd=cwd,
                     environ=environment,
-                    stdout=_ReplyOutput(sender, "stdout"),
-                    stderr=_ReplyOutput(sender, "stderr"),
+                    stdout=stdout_relay,
+                    stderr=stderr_relay,
                     stdin=request_input,
                 ),
             ):
@@ -1483,6 +1513,11 @@ class DaemonRequestServer:
                     if isinstance(recorded, dict) and result is None:
                         result = recorded
         finally:
+            for relay in (stdout_relay, stderr_relay):
+                try:
+                    relay.flush()
+                except Exception:  # noqa: BLE001 - closing output never fails
+                    pass
             if handle is not None:
                 self._requests.finish(handle)
                 self._forget_request_project(request_id)
@@ -1496,12 +1531,20 @@ class DaemonRequestServer:
                 daemon_api.error_frame(api_error, operation, request_id)
             )
             return False
+        command_reason = ""
+        if (
+            operation == daemon_api.COMMAND_OPERATION
+            and code != 0
+            and isinstance(result, dict)
+        ):
+            command_reason = str(result.get("error") or "").strip()
         sender.send(
             daemon_api.terminal_frame(
                 operation,
                 result=result,
                 code=code,
                 failure=failure,
+                reason=command_reason,
                 system_exit=system_exit,
                 client_operation=client_operation,
                 request_id=request_id,

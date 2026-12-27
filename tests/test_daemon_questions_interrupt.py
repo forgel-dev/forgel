@@ -315,6 +315,29 @@ class _StreamingClient:
         return pieces()
 
 
+class _WholeStreamingClient:
+    """A model client whose whole answer arrives as one streamed piece."""
+
+    answers_local = True
+    supports_stream = True
+    last_stream_whole = True
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+
+    def complete(self, messages: Any, model: str | None = None) -> str:
+        system = str(messages[0].content) if messages else ""
+        if "You classify the owner's message" in system:
+            return json.dumps({"kind": "question"})
+        raise AssertionError("the answer must arrive through the stream")
+
+    def stream(self, messages: Any, model: str | None = None) -> Any:
+        def pieces() -> Iterator[str]:
+            yield json.dumps({"kind": "answer", "reply": self.answer})
+
+        return pieces()
+
+
 class _FileChangesClient:
     """A model client that proposes one file change and waits for a decision."""
 
@@ -1498,6 +1521,31 @@ class InterruptionTest(_DaemonCase):
             self.assertEqual(len(assistants), 1, history)
             self.assertEqual(assistants[0]["text"], "Part of the answer.")
             self.assertTrue(assistants[0].get("interrupted"), assistants)
+
+    def test_streamed_answer_text_names_the_project_it_belongs_to(self) -> None:
+        client = _WholeStreamingClient("Answer in one piece.")
+        with _daemon(self.home, client=client) as path:
+            result, output = _exchange(
+                path,
+                self._say_frame(self.project_a, "stream please", "stream-2"),
+            )
+            assert result is not None
+            self.assertTrue(result["ok"], result)
+            lines = [
+                json.loads(line)
+                for line in output.splitlines()
+                if line.strip()
+            ]
+            texts = [line for line in lines if line.get("kind") == "text"]
+            self.assertTrue(texts, output)
+            self.assertEqual(
+                "".join(str(item.get("text") or "") for item in texts),
+                "Answer in one piece.",
+            )
+            self.assertTrue(
+                all(item.get("project") == self.project_a for item in texts),
+                texts,
+            )
 
     def test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided(
         self,

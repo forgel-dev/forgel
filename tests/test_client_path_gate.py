@@ -8,6 +8,8 @@ recorded invocations.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -23,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests" / "e2e"))
 
 import client_path  # noqa: E402
+from forgel import client_cli, daemon_api, forwarding  # noqa: E402
 from run_client_terminal_e2e import (  # noqa: E402
     GateError,
     environment,
@@ -191,6 +194,112 @@ class InvocationVerdictTest(unittest.TestCase):
             entries = client_path.read_calls(path)
         self.assertEqual(len(entries), 1)
         self.assertFalse(client_path.judge_engine_invocations(entries).ok)
+
+
+class _FrameConnection:
+    def __init__(self) -> None:
+        self.frames: list[dict[str, Any]] = []
+
+    def send_frame(self, frame: dict[str, Any]) -> None:
+        self.frames.append(dict(frame))
+
+
+class DaemonClientContractTest(unittest.TestCase):
+    """The daemon side of the contract the installed client relies on."""
+
+    def test_a_progress_record_and_its_newline_arrive_as_one_output_frame(
+        self,
+    ) -> None:
+        connection = _FrameConnection()
+        output = forwarding._ReplyOutput(
+            forwarding._Sender(connection), "stdout"
+        )
+        record = json.dumps(
+            {
+                "kind": "text",
+                "text": "Answer.",
+                "live": False,
+                "project": "project-a",
+            }
+        )
+        output.write(record)
+        output.write("\n")
+        output.flush()
+        self.assertEqual(len(connection.frames), 1)
+        self.assertEqual(connection.frames[0]["data"], record + "\n")
+        self.assertEqual(
+            json.loads(connection.frames[0]["data"]),
+            {
+                "kind": "text",
+                "text": "Answer.",
+                "live": False,
+                "project": "project-a",
+            },
+        )
+
+    def test_a_forwarded_command_runs_in_machine_readable_form_on_the_home(
+        self,
+    ) -> None:
+        argv = daemon_api.argv_for_operation(
+            daemon_api.COMMAND_OPERATION,
+            {"argv": ["resume"]},
+            {"surface": "json"},
+            "/tmp/engine-home",
+        )
+        self.assertIn("--json", argv)
+        self.assertEqual(
+            argv[argv.index("--home") + 1], "/tmp/engine-home"
+        )
+        legacy = ["list", "--home", "/tmp/engine-home"]
+        self.assertEqual(
+            daemon_api.argv_for_operation(
+                daemon_api.COMMAND_OPERATION,
+                {"argv": legacy},
+                {"surface": "json"},
+                "/tmp/engine-home",
+            ),
+            legacy,
+        )
+
+    def test_a_failing_forwarded_command_reports_the_stated_reason(self) -> None:
+        failed = daemon_api.terminal_frame(
+            daemon_api.COMMAND_OPERATION,
+            result=None,
+            code=1,
+            reason="unknown project 'gone'",
+            client_operation=False,
+        )
+        self.assertFalse(failed["ok"])
+        self.assertEqual(
+            failed["error"],
+            {
+                "code": daemon_api.OPERATION_FAILED,
+                "message": "unknown project 'gone'",
+            },
+        )
+        succeeded = daemon_api.terminal_frame(
+            daemon_api.COMMAND_OPERATION,
+            result=None,
+            code=0,
+            client_operation=False,
+        )
+        self.assertTrue(succeeded["ok"])
+        self.assertEqual(
+            succeeded["result"],
+            {"kind": "command", "exit_code": 0},
+        )
+
+    def test_a_forwarded_command_answer_is_printed_and_recorded(self) -> None:
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            with client_cli.reported_result() as captured:
+                client_cli.write(
+                    client_cli.envelope(
+                        True, "control", "Daemon resumed."
+                    )
+                )
+        self.assertIn("Daemon resumed.", printed.getvalue())
+        self.assertEqual(captured.result["kind"], "control")
 
 
 class ProvisioningTest(unittest.TestCase):
