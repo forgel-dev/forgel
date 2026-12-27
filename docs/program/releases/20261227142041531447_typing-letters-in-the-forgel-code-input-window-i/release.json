@@ -1,0 +1,60 @@
+{
+  "id": "20261227142041531447_typing-letters-in-the-forgel-code-input-window-i",
+  "project": "forgel-1d2bf685",
+  "title": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+  "request": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+  "release_class": "minor",
+  "plan_id": "20261227142142_typing-letters-in-the-forgel-code-input-",
+  "scope": {},
+  "created_at": "2026-12-27T14:32:32+00:00",
+  "status": "planned",
+  "tasks": [
+    "20261227143232_remove-the-returned-typing-delay-in-the-",
+    "20261227143232_measure-forgel-code-typing-latency-in-th"
+  ],
+  "repos": {
+    "code": {
+      "base_sha": "88a4495b4264cb0573304b8e1ae58545e7c3cc26",
+      "base_version": "0.14.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    },
+    "main": {
+      "base_sha": "817bf7480f9e1eceb93ec80ab103c3025949f562",
+      "base_version": "0.22.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    }
+  },
+  "audit": {
+    "rounds": 0,
+    "verdict": "",
+    "summary": "",
+    "report": "",
+    "task_ids": []
+  },
+  "control_push": {},
+  "finalized_at": "",
+  "detail": "",
+  "revision": 1,
+  "state_history": [
+    {
+      "status": "planned",
+      "at": "2026-12-27T14:32:32+00:00"
+    }
+  ]
+}
