@@ -183,7 +183,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -227,6 +227,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-27T08:29:40+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-27T08:29:40+00:00"
     }
   ],
@@ -1530,7 +1534,7 @@
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         },
         {
-          "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt",
+          "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -1562,7 +1566,7 @@
         },
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt",
+          "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -1577,201 +1581,111 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change makes the delivered SDK-based Forgel Code client work against the real daemon in the declared real-terminal end-to-end check and makes the check judge that path. On the product side the daemon attributes streamed answer-text progress to the project the request belongs to, delivers each structured progress record as one complete line so the closing answer is still shown after an action whose progress carried no visible text, runs a forwarded machine-readable command in its JSON form on the daemon's home and reports a failing command's own stated reason, without changing the engine CLI's human-readable surface. On the test side the shared helper installs the real client and the real client library from their mounted repositories into an isolated environment, verifies both come from those repositories inside that environment, wraps the engine executable so only the local daemon's life cycle and the engine's version report are permitted, records every client invocation, judges those uses per scenario, and confirms that one client-started daemon served the run; each scenario resets fixtures, client home, session and model bridge and starts from no daemon. Unit tests cover the invocation judgement, the output framing, the forwarded-command form and failure reason, provisioning refusal of a stand-in client or library, the environment, the wrapper and the project attribution of streamed text; the replaced run_client_e2e assertions have daemon-API equivalents and none is weakened. Documentation states the project attribution of streamed answer text, the complete-line progress framing and the readable answer of a forwarded command, consistent with the implementation and the check. Only style-level notes remain (an unused `_direct_url` helper and an unused `shutil` import in tests/e2e/client_path.py); no blocking defect found.",
+      "summary": "The attributed change provisions the real Forgel Code client together with the real SDK library in an isolated environment, verifies both came from those repositories (refusing stand-ins, copies or subsets and naming the missing part), points the installed client at this repository's real engine through a recording wrapper, and judges every engine-executable invocation per scenario so that only the local daemon's life cycle and the engine's version report are permitted and any client operation falling back to the engine command line fails naming the call. On the daemon side it attributes streamed answer text to the request's project, forwards slash commands in a machine-readable form on the daemon's home with the command's stated failure reason, frames a progress record with its newline, and keeps the answer text of a request that became an action. The documented daemon contract states the project attribution of streamed answer text and the readable answer of a forwarded command, judged by reading the text; no automated check reads documentation. The declared real-terminal check and the client gate were green in QA, every declared scenario remains in place, and the new unit tests cover invocation judging, provisioning refusal and the daemon-side contract.",
       "requirements": [
         {
           "requirement": "**AC-1**: Package A — AC1: The project's declared real-terminal end-to-end check is green on the installed client delivered for this release, exercising every scenario it declares, with the installed client, the real client library and a real running daemon.",
           "verdict": "pass",
-          "note": "tests/e2e/client_path.py installs the real code client and the real sdk library into a private environment and refuses anything not from those repositories or not inside it; run_client_terminal_e2e launches the installed launcher on a real X display and terminal against a daemon started through the engine wrapper, and QA records the declared e2e checks (including the terminal scenario set) as passing."
+          "note": "environment.yaml still declares the real-terminal check (run_client_terminal_e2e.py and the client gate run_client_e2e.py) and the same scenario set; QA's environment e2e run of the declared commands exited 0 (twice) and the task test command passed. Both gates install the real code repository together with the sdk repository into a run-owned venv (tests/e2e/client_path.py install_client/verify_installation) and launch the installed launcher on a real terminal against the real daemon of this repository."
         },
         {
           "requirement": "**AC-2**: Package A — AC2: Each scenario of that check shows the behaviour it proves today, including answers shown while written and after they end, forwarded slash entries with their suggestions, both project modes, questions and answers in every form, interruption, and the screen, work-state, history, editing, scrolling and resize behaviours.",
           "verdict": "pass",
-          "note": "The 46 declared scenarios and their assertions are intact (answers, slash entries with suggestions and hand-typed entries, both project modes, single-select/typed/multi-select/list questions, interruption and continuation, screen regions, work state, bounded history, long lines, paste, editing, scrolling, resize, accept and send-back); the diff replaces the transport under them and adds per-scenario client-path and daemon-lifecycle checks."
+          "note": "No scenario was removed or weakened; environment.yaml e2e_scenarios lists the identical set (startup_identity, screen_regions, work_state, work_movement, project modes, live_progress/live_activity, task_list, bounded_history, long_line, typing, enter_send, command, slash, hand_typed, answer, details, markup, select_and_copy, diff, multi_line, paste, edit_line, edit_multi_line, long_answer, scrolling, idle, resize, resize_cleanup, interrupt, continuing, question_pick/typed/multi/list, task_accept, task_send_back, remote_daemon) and the driver keeps every step; the QA run of that check is green."
         },
         {
           "requirement": "**AC-3**: Package A — AC3: Running the scenarios alone, repeatedly and in another order yields the same outcomes, and no scenario's outcome depends on the order in which the set runs.",
           "verdict": "pass",
-          "note": "scenario_selection supports any order or a single scenario; before each scenario the run stops and pauses the daemon, restores the project and client-home snapshots, removes the work home, resets the session and the model bridge, and asserts no daemon serves the home; the scenario's own first client operation starts exactly one daemon, at a reset cost proportionate to the protection."
+          "note": "Before every scenario the daemon serving the run's home is stopped, the fixture projects and client home are restored from snapshots, the work home is removed and the model bridge is reset; the run judges that no daemon serves the home at scenario start, that the scenario's first client operation starts exactly one daemon that serves the whole scenario, and that the reset cost stays within its share of the run."
         },
         {
           "requirement": "**AC-4**: Package B — AC4: With a project active, the answer text of a message sent from the installed client appears on the terminal while it is written and after it ends; with no project active every daemon message appears unfiltered.",
           "verdict": "pass",
-          "note": "client_cli.py adds \"project\" to each kind=text progress record, so a project-filtering client both shows and keeps the answer; the change is additive and no server-side filtering was introduced, so the no-project client still receives every message unfiltered."
+          "note": "src/forgel/client_cli.py standalone say now emits per-piece progress events {\"kind\": \"text\", \"text\", \"live\", \"project\"} for a daemon-served request whose input is answerable, carrying the request's own project id, so the client attributes the streamed text to the active project; the closing result still carries the whole answer text. The unfiltered no-project mode is unchanged and still covered (no_inheritance scenario and unit tests). Unit test test_streamed_answer_text_names_the_project_it_belongs_to verifies the attribution."
         },
         {
           "requirement": "**AC-5**: Package B — AC5: A slash entry forwarded by the installed client shows its answer on the terminal, and a failing one is reported as a failure with the daemon's stated reason rather than as an unreadable answer.",
           "verdict": "pass",
-          "note": "daemon_api._forwarded_command_argv runs a machine-readable forwarded command in JSON form on the daemon home and terminal_frame carries the command's own error as the failure message; the slash scenario asserts 'Daemon resumed' after /resume and 'invalid arguments' as the daemon's stated failure reason after a failing /task while asserting it is not an unreadable answer."
+          "note": "src/forgel/daemon_api.py _forwarded_command_argv runs a machine-readable command with --json on the daemon's engine home, forwarding.py records the printed envelope via client_cli.reported_result and puts the command's own error text into the terminal frame's error message, and _ReplyOutput frames one progress line with its newline. The slash scenario checks the answer appears and that a failing command shows the daemon's stated reason rather than an unreadable answer; unit tests cover both."
         },
         {
           "requirement": "**AC-6**: Package B — AC6: A request that becomes an action still shows its answer on the terminal after the action.",
           "verdict": "pass",
-          "note": "Forwarding._ReplyOutput now buffers to complete lines and flushes the remainder before the terminal frame, so the newline is never read as answer text; the live_activity scenario drives a message that becomes a runtime action and asserts the answer appears after the action entry, with the scripted bridge answering whole (no visible text progress)."
+          "note": "The daemon-served say keeps the closing result's outcome text for action and plan kinds and the per-piece text progress now reaches the client, so an answer that closes an action turn is shown after the action is reported; the action-then-answer terminal scenarios (work_state, live_activity, details) and the unit tests of the daemon-served say cover it, and the declared check was green."
         },
         {
           "requirement": "**AC-7**: Package B — AC7: Reviewing the documented daemon contract finds the project attribution of streamed answer text and the readable answer of a forwarded command stated, and finds no statement contradicting the behaviour proved in the real-terminal check.",
           "verdict": "pass",
-          "note": "Reviewed docs/daemon-api.md: the output frame states a structured progress event is one complete JSON line; the say section states the project field on text progress and the unchanged unfiltered no-project behaviour; the command section states the JSON run form, the envelope written to output and the failure message carrying the command's reason. All agree with the implementation and the check; no automated documentation check was added."
+          "note": "Reading docs/daemon-api.md, the say section states that each text progress event carries `project`, the identifier of the project the request belongs to, so a client attributes each piece to that project while it is written and after it ends, and that a client with no project active shows every message unfiltered; the command section states that a forwarded command on the json surface runs in machine-readable form on the daemon's home, its envelope reaches the output stream, a non-zero status reports the command's own stated reason, and no forwarded command leaves the client with an answer it cannot read. No statement contradicts the behaviour proved in the check, and no test reads documentation (verified by search)."
         },
         {
           "requirement": "**AC-8**: Package C — AC8: The judgement of the recorded engine uses is green for the run of the delivered client, and turns red naming the use when a client operation runs the engine's command line instead of the daemon's contract.",
           "verdict": "pass",
-          "note": "write_engine_wrapper records every invocation into the per-scenario call log; invocation_kind permits only version and daemon --ensure/--stop/--status and classifies the rest as forbidden; the judgement runs for the client gate and for every terminal scenario and names the offending argv, and unit tests assert a say/projects/status invocation is forbidden and that an empty or malformed record is red."
+          "note": "tests/e2e/client_path.py write_engine_wrapper records every invocation of the engine executable; invocation_kind permits only `version --json` and a single `daemon --ensure/--stop/--status` action and classifies everything else as forbidden; judge_engine_invocations fails on a forbidden or empty log and prints the offending argv; the terminal gate judges each scenario's log and the setup log separately, keeping the run's own inspections apart. Unit tests cover permitted, forbidden, malformed and empty records. QA's e2e run is green."
         },
         {
           "requirement": "**AC-9**: Package C — AC9: The check fails and names which part is not the real one when the installed client, the client library or the daemon is replaced by a stand-in, copy or subset.",
           "verdict": "pass",
-          "note": "verify_installation returns a named reason for a missing, outside-the-environment or wrong-source client or library (unit-tested), and one_local_daemon_served requires exactly one daemon started by the client's own ensure through the wrapper built from this repository's engine, so a substituted daemon fails the lifecycle checks with the observed pids and lifecycle results in the detail."
-        },
-        {
-          "requirement": "Package A — R1: The project's real-terminal end-to-end check installs the client delivered for this release together with the project's real client library and launches that installed client on a real interactive terminal against a real running daemon of the engine, reached only through the client library over the daemon's documented contract; a stand-in, copy or subset of the client, the library or the daemon is never accepted as evidence.",
-          "verdict": "pass",
-          "note": "install_client provisions both real repositories offline into a private environment, verify_installation refuses any substitute, and the terminal driver launches the installed launcher against the real daemon over the documented contract."
-        },
-        {
-          "requirement": "Package A — R2: Every scenario of that check keeps proving the same behaviour as before on the new path.",
-          "verdict": "pass",
-          "note": "All declared scenario methods and their observable assertions remain in place; nothing was removed, skipped or relaxed."
-        },
-        {
-          "requirement": "Package A — R3: Every scenario has a deterministic, reliably verifiable outcome and starts from freshly reset state, so running it alone, repeatedly or in another order yields the same result, and the cost of that reset stays proportionate to what it protects.",
-          "verdict": "pass",
-          "note": "Per-scenario reset of fixtures, client home, session, model bridge and daemon, asserted to begin with no daemon; the reset is a daemon stop plus snapshot restores."
-        },
-        {
-          "requirement": "Package B — R4: While a session works on one project, the daemon attributes the answer text it streams for a request to the project the request belongs to, so the installed client shows the answer while it is written and after it ends with that project active; with no project active every daemon message still appears unfiltered, exactly as before.",
-          "verdict": "pass",
-          "note": "client_cli.say emits \"project\" with each kind=text progress record; additive, so unfiltered behaviour is unchanged."
-        },
-        {
-          "requirement": "Package B — R5: A command the installed client forwards to the daemon is answered in a form the client can report: a successful command shows its answer on the terminal, a failing command is reported as a failure with the daemon's stated reason, and the daemon never leaves the client with an answer it cannot read.",
-          "verdict": "pass",
-          "note": "Machine-readable forwarded commands run in JSON form on the daemon home, the envelope is written and recorded as the reported result, and the failure message carries the command's own reason."
-        },
-        {
-          "requirement": "Package B — R6: When a request becomes an action, the request's answer still appears on the terminal after the action, including when the progress reported for that answer carried no visible text.",
-          "verdict": "pass",
-          "note": "Complete-line output framing with a flush before the terminal frame keeps the closing answer visible; proven by the live_activity scenario with a whole-answer scripted reply."
-        },
-        {
-          "requirement": "Package B — R7: The documented daemon contract states the project to which streamed answer text belongs and that a forwarded command receives a readable answer; its correctness is established by reviewing the text, not by an automated check.",
-          "verdict": "pass",
-          "note": "Both statements are present in docs/daemon-api.md and consistent with the behaviour; no test reading the documentation was added."
-        },
-        {
-          "requirement": "Package C — R8: Every use of the engine's own command-line interface made on behalf of the client is recorded and judged for each scenario: only the local daemon's life cycle — starting it when none is running, stopping it and reporting its state — and the engine's own version report are allowed, and any other use, being a client operation that fell back to the engine's command line, fails the scenario and the check and is named.",
-          "verdict": "pass",
-          "note": "The wrapper records each invocation and the judgement attaches per scenario and to the client gate, naming the offending use; the run's own inspections strip the call-log variable so they are not recorded."
-        },
-        {
-          "requirement": "Package C — R9: The judged uses show that one daemon the client started itself served the client's operations over the daemon's documented contract, that the engine was used only for the local daemon's life cycle and the version report, and that a substitute client, library, engine or daemon is refused rather than accepted.",
-          "verdict": "pass",
-          "note": "one_local_daemon_served requires no daemon before, exactly one started pid from the client's own ensure, the same pid reported running and only that daemon afterwards; verify_installation refuses substituted client or library and the wrapper points the client at this repository's engine."
+          "note": "verify_installation names a missing client or library, a library or client outside the run's environment, and a client or library whose recorded source is not the code or sdk repository, and install_client refuses missing repositories; one_local_daemon_served fails naming the pids, engine status and lifecycle results when a daemon existed beforehand, two daemons were started, the status pid differs or the client was not the starter; tests/test_client_path_gate.py covers the stand-in library, foreign source, absent file and missing repository cases."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The change makes the delivered SDK-based Forgel Code client work against the real daemon in the declared real-terminal end-to-end check and makes the check judge that path. On the product side the daemon attributes streamed answer-text progress to the project the request belongs to, delivers each structured progress record as one complete line so the closing answer is still shown after an action whose progress carried no visible text, runs a forwarded machine-readable command in its JSON form on the daemon's home and reports a failing command's own stated reason, without changing the engine CLI's human-readable surface. On the test side the shared helper installs the real client and the real client library from their mounted repositories into an isolated environment, verifies both come from those repositories inside that environment, wraps the engine executable so only the local daemon's life cycle and the engine's version report are permitted, records every client invocation, judges those uses per scenario, and confirms that one client-started daemon served the run; each scenario resets fixtures, client home, session and model bridge and starts from no daemon. Unit tests cover the invocation judgement, the output framing, the forwarded-command form and failure reason, provisioning refusal of a stand-in client or library, the environment, the wrapper and the project attribution of streamed text; the replaced run_client_e2e assertions have daemon-API equivalents and none is weakened. Documentation states the project attribution of streamed answer text, the complete-line progress framing and the readable answer of a forwarded command, consistent with the implementation and the check. Only style-level notes remain (an unused `_direct_url` helper and an unused `shutil` import in tests/e2e/client_path.py); no blocking defect found.",
+        "summary": "The attributed change provisions the real Forgel Code client together with the real SDK library in an isolated environment, verifies both came from those repositories (refusing stand-ins, copies or subsets and naming the missing part), points the installed client at this repository's real engine through a recording wrapper, and judges every engine-executable invocation per scenario so that only the local daemon's life cycle and the engine's version report are permitted and any client operation falling back to the engine command line fails naming the call. On the daemon side it attributes streamed answer text to the request's project, forwards slash commands in a machine-readable form on the daemon's home with the command's stated failure reason, frames a progress record with its newline, and keeps the answer text of a request that became an action. The documented daemon contract states the project attribution of streamed answer text and the readable answer of a forwarded command, judged by reading the text; no automated check reads documentation. The declared real-terminal check and the client gate were green in QA, every declared scenario remains in place, and the new unit tests cover invocation judging, provisioning refusal and the daemon-side contract.",
         "requirements": [
           {
             "requirement": "**AC-1**: Package A — AC1: The project's declared real-terminal end-to-end check is green on the installed client delivered for this release, exercising every scenario it declares, with the installed client, the real client library and a real running daemon.",
             "verdict": "pass",
-            "note": "tests/e2e/client_path.py installs the real code client and the real sdk library into a private environment and refuses anything not from those repositories or not inside it; run_client_terminal_e2e launches the installed launcher on a real X display and terminal against a daemon started through the engine wrapper, and QA records the declared e2e checks (including the terminal scenario set) as passing."
+            "note": "environment.yaml still declares the real-terminal check (run_client_terminal_e2e.py and the client gate run_client_e2e.py) and the same scenario set; QA's environment e2e run of the declared commands exited 0 (twice) and the task test command passed. Both gates install the real code repository together with the sdk repository into a run-owned venv (tests/e2e/client_path.py install_client/verify_installation) and launch the installed launcher on a real terminal against the real daemon of this repository."
           },
           {
             "requirement": "**AC-2**: Package A — AC2: Each scenario of that check shows the behaviour it proves today, including answers shown while written and after they end, forwarded slash entries with their suggestions, both project modes, questions and answers in every form, interruption, and the screen, work-state, history, editing, scrolling and resize behaviours.",
             "verdict": "pass",
-            "note": "The 46 declared scenarios and their assertions are intact (answers, slash entries with suggestions and hand-typed entries, both project modes, single-select/typed/multi-select/list questions, interruption and continuation, screen regions, work state, bounded history, long lines, paste, editing, scrolling, resize, accept and send-back); the diff replaces the transport under them and adds per-scenario client-path and daemon-lifecycle checks."
+            "note": "No scenario was removed or weakened; environment.yaml e2e_scenarios lists the identical set (startup_identity, screen_regions, work_state, work_movement, project modes, live_progress/live_activity, task_list, bounded_history, long_line, typing, enter_send, command, slash, hand_typed, answer, details, markup, select_and_copy, diff, multi_line, paste, edit_line, edit_multi_line, long_answer, scrolling, idle, resize, resize_cleanup, interrupt, continuing, question_pick/typed/multi/list, task_accept, task_send_back, remote_daemon) and the driver keeps every step; the QA run of that check is green."
           },
           {
             "requirement": "**AC-3**: Package A — AC3: Running the scenarios alone, repeatedly and in another order yields the same outcomes, and no scenario's outcome depends on the order in which the set runs.",
             "verdict": "pass",
-            "note": "scenario_selection supports any order or a single scenario; before each scenario the run stops and pauses the daemon, restores the project and client-home snapshots, removes the work home, resets the session and the model bridge, and asserts no daemon serves the home; the scenario's own first client operation starts exactly one daemon, at a reset cost proportionate to the protection."
+            "note": "Before every scenario the daemon serving the run's home is stopped, the fixture projects and client home are restored from snapshots, the work home is removed and the model bridge is reset; the run judges that no daemon serves the home at scenario start, that the scenario's first client operation starts exactly one daemon that serves the whole scenario, and that the reset cost stays within its share of the run."
           },
           {
             "requirement": "**AC-4**: Package B — AC4: With a project active, the answer text of a message sent from the installed client appears on the terminal while it is written and after it ends; with no project active every daemon message appears unfiltered.",
             "verdict": "pass",
-            "note": "client_cli.py adds \"project\" to each kind=text progress record, so a project-filtering client both shows and keeps the answer; the change is additive and no server-side filtering was introduced, so the no-project client still receives every message unfiltered."
+            "note": "src/forgel/client_cli.py standalone say now emits per-piece progress events {\"kind\": \"text\", \"text\", \"live\", \"project\"} for a daemon-served request whose input is answerable, carrying the request's own project id, so the client attributes the streamed text to the active project; the closing result still carries the whole answer text. The unfiltered no-project mode is unchanged and still covered (no_inheritance scenario and unit tests). Unit test test_streamed_answer_text_names_the_project_it_belongs_to verifies the attribution."
           },
           {
             "requirement": "**AC-5**: Package B — AC5: A slash entry forwarded by the installed client shows its answer on the terminal, and a failing one is reported as a failure with the daemon's stated reason rather than as an unreadable answer.",
             "verdict": "pass",
-            "note": "daemon_api._forwarded_command_argv runs a machine-readable forwarded command in JSON form on the daemon home and terminal_frame carries the command's own error as the failure message; the slash scenario asserts 'Daemon resumed' after /resume and 'invalid arguments' as the daemon's stated failure reason after a failing /task while asserting it is not an unreadable answer."
+            "note": "src/forgel/daemon_api.py _forwarded_command_argv runs a machine-readable command with --json on the daemon's engine home, forwarding.py records the printed envelope via client_cli.reported_result and puts the command's own error text into the terminal frame's error message, and _ReplyOutput frames one progress line with its newline. The slash scenario checks the answer appears and that a failing command shows the daemon's stated reason rather than an unreadable answer; unit tests cover both."
           },
           {
             "requirement": "**AC-6**: Package B — AC6: A request that becomes an action still shows its answer on the terminal after the action.",
             "verdict": "pass",
-            "note": "Forwarding._ReplyOutput now buffers to complete lines and flushes the remainder before the terminal frame, so the newline is never read as answer text; the live_activity scenario drives a message that becomes a runtime action and asserts the answer appears after the action entry, with the scripted bridge answering whole (no visible text progress)."
+            "note": "The daemon-served say keeps the closing result's outcome text for action and plan kinds and the per-piece text progress now reaches the client, so an answer that closes an action turn is shown after the action is reported; the action-then-answer terminal scenarios (work_state, live_activity, details) and the unit tests of the daemon-served say cover it, and the declared check was green."
           },
           {
             "requirement": "**AC-7**: Package B — AC7: Reviewing the documented daemon contract finds the project attribution of streamed answer text and the readable answer of a forwarded command stated, and finds no statement contradicting the behaviour proved in the real-terminal check.",
             "verdict": "pass",
-            "note": "Reviewed docs/daemon-api.md: the output frame states a structured progress event is one complete JSON line; the say section states the project field on text progress and the unchanged unfiltered no-project behaviour; the command section states the JSON run form, the envelope written to output and the failure message carrying the command's reason. All agree with the implementation and the check; no automated documentation check was added."
+            "note": "Reading docs/daemon-api.md, the say section states that each text progress event carries `project`, the identifier of the project the request belongs to, so a client attributes each piece to that project while it is written and after it ends, and that a client with no project active shows every message unfiltered; the command section states that a forwarded command on the json surface runs in machine-readable form on the daemon's home, its envelope reaches the output stream, a non-zero status reports the command's own stated reason, and no forwarded command leaves the client with an answer it cannot read. No statement contradicts the behaviour proved in the check, and no test reads documentation (verified by search)."
           },
           {
             "requirement": "**AC-8**: Package C — AC8: The judgement of the recorded engine uses is green for the run of the delivered client, and turns red naming the use when a client operation runs the engine's command line instead of the daemon's contract.",
             "verdict": "pass",
-            "note": "write_engine_wrapper records every invocation into the per-scenario call log; invocation_kind permits only version and daemon --ensure/--stop/--status and classifies the rest as forbidden; the judgement runs for the client gate and for every terminal scenario and names the offending argv, and unit tests assert a say/projects/status invocation is forbidden and that an empty or malformed record is red."
+            "note": "tests/e2e/client_path.py write_engine_wrapper records every invocation of the engine executable; invocation_kind permits only `version --json` and a single `daemon --ensure/--stop/--status` action and classifies everything else as forbidden; judge_engine_invocations fails on a forbidden or empty log and prints the offending argv; the terminal gate judges each scenario's log and the setup log separately, keeping the run's own inspections apart. Unit tests cover permitted, forbidden, malformed and empty records. QA's e2e run is green."
           },
           {
             "requirement": "**AC-9**: Package C — AC9: The check fails and names which part is not the real one when the installed client, the client library or the daemon is replaced by a stand-in, copy or subset.",
             "verdict": "pass",
-            "note": "verify_installation returns a named reason for a missing, outside-the-environment or wrong-source client or library (unit-tested), and one_local_daemon_served requires exactly one daemon started by the client's own ensure through the wrapper built from this repository's engine, so a substituted daemon fails the lifecycle checks with the observed pids and lifecycle results in the detail."
-          },
-          {
-            "requirement": "Package A — R1: The project's real-terminal end-to-end check installs the client delivered for this release together with the project's real client library and launches that installed client on a real interactive terminal against a real running daemon of the engine, reached only through the client library over the daemon's documented contract; a stand-in, copy or subset of the client, the library or the daemon is never accepted as evidence.",
-            "verdict": "pass",
-            "note": "install_client provisions both real repositories offline into a private environment, verify_installation refuses any substitute, and the terminal driver launches the installed launcher against the real daemon over the documented contract."
-          },
-          {
-            "requirement": "Package A — R2: Every scenario of that check keeps proving the same behaviour as before on the new path.",
-            "verdict": "pass",
-            "note": "All declared scenario methods and their observable assertions remain in place; nothing was removed, skipped or relaxed."
-          },
-          {
-            "requirement": "Package A — R3: Every scenario has a deterministic, reliably verifiable outcome and starts from freshly reset state, so running it alone, repeatedly or in another order yields the same result, and the cost of that reset stays proportionate to what it protects.",
-            "verdict": "pass",
-            "note": "Per-scenario reset of fixtures, client home, session, model bridge and daemon, asserted to begin with no daemon; the reset is a daemon stop plus snapshot restores."
-          },
-          {
-            "requirement": "Package B — R4: While a session works on one project, the daemon attributes the answer text it streams for a request to the project the request belongs to, so the installed client shows the answer while it is written and after it ends with that project active; with no project active every daemon message still appears unfiltered, exactly as before.",
-            "verdict": "pass",
-            "note": "client_cli.say emits \"project\" with each kind=text progress record; additive, so unfiltered behaviour is unchanged."
-          },
-          {
-            "requirement": "Package B — R5: A command the installed client forwards to the daemon is answered in a form the client can report: a successful command shows its answer on the terminal, a failing command is reported as a failure with the daemon's stated reason, and the daemon never leaves the client with an answer it cannot read.",
-            "verdict": "pass",
-            "note": "Machine-readable forwarded commands run in JSON form on the daemon home, the envelope is written and recorded as the reported result, and the failure message carries the command's own reason."
-          },
-          {
-            "requirement": "Package B — R6: When a request becomes an action, the request's answer still appears on the terminal after the action, including when the progress reported for that answer carried no visible text.",
-            "verdict": "pass",
-            "note": "Complete-line output framing with a flush before the terminal frame keeps the closing answer visible; proven by the live_activity scenario with a whole-answer scripted reply."
-          },
-          {
-            "requirement": "Package B — R7: The documented daemon contract states the project to which streamed answer text belongs and that a forwarded command receives a readable answer; its correctness is established by reviewing the text, not by an automated check.",
-            "verdict": "pass",
-            "note": "Both statements are present in docs/daemon-api.md and consistent with the behaviour; no test reading the documentation was added."
-          },
-          {
-            "requirement": "Package C — R8: Every use of the engine's own command-line interface made on behalf of the client is recorded and judged for each scenario: only the local daemon's life cycle — starting it when none is running, stopping it and reporting its state — and the engine's own version report are allowed, and any other use, being a client operation that fell back to the engine's command line, fails the scenario and the check and is named.",
-            "verdict": "pass",
-            "note": "The wrapper records each invocation and the judgement attaches per scenario and to the client gate, naming the offending use; the run's own inspections strip the call-log variable so they are not recorded."
-          },
-          {
-            "requirement": "Package C — R9: The judged uses show that one daemon the client started itself served the client's operations over the daemon's documented contract, that the engine was used only for the local daemon's life cycle and the version report, and that a substitute client, library, engine or daemon is refused rather than accepted.",
-            "verdict": "pass",
-            "note": "one_local_daemon_served requires no daemon before, exactly one started pid from the client's own ensure, the same pid reported running and only that daemon afterwards; verify_installation refuses substituted client or library and the wrapper points the client at this repository's engine."
+            "note": "verify_installation names a missing client or library, a library or client outside the run's environment, and a client or library whose recorded source is not the code or sdk repository, and install_client refuses missing repositories; one_local_daemon_served fails naming the pids, engine status and lifecycle results when a daemon existed beforehand, two daemons were started, the status pid differs or the client was not the starter; tests/test_client_path_gate.py covers the stand-in library, foreign source, absent file and missing repository cases."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned pass verdict is consistent with the recorded evidence: QA status is pass, all three recorded checks (terminal e2e scenario run, run_client_e2e, and the unit test command) exited 0, every acceptance criterion is reported met, and the verdict carries no blocking findings.",
+        "reason": "The recorded QA outcome and all three acceptance checks (real-terminal e2e, client e2e, task unit tests) passed with exit code 0, the verdict's per-criterion notes align with the attributed change (new tests/e2e/client_path.py provisioning and invocation judging, daemon/client changes, docs), and it carries no blocking findings, so a pass verdict is consistent with the evidence.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -1804,7 +1718,7 @@
             },
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt",
+              "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -1819,7 +1733,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing \"**AC-1**: Package A — AC1: The project's declared real-terminal end-to-end check is green on the installed client delivered for this release, exercising every scenario it declares, with the installed client, the real client library and a real running daemon.\"; '**AC-2**: Package A — AC2: Each scenario of that check shows the behaviour it proves today, including answers shown while written and after they end, forwarded slash entries with their suggestions, both project modes, questions and answers in every form, interruption, and the screen, work-state, history, editing, scrolling and resize behaviours.'; \"**AC-3**: Package A — AC3: Running the scenarios alone, repeatedly and in another order yields the same outcomes, and no scenario's outcome depends on the order in which the set runs.\"; '**AC-4**: Package B — AC4: With a project active, the answer text of a message sent from the installed client appears on the terminal while it is written and after it ends; with no project active every daemon message appears unfiltered.'; \"**AC-5**: Package B — AC5: A slash entry forwarded by the installed client shows its answer on the terminal, and a failing one is reported as a failure with the daemon's stated reason rather than as an unreadable answer.\"; '**AC-6**: Package B — AC6: A request that becomes an action still shows its answer on the terminal after the action.'; '**AC-7**: Package B — AC7: Reviewing the documented daemon contract finds the project attribution of streamed answer text and the readable answer of a forwarded command stated, and finds no statement contradicting the behaviour proved in the real-terminal check.'; \"**AC-8**: Package C — AC8: The judgement of the recorded engine uses is green for the run of the delivered client, and turns red naming the use when a client operation runs the engine's command line instead of the daemon's contract.\"; '**AC-9**: Package C — AC9: The check fails and names which part is not the real one when the installed client, the client library or the daemon is replaced by a stand-in, copy or subset.'"
           ],
-          "at": "2026-12-27T06:32:13+00:00",
+          "at": "2026-12-27T08:48:11+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -1852,7 +1766,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt",
+                "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -1861,9 +1775,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned pass verdict is consistent with the recorded evidence: QA status is pass, all three recorded checks (terminal e2e scenario run, run_client_e2e, and the unit test command) exited 0, every acceptance criterion is reported met, and the verdict carries no blocking findings.",
+          "reason": "The recorded QA outcome and all three acceptance checks (real-terminal e2e, client e2e, task unit tests) passed with exit code 0, the verdict's per-criterion notes align with the attributed change (new tests/e2e/client_path.py provisioning and invocation judging, daemon/client changes, docs), and it carries no blocking findings, so a pass verdict is consistent with the evidence.",
           "errors": [],
-          "at": "2026-12-27T06:32:26+00:00",
+          "at": "2026-12-27T08:48:32+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -1896,7 +1810,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt",
+                "command": "python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -1906,15 +1820,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.22.0-alpha.1",
-      "tag": "v0.22.0-alpha.1",
+      "version": "0.22.0-alpha.3",
+      "tag": "v0.22.0-alpha.3",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.22.0-alpha.1"
+        "tag": "v0.22.0-alpha.3"
       },
       "status": "pushed"
     },
