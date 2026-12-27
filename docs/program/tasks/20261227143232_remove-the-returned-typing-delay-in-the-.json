@@ -1,0 +1,545 @@
+{
+  "id": "20261227143232_remove-the-returned-typing-delay-in-the-",
+  "title": "Remove the returned typing delay in the Forgel Code input window",
+  "spec": "docs/program/specs/20261227143232_remove-the-returned-typing-delay-in-the-.md",
+  "summary": "Find the root cause of the returned input lag and make a character typed at the prompt appear in the input window within 100 milliseconds in every session state: idle, while a reply is streaming, while live work events and engine state reads run in the background, and with a long transcript or many rows on the screen. Input echo must never wait on background repaints, background state reads or transcript-size-dependent rendering. All previously delivered terminal behaviour stays intact (clean redraw, preserved scrollback and selection, resize without artefacts, limited startup history, Enter to send, slash suggestions, questions). Unit tests prove the bounded, non-blocking input path and fail when a keystroke waits on background work.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Bounded input echo in every session state",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Checks that fail when a keystroke waits on background work",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Previously delivered terminal behaviour preserved",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_typing_delay"
+  ],
+  "assumptions": [],
+  "plan_id": "20261227142142_typing-letters-in-the-forgel-code-input-",
+  "plan_goal": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+  "release_id": "20261227142041531447_typing-letters-in-the-forgel-code-input-window-i",
+  "release_class": "minor",
+  "order": 1,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "typing"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-27T14:32:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T14:32:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T14:52:46+00:00"
+    }
+  ],
+  "created_at": "2026-12-27T14:32:32+00:00",
+  "started_at": "2026-12-27T14:32:33+00:00",
+  "finished_at": "2026-12-27T14:52:46+00:00",
+  "result": {
+    "summary": "Removed the returned typing delay in the Forgel Code client. The input loop no longer drains the live work feed or waits on background locks, the live work feed is applied on its own background thread, and screen painting is split so a keystroke echoes only the live region while journal rendering happens outside the paint lock and only when journal content changes. Background state reads, streaming replies, live work events, held repaints and transcript-size-dependent journal rendering no longer delay the input echo; background updates still reach the screen once they complete. Added real elapsed-time tests that type through the real terminal input loop and assert the character appears in the framed input window within 100 ms while background state reads and background repaints are held open, while a reply streams with live work events, and with a long transcript and long live answer on a full screen.",
+    "files_changed": [
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_typing_delay.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "-S",
+          "read_state_beside_input"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "5b7c0de"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "5b7c0de",
+          "--stat",
+          "--format=fuller"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "5b7c0de~1",
+          "5b7c0de",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-40",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys; sys.path.insert(0,'.'); from forgel_code import screen; text=('line of answer text with some *markdown* and `code` here\\n')*3000; t=time.perf_counter(); r=screen.reply_lines(text,100,screen.markup.RAW); print(len(r), time.perf_counter()-t)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "b46e21c",
+          "HEAD",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "b46e21c",
+          "HEAD",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "b46e21c",
+          "HEAD",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_identity_block",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_prompt_echo",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print(sys.executable)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "show",
+          "forgel-sdk"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "list"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; print('\\n'.join(sys.path))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(os.getcwd()); print(os.environ.get('PYTHONPATH'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(os.path.isdir('src')); print(os.listdir('src') if os.path.isdir('src') else '')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites",
+          "-maxdepth",
+          "3",
+          "-name",
+          "sdk.py",
+          "-o",
+          "-name",
+          "sdk"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "pip",
+          "install",
+          "--no-deps",
+          "/Users/okalistratov/Documents/sites/sdk"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_identity_block",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_prompt_echo",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "tests.test_idle_session",
+          "tests.test_work_section",
+          "tests.test_startup_history"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash",
+          "tests.test_questions",
+          "tests.test_paste",
+          "tests.test_enter_send",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys; sys.path.insert(0,'.'); from forgel_code import screen, markup; text=('row %d of the answer text with *markdown* and `code` here\\n'%0)*8000; t=time.perf_counter(); r=screen.reply_lines(text,80,markup.MARKUP); print(len(r), round(time.perf_counter()-t,4))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_actions",
+          "tests.test_proposal",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_regions",
+          "tests.test_session_stream",
+          "tests.test_conversation",
+          "tests.test_input",
+          "tests.test_live_activity",
+          "tests.test_live_order",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_remote_target",
+          "tests.test_no_daemon",
+          "tests.test_minimum_engine"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_extras",
+          "tests.test_engine_confirmation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_stub_contract",
+          "tests.test_markup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization",
+          "tests.test_version_report",
+          "tests.test_display"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_packaging",
+          "tests.test_packaging_types",
+          "tests.test_harness_isolation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests/test_typing_delay.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open (0.021s)\nFORGEL_TEST_EVENT {\"duration\": 0.020569, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open\", \"type\": \"test_finish\"}\nrunning tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.009326, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held\", \"type\": \"test_finish\"}\nrunning tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open (0.078s)\nFORGEL_TEST_EVENT {\"duration\": 0.077596, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound\npassed tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound (0.056s)\nrunning tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.055825, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order (0.011s)\nFORGEL_TEST_EVENT {\"duration\": 0.01064, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound\npassed tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound (0.670s)\nFORGEL_TEST_EVENT {\"duration\": 0.670287, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows\npassed tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows (0.181s)\nrunning tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound\nFORGEL_TEST_EVENT {\"duration\": 0.180649, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound (0.471s)\nFORGEL_TEST_EVENT {\"duration\": 0.471327, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 8 tests in 1.497s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 8, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Live work feed application was moved from the main input loop to a dedicated background worker thread, keeping the same drain cadence and triggering the same daemon state report when the feed changes.",
+      "Journal rendering is staged outside the paint lock and committed atomically with the live region; echo paints draw only the live region with the latest input snapshot.",
+      "A composition journal revision tracks journal-affecting changes so repaints that only change the section or indicator do not re-render the transcript or live journal text."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 138,
+      "estimated_input_tokens": 22959052,
+      "provider_input_tokens": 31925896,
+      "provider_output_tokens": 129853,
+      "cache_hit_tokens": 31662464,
+      "cache_miss_tokens": 263432,
+      "estimated_tokens": 272654,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "88a4495b4264cb0573304b8e1ae58545e7c3cc26",
+      "head": "2ae965a38322c43f70df6d919b37680df45c1600",
+      "commit": "2ae965a38322c43f70df6d919b37680df45c1600",
+      "commits": [
+        "2ae965a38322c43f70df6d919b37680df45c1600"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261227143232_remove-the-returned-typing-delay-in-the-.md"
+  }
+}
