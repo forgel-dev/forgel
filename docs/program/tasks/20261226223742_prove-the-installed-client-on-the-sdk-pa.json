@@ -3,75 +3,66 @@
   "title": "Prove the installed client on the SDK path in the real-terminal end-to-end run",
   "spec": "docs/program/specs/20261226223742_prove-the-installed-client-on-the-sdk-pa.md",
   "summary": "The declared real-terminal end-to-end run installs the client together with the project's real SDK repository and drives the installed client on a real terminal against a real running daemon over the HTTP REST API. Every existing real-terminal scenario keeps proving the same behaviour as before — messages, streamed replies, agent questions and answers, interruption, project modes, slash commands with suggestions, screen regions, work state, history and resize behaviour — while the recorded engine invocations show the client used the engine binary only for the local daemon life-cycle (starting it when none is running, stopping it and reporting its state) and the engine version report. The run fails when a client operation falls back to running the engine command line or when behaviour on the new path regresses, and every scenario keeps a deterministic outcome and freshly reset state.",
-  "requirements": [],
-  "acceptance": [],
+  "requirements": [
+    "Package A — R1: The project's real-terminal end-to-end check installs the client delivered for this release together with the project's real client library and launches that installed client on a real interactive terminal against a real running daemon of the engine, reached only through the client library over the daemon's documented contract; a stand-in, copy or subset of the client, the library or the daemon is never accepted as evidence.",
+    "Package A — R2: Every scenario of that check keeps proving the same behaviour as before on the new path: messages and answers shown while they are written and after they end; agent questions and answers in every form (one option chosen, own text typed, several options chosen at once, a list of questions); interruption of a request in flight and continuing the session afterwards; both project modes; entries begun with a slash, their suggestions, and hand-typed entries; screen regions, work state, the bounded startup history, editing of multi-line and long lines, pasting, scrolling and resize behaviour; and the owner's decisions to accept a finished task and to send one back with a stated reason.",
+    "Package A — R3: Every scenario has a deterministic, reliably verifiable outcome and starts from freshly reset state, so running it alone, repeatedly or in another order yields the same result, and the cost of that reset stays proportionate to what it protects.",
+    "Package B — R4: While a session works on one project, the daemon attributes the answer text it streams for a request to the project the request belongs to, so the installed client shows the answer while it is written and after it ends with that project active; with no project active every daemon message still appears unfiltered, exactly as before.",
+    "Package B — R5: A command the installed client forwards to the daemon is answered in a form the client can report: a successful command shows its answer on the terminal, a failing command is reported as a failure with the daemon's stated reason, and the daemon never leaves the client with an answer it cannot read.",
+    "Package B — R6: When a request becomes an action, the request's answer still appears on the terminal after the action, including when the progress reported for that answer carried no visible text.",
+    "Package B — R7: The documented daemon contract states the project to which streamed answer text belongs and that a forwarded command receives a readable answer, so an author of another client can rely on both; its correctness is established by reviewing the text, not by an automated check.",
+    "Package C — R8: Every use of the engine's own command-line interface made on behalf of the client is recorded and judged for each scenario: only the local daemon's life cycle — starting it when none is running, stopping it and reporting its state — and the engine's own version report are allowed, and any other use, being a client operation that fell back to the engine's command line, fails the scenario and the check and is named.",
+    "Package C — R9: The judged uses show that one daemon the client started itself served the client's operations over the daemon's documented contract, that the engine was used only for the local daemon's life cycle and the version report, and that a substitute client, library, engine or daemon is refused rather than accepted."
+  ],
+  "acceptance": [
+    "Package A — AC1: The project's declared real-terminal end-to-end check is green on the installed client delivered for this release, exercising every scenario it declares, with the installed client, the real client library and a real running daemon.",
+    "Package A — AC2: Each scenario of that check shows the behaviour it proves today, including answers shown while written and after they end, forwarded slash entries with their suggestions, both project modes, questions and answers in every form, interruption, and the screen, work-state, history, editing, scrolling and resize behaviours.",
+    "Package A — AC3: Running the scenarios alone, repeatedly and in another order yields the same outcomes, and no scenario's outcome depends on the order in which the set runs.",
+    "Package B — AC4: With a project active, the answer text of a message sent from the installed client appears on the terminal while it is written and after it ends; with no project active every daemon message appears unfiltered.",
+    "Package B — AC5: A slash entry forwarded by the installed client shows its answer on the terminal, and a failing one is reported as a failure with the daemon's stated reason rather than as an unreadable answer.",
+    "Package B — AC6: A request that becomes an action still shows its answer on the terminal after the action.",
+    "Package B — AC7: Reviewing the documented daemon contract finds the project attribution of streamed answer text and the readable answer of a forwarded command stated, and finds no statement contradicting the behaviour proved in the real-terminal check.",
+    "Package C — AC8: The judgement of the recorded engine uses is green for the run of the delivered client, and turns red naming the use when a client operation runs the engine's command line instead of the daemon's contract.",
+    "Package C — AC9: The check fails and names which part is not the real one when the installed client, the client library or the daemon is replaced by a stand-in, copy or subset."
+  ],
   "work_packages": [
     {
-      "title": "The installed client, provisioned with the project's real library, driven against a real daemon over the daemon API",
+      "title": "The installed client proven on the new path in a real terminal",
       "requirements": [
         0,
         1,
-        2,
-        3,
-        4
+        2
       ],
       "acceptance": [
         0,
         1,
-        2,
-        3
+        2
       ]
     },
     {
-      "title": "Startup identity and the terminal interface re-proven on the new path",
+      "title": "The daemon's side of the contract the delivered client relies on",
       "requirements": [
+        3,
+        4,
         5,
         6
       ],
       "acceptance": [
+        3,
         4,
-        5
+        5,
+        6
       ]
     },
     {
-      "title": "Input, conversation, agent questions and owner task decisions re-proven on the new path",
+      "title": "The engine's command line used only for the daemon's life cycle and the version report",
       "requirements": [
         7,
         8
       ],
       "acceptance": [
-        6,
         7,
         8
-      ]
-    },
-    {
-      "title": "The gate that drives the client against the real engine proves the new path",
-      "requirements": [
-        10
-      ],
-      "acceptance": [
-        9
-      ]
-    },
-    {
-      "title": "Deterministic outcomes, freshly reset state and named evidence",
-      "requirements": [
-        9,
-        11
-      ],
-      "acceptance": [
-        10,
-        11
-      ]
-    },
-    {
-      "title": "The repository's description of the declared gates tells the truth",
-      "requirements": [
-        12
-      ],
-      "acceptance": [
-        12
       ]
     }
   ],
