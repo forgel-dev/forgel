@@ -68,7 +68,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -137,11 +137,15 @@
     {
       "status": "running",
       "at": "2026-12-27T02:27:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T02:35:10+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T02:08:38+00:00",
-  "finished_at": "2026-12-27T02:27:11+00:00",
+  "finished_at": "2026-12-27T02:35:10+00:00",
   "result": {
     "summary": "Performed every forwarded engine command through the daemon's `command` operation via the streamed SDK API instead of reading a non-contract `text` result field. `Daemon.command` now consumes the operation's streamed output pieces, reconstructs the command's answer envelope from them (progress record or raw JSON output), and reports non-zero exit codes and ok-false envelopes as structured failures. Both `forgel_code/interactive.py` (`forward_command`) and `forgel_code/cli.py` (`plan --milestone`) now use this streamed command path.\n\nUpdated the stand-in daemon (`tests/fake_daemon.py`) and terminal-session delivery fixture (`tests/test_release_audit_session.py`) so the `command` operation reports only `exit_code` in its result and delivers the command output on the operation stream, matching the published contract. Updated `tests/test_paste.py` so the real-engine terminal test lets the client start the local daemon as the owner's session does, requires the failure to be the engine's refusal rather than daemon unavailability, and stops the daemon afterwards. Added `CommandOperationContractTest` in `tests/test_no_daemon.py` proving the answer comes from the stream, result `text` is not taken as the answer, and failed commands keep structured failures.\n\nVerified with tests.test_no_daemon, tests.test_slash, tests.test_cli, tests.test_interactive, tests.test_project, tests.test_idle_session, tests.test_task_list_view, tests.test_harness_isolation, tests.test_paste (including RealEngineTerminalTest), tests.test_release_audit_session, tests.test_cli_extra, tests.test_engine_confirmation, tests.test_stub_contract — all passing.",
     "files_changed": [
