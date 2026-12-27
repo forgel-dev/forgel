@@ -111,7 +111,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -128,11 +128,15 @@
     {
       "status": "running",
       "at": "2026-12-27T06:51:13+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T06:54:53+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T06:32:41+00:00",
-  "finished_at": "2026-12-27T06:51:12+00:00",
+  "finished_at": "2026-12-27T06:54:53+00:00",
   "result": {
     "summary": "Added a named `remote_daemon` scenario to the installed-client real-terminal e2e gate and declared it in `environment.yaml` (both in the full gate set and in the ordered `e2e_scenarios` selection).\n\nThe scenario:\n- Starts a fresh, isolated remote engine home with a real daemon whose network access the owner explicitly enabled, creates a named access token through the engine's token CLI, and places a real TLS-terminating reverse proxy (the repository's existing proxy and certificate fixture) in front of the daemon; it verifies the daemon itself accepts no TLS handshake.\n- Launches the installed client on a real terminal with the explicit remote address and access token supplied through the client's documented `FORGEL_CODE_REMOTE` / `FORGEL_CODE_TOKEN` settings and the run's certificate, then checks the prompt, startup identity (logo, client version, engine version from the engine's own version report), remote project resolution, typed message, answer shown in the terminal, model request carrying the message, and the remote daemon's own recorded conversation plus completed agent event.\n- Proves nothing local serves the session: no local daemon, no local access record, no client engine life-cycle invocation (only the engine's version report), and no locally recorded work.\n- Verifies the protected-channel entry point's observations (verified TLS handshake, forwarded handshake and say requests, no handshake errors).\n- Exercises, in separate real terminals, an address-only target naming the missing token, a token-only target naming the missing address, a wrong token, and the token after owner revocation; checks clear terminal errors/refusals, no daemon request or work for incomplete targets, refusal forwarded by the daemon for wrong/revoked tokens, no local start/access/lifecycle, the daemon still serving afterwards, and no new remote work.\n- Checks the access token's secret appears nowhere in observed terminal screens or recorded observations.\n- Resets all of its own remote state and processes before finishing, and reports through the existing scenario progress path.\n\nUpdated the real-terminal gate documentation (`tests/e2e/README.md`), the environment gate contract description, and the driver module docstring to name the scenario and state what it proves. Added unit tests for the scenario declaration, missing-piece and refusal judgements, secret scanning, protected-channel evidence, engine-use restriction, loopback and local-access helpers.\n\nVerification: ran the new unit tests and the related gate tests (59 tests passing), compileall, and exercised the new scenario through the declared real-terminal driver on its own and paired with `enter_send` in both orders (all green).",
     "files_changed": [
@@ -789,6 +793,15 @@
         "tag": "v0.22.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
