@@ -1,0 +1,224 @@
+{
+  "id": "20261227174240_keep-a-sent-message-visible-until-the-wo",
+  "title": "Keep a sent message visible until the work output for it appears",
+  "spec": "docs/program/specs/20261227174240_keep-a-sent-message-visible-until-the-wo.md",
+  "summary": "In Forgel Code the owner's message stays on screen continuously from the moment it is sent until the work output for it appears — through sending, queueing, engine acceptance and the start of work on it — instead of disappearing into nothing for any interval. Needed because the message must never look lost while the engine takes it up.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A sent message stays on screen from sending until its output appears",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Queued messages, failed or interrupted requests and forwarded commands keep their message visible",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "One message per send, an unchanged request and truthful instructions",
+      "requirements": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_sent_message_visible"
+  ],
+  "assumptions": [],
+  "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "enter_send"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-27T17:42:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T19:16:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T19:31:29+00:00"
+    }
+  ],
+  "created_at": "2026-12-27T17:42:41+00:00",
+  "started_at": "2026-12-27T19:16:49+00:00",
+  "finished_at": "2026-12-27T19:31:29+00:00",
+  "result": {
+    "summary": "A sent message now stays continuously visible from the moment it is sent until the output for its request appears, and the request sent to the engine is unchanged.\n\nWhat changed:\n- The conversation model now marks a sent owner message as waiting while its request is queued. Waiting messages are written in full in the live part of the screen above the input window, in send order, and are never shortened or hidden by working-state redraws, indicator updates, questions, task-view changes, resizes or typing.\n- A message sent to a free session is placed directly in the journal at send time, so it is written once and stays in the conversation; a queued message moves from the live waiting area into the journal at the moment its request starts, so there is no frame in which it is absent. Waiting messages remain a suffix of the conversation, are excluded from the transcript until their request starts, and are excluded from the earlier turns carried with any request.\n- Requests keep the exact typed text and carry only the turns that came before that message; the input window is cleared as before. Failure, refusal, interruption and forwarded-command paths leave the message on screen with the outcome. The existing accepted notice and compact working-state section are unchanged.\n- README now states that a sent message stays visible from sending until its answer appears, including while waiting, and no longer describes it as merely shown pending.\n\nTests added in `tests/test_sent_message_visible.py` cover: send-time visibility without gaps until output, continuous visibility through all listed screen activities and a resize, two queued messages in order, failure/refusal/interruption with the message retained, a forwarded command, exactly one owner message per send, empty input after send, unchanged request text, and earlier-turn inclusion/exclusion.\n\nTested with:\n- `python3 -m unittest tests.test_sent_message_visible` (8 passed)\n- Regression checks: `tests.test_screen`, `tests.test_redraw_scope`, `tests.test_conversation`, `tests.test_session_stream`, `tests.test_questions`, `tests.test_in_flight_indicator`, `tests.test_resize_redraw`, paste/send suites and `tests.test_paste.RealTerminalPasteTest` (all passed).",
+    "files_changed": [
+      "README.md",
+      "forgel_code/interactive.py",
+      "forgel_code/screen.py",
+      "tests/test_sent_message_visible.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_session_stream",
+          "tests.test_redraw_scope",
+          "tests.test_conversation",
+          "tests.test_in_flight_indicator",
+          "tests.test_paste"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible",
+          "tests.test_screen",
+          "tests.test_redraw_scope",
+          "tests.test_conversation",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_in_flight_indicator",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.PasteFillsTheInputWindowTest",
+          "tests.test_paste.SendByTheOwnerTest",
+          "tests.test_paste.TypingStaysAsItWasTest",
+          "tests.test_paste.PasteWhileAReplyArrivesTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste.RealTerminalPasteTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.483s)\nFORGEL_TEST_EVENT {\"duration\": 0.482623, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.075s)\nFORGEL_TEST_EVENT {\"duration\": 0.07457, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.100s)\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\nFORGEL_TEST_EVENT {\"duration\": 1.100407, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.068338, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\", \"type\": \"test_finish\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption (0.075s)\nFORGEL_TEST_EVENT {\"duration\": 0.075122, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.488s)\nFORGEL_TEST_EVENT {\"duration\": 1.488387, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\npassed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.875s)\nFORGEL_TEST_EVENT {\"duration\": 0.874517, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\", \"type\": \"test_finish\"}\nrunning tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (1.906s)\nFORGEL_TEST_EVENT {\"duration\": 1.905861, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 8 tests in 6.071s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 8, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Waiting messages are drawn in full in the existing live part above the input window until their request starts, then take their normal place in the conversation journal; no new screen region is added.",
+      "The existing shortened accepted notice in the working state and the compact two-row section stay as they are, as required by the non-goals."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 89,
+      "estimated_input_tokens": 10990467,
+      "provider_input_tokens": 13695545,
+      "provider_output_tokens": 66404,
+      "cache_hit_tokens": 13512192,
+      "cache_miss_tokens": 183353,
+      "estimated_tokens": 195476,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "7bea36fa80baf4aeef1279d711271d51c9a3dd98",
+      "head": "1d02267c57e6f2228e88b478d54b4bbbabc70772",
+      "commit": "1d02267c57e6f2228e88b478d54b4bbbabc70772",
+      "commits": [
+        "1d02267c57e6f2228e88b478d54b4bbbabc70772"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.md"
+  }
+}
