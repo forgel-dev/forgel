@@ -183,7 +183,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -252,11 +252,15 @@
     {
       "status": "running",
       "at": "2026-12-27T11:48:45+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T12:08:33+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
   "started_at": "2026-12-27T11:28:49+00:00",
-  "finished_at": "2026-12-27T11:48:44+00:00",
+  "finished_at": "2026-12-27T12:08:33+00:00",
   "result": {
     "summary": "Fixed the real-terminal gate so every scenario owns its displays and terminals and leaves none running before the next scenario begins. In tests/e2e/terminal_driver.py, Terminal.close now stops its terminal emulator and display, waits until both processes are gone, and raises naming any process that survives; a failed start still reports the start error after stopping what was started. In tests/e2e/run_client_terminal_e2e.py, every terminal a scenario opens (interactive sessions, working-state sessions, second sessions, decision screens, remote-daemon terminals) is registered with the scenario through a single owned-terminal helper that records its display; Steps.close closes all of them, waits until no process of the scenario's displays remains, stops and reports any leftover, and the run now judges for each scenario that its terminal sessions and displays are stopped and gone before the next scenario starts. tests/e2e/README.md describes this per-scenario ownership and waiting behaviour. Earlier work in this task remains: daemon-side project attribution of streamed answer text, readable forwarded commands with stated failure reason, the action-answer text, daemon contract documentation, invocation judging, and the added unit checks.\n\nVerification: the declared real-terminal gate was run over the whole declared set with the test wrapper (`python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) and finished green with exit code 0: 47 of 47 scenarios passed, 0 failed, including question_typed and remote_daemon, in 726.7s of the 1800s budget with 46.63s reset, and the run reported that every terminal, display and engine process started by the run has ended. The previously failing scenarios (question_pick, question_typed, question_multi, question_list, task_accept, task_send_back, remote_daemon) also passed in the declared order, and question_typed first followed by remote_daemon, question_pick, question_multi and question_list passed in another order. The task unit tests pass: 59 tests OK (`python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing`).",
     "files_changed": [
@@ -2365,13 +2369,13 @@
       "status": "pushed"
     },
     "push": {
-      "status": "pushed",
+      "status": "failed",
       "repo": "main",
-      "branch": "main",
-      "detail": "",
+      "branch": "",
+      "detail": "push failed (no force-push is attempted): remote: error: Trace: 8d47649b8c7fe1266e1cfbdd5477ff9feaeeae594f14c9c625341e0e1a1e5cab        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   main -> main (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
       "control": null,
-      "attempts": 2,
-      "next_at": ""
+      "attempts": 3,
+      "next_at": "2026-12-27T12:10:15+00:00"
     },
     "feedback": [
       "Scenario question_typed aborts in the declared real-terminal run: 'GateError: the display :49857 did not start: it is still running' - a display process of the preceding scenario was still alive when the next scenario tried to start its own, so the scenario never ran and four of its judgements failed.",
