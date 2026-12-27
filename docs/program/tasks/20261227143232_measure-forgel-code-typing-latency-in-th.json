@@ -1,0 +1,127 @@
+{
+  "id": "20261227143232_measure-forgel-code-typing-latency-in-th",
+  "title": "Measure Forgel Code typing latency in the real terminal and fail on regression",
+  "spec": "docs/program/specs/20261227143232_measure-forgel-code-typing-latency-in-th.md",
+  "summary": "Extend the declared real-terminal end-to-end verification so it measures, in a real terminal session of the real client on the full local stack (installed client, installed engine, running daemon), the time between a synthesized keystroke and the character appearing on the terminal screen, and fails with the measured value when that time exceeds 100 milliseconds — replacing the looser existing typing bound. The measurement covers typing while the session is idle, while a reply streams and while live work events arrive with a populated session on screen, keeps measurement overhead out of the measured latency by construction, and stays deterministic with state fully reset between scenarios. Unit tests cover the measurement and bound logic; the real-terminal run is the regression gate.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Measuring typing latency in the real terminal",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The 100 millisecond bound, its evidence and the regression gate",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Resolution, the measured conditions and determinism",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Where the measurement is declared and what covers it",
+      "requirements": [
+        10,
+        11
+      ],
+      "acceptance": [
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261227142142_typing-letters-in-the-forgel-code-input-",
+  "plan_goal": "Typing letters in the Forgel Code input window is laggy again — the delay regressed and returned. Find the root cause and fix it so that a typed character appears in the input window with a delay of no more than 100 milliseconds. The fix must be covered by end-to-end verification in a real terminal that measures the typing latency and fails on regression, so this performance problem cannot come back. Previously delivered real-terminal requirements remain in force.",
+  "release_id": "20261227142041531447_typing-letters-in-the-forgel-code-input-window-i",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [
+    {
+      "name": "xterm terminal emulator",
+      "interface": "The gate launches the installed client inside a real xterm window on the run's private Xvfb display and judges only what that terminal shows: keys and pointer events go through the window, and the screen text is read back through the terminal's own PRIMARY selection (XConvertSelection) and its pixels (XGetImage). The driver's Terminal class starts the emulator with `xterm -display <display> -geometry <cols>x<rows> -xrm \"XTerm*VT100.Translations: #override Shift Ctrl <Key>c: copy-selection(CLIPBOARD) Shift Ctrl <Key>v: insert-selection(CLIPBOARD)\" -e <installed client argv>` and reads the screen with Terminal.screen()/band()/select() and Terminal.colour(). The typing-latency measurement times a synthesized keystroke (Terminal.type / _X11.character -> XTestFakeKeyEvent) against the moment the typed character is read back on that screen; the 100 ms bound replaces the current TYPING_BOUND = 0.30 in tests/e2e/terminal_driver.py.",
+      "docs": "https://invisible-island.net/xterm/manpage/xterm.html — plus the project's own declaration of the gate in environment.yaml (e2e command 6, `tests/e2e/run_client_terminal_e2e.py`), tests/e2e/terminal_driver.py, and tests/e2e/README.md section \"Client terminal gate\".",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 0016-0024 (the declared `build: environment` image): \"the client terminal gate drives an installed client inside a real interactive terminal: a private X display, a terminal emulator, its fonts and the X11 client library its driver loads to press keys, drag the pointer and read the terminal's selections, with the input extension that delivers those events.\" — `apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6`. tests/e2e/terminal_driver.py lines 0001-0013 (module docstring: \"Xvfb provides a display of the run's own and xterm the terminal ... The screen is read back by selecting the window with a real pointer drag and reading the selection the terminal published\"), lines 0556-0618 (presence check `for program in (\"Xvfb\", \"xterm\"): if shutil.which(program) is None: raise GateError(...)`, then the `xterm -display ... -e *command` launch), lines 0846-0914 (screen/band/colour/copy read back from the terminal's selection and pixels), lines 0942-0957 (wait_for over the terminal's screen), lines 0291-0293 (`TYPING_BOUND = 0.30` — \"The reported defect was a visible delay of about half a second, so the bound is well below.\"). environment.yaml line 0180 declares the command: `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py`, and line 0185 declares its named scenario `typing` among the exposed scenarios. tests/e2e/README.md lines 0316-0345 and 0370 (\"a typed character appearing at once\").",
+      "stub": ""
+    },
+    {
+      "name": "Xvfb virtual X display server",
+      "interface": "The gate starts one private X display per terminal session with `Xvfb <display> -screen 0 1280x960x24`, waits for it to be connectable (XOpenDisplay probe), points the client's environment at it via DISPLAY and drives the terminal window on that display; the display is torn down with the session so each scenario starts from fresh state. commands: `Xvfb :N -screen 0 1280x960x24`; connectability through `_X11.connectable(display)`; per-scenario isolation through Terminal.close().",
+      "docs": "https://www.x.org/releases/current/doc/man/man1/Xvfb.1.xhtml — plus environment/Dockerfile (declared environment image) and tests/e2e/terminal_driver.py, which already runs every terminal session on its own Xvfb display.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 0021-0024: `apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6` in the `build: environment` image that environment.yaml's e2e commands run in. tests/e2e/terminal_driver.py lines 0003-0004 (\"Xvfb provides a display of the run's own and xterm the terminal\"), lines 0560-0565 (presence check: `Xvfb` must be on PATH or the run fails naming it), lines 0576-0587 (`subprocess.Popen([\"Xvfb\", display, \"-screen\", \"0\", \"1280x960x24\"], ...)` then `if not self._wait_for_display(): raise GateError(f\"the display {display} did not start: ...\")`), lines 0588 (`self.env = dict(env, DISPLAY=display, TERM=\"xterm\")`), lines 0621-0629 (`_wait_for_display` polling `_X11.connectable`), lines 0676-0690 (`_check_display` fails clearly when the display is gone), lines 0692-0738 (close(): the display is stopped and waited for, and a display left running is a failure). environment.yaml lines 0168-0171: \"Every scenario starts from a fresh engine home, so its outcome does not depend on the order of the set.\"",
+      "stub": ""
+    },
+    {
+      "name": "X11 client library with the XTest extension",
+      "interface": "The driver loads the machine's own libX11 and libXtst from one installation directory through ctypes and drives the real display with them: XTestFakeKeyEvent delivers each synthesized keystroke and modifier, XTestFakeButtonEvent/XTestFakeMotionEvent deliver pointer presses, drags and wheel turns, and XSetInputFocus/XGetInputFocus, XGetSelectionOwner/XConvertSelection/XGetWindowProperty/XGetImage read the window's focus, selection owner, selection text and pixel image. For the typing-latency measurement, the moment the keystroke is delivered is the return of the XTest key press on that library and the moment the character appears is the first read-back of the terminal screen that shows it. No Python X binding is installed or used; the library is the system's own libx11-6/libxtst6.",
+      "docs": "https://www.x.org/releases/current/doc/libXtst/xtestlib.pdf (XTest extension: XTestFakeKeyEvent, XTestFakeButtonEvent, XTestFakeMotionEvent) — plus the Xlib calls the driver declares in tests/e2e/terminal_driver.py `_declare`, and environment/Dockerfile which installs libx11-6 and libxtst6 in the declared environment image.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile lines 0018-0024: \"the X11 client library its driver loads to press keys, drag the pointer and read the terminal's selections, with the input extension that delivers those events\" — packages `libx11-6 libxtst6`. tests/e2e/terminal_driver.py lines 0999-1009 (`_X11_LIBRARIES = (\"X11\", \"Xtst\")`, search directories /usr/lib/x86_64-linux-gnu, /usr/lib64, /usr/lib and names lib{}.so.6 / lib{}.so), lines 1278-1312 (`x_libraries()`: both libraries are taken from one installation, and a machine without them fails with `GateError(\"the X11 client library (X11 and Xtst) is not installed, so no real terminal can be driven\")`), lines 1259-1275 (`XTestFakeKeyEvent`, `XTestFakeButtonEvent`, `XTestFakeMotionEvent` declared on the loaded Xtst library), lines 1449-1489 (`character()` maps a character to its keysym/keycode and `press_keys()` delivers it with `self.xtst.XTestFakeKeyEvent(self.display, keycode, 1, 0)` … `self.sync()`), lines 1497-1534 (real pointer drag), lines 1703-1741 (`selection()`: XConvertSelection + XNextEvent + XGetWindowProperty, i.e. reading the terminal's own selection text), lines 1671-1701 (`image()`: XGetImage, the window's painted pixels), lines 1196-1199 (`XGetSelectionOwner`, `XSetSelectionOwner`, `XConvertSelection`).",
+      "stub": ""
+    },
+    {
+      "name": "External model service (scripted outside the local stack)",
+      "interface": "The gate serves the engine's model requests from outside the local stack through the engine's documented file bridge: engine mode `FORGEL_MODEL_MODE=bridge` (alias `subagent`) with `FORGEL_MODEL_BRIDGE_DIR=<dir>`. The gate writes `<id>.request.json` into that directory, the engine picks it up, and the gate answers by appending the answer text to `<id>.response.txt` (progressively, so a reply can be streamed) and finishing with `<id>.response.json` or `<id>.response.txt`; an empty answer is asked again. This is the only part of the stack supplied from outside; the daemon, the engine, the installed client and the terminal are all real. The existing gate already drives it with the `Bridge` class (tests/e2e/terminal_driver.py lines 0402-0541), so the streaming-reply and live-work-event typing scenarios need no new external surface — only progressive writes to `<id>.response.txt`.",
+      "docs": "docs/engine-behaviour.md §3 \"Model communication\" (\"Where the model is reached: ... A local run can be served by a driver outside the engine that supplies the answer, so a local run spends no paid model budget while the engine still makes the request and works from the reply.\") together with the bridge contract implemented in the engine itself: src/forgel/model.py `BridgeModelClient` and `_build_model_client` (`FORGEL_MODEL_MODE` in {bridge, subagent}, `FORGEL_MODEL_BRIDGE_DIR`).",
+      "mode": "direct",
+      "evidence": "docs/engine-behaviour.md lines 0453-0473 (§3, \"Where the model is reached\" and \"Retry and give-up\"); lines 0192-0200 (§2 \"Work that spends nothing at the provider\": \"a run driven through the file bridge ... executes every step of its scenario and finishes with its own pass or fail verdict\"). src/forgel/model.py lines 0654-0662 (`class BridgeModelClient: \"\"\"File bridge for local runs driven by an external subagent. Each call writes a request file and waits for a response file.\"\"\"`, `answers_local = True`), lines 0740-0797 (`_complete_once`: writes `<id>.request.json`, accepts `<id>.response.txt`, `<id>.response.json` (content field) or `<id>.error.json`), lines 0799-0910 (`supports_stream = True`, `stream()` / `_stream_once()`: \"The driver appends the answer to the response text file and finishes it with the response file\" — progressive answers are supported, `last_stream_whole` marks a whole-answer driver), lines 1065-1080 (`_build_model_client`: `mode in {\"bridge\", \"subagent\"}` → `BridgeModelClient(Path(env.get(\"FORGEL_MODEL_BRIDGE_DIR\", home / \"model-bridge\")))`). tests/e2e/terminal_driver.py lines 0010-0012 (\"Only the external model service's answers are supplied from outside the local stack, through the engine's documented file bridge\") and lines 0402-0541 (`class Bridge`: polls `*.request.json`, writes `<name>.response.txt` via an atomic `os.replace`, supports per-message delays and action sequences). tests/e2e/README.md lines 0334-0336 (\"only the answers of the external model service come from outside the stack, through the engine's file bridge\").",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "typing"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-27T14:32:32+00:00"
+    }
+  ],
+  "created_at": "2026-12-27T14:32:32+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
