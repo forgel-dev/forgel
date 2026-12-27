@@ -1,0 +1,65 @@
+{
+  "id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "project": "forgel-1d2bf685",
+  "title": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "request": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_class": "minor",
+  "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
+  "scope": {},
+  "created_at": "2026-12-27T17:42:41+00:00",
+  "status": "planned",
+  "tasks": [
+    "20261227174240_report-the-concrete-task-stage-release-s",
+    "20261227174240_take-a-queued-owner-message-at-every-sin",
+    "20261227174240_keep-a-sent-message-visible-until-the-wo",
+    "20261227174240_show-a-two-line-live-project-release-and",
+    "20261227174240_show-concrete-work-actions-one-page-diff",
+    "20261227174240_answer-any-question-about-the-current-wo",
+    "20261227174240_prove-live-work-visibility-step-level-pi"
+  ],
+  "repos": {
+    "main": {
+      "base_sha": "1c561d6fb12908c432797ec153c52992dcdaf39f",
+      "base_version": "0.23.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    },
+    "code": {
+      "base_sha": "7bea36fa80baf4aeef1279d711271d51c9a3dd98",
+      "base_version": "0.15.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "planned_version": "",
+      "version": "",
+      "status": "pending",
+      "tag": "",
+      "sha": "",
+      "release": "",
+      "detail": ""
+    }
+  },
+  "audit": {
+    "rounds": 0,
+    "verdict": "",
+    "summary": "",
+    "report": "",
+    "task_ids": []
+  },
+  "control_push": {},
+  "finalized_at": "",
+  "detail": "",
+  "revision": 1,
+  "state_history": [
+    {
+      "status": "planned",
+      "at": "2026-12-27T17:42:41+00:00"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+# Release plan 20261227170300647839_make-forgel-code-and-the-engine-report-work-trut
+
+- Project: `forgel-1d2bf685`
+- Request: Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.
+- Class: minor
+- Status: planned
+- Created: 2026-12-27T17:42:41+00:00
+- Plan: `20261227170451_make-forgel-code-and-the-engine-report-w`
+
+## Release scope
+
+The whole recorded request.
+
+## Request
+
+Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.
+
+## Repositories
+
+- `main` — pending, preset python, base 0.23.0
+- `code` — pending, preset python, base 0.15.0
+
+## Tasks
+
+- `20261227174240_answer-any-question-about-the-current-wo` — Answer any question about the current work state accurately and in plain language (main, pending)
+- `20261227174240_keep-a-sent-message-visible-until-the-wo` — Keep a sent message visible until the work output for it appears (code, pending)
+- `20261227174240_prove-live-work-visibility-step-level-pi` — Prove live work visibility, step-level pickup and status answers in a real-terminal end-to-end run (main, pending)
+- `20261227174240_report-the-concrete-task-stage-release-s` — Report the concrete task stage, release stage with counts, work actions and release history on the live work stream (main, pending)
+- `20261227174240_show-a-two-line-live-project-release-and` — Show a two-line live project, release and task block below the input window (code, pending)
+- `20261227174240_show-concrete-work-actions-one-page-diff` — Show concrete work actions, one-page diffs with a truncation marker and release history in the main area (code, pending)
+- `20261227174240_take-a-queued-owner-message-at-every-sin` — Take a queued owner message at every single step of every agent at every stage (main, pending)
+
+## Audit
+
+- Rounds: 0
+- Verdict: not run
+- Report: `—`
