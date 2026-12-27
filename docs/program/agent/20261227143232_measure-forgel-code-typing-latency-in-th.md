@@ -3,8 +3,8 @@
 - Task: `20261227143232_measure-forgel-code-typing-latency-in-th`
 - Status: `done`
 - Repository: `main`
-- Steps: 101
-- Finished: 2026-12-27T15:15:11+00:00
+- Steps: 130
+- Finished: 2026-12-27T15:22:48+00:00
 
 ## Requirements
 
@@ -20,9 +20,7 @@
 
 ## Assumptions
 
-- Measured messages contain only visible characters so every keystroke's character can be judged on the terminal's own screen; setup messages typed in the typing scenario are also measured under the idle condition.
-- The accepted bound is 100 ms; the gate's observation resolution is limited to a quarter of the bound (25 ms), while the real terminal row observation measured about 1-3 ms locally.
-- The external model service supplies fixed scripted answers; progressive delivery and live work replies are released deterministically by the gate so the three conditions do not depend on model answer speed.
+- none
 
 ## Test Removals
 
@@ -33,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 101
-- Estimated input tokens (all calls): 15964798
-- Provider input/output tokens: 24546284 / 176276
-- Provider cache hit/miss tokens: 24350976 / 195308
-- Estimated prompt at the end: 215192 tokens
+- Model calls: 130
+- Estimated input tokens (all calls): 18503765
+- Provider input/output tokens: 27485442 / 197182
+- Provider cache hit/miss tokens: 27193344 / 292098
+- Estimated prompt at the end: 110169 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261227143232_measure-forgel-code-typing-latency-in-th.md`)
@@ -250,15 +248,15 @@ The owner runs the declared real-terminal run and sees, for each typing conditio
 
 ## Summary
 
-Implemented per-keystroke typing-latency measurement in the declared real-terminal typing scenario with a 100 ms bound and regression failure.
+Fixed the typing scenario's input-window readiness precondition and its diagnostics.
 
-- Added display-free measurement and bound logic in `tests/e2e/typing_latency.py`: elapsed time from key event to the observation that first shows the character, using the observation's start time so its own reading cost is excluded; observation cost recorded with a resolution check that fails as unverifiable when too coarse; missing characters fail as failed measurements; 100 ms boundary (inside passes, beyond fails); condition verdicts report every keystroke, the slowest value and failing evidence with measured value, condition and keystroke. The previous 300 ms bound was removed.
-- Extended the real-terminal driver with timed key events (`type_character`) and a cheap row observation through the terminal's own selection (`observe_row`/`select_row`), plus deterministic scripted progressive answers and gate-controlled held replies in the external model bridge.
-- Reworked the `typing` scenario to measure every synthesized message keystroke under the three required conditions in one run: idle/settled session, an arriving progressive answer, and live work events with a populated session (dialogue history plus working-state area), each starting from a known settled state with scripted answers; per-condition and run-level verdicts fail the gate on any keystroke beyond the bound. Existing typing checks were retained with the stricter bound; the declared scenario set is unchanged.
-- Added unit coverage in `tests/test_typing_latency.py` for elapsed-time arithmetic, the 100 ms boundary on both sides, failure evidence, observation-cost exclusion, unverifiable-resolution failure and missing-character failure; added a bridge reset test in `tests/test_client_terminal_gate.py`.
-- Updated the real-terminal gate documentation text in `tests/e2e/README.md`.
+- `_clear_typing_input()` in `tests/e2e/run_client_terminal_e2e.py` no longer trusts the prompt row located on the settled screen. While the session is redrawing an arriving progressive answer or live work events, it re-reads the terminal screen, re-locates the prompt row and observes that row again until the input window shows its prompt with no held text. Each call site now names the condition it belongs to.
+- On failure the helper raises a `GateError` that reports the prompt row number, the raw observed row, whether the prompt was present, what text the window held, and the terminal screen, so a readiness failure is diagnosable from the run output.
+- `ScreenReading` in `tests/e2e/typing_latency.py` now carries the raw `observed` row (defaulted, so existing constructors and unit tests are unchanged) for that diagnostic.
 
-Tests run: `python3 -m unittest tests.test_typing_latency tests.test_client_terminal_gate` (44 passed), plus the affected client-terminal unit modules (181 passed). The declared real-terminal e2e was not run here; it is owned by QA/release verification.
+Verified:
+- Declared real-terminal typing scenario (`env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) passed twice in a row (34.6s and 35.0s), exercising idle/settled typing, typing while the scripted answer arrives progressively, and typing while live work events arrive with a populated session on screen; every keystroke judged against the 100 ms bound and the slowest keystroke reported (0.1 ms and 0.2 ms).
+- `python3 -m unittest tests.test_typing_latency tests.test_client_terminal_gate`: 44 tests passed.
 
 ## Files Changed
 
@@ -297,22 +295,29 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_client_terminal_gate", "tests.test_client_terminal_behaviours", "tests.test_client_terminal_decisions", "tests.test_client_terminal_identity", "tests.test_client_terminal_project_modes", "tests.test_client_terminal_remote", "tests.test_client_terminal_resume", "tests.test_client_terminal_verify", "tests.test_client_terminal_work_state", "tests.test_client_terminal_identity", "tests.test_typing_latency", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_typing_latency", "tests.test_client_terminal_gate", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_typing_latency", "tests.test_client_terminal_gate"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=typing", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python", "tests/e2e/run_client_terminal_e2e.py"]` → exit 127
+- `["env", "FORGEL_E2E_SCENARIOS=typing", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["env", "FORGEL_E2E_SCENARIOS=typing", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_typing_latency", "tests.test_client_terminal_gate"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=typing", "python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/typing_latency.py", "tests/e2e/terminal_driver.py"]` → exit 2
+- `["python3", "-m", "compileall", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/typing_latency.py", "tests/e2e/terminal_driver.py"]` → exit 2
+- `["python3", "-m", "unittest", "tests.test_typing_latency", "tests.test_client_terminal_gate"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_typing_latency.BoundTest.test_a_character_at_the_bound_passes
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.BoundTest.test_a_character_at_the_bound_passes", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000147, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_a_character_at_the_bound_passes", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000112, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_a_character_at_the_bound_passes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.BoundTest.test_a_character_beyond_the_bound_fails", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_a_character_beyond_the_bound_fails", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 5.4e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_a_character_beyond_the_bound_fails", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.BoundTest.test_a_character_just_inside_the_bound_passes", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.3e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_a_character_just_inside_the_bound_passes", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_a_character_just_inside_the_bound_passes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.BoundTest.test_no_older_looser_bound_is_accepted", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.7e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_no_older_looser_bound_is_accepted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_no_older_looser_bound_is_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.BoundTest.test_the_bound_is_one_hundred_milliseconds", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 3.1e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_the_bound_is_one_hundred_milliseconds", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_condition_with_no_measured_keystroke_is_not_ok", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 3e-05, "status": "passed", "test": "tests.test_typing_latency.BoundTest.test_the_bound_is_one_hundred_milliseconds", "type": "test_finish"}
 passed tests.test_typing_latency.BoundTest.test_a_character_at_the_bound_passes (0.000s)
 running tests.test_typing_latency.BoundTest.test_a_character_beyond_the_bound_fails
 passed tests.test_typing_latency.BoundTest.test_a_character_beyond_the_bound_fails (0.000s)
@@ -322,164 +327,165 @@ running tests.test_typing_latency.BoundTest.test_no_older_looser_bound_is_accept
 passed tests.test_typing_latency.BoundTest.test_no_older_looser_bound_is_accepted (0.000s)
 running tests.test_typing_latency.BoundTest.test_the_bound_is_one_hundred_milliseconds
 passed tests.test_typing_latency.BoundTest.test_the_bound_is_one_hundred_milliseconds (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_condition_with_no_measured_keystroke_is_not_ok", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000179, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_condition_with_no_measured_keystroke_is_not_ok", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_failing_verdict_carries_the_value_condition_and_keystroke", "type": "test_start"}
 running tests.test_typing_latency.ConditionVerdictTest.test_a_condition_with_no_measured_keystroke_is_not_ok
 passed tests.test_typing_latency.ConditionVerdictTest.test_a_condition_with_no_measured_keystroke_is_not_ok (0.000s)
 running tests.test_typing_latency.ConditionVerdictTest.test_a_failing_verdict_carries_the_value_condition_and_keystroke
-FORGEL_TEST_EVENT {"duration": 9.4e-05, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_condition_with_no_measured_keystroke_is_not_ok", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_failing_verdict_carries_the_value_condition_and_keystroke", "type": "test_start"}
 passed tests.test_typing_latency.ConditionVerdictTest.test_a_failing_verdict_carries_the_value_condition_and_keystroke (0.000s)
 running tests.test_typing_latency.ConditionVerdictTest.test_a_missing_or_unverifiable_keystroke_fails_the_condition
-FORGEL_TEST_EVENT {"duration": 0.000133, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_failing_verdict_carries_the_value_condition_and_keystroke", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000198, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_failing_verdict_carries_the_value_condition_and_keystroke", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_missing_or_unverifiable_keystroke_fails_the_condition", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000221, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_missing_or_unverifiable_keystroke_fails_the_condition", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000199, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_a_missing_or_unverifiable_keystroke_fails_the_condition", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_every_keystroke_is_reported_and_the_slowest_is_named", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.8e-05, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_every_keystroke_is_reported_and_the_slowest_is_named", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_boundary_holds_on_both_sides_of_the_verdict", "type": "test_start"}
 passed tests.test_typing_latency.ConditionVerdictTest.test_a_missing_or_unverifiable_keystroke_fails_the_condition (0.000s)
+FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_every_keystroke_is_reported_and_the_slowest_is_named", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_boundary_holds_on_both_sides_of_the_verdict", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 5.6e-05, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_boundary_holds_on_both_sides_of_the_verdict", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_slowest_measured_keystroke_is_the_largest_value", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 6.1e-05, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_slowest_measured_keystroke_is_the_largest_value", "type": "test_finish"}
 running tests.test_typing_latency.ConditionVerdictTest.test_every_keystroke_is_reported_and_the_slowest_is_named
 passed tests.test_typing_latency.ConditionVerdictTest.test_every_keystroke_is_reported_and_the_slowest_is_named (0.000s)
 running tests.test_typing_latency.ConditionVerdictTest.test_the_boundary_holds_on_both_sides_of_the_verdict
 passed tests.test_typing_latency.ConditionVerdictTest.test_the_boundary_holds_on_both_sides_of_the_verdict (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000126, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_boundary_holds_on_both_sides_of_the_verdict", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_slowest_measured_keystroke_is_the_largest_value", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_typing_latency.ConditionVerdictTest.test_the_slowest_measured_keystroke_is_the_largest_value", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ElapsedTimeTest.test_only_the_deciding_observations_cost_is_recorded", "type": "test_start"}
 running tests.test_typing_latency.ConditionVerdictTest.test_the_slowest_measured_keystroke_is_the_largest_value
-FORGEL_TEST_EVENT {"duration": 5e-05, "status": "passed", "test": "tests.test_typing_latency.ElapsedTimeTest.test_only_the_deciding_observations_cost_is_recorded", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ElapsedTimeTest.test_the_latency_runs_from_the_key_event_to_the_observation_start", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.4e-05, "status": "passed", "test": "tests.test_typing_latency.ElapsedTimeTest.test_the_latency_runs_from_the_key_event_to_the_observation_start", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.MissingCharacterTest.test_a_character_that_never_appears_is_reported_failed", "type": "test_start"}
 passed tests.test_typing_latency.ConditionVerdictTest.test_the_slowest_measured_keystroke_is_the_largest_value (0.000s)
 running tests.test_typing_latency.ElapsedTimeTest.test_only_the_deciding_observations_cost_is_recorded
 passed tests.test_typing_latency.ElapsedTimeTest.test_only_the_deciding_observations_cost_is_recorded (0.000s)
 running tests.test_typing_latency.ElapsedTimeTest.test_the_latency_runs_from_the_key_event_to_the_observation_start
+FORGEL_TEST_EVENT {"duration": 0.000113, "status": "passed", "test": "tests.test_typing_latency.ElapsedTimeTest.test_only_the_deciding_observations_cost_is_recorded", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ElapsedTimeTest.test_the_latency_runs_from_the_key_event_to_the_observation_start", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00013, "status": "passed", "test": "tests.test_typing_latency.ElapsedTimeTest.test_the_latency_runs_from_the_key_event_to_the_observation_start", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.MissingCharacterTest.test_a_character_that_never_appears_is_reported_failed", "type": "test_start"}
 passed tests.test_typing_latency.ElapsedTimeTest.test_the_latency_runs_from_the_key_event_to_the_observation_start (0.000s)
 running tests.test_typing_latency.MissingCharacterTest.test_a_character_that_never_appears_is_reported_failed
 passed tests.test_typing_latency.MissingCharacterTest.test_a_character_that_never_appears_is_reported_failed (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000139, "status": "passed", "test": "tests.test_typing_latency.MissingCharacterTest.test_a_character_that_never_appears_is_reported_failed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000201, "status": "passed", "test": "tests.test_typing_latency.MissingCharacterTest.test_a_character_that_never_appears_is_reported_failed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_a_coarse_intermediate_observation_makes_the_measurement_unverifiable", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 4.3e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_a_coarse_intermediate_observation_makes_the_measurement_unverifiable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_a_slow_reading_does_not_add_its_duration_to_the_value", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 5.6e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_a_slow_reading_does_not_add_its_duration_to_the_value", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_inside_the_resolution_is_not_unverifiable", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 3.6e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_inside_the_resolution_is_not_unverifiable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_too_coarse_to_resolve_the_bound_fails_as_unverifiable", "type": "test_start"}
 running tests.test_typing_latency.ObservationCostTest.test_a_coarse_intermediate_observation_makes_the_measurement_unverifiable
 passed tests.test_typing_latency.ObservationCostTest.test_a_coarse_intermediate_observation_makes_the_measurement_unverifiable (0.000s)
 running tests.test_typing_latency.ObservationCostTest.test_a_slow_reading_does_not_add_its_duration_to_the_value
-FORGEL_TEST_EVENT {"duration": 8.6e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_a_coarse_intermediate_observation_makes_the_measurement_unverifiable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_a_slow_reading_does_not_add_its_duration_to_the_value", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 9.6e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_a_slow_reading_does_not_add_its_duration_to_the_value", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_inside_the_resolution_is_not_unverifiable", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 9.4e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_inside_the_resolution_is_not_unverifiable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_too_coarse_to_resolve_the_bound_fails_as_unverifiable", "type": "test_start"}
 passed tests.test_typing_latency.ObservationCostTest.test_a_slow_reading_does_not_add_its_duration_to_the_value (0.000s)
 running tests.test_typing_latency.ObservationCostTest.test_an_observation_inside_the_resolution_is_not_unverifiable
 passed tests.test_typing_latency.ObservationCostTest.test_an_observation_inside_the_resolution_is_not_unverifiable (0.000s)
 running tests.test_typing_latency.ObservationCostTest.test_an_observation_too_coarse_to_resolve_the_bound_fails_as_unverifiable
 passed tests.test_typing_latency.ObservationCostTest.test_an_observation_too_coarse_to_resolve_the_bound_fails_as_unverifiable (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.5e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_too_coarse_to_resolve_the_bound_fails_as_unverifiable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6e-05, "status": "passed", "test": "tests.test_typing_latency.ObservationCostTest.test_an_observation_too_coarse_to_resolve_the_bound_fails_as_unverifiable", "type": "test_finish"}
 running tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_start"}
 passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001141, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001274, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_start"}
 running tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers
-passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000431, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_finish"}
+passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000561, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_finish"}
 running tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_start"}
 passed tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.9e-05, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_finish"}
-running tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed
+FORGEL_TEST_EVENT {"duration": 0.000184, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_start"}
+running tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed
 passed tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed (0.000s)
-FORGEL_TEST_EVENT {"duration": 9.2e-05, "status": "passed", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000145, "status": "passed", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_finish"}
 running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty", "type": "test_start"}
 passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000132, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty", "type": "test_finish"}
 running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read
+FORGEL_TEST_EVENT {"duration": 0.00031, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read", "type": "test_start"}
 passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000196, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0003, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read", "type": "test_finish"}
 running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_start"}
 passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_finish"}
 running tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository
+FORGEL_TEST_EVENT {"duration": 6.5e-05, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository", "type": "test_start"}
-passed tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository (0.274s)
-FORGEL_TEST_EVENT {"duration": 0.274443, "status": "passed", "test": "tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository", "type": "test_finish"}
+passed tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository (0.252s)
+FORGEL_TEST_EVENT {"duration": 0.252231, "status": "passed", "test": "tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository", "type": "test_finish"}
 running tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal", "type": "test_start"}
 passed tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000134, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00014, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_start"}
 running tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal
 passed tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000101, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000141, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named", "type": "test_start"}
 running tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named
 passed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001104, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_start"}
 running tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named
+FORGEL_TEST_EVENT {"duration": 0.001068, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_start"}
 passed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000436, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_finish"}
-running tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared
+FORGEL_TEST_EVENT {"duration": 0.000237, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared", "type": "test_start"}
-passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared (0.267s)
-FORGEL_TEST_EVENT {"duration": 0.267161, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared", "type": "test_finish"}
-running tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children
+running tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared
+passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared (0.227s)
+FORGEL_TEST_EVENT {"duration": 0.226739, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children", "type": "test_start"}
-passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children (0.294s)
-FORGEL_TEST_EVENT {"duration": 0.293526, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children", "type": "test_finish"}
+running tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children
+passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children (0.286s)
+FORGEL_TEST_EVENT {"duration": 0.286309, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children", "type": "test_finish"}
 running tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_start"}
 passed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000533, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00093, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 6.6e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_start"}
 running tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining
 passed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining (0.000s)
-FORGEL_TEST_EVENT {"duration": 9.4e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.8e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_start"}
 running tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain
 passed tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain (0.000s)
 running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused
 passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused (0.000s)
-running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step
-FORGEL_TEST_EVENT {"duration": 0.000188, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000144, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_start"}
+running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step
 passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000448, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_finish"}
 running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order
+FORGEL_TEST_EVENT {"duration": 0.00047, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order", "type": "test_start"}
-passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001593, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order", "type": "test_finish"}
+passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order (0.003s)
 running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is
+FORGEL_TEST_EVENT {"duration": 0.002625, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is", "type": "test_start"}
-passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001112, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is", "type": "test_finish"}
-running tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in
+passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002262, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_start"}
+running tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in
 passed tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.1e-05, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_start"}
 running tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set
+FORGEL_TEST_EVENT {"duration": 0.000164, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000128, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_finish"}
 passed tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set (0.000s)
-FORGEL_TEST_EVENT {"duration": 3.8e-05, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_finish"}
 running tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals", "type": "test_start"}
-passed tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals (0.005s)
-FORGEL_TEST_EVENT {"duration": 0.00515, "status": "passed", "test": "tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals", "type": "test_finish"}
-running tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears
+passed tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals (0.071s)
+FORGEL_TEST_EVENT {"duration": 0.071049, "status": "passed", "test": "tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_start"}
+running tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears
 passed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.5e-05, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0002, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_start"}
 running tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly
-passed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly (0.205s)
-FORGEL_TEST_EVENT {"duration": 0.204827, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_finish"}
+passed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly (0.202s)
+FORGEL_TEST_EVENT {"duration": 0.201782, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 44 tests in 1.058s
+Ran 44 tests in 1.055s
 
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 44, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
@@ -488,183 +494,63 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 44, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- read_file: tests/e2e/README.md — Understand the declared real-terminal e2e gate and scenarios
-- read_file: tests/scenarios/forgel-code.json — Inspect declared real-terminal scenarios incl. typing scenario
-- read_file: tests/scenarios/session-cases.json — Inspect session cases and scripted answers
-- read_file: environment.yaml — See declared e2e commands and named scenarios
-- search_files: typing|latency|looser|bound|500|ms @ tests/e2e/run_client_terminal_e2e.py — Locate typing scenario and existing latency bound
-- search_files: def |scenario|typing|latency @ tests/e2e/terminal_driver.py — Understand terminal driver capabilities (key events, screen reading)
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the current typing scenario implementation
-- read_file: tests/e2e/terminal_driver.py — Read terminal driver press/type/screen APIs
-- read_file: tests/e2e/terminal_driver.py — Read terminal driver wait_for API
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read constants and scenario list declarations
-- search_files: TYPING_BOUND|MESSAGE\b|scripted|def _input|def _add|def _settled|def _send|def _read|def _journal|def _wait|def _frame_rows @ tests/e2e/run_client_terminal_e2e.py — Locate bound and session helper methods used by typing scenario
-- search_files: TYPING_BOUND|typing|typing latency @ tests — Find existing unit tests referencing typing bound/gate
-- read_file: tests/e2e/README.md — Read real-terminal client gate documentation and scenario list
-- read_file: tests/e2e/terminal_driver.py — Read terminal driver constants, scripted bridge, session setup
-- read_file: tests/e2e/terminal_driver.py — Read rest of terminal driver incl. bridge, session, window
-- read_file: tests/test_client_terminal_gate.py — Read unit tests for the terminal gate
-- read_file: tests/e2e/terminal_driver.py — Read constants incl. replies, sequences and TYPING_BOUND
-- read_file: tests/e2e/terminal_driver.py — Read bridge reply/write and TerminalSession setup
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read Steps harness: setup, adds, read/settled/wait/send
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read Steps input reading and scenario execution
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read send/wait/ready methods and run loop structure
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read scenario runner, bridge reset and scripted timing setup
-- read_file: tests/test_client_terminal_gate.py — Read remaining unit tests for terminal gate
-- read_file: tests/test_client_terminal_behaviours.py — Read unit test style for terminal behaviours
-- read_file: tests/e2e/terminal_driver.py — Read X11 character/key event and selection/image methods
-- read_file: tests/e2e/terminal_driver.py — Read X11 selection property and helper methods
-- read_file: tests/e2e/terminal_driver.py — Read character()/press() event synthesis
-- search_files: response\.txt|request\.json|FORGEL_MODEL_MODE|script @ src/forgel — Understand file-bridge response format and progressive support
-- search_files: FORGEL_E2E_SCENARIOS|def main|scenario|bridge\.reset|configure_bridge @ tests/e2e/run_client_terminal_e2e.py — See scenario runner and bridge configuration per scenario
-- run: ['which', 'Xvfb', 'xterm'] — Check whether the real terminal tooling is available locally
-- run: ['python3', '--version'] — Check Python version
-- search_files: response\.txt|request\.json @ src/forgel — Locate the file bridge that reads model responses
-- search_files: file_bridge|FILE_BRIDGE|bridge_dir|model_bridge @ src/forgel — Find bridge configuration and progressive delivery support
-- search_files: stream|chunk|progressiv @ src/forgel/model.py — Check model streaming support in engine
-- read_file: src/forgel/model.py — Read scripted model client (file bridge) contract incl. streaming
-- read_file: src/forgel/model.py — Read model client selection and streaming interface
-- search_files: class .*Model|FORGEL_MODEL_MODE|Scripted|scripted @ src/forgel/model.py — Locate scripted model client classes
-- read_file: src/forgel/model.py — Read BridgeModelClient complete path and config
-- read_file: src/forgel/model.py — Read BridgeModelClient stream finalization logic
-- read_file: src/forgel/model.py — Read BridgeModelClient init and poll interval
-- search_files: file_changes|response\.txt|\.response\.json|"kind" @ src/forgel — Find parser of scripted bridge reply JSON (kind answer/file_changes)
-- search_files: model-bridge|FORGEL_MODEL_BRIDGE_DIR|BridgeModelClient @ tests/e2e/run_client_terminal_e2e.py — See how the gate configures the bridge and engine model mode
-- search_files: FORGEL_MODEL_MODE|FORGEL_MODEL_BRIDGE_DIR|scripted @ tests/e2e/terminal_driver.py — See driver-side bridge setup and response writing
-- read_file: tests/e2e/terminal_driver.py — Verify exact bridge response file extension and reply handling
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read gate environment setup including model bridge settings
-- search_files: class Steps|def _session|def _select|def run_gate|def _session_values @ tests/e2e/run_client_terminal_e2e.py — Locate session startup and scenario invocation wiring
-- search_files: last_stream_whole|delta|piece|stream @ src/forgel/live.py — Understand how streamed model pieces reach the client event stream
-- search_files: stream|delta|kind.*text|kind.*token @ src/forgel/client_cli.py — See how client renders streamed answer pieces and event kinds
-- search_files: def stream|\.stream\(|yield @ src/forgel/agent.py — See how agent streams model output to the client
-- search_files: stream|progressiv|piece|chunk @ tests/e2e/run_client_terminal_e2e.py — Find existing handling of progressively arriving answers
-- search_files: answer|long_answer|live_progress|work_state @ tests/e2e/run_client_terminal_e2e.py — Locate scenarios manipulating live work state and answer display
-- read_file: src/forgel/live.py — Read live session request handling and streamed answer emission
-- search_files: stream|piece|live_text|on_text|kind.*text @ src/forgel/daemon.py — See daemon API forwarding of text events/streaming
-- search_files: def _answer|stream|live|text @ src/forgel/forwarding.py — See how daemon forwards request streaming to the daemon API
-- search_files: on_text|supports_stream|stream\( @ src/forgel/agent.py — See how agent streams model answer pieces to on_text
-- read_file: src/forgel/agent.py — Read agent streaming logic and extraction of live text
-- search_files: class _ReplyStream|def feed @ src/forgel/agent.py — Locate partial JSON reply extraction for live streaming
-- read_file: src/forgel/agent.py — Read _ReplyStream partial JSON extraction semantics
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read work_state scenario and populated working-state area setup
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read live_progress scenario for holding answers and live events
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read live_activity scenario with worked actions and delays
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read timing constants and delays for scripted scenarios
-- search_files: BUDGET|budget|elapsed|dominant @ tests/e2e/run_client_terminal_e2e.py — Check the gate's duration budget and reset proportionality check
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read scenario duration budget assertions
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read session startup, selection and terminal command helper
-- run: ['sh', '-c', "strings /opt/X11/bin/xterm | grep -E 'select-(cursor|all|line)' | sort -u | head -20"] — Check xterm translation actions available for fast screen selection
-- bash: strings /opt/X11/bin/xterm | grep -E 'select-(cursor|all|line)' | sort -u | head -30 — Check xterm's supported selection translation actions
-- run: ['python3', '-c', "import re;data=open('/opt/X11/bin/xterm','rb').read();print('\\n'.join(sorted(set(re.findall(rb'select-[a-z-]+',data)))[:50]))"] — Check xterm binary for selection action names
-- read_file: Makefile — See allowed local test/build commands
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read remaining declared scenario list and gate budget constants
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read scenario loop setup to know what Steps gets per scenario
-- search_files: def composed_text|def window_lines|def input_content_rows|def prompt_row_of @ tests/e2e/run_client_terminal_e2e.py — Inspect input text extraction helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read input window extraction helper implementations
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read composed_text and window_lines helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read input_content_rows helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read prompt_row_of helper
-- read_file: tests/e2e/terminal_driver.py — Read X11 ctypes signatures and library loading
-- read_file: tests/e2e/terminal_driver.py — Read property read/write and helper functions
-- search_files: ACTIVITY_PATH|fixture_notes|ACTIVITY_CONTENT @ tests/e2e/run_client_terminal_e2e.py — Check fixture files available for scripted work actions
-- search_files: def action_entries|def _seed_activity_release|def _plan_release|def _stage_release|def _work_now @ tests/e2e/run_client_terminal_e2e.py — Locate helpers for live work actions and releases used by typing condition
-- read_file: src/forgel/agent.py — Verify partial JSON string parsing across streamed chunks
-- write_file: tests/e2e/typing_latency.py — Add the display-free typing latency measurement and bound logic
-- edit_file: tests/e2e/terminal_driver.py — Remove the previous looser typing bound from the terminal driver
-- edit_file: tests/e2e/terminal_driver.py — Add progressive answer and held reply state structures for deterministic conditions
-- edit_file: tests/e2e/terminal_driver.py — Initialise bridge state for progressive answers and held replies
-- edit_file: tests/e2e/terminal_driver.py — Reset and expose progressive/held reply controls on the bridge
-- edit_file: tests/e2e/terminal_driver.py — Stream progressive replies and honour held reply timing in the bridge
-- edit_file: tests/e2e/terminal_driver.py — Bind an unused terminal key to select the cursor row for fast screen observation
-- edit_file: tests/e2e/terminal_driver.py — Expose timed character delivery and fast cursor-row observation on the terminal
-- edit_file: tests/e2e/terminal_driver.py — Track the persistent selection requestor window
-- edit_file: tests/e2e/terminal_driver.py — Destroy the persistent requestor window on close
-- edit_file: tests/e2e/terminal_driver.py — Add fast cursor-line selection observation through the terminal's own selection
-- write_file: tests/test_probe_typing_observe.py — Temporary probe to verify xterm cursor-line selection and observation cost
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Probe the real xterm fast observation and measure its cost
-- edit_file: tests/test_probe_typing_observe.py — Let the probe find xterm through the system PATH
-- edit_file: tests/test_probe_typing_observe.py — Pass a PATH that includes the installed xterm to the probe
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Probe the real xterm fast observation and its cost again
-- edit_file: tests/e2e/terminal_driver.py — Probe which selection translation actions xterm accepts
-- edit_file: tests/test_probe_typing_observe.py — Check which xterm selection action produces a selection
-- edit_file: tests/test_probe_typing_observe.py — Shorten the probe while diagnosing xterm selection
-- edit_file: tests/test_probe_typing_observe.py — Match the shortened probe text
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Run the shortened xterm selection probe
-- edit_file: tests/test_probe_typing_observe.py — Inspect xterm stderr and whether typed text reached the screen
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Run the diagnostic probe for xterm screen, stderr and selection
-- write_file: tests/test_probe_xterm_actions.py — Probe xterm action names for fast screen selection
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_xterm_actions', '-v'] — Discover which xterm selection translation actions exist
-- edit_file: tests/e2e/terminal_driver.py — Test candidate xterm selection action sequences
-- write_file: tests/test_probe_typing_observe.py — Probe which xterm action sequence selects the cursor line
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Test candidate xterm selection action sequences in the real terminal
-- edit_file: tests/e2e/terminal_driver.py — Test pointer-based xterm selection actions
-- write_file: tests/test_probe_typing_observe.py — Probe pointer-triggered selection of a rendered terminal row
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Test pointer-based selection of a terminal row
-- write_file: tests/test_probe_typing_observe.py — Measure fast pointer-based terminal row selection
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Test fast pointer selection timing and rows
-- write_file: tests/test_probe_typing_observe.py — Map pointer y coordinates to terminal rows
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Probe terminal row coordinates for pointer selection
-- write_file: tests/test_probe_typing_observe.py — Compare pointer drag and selection actions at the same row coordinates
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Compare drag and pointer action selection rows
-- write_file: tests/test_probe_typing_observe.py — Map pixel y coordinates to rendered terminal rows
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Map pointer coordinates to rendered terminal rows
-- edit_file: tests/e2e/terminal_driver.py — Keep only the verified fast row-selection terminal bindings
-- edit_file: tests/e2e/terminal_driver.py — Observe one terminal row quickly via the terminal's own selection
-- edit_file: tests/e2e/terminal_driver.py — Select a terminal row fast using the terminal's own selection actions
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the gate's import block to add new driver and latency symbols
-- edit_file: tests/e2e/terminal_driver.py — Add the typing-latency scenario's scripted messages and answers
-- edit_file: tests/e2e/terminal_driver.py — Register scripted replies for the typing latency conditions
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Import typing latency messages and scripted answers
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Replace the removed loose bound import with the new scenario symbols
-- read_file: tests/e2e/run_client_terminal_e2e.py — Inspect action_entries helper for live work evidence
-- edit_file: tests/e2e/terminal_driver.py — Add a way to release held replies after the live work condition
-- edit_file: tests/e2e/typing_latency.py — Distinguish an observed input window from a row without the prompt
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Add fast terminal-screen typing measurement helpers
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Import the keystroke measurement type for the gate helper annotations
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the three typing latency conditions explicitly
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Measure per-keystroke typing latency under the three declared conditions
-- search_files: TYPING_BOUND\b|TYPING_BOUND_MS|typing_latency @ tests — Verify the old loose bound is gone and new imports resolve
-- search_files: MEASURED @ tests/e2e/run_client_terminal_e2e.py — Check unused import for cleanliness
-- run: ['python3', '-m', 'compileall', '-q', 'tests/e2e/terminal_driver.py', 'tests/e2e/typing_latency.py', 'tests/e2e/run_client_terminal_e2e.py'] — Compile the modified gate modules
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Drop the unused measurement constant import
-- write_file: tests/test_typing_latency.py — Add unit coverage for the typing latency measurement and bound logic
-- run: ['python3', '-m', 'unittest', 'tests.test_typing_latency', '-v'] — Run the new typing latency unit tests
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_verify', 'tests.test_typing_latency', '-v'] — Verify the gate's existing unit suite and new measurement tests pass
-- run: ['python3', '-c', "import sys; sys.path.insert(0, 'tests/e2e'); import run_client_terminal_e2e; print('import ok')"] — Import the gate module to catch syntax or name errors
-- write_file: tests/test_probe_typing_observe.py — Probe the fast observation on a bordered input-window row
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Verify observation and extraction on a bordered input row
-- edit_file: tests/test_probe_typing_observe.py — Probe the row observation with a UTF-8 terminal locale
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Re-probe bordered row extraction with a UTF-8 terminal
-- edit_file: tests/test_probe_typing_observe.py — Observe the prompt row of the bordered input window
-- run: ['python3', '-m', 'unittest', 'tests.test_probe_typing_observe', '-v'] — Verify extraction of the bordered prompt row
-- delete_file: tests/test_probe_typing_observe.py — Remove the temporary probe test after verifying the observation
-- delete_file: tests/test_probe_xterm_actions.py — Remove the temporary action probe test
-- search_files: TYPING_BOUND|typing bound|TYPING_BOUND = 0\.30 @ . — Check no reference to the removed looser typing bound remains
-- search_files: typing|latency @ environment.yaml — Confirm the declared scenario set and its description
-- search_files: typing|bound|latency|second|characters @ tests/e2e/README.md — Find documentation describing the typing scenario and its checks
-- read_file: tests/e2e/README.md — Read the client terminal gate scenario description in README
-- edit_file: tests/e2e/README.md — Document the typing scenario's measured behavior without volatile details
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Avoid a race reading progressive stream progress before it renders
-- edit_file: tests/e2e/terminal_driver.py — Measure the whole row observation cost from its start
-- edit_file: tests/e2e/typing_latency.py — Fail as unverifiable when any observation of the keystroke was too coarse
-- edit_file: tests/e2e/typing_latency.py — Record the coarsest observation cost for a missing character too
-- edit_file: tests/test_typing_latency.py — Cover a coarse intermediate observation failing as unverifiable
-- edit_file: tests/e2e/typing_latency.py — Show each keystroke's observation cost in the condition verdict
-- edit_file: tests/test_client_terminal_gate.py — Cover reset of the bridge's progressive and held-reply state
-- run: ['python3', '-m', 'unittest', 'tests.test_typing_latency', 'tests.test_client_terminal_gate', '-v'] — Run the typing measurement and gate unit tests after all changes
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check the gate's sys.path setup for the new typing_latency module
-- search_files: sys\.path|from tests\.e2e|import terminal_driver @ tests/e2e — Check import conventions for sibling e2e helper modules
-- read_file: tests/e2e/run_client_terminal_e2e.py — Review the rewritten typing scenario for correctness and clarity
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check existing scenario behavior of the prompt row during live content
-- edit_file: tests/e2e/typing_latency.py — Make an unmeasured condition's verdict state it was not verified
-- edit_file: tests/test_typing_latency.py — Cover an unmeasured condition verdict
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_behaviours', 'tests.test_client_terminal_decisions', 'tests.test_client_terminal_identity', 'tests.test_client_terminal_project_modes', 'tests.test_client_terminal_remote', 'tests.test_client_terminal_resume', 'tests.test_client_terminal_verify', 'tests.test_client_terminal_work_state', 'tests.test_client_terminal_identity', 'tests.test_typing_latency', '-v'] — Run the affected client terminal unit tests and new typing latency tests
-- search_files: probe_typing|probe_xterm @ tests — Confirm temporary probe files are gone
-- search_files: observe_row|cursor_line|select_row|select-cursor-line|select-all|F9|F10 @ tests/e2e/terminal_driver.py — Verify only valid terminal selection bindings remain
-- read_file: tests/e2e/terminal_driver.py — Review final Terminal xterm translations and new methods
-- read_file: tests/e2e/terminal_driver.py — Confirm final xterm translation lines
-- read_file: tests/e2e/terminal_driver.py — Review final timed character and row observation methods
-- read_file: tests/e2e/terminal_driver.py — Review final row selection helper
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Strengthen the live work condition's screen evidence
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Avoid treating an empty transient screen as changed work entries
-- run: ['python3', '-m', 'unittest', 'tests.test_typing_latency', 'tests.test_client_terminal_gate', '-v'] — Run the task's changed unit tests after final adjustments
+- search_files: _clear_typing_input|_observe_typing_input|_locate_prompt|prompt_row @ tests/e2e/run_client_terminal_e2e.py — Locate the failing readiness helper and prompt-row observation code.
+- search_files: def observe_row|def select_row|def type_character @ tests/e2e/terminal_driver.py — Inspect the terminal observation API.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read locate/read helpers.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read typing observation helpers.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the typing scenario implementation.
+- read_file: tests/e2e/terminal_driver.py — Read type_character/observe_row implementation.
+- read_file: tests/e2e/terminal_driver.py — Read select_row implementation.
+- read_file: tests/e2e/typing_latency.py — Read the measurement module.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of the typing scenario.
+- search_files: STREAM_MESSAGE|STREAM_ANSWER|STREAM_FIRST|HISTORY_MESSAGE|HISTORY_ANSWER|TYPING_MESSAGE|TYPING_IDLE|TYPING_PROGRESSIVE|TYPING_LIVE @ tests/e2e/run_client_terminal_e2e.py — Find the scenario constants.
+- recall: from 9 — Check whether Xvfb/xterm are available in this sandbox from the earlier probe.
+- search_files: F5|F6|select-|translation|VT100|XTerm @ tests/e2e/terminal_driver.py — Check how the terminal selection actions are configured.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the end of the typing scenario.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read typing condition constants.
+- read_file: tests/e2e/typing_latency.py — Read the remainder of typing_latency module.
+- search_files: ^PROMPT|^WORKING|def band|def screen_lines|def window_lines|def indicator_text|def live_state @ tests/e2e/run_client_terminal_e2e.py — Inspect screen parsing helpers and constants.
+- search_files: def band|def screen\b|def window\b|def _motion|def press|def _absolute @ tests/e2e/terminal_driver.py — Inspect terminal driver screen/selection helpers.
+- read_file: tests/e2e/terminal_driver.py — Read screen and band implementation.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read window_lines and PROMPT constants area.
+- search_files: PROMPT =|PROMPT\b.*= @ tests/e2e/run_client_terminal_e2e.py — Find PROMPT constant definition.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read prompt_row_of and input-frame helpers.
+- search_files: PROMPT\s*=|INPUT_SIDE\s*=|INPUT_TOP|forgel> @ tests/e2e/run_client_terminal_e2e.py — Find the prompt string constant definition.
+- search_files: PROMPT @ tests/e2e/terminal_driver.py — Check if PROMPT constant is in terminal_driver.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read imports and top constants.
+- search_files: def set_progressive|def advance_stream|def stream_written|def finish_stream|class ProgressiveAnswer|class Bridge @ tests/e2e/run_client_terminal_e2e.py — Inspect the scripted bridge progressive stream controls.
+- search_files: set_progressive|advance_stream|stream_written|finish_stream @ tests/e2e/terminal_driver.py — Check whether progressive bridge lives in terminal_driver.
+- search_files: def select_row|def _motion|def _absolute @ tests/e2e/terminal_driver.py — Inspect motion helpers used by row selection.
+- read_file: tests/e2e/terminal_driver.py — Read model bridge progressive stream implementation.
+- read_file: tests/e2e/terminal_driver.py — Read motion/absolute helpers.
+- read_file: tests/e2e/terminal_driver.py — Read bridge reply and progressive streaming logic.
+- read_file: environment.yaml — Check the declared e2e commands and setup.
+- read_file: environment.yaml — Read the actual e2e commands and mounts.
+- bash: env FORGEL_E2E_SCENARIOS=typing python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py 2>&1 | tail -80 — Reproduce the failing declared real-terminal typing scenario locally.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=typing', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python', 'tests/e2e/run_client_terminal_e2e.py'] — Reproduce the failing declared real-terminal typing scenario locally.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=typing', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Reproduce the failing declared real-terminal typing scenario locally.
+- search_files: INPUT_BOTTOM|bottom row|rows - 1|rows - 2|screen_lines\(.*\)\[- @ tests/e2e/run_client_terminal_e2e.py — Check where the input window sits on the screen.
+- search_files: def screen_lines|def tail\( @ tests/e2e/run_client_terminal_e2e.py — Read screen_lines helper.
+- search_files: input window|border|bottom @ tests/e2e/README.md — Read the real-terminal documentation of the input window layout.
+- search_files: ScreenReading\(|prompt_present|cost_ms @ tests — Check how ScreenReading is constructed in tests.
+- read_file: tests/test_typing_latency.py — Read the typing latency unit tests.
+- edit_file: tests/e2e/typing_latency.py — Carry the raw observed row so a failing verdict can report what the terminal showed.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Re-locate the prompt row on the live screen while waiting and report diagnostics on failure.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Update the idle condition to the new helper contract.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear after the idle message.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear before the progressive condition.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear during the progressive answer.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear after the progressive message.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear before the live work condition.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear during live work.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the context for a failed clear after the live work message.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=typing', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the declared typing scenario after re-locating the prompt row on the live screen.
+- run: ['python3', '-m', 'unittest', 'tests.test_typing_latency', 'tests.test_client_terminal_gate'] — Run the task's unit tests after the helper change.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=typing', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Repeat the declared typing scenario to confirm a stable green verdict.
+- search_files: the scenario could not be exercised @ tests/e2e/run_client_terminal_e2e.py — Check how the GateError detail is reported in the verdict.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Check the failure detail formatting path.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Review the edited observation and clear helpers.
+- read_file: tests/e2e/typing_latency.py — Review the ScreenReading field change.
+- read_file: Makefile — Check the repository lint command and whether it applies to changed files.
+- run: ['python3', '-m', 'compileall', '-q', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/typing_latency.py', 'tests/e2e/terminal_driver.py'] — Compile the changed test modules as the repository lint does.
+- run: ['python3', '-m', 'compileall', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/typing_latency.py', 'tests/e2e/terminal_driver.py'] — See why compileall returned a non-zero code.
