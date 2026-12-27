@@ -1,0 +1,622 @@
+{
+  "id": "20261226223742_stream-replies-agent-questions-interrupt",
+  "title": "Stream replies, agent questions, interruption and live progress through the SDK",
+  "spec": "docs/program/specs/20261226223742_stream-replies-agent-questions-interrupt.md",
+  "summary": "While a request runs, the client shows the answer text as it arrives, the agent's questions with their offered options and free-text and multi-select answers, the owner's interruption of the running request and the live progress of the work, all delivered by the SDK's streaming output, answer input and live work-event feed instead of an engine process whose output is parsed. Everything the owner sees in the terminal stays as it is today — partial text, in-flight display, questions and their answers, interruption and the outcome it leaves, progress of the running work, and the same reporting when a stream fails or ends early. Unit tests prove these behaviours on the new channel without removing any existing coverage.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Streamed answer and message submission",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Agent questions and the owner's answers",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Interruption of the running request",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Live progress of running work",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Failure, early end and refusals",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        11,
+        12
+      ]
+    },
+    {
+      "title": "Preserved coverage and the engine-program boundary",
+      "requirements": [
+        14,
+        15
+      ],
+      "acceptance": [
+        13,
+        14
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_work_feed"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
+  "plan_goal": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+  "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
+  "release_class": "minor",
+  "order": 2,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T22:37:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T02:35:22+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T03:01:48+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T22:37:42+00:00",
+  "started_at": "2026-12-27T02:35:22+00:00",
+  "finished_at": "2026-12-27T03:01:48+00:00",
+  "result": {
+    "summary": "Moved the client's live work display onto the daemon's documented live work-event feed through the SDK. Added a work-event feed reader that subscribes for the selected project or all projects, queues the daemon's acknowledgement, project snapshots and work events, and lets the session apply them on its own thread. Snapshots establish current state without being reported as transitions; a restored subscription starts from a fresh snapshot with nothing from the earlier subscription replayed; events update task and release-stage state, activity entries and the working-state section in real time without a request from the owner, preserving the two existing project scopes. The session starts and restarts the feed on request start, idle session start and project switch, and releases it on session end. Also stated the end of answer input for a running request through the daemon interface when the request finishes or is interrupted and no question or proposal still waits, and exposed the protocol version on the stand-in daemon so incompatible-version reporting can be tested. Added unit tests for snapshot-before-events, restoration, project scoping, quiet moments, owner answer input with its end stated, starting the local daemon through the engine life-cycle operation for a work request, unavailable daemon reporting and incompatible protocol version reporting with the session remaining usable. Extended the stand-in daemon with the documented work-event subscription endpoint, task/stage event delivery, recorded subscription scopes, input-end recording and configurable protocol version.\n\nTests run: python3 -m unittest tests.test_work_feed; plus the affected existing suites (live_work, live_activity, live_order, work_as_it_moves, work_section, in_flight_indicator, idle_session, questions, proposal, actions, session_stream, project, minimum_engine, engine_confirmation, no_daemon, stub_contract, interactive, conversation, enter_send, prompt_echo, startup_history, task_list_view, paste, localization, redact*, cli, cli_extra, display, packaging, packaging_types, retained_text, release_audit_session), all passing.",
+    "files_changed": [
+      "forgel_code/daemon.py",
+      "forgel_code/interactive.py",
+      "forgel_code/stream.py",
+      "forgel_code/work_feed.py",
+      "tests/fake_daemon.py",
+      "tests/test_work_feed.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk; print(sdk.__file__); print(dir(sdk))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/daemon.py",
+          "forgel_code/stream.py",
+          "forgel_code/engine.py",
+          "forgel_code/interactive.py",
+          "forgel_code/session.py",
+          "forgel_code/screen.py",
+          "forgel_code/render.py",
+          "forgel_code/commands.py",
+          "tests/fake_daemon.py",
+          "tests/stream_engine.py",
+          "tests/delivery_engine.py",
+          "tests/stub_engine.py",
+          "tests/test_questions.py",
+          "tests/test_session_stream.py",
+          "tests/test_live_work.py",
+          "tests/test_live_activity.py",
+          "tests/test_in_flight_indicator.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,sdk; p=os.path.dirname(sdk.__file__); print(os.listdir(p)); [print(f, os.path.getsize(os.path.join(p,f))) for f in sorted(os.listdir(p)) if f.endswith('.py')]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect; print(inspect.getsource(sdk.events))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.client as c, inspect; src=inspect.getsource(c); print(src[:26000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.client as c, inspect; print(inspect.getsource(c.OperationStream))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.client as c, inspect; print(inspect.getsource(c.Client))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.connection as c, inspect; print(inspect.getsource(c.Connection)[:12000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_session_stream",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.events as e, inspect; src=inspect.getsource(e); print(src[6500:16500])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.client as c, inspect; print(inspect.getsource(c.OperationResult)); print(inspect.getsource(c.OutputPiece)); print(inspect.getsource(c.AnswerInputRequest)); print(inspect.getsource(c.VersionMismatchError))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect; print(sdk.__version__); print(inspect.getsource(sdk.connect))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-60",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-ni",
+          "sdk",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "head",
+          "-30",
+          "releases/0.13.0/release.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect; print(inspect.getsource(sdk.connection.DaemonUnavailableFailure)); print(inspect.getsource(sdk.connection.ConnectionFailure)); import sdk.client as c; print([n for n in dir(c) if 'Failure' in n or 'Error' in n])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work.RunningWorkTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_section.OpeningScreenTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work.RunningWorkTest.test_the_section_names_the_running_task_before_the_answer_arrives",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_work.RunningWorkTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_activity",
+          "tests.test_live_order"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_questions",
+          "tests.test_proposal",
+          "tests.test_session_stream",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.connection as c, inspect; src=inspect.getsource(c); i=src.find('def _establish_local'); print(src[i:i+7000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk.connection as c, inspect; print(inspect.getsource(c._daemon_handshake))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_live_work",
+          "tests.test_work_section",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_project",
+          "tests.test_minimum_engine",
+          "tests.test_engine_confirmation",
+          "tests.test_no_daemon",
+          "tests.test_stub_contract"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_conversation",
+          "tests.test_idle_session",
+          "tests.test_enter_send",
+          "tests.test_prompt_echo",
+          "tests.test_startup_history",
+          "tests.test_task_list_view"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_live_activity",
+          "tests.test_live_order",
+          "tests.test_questions",
+          "tests.test_proposal",
+          "tests.test_actions",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "tests.test_packaging",
+          "tests.test_packaging_types",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_paste",
+          "tests.test_localization",
+          "tests.test_redact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli",
+          "tests.test_work_feed"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_cli_extra",
+          "tests.test_display"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed",
+          "tests.test_live_work.RunningWorkTest",
+          "tests.test_live_activity"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_feed"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_start\"}\npassed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.086s)\nFORGEL_TEST_EVENT {\"duration\": 0.085866, \"status\": \"passed\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\npassed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.055s)\nrunning tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\nFORGEL_TEST_EVENT {\"duration\": 0.054865, \"status\": \"passed\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.613s)\nFORGEL_TEST_EVENT {\"duration\": 0.612517, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\npassed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.565s)\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.564591, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.073s)\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.072537, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.121s)\nFORGEL_TEST_EVENT {\"duration\": 0.120785, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\npassed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.377387, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\npassed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.106s)\n\nFORGEL_TEST_EVENT {\"duration\": 0.106348, \"status\": \"passed\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_finish\"}\n----------------------------------------------------------------------\nRan 8 tests in 1.996s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 8, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Work-event snapshot and event fields are read flexibly from the daemon's structured state: project identity, tasks list and active work, and release stage from the release object; a snapshot updates activity baselines silently rather than reporting transitions.",
+      "The end of answer input is stated for a request when its stream ends or is interrupted and no question or proposal of that request still waits, and after the last waiting question or proposal is delivered; it is not sent after each individual answer so sequential questions on the same request remain deliverable.",
+      "With no project selected the feed subscribes without a project filter and aggregates every project's snapshot and events unfiltered; with a project selected it subscribes for that project only and ignores another project's state."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 139,
+      "estimated_input_tokens": 28308412,
+      "provider_input_tokens": 36019694,
+      "provider_output_tokens": 129788,
+      "cache_hit_tokens": 35683200,
+      "cache_miss_tokens": 336494,
+      "estimated_tokens": 346126,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "a2ee795ece77f3bae0b601daa0ef6d70c995fc2b",
+      "head": "b421a99acc83eb79c613e3eb311af26773fd4252",
+      "commit": "b421a99acc83eb79c613e3eb311af26773fd4252",
+      "commits": [
+        "b421a99acc83eb79c613e3eb311af26773fd4252"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226223742_stream-replies-agent-questions-interrupt.md"
+  }
+}
