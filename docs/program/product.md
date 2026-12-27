@@ -185,7 +185,3 @@ Sizing: this request is several releases.
 - Release 4 (later): New Telegram bot in its own new repository over the SDK — A new project repository delivers the replacement Telegram bot as a simple explicitly started Python process that polls the Telegram API, forwards user messages and commands to the daemon through the SDK, streams replies back to the chat, handles agent questions, interruption and project/command routing, with packaging, documentation and tests against a stubbed Telegram API.
 Only the first release is planned now.
 The later releases are recorded on the roadmap and are not planned until the owner brings one forward.
-
-## Roadmap
-
-- **New Telegram bot in its own new public repository over the Python SDK for the HTTP REST daemon API**: A new Telegram bot lives in its own separate new public project repository and lets the owner work with the daemon remotely through Telegram. Owner text messages and commands are forwarded to the daemon; replies and the progress of running work arrive in the chat in real time. The bot supports owner questions and answers, request interruption, and project and session selection. Only users the owner has authorised may work with the bot. The bot connects to a local or a remote daemon by address and access token, contains no engine logic, and uses the Python SDK rather than the engine command line. It also delivers packaging and installation, documentation and tests. The web interface and the SDK itself are not part of this release. — recorded later release

@@ -974,15 +974,7 @@
     }
   ],
   "roadmap": {
-    "milestones": [
-      {
-        "title": "New Telegram bot in its own new public repository over the Python SDK for the HTTP REST daemon API",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "A new Telegram bot lives in its own separate new public project repository and lets the owner work with the daemon remotely through Telegram. Owner text messages and commands are forwarded to the daemon; replies and the progress of running work arrive in the chat in real time. The bot supports owner questions and answers, request interruption, and project and session selection. Only users the owner has authorised may work with the bot. The bot connects to a local or a remote daemon by address and access token, contains no engine logic, and uses the Python SDK rather than the engine command line. It also delivers packaging and installation, documentation and tests. The web interface and the SDK itself are not part of this release.",
-        "request_digest": ""
-      }
-    ]
+    "milestones": []
   },
   "sizing": {
     "kind": "several_releases",
