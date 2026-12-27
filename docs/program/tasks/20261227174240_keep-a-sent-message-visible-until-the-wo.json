@@ -73,7 +73,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -105,6 +105,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-27T19:41:19+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-27T19:41:19+00:00"
     }
   ],
@@ -321,145 +325,115 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The change delivers the required behaviour and the documentation is updated: a message sent in Forgel Code is placed in the session at send time, waits in full beside the input window until its request starts, joins the journal once and stays after the outcome, several messages keep their order, earlier turns exclude still-waiting messages, and the deterministic checks (task test command and environment e2e) pass. All nine acceptance criteria are covered and met by the work. One blocking code-quality defect remains in the attributed change: in forgel_code/interactive.py the owner block is inserted into the composition from accept() (input thread) while its live answer block is inserted later from the worker thread with add_answer(after=owner_block) in forgel_code/screen.py, which pins the answer immediately after the owner block. Blocks added by other threads in that window (a notice or daemon-message entry written outside the state lock, activity from the feed) therefore end up after the live answer block, so Composition.last_block()/live() no longer see the live answer: the answer text is created in a second answer block, finish() completes only that second block, and the first answer block stays LIVE forever, stalling LogPainter and Transcript.sync for the rest of the session.",
+      "status": "pass",
+      "summary": "The change is a focused, coherent client-side implementation of continuous visibility for a sent message in Forgel Code. A sent message is now added to the conversation composition at send time: straight into the journal when the session is free, or as a full, wrapped, marked `waiting` owner block drawn in the live area above the input window when it queues behind an earlier request. Waiting blocks always form a suffix of the block list (`_insert_before_waiting`), so later turns are placed ahead of them, the journal stops at them and resumes in place once they start, the transcript never persists an unstarted message, and the earlier turns handed to the engine for a request are exactly the blocks before its own owner block — never the messages still waiting behind it. When the request starts, the waiting flag is cleared and the message joins the journal in its position, so it appears once and is not duplicated. The screen layout accounts for waiting rows in both drawing paths so redraws, indicator updates, questions, the task list, resizes and typing never displace or shorten them. Tests cover the delayed answer, queued message through all screen activity, two queued messages in order, failure, refusal, interruption, a forwarded command, single appearance, input clearing and an unaltered request with correct earlier turns, plus composition-level interleaving. README describes the new behaviour accurately and no longer says a submitted message is only shown as pending. No engine change, no new screen region, no unrelated or temporary files, no weakened or deleted tests.",
       "requirements": [
         {
           "requirement": "**AC-1**: WP1-A0 (judged by the repository test gate): in a session whose request is answered only after a delay, the sent message text is on the session screen at the moment of sending and at every sampled moment until the first output of that request appears; no sample lacks it.",
           "verdict": "pass",
-          "note": "accept() inserts the owner block at send time and paint() draws it; tests/test_sent_message_visible.py::test_a_sent_message_is_visible_from_sending_until_its_output asserts the text on the real terminal display at sending and at every 10 ms sample until the delayed output arrives. The task test command passed."
+          "note": "accept() adds the owner block (into the journal when the session is free, or as full waiting rows beside the input window when busy) before paint(), so the text is on the emulated terminal at the send moment; LogPainter stops at waiting blocks and ScreenPainter reserves their rows so no redraw removes them. tests/test_sent_message_visible.py::SentMessageVisibilityTest::test_a_sent_message_is_visible_from_sending_until_its_output samples the screen at the send moment and repeatedly until the delayed output appears. The repository task test command passed."
         },
         {
           "requirement": "**AC-2**: WP1-A1 (judged by the repository test gate): with an earlier request still producing its answer, a message sent meanwhile is on screen at its sending moment and stays there through the wait, the handover and the start of its own request until its own output appears, while the working state redraws, the current-action indicator updates, a state read runs, a question arrives, the window is resized and characters are typed into the input window.",
           "verdict": "pass",
-          "note": "Waiting blocks are drawn in full by Composition.waiting_lines() in the live region and are skipped by the journal until their request starts; test_a_waiting_message_stays_visible_through_every_screen_activity drives every listed activity (sync_work, refresh, indicator update, question, task list open/close, resize and typing) and asserts the message is present at each step."
+          "note": "The waiting block stays in the composition until its own request starts, drawn in full via owner_lines/plain_lines (never shortened) and shielded in both the live_lines and ScreenPainter._build_region layouts from truncation of questions, suggestions, task view and input rows. test_a_waiting_message_stays_visible_through_every_screen_activity asserts the message is present after sync_work, a redraw, refresh, an indicator update, a question arriving, task list open/close, two resizes and typed characters, and until the second output appears."
         },
         {
           "requirement": "**AC-3**: WP1-A2 (judged by the declared real-terminal end-to-end scenario named below): in a real terminal window one Enter sends the typed message, the input window is cleared and the reply appears in the session.",
           "verdict": "pass",
-          "note": "The declared real-terminal end-to-end gate passed (environment e2e, exit 0); submit() clears the composer before accept() and the existing real-terminal send scenario stays green."
+          "note": "The spec declares no end-to-end scenario for this task (End-to-end Scope '—'), and its Assumptions record that the continuity scenario is added by another task of the release while this task keeps the existing declared real-terminal send scenario passing. submit() clears the composer before accept() and the reply appears in the session; the declared environment e2e check passed with exit 0."
         },
         {
           "requirement": "**AC-4**: WP2-A0 (judged by the repository test gate): two messages sent before the first request's answer appears are both on screen from their sending moments, in the order sent, and each stays visible until its own output appears.",
           "verdict": "pass",
-          "note": "Waiting blocks are appended in send order and rendered by waiting_lines(); test_two_messages_sent_before_the_first_answer_are_visible_in_order samples both messages and their order until each answer appears and afterwards."
+          "note": "Waiting blocks are appended in send order, waiting_lines emits them in block order, and each becomes non-waiting in FIFO order when its own request starts. test_two_messages_sent_before_the_first_answer_are_visible_in_order checks both present at the send moments, their order on screen, both remaining until their own answers, and a single occurrence of each owner message afterwards."
         },
         {
           "requirement": "**AC-5**: WP2-A1 (judged by the repository test gate): a request that fails because the engine or the model is unavailable, one that is refused, and one that is interrupted before any output each leave their message on screen together with the failure or interruption statement.",
           "verdict": "pass",
-          "note": "The owner block stays in the conversation after its waiting flag is cleared and the failure/interruption statement is added to its answer block; three dedicated tests cover model unavailability, refusal and interruption before any output."
+          "note": "The owner block created at send time is never removed when a request ends badly; the outcome is written into the following answer block by show_failure and finish(INTERRUPTED). Covered by test_a_failed_request_keeps_its_message_with_the_failure, test_a_refused_request_keeps_its_message_with_the_refusal and test_an_interrupted_request_keeps_its_message_with_the_interruption."
         },
         {
           "requirement": "**AC-6**: WP2-A2 (judged by the repository test gate): a message sent as a command the session handles stays on screen from sending until its output appears.",
           "verdict": "pass",
-          "note": "Command intents pass through accept() and get an owner block on the same terms; test_a_forwarded_command_stays_visible_until_its_output_appears checks the command text on screen throughout and its single appearance afterwards."
+          "note": "accept() creates the owner block for command intents as well as free-form ones, and _work clears its waiting flag and attaches the command output to the answer block placed after it. test_a_forwarded_command_stays_visible_until_its_output_appears sends /pause behind a running request and checks the message stays until the command output appears and appears once."
         },
         {
           "requirement": "**AC-7**: WP3-A0 (judged by the repository test gate): one sent message produces exactly one owner message in the conversation, is not duplicated when the request starts, and remains in the conversation after the output appears.",
           "verdict": "pass",
-          "note": "_work() reuses the block recorded in the intent instead of adding a second one; tests count one occurrence of the sent message before and after the output and assert the owner blocks equal the sent texts once."
+          "note": "_work reuses the block created at send time (intent['owner_block']) and only clears its waiting flag instead of adding a second owner block. test_one_sent_message_appears_once_and_remains_after_the_output asserts one owner block, one occurrence on screen both before and after the answer, and the same single owner entry at the end."
         },
         {
           "requirement": "**AC-8**: WP3-A1 (judged by the repository test gate): the input window is empty immediately after sending, the text that reaches the engine is the typed message unaltered and once, and the earlier turns carried with it are the turns that came before it, with the existing conversation-context expectations remaining green.",
           "verdict": "pass",
-          "note": "submit() clears the composer before accept(); the payload uses the typed intent text and takes earlier turns from the blocks preceding the owner block (waiting messages are a suffix and are excluded); the two-message test asserts the second request carries the first turn and not itself, and the existing conversation tests pass."
+          "note": "submit() clears the composer before accept(), the request text is the raw typed text (intent['text']/intent['owner']), and _work computes earlier as the blocks before the message's own owner block, excluding messages still waiting behind it. Tests assert an empty composer, exact text reaching the engine once, the second request carrying only the first turn, and the repository suite including existing conversation-context tests passed."
         },
         {
           "requirement": "**AC-9**: WP3-A2 (judged by review of the documentation text): the client's user documentation states that a sent message stays visible from sending until its answer appears and contains no text describing the message disappearing while it waits.",
           "verdict": "pass",
-          "note": "README.md's interactive-session section now states that Enter clears the input window, the message appears in full at once and stays visible without interruption through the wait, handover and start of work, and the old 'shown as pending and delivered in order' wording is gone; no remaining text describes the sent message vanishing while it waits."
-        },
-        {
-          "requirement": "Code quality: no logical error or architectural defect in the attributed change",
-          "verdict": "fail",
-          "note": "add_answer(LIVE, after=owner_block) pins the live answer block directly after the owner block, but the owner block is inserted at send time from the input thread while the answer is inserted later from the worker thread; any block appended in between by another thread lands after the live answer, breaking the invariant that the live answer is the last non-waiting block."
+          "note": "README.md now states that pressing Enter clears the input window and the message appears in full at once and stays visible without interruption through waiting, handover and the start of work, in send order, with failure/refusal/interruption and commands, appearing once and reaching the engine unaltered; the earlier sentence saying a message submitted while an answer runs is only shown as pending and delivered once the answer ends is gone. No other client document describes the old behaviour and the wording adds no volatile implementation detail."
         }
       ],
-      "blocking": [
-        "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The change delivers the required behaviour and the documentation is updated: a message sent in Forgel Code is placed in the session at send time, waits in full beside the input window until its request starts, joins the journal once and stays after the outcome, several messages keep their order, earlier turns exclude still-waiting messages, and the deterministic checks (task test command and environment e2e) pass. All nine acceptance criteria are covered and met by the work. One blocking code-quality defect remains in the attributed change: in forgel_code/interactive.py the owner block is inserted into the composition from accept() (input thread) while its live answer block is inserted later from the worker thread with add_answer(after=owner_block) in forgel_code/screen.py, which pins the answer immediately after the owner block. Blocks added by other threads in that window (a notice or daemon-message entry written outside the state lock, activity from the feed) therefore end up after the live answer block, so Composition.last_block()/live() no longer see the live answer: the answer text is created in a second answer block, finish() completes only that second block, and the first answer block stays LIVE forever, stalling LogPainter and Transcript.sync for the rest of the session.",
+        "status": "pass",
+        "summary": "The change is a focused, coherent client-side implementation of continuous visibility for a sent message in Forgel Code. A sent message is now added to the conversation composition at send time: straight into the journal when the session is free, or as a full, wrapped, marked `waiting` owner block drawn in the live area above the input window when it queues behind an earlier request. Waiting blocks always form a suffix of the block list (`_insert_before_waiting`), so later turns are placed ahead of them, the journal stops at them and resumes in place once they start, the transcript never persists an unstarted message, and the earlier turns handed to the engine for a request are exactly the blocks before its own owner block — never the messages still waiting behind it. When the request starts, the waiting flag is cleared and the message joins the journal in its position, so it appears once and is not duplicated. The screen layout accounts for waiting rows in both drawing paths so redraws, indicator updates, questions, the task list, resizes and typing never displace or shorten them. Tests cover the delayed answer, queued message through all screen activity, two queued messages in order, failure, refusal, interruption, a forwarded command, single appearance, input clearing and an unaltered request with correct earlier turns, plus composition-level interleaving. README describes the new behaviour accurately and no longer says a submitted message is only shown as pending. No engine change, no new screen region, no unrelated or temporary files, no weakened or deleted tests.",
         "requirements": [
           {
             "requirement": "**AC-1**: WP1-A0 (judged by the repository test gate): in a session whose request is answered only after a delay, the sent message text is on the session screen at the moment of sending and at every sampled moment until the first output of that request appears; no sample lacks it.",
             "verdict": "pass",
-            "note": "accept() inserts the owner block at send time and paint() draws it; tests/test_sent_message_visible.py::test_a_sent_message_is_visible_from_sending_until_its_output asserts the text on the real terminal display at sending and at every 10 ms sample until the delayed output arrives. The task test command passed."
+            "note": "accept() adds the owner block (into the journal when the session is free, or as full waiting rows beside the input window when busy) before paint(), so the text is on the emulated terminal at the send moment; LogPainter stops at waiting blocks and ScreenPainter reserves their rows so no redraw removes them. tests/test_sent_message_visible.py::SentMessageVisibilityTest::test_a_sent_message_is_visible_from_sending_until_its_output samples the screen at the send moment and repeatedly until the delayed output appears. The repository task test command passed."
           },
           {
             "requirement": "**AC-2**: WP1-A1 (judged by the repository test gate): with an earlier request still producing its answer, a message sent meanwhile is on screen at its sending moment and stays there through the wait, the handover and the start of its own request until its own output appears, while the working state redraws, the current-action indicator updates, a state read runs, a question arrives, the window is resized and characters are typed into the input window.",
             "verdict": "pass",
-            "note": "Waiting blocks are drawn in full by Composition.waiting_lines() in the live region and are skipped by the journal until their request starts; test_a_waiting_message_stays_visible_through_every_screen_activity drives every listed activity (sync_work, refresh, indicator update, question, task list open/close, resize and typing) and asserts the message is present at each step."
+            "note": "The waiting block stays in the composition until its own request starts, drawn in full via owner_lines/plain_lines (never shortened) and shielded in both the live_lines and ScreenPainter._build_region layouts from truncation of questions, suggestions, task view and input rows. test_a_waiting_message_stays_visible_through_every_screen_activity asserts the message is present after sync_work, a redraw, refresh, an indicator update, a question arriving, task list open/close, two resizes and typed characters, and until the second output appears."
           },
           {
             "requirement": "**AC-3**: WP1-A2 (judged by the declared real-terminal end-to-end scenario named below): in a real terminal window one Enter sends the typed message, the input window is cleared and the reply appears in the session.",
             "verdict": "pass",
-            "note": "The declared real-terminal end-to-end gate passed (environment e2e, exit 0); submit() clears the composer before accept() and the existing real-terminal send scenario stays green."
+            "note": "The spec declares no end-to-end scenario for this task (End-to-end Scope '—'), and its Assumptions record that the continuity scenario is added by another task of the release while this task keeps the existing declared real-terminal send scenario passing. submit() clears the composer before accept() and the reply appears in the session; the declared environment e2e check passed with exit 0."
           },
           {
             "requirement": "**AC-4**: WP2-A0 (judged by the repository test gate): two messages sent before the first request's answer appears are both on screen from their sending moments, in the order sent, and each stays visible until its own output appears.",
             "verdict": "pass",
-            "note": "Waiting blocks are appended in send order and rendered by waiting_lines(); test_two_messages_sent_before_the_first_answer_are_visible_in_order samples both messages and their order until each answer appears and afterwards."
+            "note": "Waiting blocks are appended in send order, waiting_lines emits them in block order, and each becomes non-waiting in FIFO order when its own request starts. test_two_messages_sent_before_the_first_answer_are_visible_in_order checks both present at the send moments, their order on screen, both remaining until their own answers, and a single occurrence of each owner message afterwards."
           },
           {
             "requirement": "**AC-5**: WP2-A1 (judged by the repository test gate): a request that fails because the engine or the model is unavailable, one that is refused, and one that is interrupted before any output each leave their message on screen together with the failure or interruption statement.",
             "verdict": "pass",
-            "note": "The owner block stays in the conversation after its waiting flag is cleared and the failure/interruption statement is added to its answer block; three dedicated tests cover model unavailability, refusal and interruption before any output."
+            "note": "The owner block created at send time is never removed when a request ends badly; the outcome is written into the following answer block by show_failure and finish(INTERRUPTED). Covered by test_a_failed_request_keeps_its_message_with_the_failure, test_a_refused_request_keeps_its_message_with_the_refusal and test_an_interrupted_request_keeps_its_message_with_the_interruption."
           },
           {
             "requirement": "**AC-6**: WP2-A2 (judged by the repository test gate): a message sent as a command the session handles stays on screen from sending until its output appears.",
             "verdict": "pass",
-            "note": "Command intents pass through accept() and get an owner block on the same terms; test_a_forwarded_command_stays_visible_until_its_output_appears checks the command text on screen throughout and its single appearance afterwards."
+            "note": "accept() creates the owner block for command intents as well as free-form ones, and _work clears its waiting flag and attaches the command output to the answer block placed after it. test_a_forwarded_command_stays_visible_until_its_output_appears sends /pause behind a running request and checks the message stays until the command output appears and appears once."
           },
           {
             "requirement": "**AC-7**: WP3-A0 (judged by the repository test gate): one sent message produces exactly one owner message in the conversation, is not duplicated when the request starts, and remains in the conversation after the output appears.",
             "verdict": "pass",
-            "note": "_work() reuses the block recorded in the intent instead of adding a second one; tests count one occurrence of the sent message before and after the output and assert the owner blocks equal the sent texts once."
+            "note": "_work reuses the block created at send time (intent['owner_block']) and only clears its waiting flag instead of adding a second owner block. test_one_sent_message_appears_once_and_remains_after_the_output asserts one owner block, one occurrence on screen both before and after the answer, and the same single owner entry at the end."
           },
           {
             "requirement": "**AC-8**: WP3-A1 (judged by the repository test gate): the input window is empty immediately after sending, the text that reaches the engine is the typed message unaltered and once, and the earlier turns carried with it are the turns that came before it, with the existing conversation-context expectations remaining green.",
             "verdict": "pass",
-            "note": "submit() clears the composer before accept(); the payload uses the typed intent text and takes earlier turns from the blocks preceding the owner block (waiting messages are a suffix and are excluded); the two-message test asserts the second request carries the first turn and not itself, and the existing conversation tests pass."
+            "note": "submit() clears the composer before accept(), the request text is the raw typed text (intent['text']/intent['owner']), and _work computes earlier as the blocks before the message's own owner block, excluding messages still waiting behind it. Tests assert an empty composer, exact text reaching the engine once, the second request carrying only the first turn, and the repository suite including existing conversation-context tests passed."
           },
           {
             "requirement": "**AC-9**: WP3-A2 (judged by review of the documentation text): the client's user documentation states that a sent message stays visible from sending until its answer appears and contains no text describing the message disappearing while it waits.",
             "verdict": "pass",
-            "note": "README.md's interactive-session section now states that Enter clears the input window, the message appears in full at once and stays visible without interruption through the wait, handover and start of work, and the old 'shown as pending and delivered in order' wording is gone; no remaining text describes the sent message vanishing while it waits."
-          },
-          {
-            "requirement": "Code quality: no logical error or architectural defect in the attributed change",
-            "verdict": "fail",
-            "note": "add_answer(LIVE, after=owner_block) pins the live answer block directly after the owner block, but the owner block is inserted at send time from the input thread while the answer is inserted later from the worker thread; any block appended in between by another thread lands after the live answer, breaking the invariant that the live answer is the last non-waiting block."
+            "note": "README.md now states that pressing Enter clears the input window and the message appears in full at once and stays visible without interruption through waiting, handover and the start of work, in send order, with failure/refusal/interruption and commands, appearing once and reaching the engine unaltered; the earlier sentence saying a message submitted while an answer runs is only shown as pending and delivered once the answer ends is gone. No other client document describes the old behaviour and the wording adds no volatile implementation detail."
           }
         ],
-        "blocking": [
-          "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned fail is consistent with the evidence: the recorded checks and all nine acceptance criteria pass, but the diff supports one blocking code-quality defect in the attributed change.",
+        "reason": "The returned pass is consistent with all nine acceptance criteria being marked met and both recorded checks—the task test command and the environment e2e scenario—passing with exit 0, with no blocking findings.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "The diff shows accept() adds the owner block on the input thread and _work() later calls add_answer(LIVE, after=owner_block); add_answer inserts at index(after)+1, whereas other block-creating paths append or use _insert_before_waiting. Any block added in that interval therefore lands after the pinned live answer, so Composition.last_block()/live()/answer_before() no longer see the live answer and it can remain LIVE, stalling painting and transcript sync.",
-            "evidence": "forgel_code/interactive.py accept(): intent[\"owner_block\"] = self.composition.add_owner(redact(text), waiting=not idle); _work(): self.composition.add_answer(LIVE, after=owner_block). forgel_code/screen.py: add_answer inserts self.blocks.insert(self.blocks.index(after) + 1, block); last_block()/live()/answer_before() read the last non-waiting block; LogPainter.paint() stops before a waiting/LIVE block. QA and both checks passed but do not cover this interleaving."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise.",
-            "text": "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise.",
-            "supported": true,
-            "reason": "The diff shows accept() adds the owner block on the input thread and _work() later calls add_answer(LIVE, after=owner_block); add_answer inserts at index(after)+1, whereas other block-creating paths append or use _insert_before_waiting. Any block added in that interval therefore lands after the pinned live answer, so Composition.last_block()/live()/answer_before() no longer see the live answer and it can remain LIVE, stalling painting and transcript sync.",
-            "evidence": "forgel_code/interactive.py accept(): intent[\"owner_block\"] = self.composition.add_owner(redact(text), waiting=not idle); _work(): self.composition.add_answer(LIVE, after=owner_block). forgel_code/screen.py: add_answer inserts self.blocks.insert(self.blocks.index(after) + 1, block); last_block()/live()/answer_before() read the last non-waiting block; LogPainter.paint() stops before a waiting/LIVE block. QA and both checks passed but do not cover this interleaving."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -498,9 +472,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: WP1-A0 (judged by the repository test gate): in a session whose request is answered only after a delay, the sent message text is on the session screen at the moment of sending and at every sampled moment until the first output of that request appears; no sample lacks it.'; '**AC-2**: WP1-A1 (judged by the repository test gate): with an earlier request still producing its answer, a message sent meanwhile is on screen at its sending moment and stays there through the wait, the handover and the start of its own request until its own output appears, while the working state redraws, the current-action indicator updates, a state read runs, a question arrives, the window is resized and characters are typed into the input window.'; '**AC-3**: WP1-A2 (judged by the declared real-terminal end-to-end scenario named below): in a real terminal window one Enter sends the typed message, the input window is cleared and the reply appears in the session.'; \"**AC-4**: WP2-A0 (judged by the repository test gate): two messages sent before the first request's answer appears are both on screen from their sending moments, in the order sent, and each stays visible until its own output appears.\"; '**AC-5**: WP2-A1 (judged by the repository test gate): a request that fails because the engine or the model is unavailable, one that is refused, and one that is interrupted before any output each leave their message on screen together with the failure or interruption statement.'; '**AC-6**: WP2-A2 (judged by the repository test gate): a message sent as a command the session handles stays on screen from sending until its output appears.'; '**AC-7**: WP3-A0 (judged by the repository test gate): one sent message produces exactly one owner message in the conversation, is not duplicated when the request starts, and remains in the conversation after the output appears.'; '**AC-8**: WP3-A1 (judged by the repository test gate): the input window is empty immediately after sending, the text that reaches the engine is the typed message unaltered and once, and the earlier turns carried with it are the turns that came before it, with the existing conversation-context expectations remaining green.'; \"**AC-9**: WP3-A2 (judged by review of the documentation text): the client's user documentation states that a sent message stays visible from sending until its answer appears and contains no text describing the message disappearing while it waits.\""
           ],
-          "at": "2026-12-27T19:37:55+00:00",
-          "verdict": "fail",
-          "findings": 1,
+          "at": "2026-12-27T19:45:39+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -534,21 +508,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned fail is consistent with the evidence: the recorded checks and all nine acceptance criteria pass, but the diff supports one blocking code-quality defect in the attributed change.",
+          "reason": "The returned pass is consistent with all nine acceptance criteria being marked met and both recorded checks—the task test command and the environment e2e scenario—passing with exit 0, with no blocking findings.",
           "errors": [],
-          "at": "2026-12-27T19:38:22+00:00",
-          "verdict": "fail",
-          "findings": 1,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise.",
-              "text": "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise.",
-              "supported": true,
-              "reason": "The diff shows accept() adds the owner block on the input thread and _work() later calls add_answer(LIVE, after=owner_block); add_answer inserts at index(after)+1, whereas other block-creating paths append or use _insert_before_waiting. Any block added in that interval therefore lands after the pinned live answer, so Composition.last_block()/live()/answer_before() no longer see the live answer and it can remain LIVE, stalling painting and transcript sync.",
-              "evidence": "forgel_code/interactive.py accept(): intent[\"owner_block\"] = self.composition.add_owner(redact(text), waiting=not idle); _work(): self.composition.add_answer(LIVE, after=owner_block). forgel_code/screen.py: add_answer inserts self.blocks.insert(self.blocks.index(after) + 1, block); last_block()/live()/answer_before() read the last non-waiting block; LogPainter.paint() stops before a waiting/LIVE block. QA and both checks passed but do not cover this interleaving."
-            }
-          ],
+          "at": "2026-12-27T19:45:51+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -590,6 +555,19 @@
       "message": "The change delivers the required behaviour and the documentation is updated: a message sent in Forgel Code is placed in the session at send time, waits in full beside the input window until its request starts, joins the journal once and stays after the outcome, several messages keep their order, earlier turns exclude still-waiting messages, and the deterministic checks (task test command and environment e2e) pass. All nine acceptance criteria are covered and met by the work. One blocking code-quality defect remains in the attributed change: in forgel_code/interactive.py the owner block is inserted into the composition from accept() (input thread) while its live answer block is inserted later from the worker thread with add_answer(after=owner_block) in forgel_code/screen.py, which pins the answer immediately after the owner block. Blocks added by other threads in that window (a notice or daemon-message entry written outside the state lock, activity from the feed) therefore end up after the live answer block, so Composition.last_block()/live() no longer see the live answer: the answer text is created in a second answer block, finish() completes only that second block, and the first answer block stays LIVE forever, stalling LogPainter and Transcript.sync for the rest of the session.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.16.0-alpha.1",
+      "tag": "v0.16.0-alpha.1",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.16.0-alpha.1"
+      },
+      "status": "pushed"
+    }
   }
 }
