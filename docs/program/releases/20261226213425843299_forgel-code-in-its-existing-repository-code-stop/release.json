@@ -7,7 +7,7 @@
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
   "scope": {},
   "created_at": "2026-12-26T22:37:42+00:00",
-  "status": "finalizing",
+  "status": "partial",
   "tasks": [
     "20261226223742_perform-every-client-operation-over-the-",
     "20261226223742_stream-replies-agent-questions-interrupt",
@@ -25,11 +25,13 @@
       "preset": "python",
       "planned_version": "0.14.0",
       "version": "0.14.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.14.0",
+      "sha": "ff0f346b55ef5c501e448a2d781a8a2c44ad029f",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.14.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     },
     "main": {
       "base_sha": "260e02f0bd32ba6cc5fbcbf060be68848cb98dbc",
@@ -38,11 +40,13 @@
       "preset": "python",
       "planned_version": "0.22.0",
       "version": "0.22.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
+      "status": "failed",
+      "tag": "v0.22.0",
+      "sha": "7acbad885c0c892b305c092776d72cb7c08ce73a",
       "release": "",
-      "detail": ""
+      "detail": "tag created; push failed: tag push failed: remote: error: Trace: 6e5bf721b37fb9db3d798debd02980b8b088e270375b1784d42b9cb23a5f1b7b        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   v0.22.0 -> v0.22.0 (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -596,9 +600,9 @@
     }
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-27T13:13:56+00:00",
   "detail": "",
-  "revision": 27,
+  "revision": 29,
   "state_history": [
     {
       "status": "planned",
@@ -615,6 +619,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-27T13:12:55+00:00"
+    },
+    {
+      "status": "partial",
+      "at": "2026-12-27T13:13:56+00:00"
     }
   ],
   "roadmap_entry": {
@@ -622,7 +630,7 @@
     "functionality": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
     "index": 1
   },
-  "next_at": "",
+  "next_at": "2026-12-27T13:14:56+00:00",
   "error_retries": 0,
   "version_replacements": [
     {
