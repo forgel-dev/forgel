@@ -98,7 +98,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -111,13 +111,25 @@
     {
       "status": "done",
       "at": "2026-12-27T03:01:48+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T03:01:48+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-27T03:10:47+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-27T03:10:55+00:00"
     }
   ],
   "created_at": "2026-12-26T22:37:42+00:00",
-  "started_at": "2026-12-27T02:35:22+00:00",
-  "finished_at": "2026-12-27T03:01:48+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Moved the client's live work display onto the daemon's documented live work-event feed through the SDK. Added a work-event feed reader that subscribes for the selected project or all projects, queues the daemon's acknowledgement, project snapshots and work events, and lets the session apply them on its own thread. Snapshots establish current state without being reported as transitions; a restored subscription starts from a fresh snapshot with nothing from the earlier subscription replayed; events update task and release-stage state, activity entries and the working-state section in real time without a request from the owner, preserving the two existing project scopes. The session starts and restarts the feed on request start, idle session start and project switch, and releases it on session end. Also stated the end of answer input for a running request through the daemon interface when the request finishes or is interrupted and no question or proposal still waits, and exposed the protocol version on the stand-in daemon so incompatible-version reporting can be tested. Added unit tests for snapshot-before-events, restoration, project scoping, quiet moments, owner answer input with its end stated, starting the local daemon through the engine life-cycle operation for a work request, unavailable daemon reporting and incompatible protocol version reporting with the session remaining usable. Extended the stand-in daemon with the documented work-event subscription endpoint, task/stage event delivery, recorded subscription scopes, input-end recording and configurable protocol version.\n\nTests run: python3 -m unittest tests.test_work_feed; plus the affected existing suites (live_work, live_activity, live_order, work_as_it_moves, work_section, in_flight_indicator, idle_session, questions, proposal, actions, session_stream, project, minimum_engine, engine_confirmation, no_daemon, stub_contract, interactive, conversation, enter_send, prompt_echo, startup_history, task_list_view, paste, localization, redact*, cli, cli_extra, display, packaging, packaging_types, retained_text, release_audit_session), all passing.",
+    "summary": "Moved the client's live work display onto the daemon's documented live work-event feed through the SDK. Added a work-event feed reader that subscribes for the selected project or all projects, queues the daemon's acknowledgement, project snapshots and work events, and lets the session apply them on its own thread. Snapshots establish current state without being reported as transitions; a restored subscription starts from a fresh snapshot with nothing from the earlier subscription replayed; events update task and release-stage state, activity entries and the working-state section in real time without a request from the owner, preserving the two existing project scopes. The session starts and restarts the feed on request start, idle session start and project switch, and releases it on session end. Also stated the end of answer input for a running request through the daemon interface when the request finishes or is interrupted and no question or proposal still waits, and exposed the protocol version on the stand-in daemon so incompatible-version reporting can be tested. Added unit tests for snapshot-before-events, restoration, project scoping, quiet moments, owner answer input with its end stated, starting the local daemon through the engine life-cycle operation for a work request, unavailable daemon reporting and incompatible protocol version reporting with the session remaining usable. Extended the stand-in daemon with the documented work-event subscription endpoint, task/stage event delivery, recorded subscription scopes, input-end recording and configurable protocol version.\n\nTests run: python3 -m unittest tests.test_work_feed; plus the affected existing suites (live_work, live_activity, live_order, work_as_it_moves, work_section, in_flight_indicator, idle_session, questions, proposal, actions, session_stream, project, minimum_engine, engine_confirmation, no_daemon, stub_contract, interactive, conversation, enter_send, prompt_echo, startup_history, task_list_view, paste, localization, redact*, cli, cli_extra, display, packaging, packaging_types, retained_text, release_audit_session), all passing.; task review failed",
     "files_changed": [
       "forgel_code/daemon.py",
       "forgel_code/interactive.py",
@@ -616,7 +628,405 @@
         "b421a99acc83eb79c613e3eb311af26773fd4252"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261226223742_stream-replies-agent-questions-interrupt.md"
+    "report": "docs/program/agent/20261226223742_stream-replies-agent-questions-interrupt.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261226223742_stream-replies-agent-questions-interrupt.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_work_feed",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_work_feed",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The task moves the client's conversational surface onto the daemon's published API through the SDK and adds the live work-event feed, answer-input end and lifecycle boundary, with a fake-daemon fixture and new tests. However, the feed's event handling misinterprets the released daemon's real event shapes: any frame naming a task (including every activity/activity_progress event the engine emits for an agent action) is merged into the task entry together with the event's `state`, so a running task is flipped to completed/failed and back on each action, the section drops it from \"in progress\", and the dialog receives false \"task ...: running → completed\" transitions for every step; in addition the snapshot's real `work` field (a kind such as \"task\"/\"release\", not an id) is appended as a phantom task. The fixture models `work` as the active-task object and never emits activity frames, so the suite cannot catch either mismatch. Finally, three acceptance criteria are not demonstrated by any unit test: a completed request is not reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping the shown text (AC-12).",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Unit tests show that the message the owner types is submitted to the daemon and starts the request there, and that no engine program is run for the request and no engine output is read for it.",
+          "verdict": "pass",
+          "note": "The session routes the say request through Daemon.stream and the SDK; code inspection shows the engine program is used only for ensure_daemon and the version report."
+        },
+        {
+          "requirement": "**AC-2**: Unit tests show that answer text is displayed before the request ends, in the order it arrives, and that the outcome of a completed request is displayed as today.",
+          "verdict": "pass",
+          "note": "Runner reads OutputPiece live and settle() shows the reply; covered by the stream tests (LiveAnswerTest)."
+        },
+        {
+          "requirement": "**AC-3**: Unit tests show that the processing indication stays current while the answer arrives and that further input is still accepted while a request runs.",
+          "verdict": "pass",
+          "note": "Indicator updates from action events and the input line accepts keys during a request (test_session_stream NonSerialTest, test_in_flight_indicator)."
+        },
+        {
+          "requirement": "**AC-4**: Unit tests show that questions the daemon waits on are displayed as today — several questions as a list, offered options with labels and descriptions, single choice, multi-select with selectable choices, free text — without the owner asking.",
+          "verdict": "pass",
+          "note": "Question events and the session-state read feed report_question/keep_question; covered by tests/test_questions.py."
+        },
+        {
+          "requirement": "**AC-5**: Unit tests show that an answer reaches the daemon carrying the owner's chosen option or options or text, that the answered question leaves the display and is not asked again, and that an undeliverable answer keeps the question and reports the same as today.",
+          "verdict": "pass",
+          "note": "confirm_question delivers through Runner.answer/answer_input and falls back to the answer operation; covered by tests/test_questions.py."
+        },
+        {
+          "requirement": "**AC-6**: Unit tests show that input given while the running request asks for it is delivered to that request as its answer input and its input end is stated for it, with the request's output and outcome still delivered on the same channel.",
+          "verdict": "pass",
+          "note": "Runner.answer sends input and end_input is stated after answers/decisions and at stream end; AnswerInputEndTest in tests/test_work_feed.py asserts the daemon received the request input and its input end."
+        },
+        {
+          "requirement": "**AC-7**: Unit tests show that the interrupt action reaches the daemon for the running request, that an interrupted request is reported as interrupted with the shown text kept, and that a request that completed is not reported as interrupted.",
+          "verdict": "fail",
+          "note": "Interrupt delivery and keeping the shown text are covered, but no unit test shows a completed request is not reported interrupted; Runner.interrupt() also sets self.interrupted without holding the finish lock, leaving a race that can report a just-completed answer as interrupted."
+        },
+        {
+          "requirement": "**AC-8**: Unit tests show that an interrupt with nothing running leaves the session state unchanged and reports nothing as interrupted.",
+          "verdict": "fail",
+          "note": "No unit test exercises an interrupt while no request runs; every interrupt test in the suite interrupts a running request, a question or a proposal."
+        },
+        {
+          "requirement": "**AC-9**: Unit tests show that progress the daemon delivers while work runs updates the work display in real time without a separate request from the owner and without reading the engine's printed output.",
+          "verdict": "fail",
+          "note": "The feed is drained live, but interactive.py's feed_task_update applies the action state of any event that names a task: the released engine's activity frames carry task=<task id> and state=running/completed/failed, so the running task is shown as completed/failed and false transitions are reported; the fake daemon never emits activity frames, so the test does not see it."
+        },
+        {
+          "requirement": "**AC-10**: Unit tests show that a fresh subscription's snapshot is shown as the current state before further events, and that after a lost connection the display continues from the fresh snapshot with nothing from the earlier subscription replayed.",
+          "verdict": "pass",
+          "note": "WorkFeed resets per-project state on each SubscriptionAcknowledgement and applies the fresh snapshot; RestoredSubscriptionTest covers drop-and-restore with no replay. Note: the snapshot's real `work` kind string is misread by feed_active_task as an id, appending a phantom task."
+        },
+        {
+          "requirement": "**AC-11**: Unit tests show that the work display keeps today's project scoping — only the selected project, or every project when none is set — and that a moment with nothing to report keeps the display as it stands.",
+          "verdict": "pass",
+          "note": "ProjectScopeTest covers project-scoped and unfiltered subscriptions, and a quiet drain leaves the section and output unchanged."
+        },
+        {
+          "requirement": "**AC-12**: Unit tests show that a stream that fails or ends early is reported as today with the shown text kept, and that the session accepts the next message afterwards.",
+          "verdict": "fail",
+          "note": "Refusal and next-message recovery are tested, but no unit test shows a stream failing or ending early after text was shown keeps that text; the existing failure scripts emit no text before failing."
+        },
+        {
+          "requirement": "**AC-13**: Unit tests show that a refused request, a daemon that does not answer and an incompatible protocol version each reach the owner as a clear report while the displayed text and the session state stay usable.",
+          "verdict": "pass",
+          "note": "Refusal is tested in test_session_stream; unavailable daemon and version mismatch are tested in ProtocolFailureTest of tests/test_work_feed.py."
+        },
+        {
+          "requirement": "**AC-14**: The repository's unit gate passes, assertions covering the behaviours in scope are neither deleted nor weakened, and no unit test of these behaviours relies on a separate engine process or on its output.",
+          "verdict": "pass",
+          "note": "QA and the task test command pass; no test removals are detected and the exercised tests speak to the daemon fixture over HTTP rather than an engine process."
+        },
+        {
+          "requirement": "**AC-15**: Unit tests show that when no local daemon is running a work request starts the local daemon through the engine's own life-cycle operation and then submits the request to the daemon, and that no other client operation in scope uses the engine's program.",
+          "verdict": "pass",
+          "note": "EngineLifecycleTest covers start-then-submit; code inspection shows only ensure_daemon and the version report use the engine program."
+        }
+      ],
+      "blocking": [
+        "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+        "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+        "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12)."
+      ],
+      "report": "docs/program/agent/20261226223742_stream-replies-agent-questions-interrupt.review.md",
+      "returned": {
+        "status": "fail",
+        "summary": "The task moves the client's conversational surface onto the daemon's published API through the SDK and adds the live work-event feed, answer-input end and lifecycle boundary, with a fake-daemon fixture and new tests. However, the feed's event handling misinterprets the released daemon's real event shapes: any frame naming a task (including every activity/activity_progress event the engine emits for an agent action) is merged into the task entry together with the event's `state`, so a running task is flipped to completed/failed and back on each action, the section drops it from \"in progress\", and the dialog receives false \"task ...: running → completed\" transitions for every step; in addition the snapshot's real `work` field (a kind such as \"task\"/\"release\", not an id) is appended as a phantom task. The fixture models `work` as the active-task object and never emits activity frames, so the suite cannot catch either mismatch. Finally, three acceptance criteria are not demonstrated by any unit test: a completed request is not reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping the shown text (AC-12).",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Unit tests show that the message the owner types is submitted to the daemon and starts the request there, and that no engine program is run for the request and no engine output is read for it.",
+            "verdict": "pass",
+            "note": "The session routes the say request through Daemon.stream and the SDK; code inspection shows the engine program is used only for ensure_daemon and the version report."
+          },
+          {
+            "requirement": "**AC-2**: Unit tests show that answer text is displayed before the request ends, in the order it arrives, and that the outcome of a completed request is displayed as today.",
+            "verdict": "pass",
+            "note": "Runner reads OutputPiece live and settle() shows the reply; covered by the stream tests (LiveAnswerTest)."
+          },
+          {
+            "requirement": "**AC-3**: Unit tests show that the processing indication stays current while the answer arrives and that further input is still accepted while a request runs.",
+            "verdict": "pass",
+            "note": "Indicator updates from action events and the input line accepts keys during a request (test_session_stream NonSerialTest, test_in_flight_indicator)."
+          },
+          {
+            "requirement": "**AC-4**: Unit tests show that questions the daemon waits on are displayed as today — several questions as a list, offered options with labels and descriptions, single choice, multi-select with selectable choices, free text — without the owner asking.",
+            "verdict": "pass",
+            "note": "Question events and the session-state read feed report_question/keep_question; covered by tests/test_questions.py."
+          },
+          {
+            "requirement": "**AC-5**: Unit tests show that an answer reaches the daemon carrying the owner's chosen option or options or text, that the answered question leaves the display and is not asked again, and that an undeliverable answer keeps the question and reports the same as today.",
+            "verdict": "pass",
+            "note": "confirm_question delivers through Runner.answer/answer_input and falls back to the answer operation; covered by tests/test_questions.py."
+          },
+          {
+            "requirement": "**AC-6**: Unit tests show that input given while the running request asks for it is delivered to that request as its answer input and its input end is stated for it, with the request's output and outcome still delivered on the same channel.",
+            "verdict": "pass",
+            "note": "Runner.answer sends input and end_input is stated after answers/decisions and at stream end; AnswerInputEndTest in tests/test_work_feed.py asserts the daemon received the request input and its input end."
+          },
+          {
+            "requirement": "**AC-7**: Unit tests show that the interrupt action reaches the daemon for the running request, that an interrupted request is reported as interrupted with the shown text kept, and that a request that completed is not reported as interrupted.",
+            "verdict": "fail",
+            "note": "Interrupt delivery and keeping the shown text are covered, but no unit test shows a completed request is not reported interrupted; Runner.interrupt() also sets self.interrupted without holding the finish lock, leaving a race that can report a just-completed answer as interrupted."
+          },
+          {
+            "requirement": "**AC-8**: Unit tests show that an interrupt with nothing running leaves the session state unchanged and reports nothing as interrupted.",
+            "verdict": "fail",
+            "note": "No unit test exercises an interrupt while no request runs; every interrupt test in the suite interrupts a running request, a question or a proposal."
+          },
+          {
+            "requirement": "**AC-9**: Unit tests show that progress the daemon delivers while work runs updates the work display in real time without a separate request from the owner and without reading the engine's printed output.",
+            "verdict": "fail",
+            "note": "The feed is drained live, but interactive.py's feed_task_update applies the action state of any event that names a task: the released engine's activity frames carry task=<task id> and state=running/completed/failed, so the running task is shown as completed/failed and false transitions are reported; the fake daemon never emits activity frames, so the test does not see it."
+          },
+          {
+            "requirement": "**AC-10**: Unit tests show that a fresh subscription's snapshot is shown as the current state before further events, and that after a lost connection the display continues from the fresh snapshot with nothing from the earlier subscription replayed.",
+            "verdict": "pass",
+            "note": "WorkFeed resets per-project state on each SubscriptionAcknowledgement and applies the fresh snapshot; RestoredSubscriptionTest covers drop-and-restore with no replay. Note: the snapshot's real `work` kind string is misread by feed_active_task as an id, appending a phantom task."
+          },
+          {
+            "requirement": "**AC-11**: Unit tests show that the work display keeps today's project scoping — only the selected project, or every project when none is set — and that a moment with nothing to report keeps the display as it stands.",
+            "verdict": "pass",
+            "note": "ProjectScopeTest covers project-scoped and unfiltered subscriptions, and a quiet drain leaves the section and output unchanged."
+          },
+          {
+            "requirement": "**AC-12**: Unit tests show that a stream that fails or ends early is reported as today with the shown text kept, and that the session accepts the next message afterwards.",
+            "verdict": "fail",
+            "note": "Refusal and next-message recovery are tested, but no unit test shows a stream failing or ending early after text was shown keeps that text; the existing failure scripts emit no text before failing."
+          },
+          {
+            "requirement": "**AC-13**: Unit tests show that a refused request, a daemon that does not answer and an incompatible protocol version each reach the owner as a clear report while the displayed text and the session state stay usable.",
+            "verdict": "pass",
+            "note": "Refusal is tested in test_session_stream; unavailable daemon and version mismatch are tested in ProtocolFailureTest of tests/test_work_feed.py."
+          },
+          {
+            "requirement": "**AC-14**: The repository's unit gate passes, assertions covering the behaviours in scope are neither deleted nor weakened, and no unit test of these behaviours relies on a separate engine process or on its output.",
+            "verdict": "pass",
+            "note": "QA and the task test command pass; no test removals are detected and the exercised tests speak to the daemon fixture over HTTP rather than an engine process."
+          },
+          {
+            "requirement": "**AC-15**: Unit tests show that when no local daemon is running a work request starts the local daemon through the engine's own life-cycle operation and then submits the request to the daemon, and that no other client operation in scope uses the engine's program.",
+            "verdict": "pass",
+            "note": "EngineLifecycleTest covers start-then-submit; code inspection shows only ensure_daemon and the version report use the engine program."
+          }
+        ],
+        "blocking": [
+          "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+          "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+          "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12)."
+        ]
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The fail verdict is consistent with the recorded evidence: the diff's feed handlers demonstrably merge event state into task entries and turn a string `work` field into a phantom task, and AC-7, AC-8 and AC-12 require unit tests that the recorded checks do not show.",
+        "errors": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "feed_task_update copies top-level state/status/phase into the task entry even when the event names a task only by id, so an activity-style frame can overwrite the task's status and produce false transitions; AC-9 requires the live display to reflect work accurately.",
+            "evidence": "interactive.py diff: feed_task_update builds entry from payload task/id then adds payload state/status/phase; review notes the fake daemon never emits activity frames. Acceptance criterion AC-9 requires live work display accuracy."
+          },
+          {
+            "index": 2,
+            "supported": true,
+            "reason": "feed_active_task maps any non-empty string `work` directly to an id, producing phantom tasks when the snapshot's work field is a kind rather than an id; AC-9/AC-10 require the snapshot to be shown faithfully.",
+            "evidence": "interactive.py diff: `if isinstance(work, str) and work.strip(): return {\"id\": work.strip()}`; review reports the released snapshot sends work as a kind such as task/release and the fixture models it as an object instead."
+          },
+          {
+            "index": 3,
+            "supported": true,
+            "reason": "The criteria explicitly require unit tests for a completed request not being reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping shown text (AC-12), while the recorded check only shows the work-feed test module passing and no test evidence for these cases.",
+            "evidence": "Acceptance criteria AC-7, AC-8 and AC-12 each require specific unit-test demonstrations; recorded checks list only `python3 -m unittest tests.test_work_feed` passing, with no coverage of those scenarios."
+          }
+        ],
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+            "text": "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+            "supported": true,
+            "reason": "feed_task_update copies top-level state/status/phase into the task entry even when the event names a task only by id, so an activity-style frame can overwrite the task's status and produce false transitions; AC-9 requires the live display to reflect work accurately.",
+            "evidence": "interactive.py diff: feed_task_update builds entry from payload task/id then adds payload state/status/phase; review notes the fake daemon never emits activity frames. Acceptance criterion AC-9 requires live work display accuracy."
+          },
+          {
+            "index": 2,
+            "finding": "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+            "text": "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+            "supported": true,
+            "reason": "feed_active_task maps any non-empty string `work` directly to an id, producing phantom tasks when the snapshot's work field is a kind rather than an id; AC-9/AC-10 require the snapshot to be shown faithfully.",
+            "evidence": "interactive.py diff: `if isinstance(work, str) and work.strip(): return {\"id\": work.strip()}`; review reports the released snapshot sends work as a kind such as task/release and the fixture models it as an object instead."
+          },
+          {
+            "index": 3,
+            "finding": "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12).",
+            "text": "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12).",
+            "supported": true,
+            "reason": "The criteria explicitly require unit tests for a completed request not being reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping shown text (AC-12), while the recorded check only shows the work-feed test module passing and no test evidence for these cases.",
+            "evidence": "Acceptance criteria AC-7, AC-8 and AC-12 each require specific unit-test demonstrations; recorded checks list only `python3 -m unittest tests.test_work_feed` passing, with no coverage of those scenarios."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Unit tests show that the message the owner types is submitted to the daemon and starts the request there, and that no engine program is run for the request and no engine output is read for it.",
+            "**AC-2**: Unit tests show that answer text is displayed before the request ends, in the order it arrives, and that the outcome of a completed request is displayed as today.",
+            "**AC-3**: Unit tests show that the processing indication stays current while the answer arrives and that further input is still accepted while a request runs.",
+            "**AC-4**: Unit tests show that questions the daemon waits on are displayed as today — several questions as a list, offered options with labels and descriptions, single choice, multi-select with selectable choices, free text — without the owner asking.",
+            "**AC-5**: Unit tests show that an answer reaches the daemon carrying the owner's chosen option or options or text, that the answered question leaves the display and is not asked again, and that an undeliverable answer keeps the question and reports the same as today.",
+            "**AC-6**: Unit tests show that input given while the running request asks for it is delivered to that request as its answer input and its input end is stated for it, with the request's output and outcome still delivered on the same channel.",
+            "**AC-7**: Unit tests show that the interrupt action reaches the daemon for the running request, that an interrupted request is reported as interrupted with the shown text kept, and that a request that completed is not reported as interrupted.",
+            "**AC-8**: Unit tests show that an interrupt with nothing running leaves the session state unchanged and reports nothing as interrupted.",
+            "**AC-9**: Unit tests show that progress the daemon delivers while work runs updates the work display in real time without a separate request from the owner and without reading the engine's printed output.",
+            "**AC-10**: Unit tests show that a fresh subscription's snapshot is shown as the current state before further events, and that after a lost connection the display continues from the fresh snapshot with nothing from the earlier subscription replayed.",
+            "**AC-11**: Unit tests show that the work display keeps today's project scoping — only the selected project, or every project when none is set — and that a moment with nothing to report keeps the display as it stands.",
+            "**AC-12**: Unit tests show that a stream that fails or ends early is reported as today with the shown text kept, and that the session accepts the next message afterwards.",
+            "**AC-13**: Unit tests show that a refused request, a daemon that does not answer and an incompatible protocol version each reach the owner as a clear report while the displayed text and the session state stay usable.",
+            "**AC-14**: The repository's unit gate passes, assertions covering the behaviours in scope are neither deleted nor weakened, and no unit test of these behaviours relies on a separate engine process or on its output.",
+            "**AC-15**: Unit tests show that when no local daemon is running a work request starts the local daemon through the engine's own life-cycle operation and then submits the request to the daemon, and that no other client operation in scope uses the engine's program."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_work_feed",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Unit tests show that the message the owner types is submitted to the daemon and starts the request there, and that no engine program is run for the request and no engine output is read for it.'; '**AC-2**: Unit tests show that answer text is displayed before the request ends, in the order it arrives, and that the outcome of a completed request is displayed as today.'; '**AC-3**: Unit tests show that the processing indication stays current while the answer arrives and that further input is still accepted while a request runs.'; '**AC-4**: Unit tests show that questions the daemon waits on are displayed as today — several questions as a list, offered options with labels and descriptions, single choice, multi-select with selectable choices, free text — without the owner asking.'; \"**AC-5**: Unit tests show that an answer reaches the daemon carrying the owner's chosen option or options or text, that the answered question leaves the display and is not asked again, and that an undeliverable answer keeps the question and reports the same as today.\"; \"**AC-6**: Unit tests show that input given while the running request asks for it is delivered to that request as its answer input and its input end is stated for it, with the request's output and outcome still delivered on the same channel.\"; '**AC-7**: Unit tests show that the interrupt action reaches the daemon for the running request, that an interrupted request is reported as interrupted with the shown text kept, and that a request that completed is not reported as interrupted.'; '**AC-8**: Unit tests show that an interrupt with nothing running leaves the session state unchanged and reports nothing as interrupted.'; \"**AC-9**: Unit tests show that progress the daemon delivers while work runs updates the work display in real time without a separate request from the owner and without reading the engine's printed output.\"; \"**AC-10**: Unit tests show that a fresh subscription's snapshot is shown as the current state before further events, and that after a lost connection the display continues from the fresh snapshot with nothing from the earlier subscription replayed.\"; \"**AC-11**: Unit tests show that the work display keeps today's project scoping — only the selected project, or every project when none is set — and that a moment with nothing to report keeps the display as it stands.\"; '**AC-12**: Unit tests show that a stream that fails or ends early is reported as today with the shown text kept, and that the session accepts the next message afterwards.'; '**AC-13**: Unit tests show that a refused request, a daemon that does not answer and an incompatible protocol version each reach the owner as a clear report while the displayed text and the session state stay usable.'; \"**AC-14**: The repository's unit gate passes, assertions covering the behaviours in scope are neither deleted nor weakened, and no unit test of these behaviours relies on a separate engine process or on its output.\"; \"**AC-15**: Unit tests show that when no local daemon is running a work request starts the local daemon through the engine's own life-cycle operation and then submits the request to the daemon, and that no other client operation in scope uses the engine's program.\""
+          ],
+          "at": "2026-12-27T03:10:21+00:00",
+          "verdict": "fail",
+          "findings": 3,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Unit tests show that the message the owner types is submitted to the daemon and starts the request there, and that no engine program is run for the request and no engine output is read for it.",
+              "**AC-2**: Unit tests show that answer text is displayed before the request ends, in the order it arrives, and that the outcome of a completed request is displayed as today.",
+              "**AC-3**: Unit tests show that the processing indication stays current while the answer arrives and that further input is still accepted while a request runs.",
+              "**AC-4**: Unit tests show that questions the daemon waits on are displayed as today — several questions as a list, offered options with labels and descriptions, single choice, multi-select with selectable choices, free text — without the owner asking.",
+              "**AC-5**: Unit tests show that an answer reaches the daemon carrying the owner's chosen option or options or text, that the answered question leaves the display and is not asked again, and that an undeliverable answer keeps the question and reports the same as today.",
+              "**AC-6**: Unit tests show that input given while the running request asks for it is delivered to that request as its answer input and its input end is stated for it, with the request's output and outcome still delivered on the same channel.",
+              "**AC-7**: Unit tests show that the interrupt action reaches the daemon for the running request, that an interrupted request is reported as interrupted with the shown text kept, and that a request that completed is not reported as interrupted.",
+              "**AC-8**: Unit tests show that an interrupt with nothing running leaves the session state unchanged and reports nothing as interrupted.",
+              "**AC-9**: Unit tests show that progress the daemon delivers while work runs updates the work display in real time without a separate request from the owner and without reading the engine's printed output.",
+              "**AC-10**: Unit tests show that a fresh subscription's snapshot is shown as the current state before further events, and that after a lost connection the display continues from the fresh snapshot with nothing from the earlier subscription replayed.",
+              "**AC-11**: Unit tests show that the work display keeps today's project scoping — only the selected project, or every project when none is set — and that a moment with nothing to report keeps the display as it stands.",
+              "**AC-12**: Unit tests show that a stream that fails or ends early is reported as today with the shown text kept, and that the session accepts the next message afterwards.",
+              "**AC-13**: Unit tests show that a refused request, a daemon that does not answer and an incompatible protocol version each reach the owner as a clear report while the displayed text and the session state stay usable.",
+              "**AC-14**: The repository's unit gate passes, assertions covering the behaviours in scope are neither deleted nor weakened, and no unit test of these behaviours relies on a separate engine process or on its output.",
+              "**AC-15**: Unit tests show that when no local daemon is running a work request starts the local daemon through the engine's own life-cycle operation and then submits the request to the daemon, and that no other client operation in scope uses the engine's program."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_feed",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The fail verdict is consistent with the recorded evidence: the diff's feed handlers demonstrably merge event state into task entries and turn a string `work` field into a phantom task, and AC-7, AC-8 and AC-12 require unit tests that the recorded checks do not show.",
+          "errors": [],
+          "at": "2026-12-27T03:10:46+00:00",
+          "verdict": "fail",
+          "findings": 3,
+          "retained_findings": [
+            {
+              "index": 1,
+              "finding": "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+              "text": "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+              "supported": true,
+              "reason": "feed_task_update copies top-level state/status/phase into the task entry even when the event names a task only by id, so an activity-style frame can overwrite the task's status and produce false transitions; AC-9 requires the live display to reflect work accurately.",
+              "evidence": "interactive.py diff: feed_task_update builds entry from payload task/id then adds payload state/status/phase; review notes the fake daemon never emits activity frames. Acceptance criterion AC-9 requires live work display accuracy."
+            },
+            {
+              "index": 2,
+              "finding": "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+              "text": "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+              "supported": true,
+              "reason": "feed_active_task maps any non-empty string `work` directly to an id, producing phantom tasks when the snapshot's work field is a kind rather than an id; AC-9/AC-10 require the snapshot to be shown faithfully.",
+              "evidence": "interactive.py diff: `if isinstance(work, str) and work.strip(): return {\"id\": work.strip()}`; review reports the released snapshot sends work as a kind such as task/release and the fixture models it as an object instead."
+            },
+            {
+              "index": 3,
+              "finding": "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12).",
+              "text": "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12).",
+              "supported": true,
+              "reason": "The criteria explicitly require unit tests for a completed request not being reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping shown text (AC-12), while the recorded check only shows the work-feed test module passing and no test evidence for these cases.",
+              "evidence": "Acceptance criteria AC-7, AC-8 and AC-12 each require specific unit-test demonstrations; recorded checks list only `python3 -m unittest tests.test_work_feed` passing, with no coverage of those scenarios."
+            }
+          ],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Unit tests show that the message the owner types is submitted to the daemon and starts the request there, and that no engine program is run for the request and no engine output is read for it.",
+              "**AC-2**: Unit tests show that answer text is displayed before the request ends, in the order it arrives, and that the outcome of a completed request is displayed as today.",
+              "**AC-3**: Unit tests show that the processing indication stays current while the answer arrives and that further input is still accepted while a request runs.",
+              "**AC-4**: Unit tests show that questions the daemon waits on are displayed as today — several questions as a list, offered options with labels and descriptions, single choice, multi-select with selectable choices, free text — without the owner asking.",
+              "**AC-5**: Unit tests show that an answer reaches the daemon carrying the owner's chosen option or options or text, that the answered question leaves the display and is not asked again, and that an undeliverable answer keeps the question and reports the same as today.",
+              "**AC-6**: Unit tests show that input given while the running request asks for it is delivered to that request as its answer input and its input end is stated for it, with the request's output and outcome still delivered on the same channel.",
+              "**AC-7**: Unit tests show that the interrupt action reaches the daemon for the running request, that an interrupted request is reported as interrupted with the shown text kept, and that a request that completed is not reported as interrupted.",
+              "**AC-8**: Unit tests show that an interrupt with nothing running leaves the session state unchanged and reports nothing as interrupted.",
+              "**AC-9**: Unit tests show that progress the daemon delivers while work runs updates the work display in real time without a separate request from the owner and without reading the engine's printed output.",
+              "**AC-10**: Unit tests show that a fresh subscription's snapshot is shown as the current state before further events, and that after a lost connection the display continues from the fresh snapshot with nothing from the earlier subscription replayed.",
+              "**AC-11**: Unit tests show that the work display keeps today's project scoping — only the selected project, or every project when none is set — and that a moment with nothing to report keeps the display as it stands.",
+              "**AC-12**: Unit tests show that a stream that fails or ends early is reported as today with the shown text kept, and that the session accepts the next message afterwards.",
+              "**AC-13**: Unit tests show that a refused request, a daemon that does not answer and an incompatible protocol version each reach the owner as a clear report while the displayed text and the session state stay usable.",
+              "**AC-14**: The repository's unit gate passes, assertions covering the behaviours in scope are neither deleted nor weakened, and no unit test of these behaviours relies on a separate engine process or on its output.",
+              "**AC-15**: Unit tests show that when no local daemon is running a work request starts the local daemon through the engine's own life-cycle operation and then submits the request to the daemon, and that no other client operation in scope uses the engine's program."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_feed",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "feedback": [
+      "forgel_code/interactive.py: feed_task_update merges any top-level state/status/phase of an event that names a task, so the released daemon's activity and activity_progress frames (task=<id>, state=running/completed/failed) overwrite the task's real status. Each agent action flips the displayed task between running and completed/failed, emits false 'task ...: running → completed' transitions into the dialog, and removes the task from 'in progress' while it still runs (also reported as a release-stage transition).",
+      "forgel_code/interactive.py: feed_active_task treats a snapshot's `work` field as a task id, but the released daemon sends a work kind ('task'/'release'), so every snapshot appends a phantom task {'id': 'task'} (or 'release') to the task list; tests/fake_daemon.py models `work` as the active-task object instead and never emits activity frames, so neither defect is exercised by the suite.",
+      "Missing required unit coverage: no test shows a completed request is not reported interrupted (AC-7; Runner.interrupt also races with completion by setting interrupted before checking finished under lock), no test shows an interrupt with nothing running leaves the session unchanged (AC-8), and no test shows a failed or early-ended stream keeps the already-shown answer text (AC-12)."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The task moves the client's conversational surface onto the daemon's published API through the SDK and adds the live work-event feed, answer-input end and lifecycle boundary, with a fake-daemon fixture and new tests. However, the feed's event handling misinterprets the released daemon's real event shapes: any frame naming a task (including every activity/activity_progress event the engine emits for an agent action) is merged into the task entry together with the event's `state`, so a running task is flipped to completed/failed and back on each action, the section drops it from \"in progress\", and the dialog receives false \"task ...: running → completed\" transitions for every step; in addition the snapshot's real `work` field (a kind such as \"task\"/\"release\", not an id) is appended as a phantom task. The fixture models `work` as the active-task object and never emits activity frames, so the suite cannot catch either mismatch. Finally, three acceptance criteria are not demonstrated by any unit test: a completed request is not reported interrupted (AC-7), an interrupt with nothing running (AC-8), and a failed/early-ending stream keeping the shown text (AC-12).",
+      "retryable": false
+    }
   }
 }
