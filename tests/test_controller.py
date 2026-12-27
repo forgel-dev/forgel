@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from forgel import transcripts
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.controller import (
@@ -418,11 +419,11 @@ class ControllerTest(unittest.TestCase):
                 "qa": {"status": "fail", "report": qa_ref},
             },
         )
-        transcript = (
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         write_text(
-            self.layout.artifact(transcript),
+            transcript,
             json.dumps(
                 {
                     "step": 1,
@@ -809,9 +810,7 @@ class ControllerTest(unittest.TestCase):
             "PLAN-MARKER\n",
         )
         write_text(
-            self.layout.artifact(
-                f"docs/program/agent/{task['id']}.transcript.jsonl"
-            ),
+            transcripts.transcript_path(self.layout, task['id']),
             json.dumps(
                 {
                     "step": 3,

@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from forgel import command_output, git_ops
+from forgel import command_output, git_ops, transcripts
 from forgel.adopt import add_repository, adopt_repository
 from forgel.artifacts import write_text
 from forgel.coding_agent import (
@@ -873,8 +873,8 @@ class CodingAgentTest(unittest.TestCase):
         self.assertTrue(
             any("create the fixture" in line for line in logs)
         )
-        transcript = self.layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         entries = [
             json.loads(line)
@@ -922,8 +922,8 @@ class CodingAgentTest(unittest.TestCase):
             self.settings, self.ledger, client
         ).run(self.project, task, log=lambda _m: None)
         self.assertEqual(result.status, "done", result.summary)
-        transcript = self.layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         reasons = [
             json.loads(line).get("reason")
@@ -1436,8 +1436,8 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("New requirement", text)
         self.assertIn("New acceptance", text)
         self.assertNotIn("Old requirement", text)
-        transcript = self.layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         entries = [
             json.loads(line)
@@ -1541,8 +1541,8 @@ class CodingAgentTest(unittest.TestCase):
                 for message in client.requests[0]
             )
         )
-        transcript = self.layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         entries = [
             json.loads(line)
@@ -3156,10 +3156,8 @@ class CodingAgentTest(unittest.TestCase):
         ).run(self.project, task, log=lambda _m: None)
 
         self.assertEqual(result.status, "done")
-        transcript = (
-            Path(self.project["workspace"])
-            / "docs/program/agent"
-            / f"{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         self.assertTrue(transcript.exists())
         self.assertIn(
@@ -3367,8 +3365,8 @@ class CodingAgentTest(unittest.TestCase):
             if number == pages:
                 self.assertIn("page=2", portion)
                 self.assertTrue(message.endswith(portion))
-        transcript = self.layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task['id']
         )
         entries = [
             json.loads(line)

@@ -55,6 +55,7 @@ from forgel import (  # noqa: E402
     test_wrapper,
     watchdog,
 )
+from forgel import transcripts  # noqa: E402
 from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
@@ -9182,8 +9183,8 @@ def _parallel_preemption_case() -> tuple[dict[str, Any], float]:
         observed["alpha_expected_steps"] = (
             task_bridge.calls.get(alpha_tag) == 3
         )
-        transcript_path = alpha["layout"].artifact(
-            f"docs/program/agent/{alpha_task}.transcript.jsonl"
+        transcript_path = transcripts.transcript_path(
+            alpha["layout"], alpha_task
         )
         entries: list[dict[str, Any]] = []
         if transcript_path.is_file():

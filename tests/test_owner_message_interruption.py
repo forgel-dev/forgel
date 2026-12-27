@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from forgel import daemon_api, daemon_http, forwarding
+from forgel import daemon_api, daemon_http, forwarding, transcripts
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.daemon import run_daemon
@@ -394,8 +394,8 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
             path = self.layout.artifact(relative)
             if path.is_file():
                 paths.append(path)
-        transcript = self.layout.artifact(
-            f"docs/program/agent/{task_id}.transcript.jsonl"
+        transcript = transcripts.transcript_path(
+            self.layout, task_id
         )
         if transcript.is_file():
             paths.append(transcript)
@@ -1901,8 +1901,8 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         self.assertEqual(client.calls.count("coding"), 2, client.calls)
 
     def _transcript(self, task: dict) -> list[dict]:
-        path = self.layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        path = transcripts.transcript_path(
+            self.layout, task['id']
         )
         if not path.is_file():
             return []

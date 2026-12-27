@@ -12,6 +12,7 @@ from unittest.mock import patch
 from forgel import command_output
 from forgel import product
 from forgel import questions
+from forgel import transcripts
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.console import _release_fallback
@@ -854,6 +855,25 @@ class ReleaseTrainTest(unittest.TestCase):
             ).stdout.strip(),
             "",
         )
+
+    def test_finalization_discards_task_transcripts(self) -> None:
+        release, task = self._release()
+        self._audited(release)
+        path = transcripts.transcript_path(
+            self.layout, str(task["id"])
+        )
+        write_text(path, '{"step": 1, "action": "read_file"}\n')
+        stored = finalize_release(
+            self.settings,
+            self.layout,
+            self.project,
+            release,
+            log=lambda _m: None,
+            client=ControlFinalizerClient([]),
+            ledger=self.ledger,
+        )
+        self.assertIn(stored["status"], {"tagged", "released"})
+        self.assertFalse(path.exists())
 
     def _control_remote(self) -> tuple[Path, Path]:
         control = self.layout.control

@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from . import activity, command_output, contract, git_ops, language, prerelease, preemption, tasks, test_wrapper, watchdog
+from . import activity, command_output, contract, git_ops, language, prerelease, preemption, tasks, test_wrapper, transcripts, watchdog
 from .artifacts import write_text
 from .config import Settings
 from .instructions import instruction_context
@@ -654,9 +654,7 @@ def _safe_env(layout: ProjectLayout) -> dict[str, str]:
 
 
 def _transcript_path(layout: ProjectLayout, task_id: str) -> Path:
-    return layout.artifact(
-        f"docs/program/agent/{task_id}.transcript.jsonl"
-    )
+    return transcripts.transcript_path(layout, task_id)
 
 
 def _load_transcript(path: Path) -> list[dict[str, Any]]:
@@ -861,7 +859,7 @@ def _transcript_section(
     entries: Sequence[Mapping[str, Any]],
     path: Path,
 ) -> str:
-    ref = _ref(layout, path)
+    ref = transcripts.transcript_ref(layout, path)
     lines = [
         "",
         "## Transcript",

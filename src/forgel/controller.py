@@ -27,6 +27,7 @@ from . import (
     conversation as conversation_store,
     tasks,
     test_wrapper,
+    transcripts,
     watchdog,
 )
 from .control_flow import CONTROLLER_OPERATIONS
@@ -804,9 +805,7 @@ def _transcript_tail(
 ) -> str:
     """The agent's last actions and observations, as decision evidence."""
 
-    path = layout.artifact(
-        f"docs/program/agent/{task_id}.transcript.jsonl"
-    )
+    path = transcripts.transcript_path(layout, task_id)
     if not path.is_file():
         return ""
     try:

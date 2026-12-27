@@ -63,6 +63,7 @@ from forgel import (  # noqa: E402
     specs,
     tasks,
 )
+from forgel import transcripts  # noqa: E402
 from forgel.adopt import adopt_repository  # noqa: E402
 from forgel.config import Settings  # noqa: E402
 from forgel.control import set_paused  # noqa: E402
@@ -1760,8 +1761,8 @@ def prove(steps: Steps) -> None:
             resume = daemon_log.find(
                 "background work resumes from the step it reached"
             )
-            transcript_path = layout.artifact(
-                f"docs/program/agent/{running['id']}.transcript.jsonl"
+            transcript_path = transcripts.transcript_path(
+                layout, running['id']
             )
             entries: list[dict[str, Any]] = []
             if transcript_path.is_file():
@@ -4405,7 +4406,7 @@ def _owner_roles(roles: list[str]) -> tuple[list[int], list[int]]:
 
 
 def _owner_transcript(layout: ProjectLayout, task_id: str) -> list[dict[str, Any]]:
-    path = layout.artifact(f"docs/program/agent/{task_id}.transcript.jsonl")
+    path = transcripts.transcript_path(layout, task_id)
     if not path.is_file():
         return []
     entries: list[dict[str, Any]] = []

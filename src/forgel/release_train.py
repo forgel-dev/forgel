@@ -33,6 +33,7 @@ from . import (
     prerelease,
     questions as question_store,
     tasks,
+    transcripts,
     verdict_gate,
     versions,
 )
@@ -5766,6 +5767,8 @@ def finalize_release(
         except Exception:  # noqa: BLE001
             pass
         status = str(release["status"])
+    if str(release.get("status") or "") in {"released", "tagged"}:
+        transcripts.discard(layout, items)
     summary = ", ".join(
         "%s %s" % (key, value.get("version"))
         for key, value in results.items()
@@ -6000,6 +6003,8 @@ def _retry_tagged_release(
                 )
             except Exception:  # noqa: BLE001
                 pass
+        if str(release.get("status") or "") in {"released", "tagged"}:
+            transcripts.discard(layout, items)
         log(f"[release] {release['id']}: provider release retried")
     return changed
 

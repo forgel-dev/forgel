@@ -37,6 +37,7 @@ coverage/
 .forgel/
 .forgel-demo/
 /docs/program/command-output/
+/docs/program/agent/*.transcript.jsonl
 *.sqlite
 *.sqlite3
 *.egg-info/

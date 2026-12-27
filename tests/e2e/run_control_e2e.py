@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from forgel import command_output, engine_version  # noqa: E402
+from forgel import command_output, engine_version, transcripts  # noqa: E402
 from forgel.adopt import adopt_repository, extract_control  # noqa: E402
 from forgel.artifacts import write_text  # noqa: E402
 from forgel.coding_agent import CodingAgent  # noqa: E402
@@ -2456,8 +2456,8 @@ def run_long_output_reading_roles(
         )
         stored = get_task(layout, str(task["id"])) or {}
         transcript_observation = ""
-        transcript_path = layout.artifact(
-            f"docs/program/agent/{task['id']}.transcript.jsonl"
+        transcript_path = transcripts.transcript_path(
+            layout, task['id']
         )
         if transcript_path.is_file():
             for line in transcript_path.read_text(
