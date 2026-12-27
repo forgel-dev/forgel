@@ -1,0 +1,789 @@
+{
+  "id": "20261226223742_prove-the-installed-client-on-the-sdk-pa",
+  "title": "Prove the installed client on the SDK path in the real-terminal end-to-end run",
+  "spec": "docs/program/specs/20261226223742_prove-the-installed-client-on-the-sdk-pa.md",
+  "summary": "The declared real-terminal end-to-end run installs the client together with the project's real SDK repository and drives the installed client on a real terminal against a real running daemon over the HTTP REST API. Every existing real-terminal scenario keeps proving the same behaviour as before — messages, streamed replies, agent questions and answers, interruption, project modes, slash commands with suggestions, screen regions, work state, history and resize behaviour — while the recorded engine invocations show the client used the engine binary only for the local daemon life-cycle (starting it when none is running, stopping it and reporting its state) and the engine version report. The run fails when a client operation falls back to running the engine command line or when behaviour on the new path regresses, and every scenario keeps a deterministic outcome and freshly reset state.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The installed client, provisioned with the project's real library, driven against a real daemon over the daemon API",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Startup identity and the terminal interface re-proven on the new path",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Input, conversation, agent questions and owner task decisions re-proven on the new path",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The gate that drives the client against the real engine proves the new path",
+      "requirements": [
+        10
+      ],
+      "acceptance": [
+        9
+      ]
+    },
+    {
+      "title": "Deterministic outcomes, freshly reset state and named evidence",
+      "requirements": [
+        9,
+        11
+      ],
+      "acceptance": [
+        10,
+        11
+      ]
+    },
+    {
+      "title": "The repository's description of the declared gates tells the truth",
+      "requirements": [
+        12
+      ],
+      "acceptance": [
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_path_gate"
+  ],
+  "assumptions": [],
+  "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
+  "plan_goal": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+  "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [
+    {
+      "name": "Virtual X display server",
+      "interface": "The real-terminal gate starts its own private X display by executing `Xvfb <display> -screen 0 1280x960x24` (as a local subprocess) and puts that display in the terminal environment as `DISPLAY`; `xterm` is then launched with `-display <display>`. Readiness is checked by connecting to the display through the X11 client library. No network service or substitute display is used.",
+      "docs": "tests/e2e/README.md (Client terminal gate); tests/e2e/terminal_driver.py; environment/Dockerfile",
+      "mode": "direct",
+      "evidence": "tests/e2e/terminal_driver.py:555-607 requires `Xvfb`, starts it with `[\"Xvfb\", display, \"-screen\", \"0\", \"1280x960x24\"]`, waits for the display via `_wait_for_display()`, sets `DISPLAY=display`, and passes `-display display` to xterm. tests/e2e/README.md:493-499 states the run needs `Xvfb`, `xterm` and the machine's X11 client library, and that the environment contract's image provides them. environment/Dockerfile:21-24 installs `xvfb` (with `xterm`, `xfonts-base`, `libx11-6`, `libxtst6`) in the produced image. `environment.yaml:158` declares `tests/e2e/run_client_terminal_e2e.py` as the e2e command.",
+      "stub": ""
+    },
+    {
+      "name": "Real terminal emulator",
+      "interface": "The gate launches the locally installed `xterm` emulator on its private display, running the installed client as its child (`xterm -display <display> -geometry <cols>x<rows> -xrm ... -e <installed client ...>`), and drives the terminal through real X11/XTest keystrokes, pointer drags/releases, wheel turns, resizes, interrupts and the terminal's own copy/paste keys. Screen and clipboard content are read back through the terminal's own selections.",
+      "docs": "tests/e2e/README.md (Client terminal gate); tests/e2e/terminal_driver.py; environment/Dockerfile",
+      "mode": "direct",
+      "evidence": "tests/e2e/terminal_driver.py:555-560 requires `xterm` on PATH and fails if absent; tests/e2e/terminal_driver.py:584-604 starts `[\"xterm\", \"-display\", display, \"-geometry\", ..., \"-xterm ...\", \"-e\", *command]`; tests/e2e/terminal_driver.py:748-889 delivers real key/pointer/resize/copy/paste events and reads selections. tests/e2e/README.md:493-499 records that `xterm` is provided by the contract image; environment/Dockerfile:21-24 installs `xterm` and `xfonts-base`. tests/e2e/README.md:325-329 states keystrokes, pointer drags and releases, wheel turns, window resizes and interrupts are delivered as real terminal events and judgements use the terminal's selections and clipboard.",
+      "stub": ""
+    },
+    {
+      "name": "Host X11 client library",
+      "interface": "The driver loads the machine's own `libX11` and `libXtst` through `ctypes.CDLL` (from the machine's library directories), then calls the real X11/XTest API: `XOpenDisplay`, `XGetImage` for screen-region colours, `XConvertSelection`/`XGetSelectionOwner` for selection and clipboard readback, `XTestFakeKeyEvent`/`XTestFakeButtonEvent`/`XTestFakeMotionEvent` for input, and X window geometry/resize operations.",
+      "docs": "tests/e2e/README.md (Client terminal gate); tests/e2e/terminal_driver.py; environment/Dockerfile",
+      "mode": "direct",
+      "evidence": "tests/e2e/terminal_driver.py:971-981 declares the X11 client library files (`libX11`, `libXtst`); tests/e2e/terminal_driver.py:1103-1247 declares the ctypes signatures including `XGetImage`, `XGetSelectionOwner`, `XConvertSelection`, `XTestFakeKeyEvent`, `XTestFakeButtonEvent`, `XTestFakeMotionEvent`; tests/e2e/terminal_driver.py:1250-1284 loads one installation's X11 and Xtst libraries and fails naming the missing library; tests/e2e/terminal_driver.py:837-886 reads pixels via `XGetImage`, selects/copies and reads the clipboard. environment/Dockerfile:16-24 states the image carries the X11 client library with the input extension and installs `libx11-6` and `libxtst6`. tests/e2e/README.md:493-499 says the driver loads the library the machine has and the contract image provides it.",
+      "stub": ""
+    },
+    {
+      "name": "git",
+      "interface": "The gate creates its disposable fixture repositories with the locally installed `git` command: `git init -q`, `git add -A`, and `git -c user.email=e2e@example.com -c user.name=e2e commit -q -m fixture` in each prepared project repository; no git substitute is used.",
+      "docs": "environment.yaml header comment; tests/e2e/run_client_terminal_e2e.py; environment/Dockerfile",
+      "mode": "direct",
+      "evidence": "environment.yaml:4-6 states the suite creates git repositories, so the image carries git. environment/Dockerfile:21-24 installs `git`. tests/e2e/run_client_terminal_e2e.py:1761-1782 runs `[\"git\", \"init\", \"-q\"]`, `[\"git\", \"add\", \"-A\"]`, and `git -c user.email=e2e@example.com -c user.name=e2e commit -q -m fixture` in the fixture repository. tests/e2e/README.md:36-37 and 44-47 describes fixtures as tiny git repositories made in temporary directories that are removed on exit.",
+      "stub": ""
+    },
+    {
+      "name": "External model service (answers supplied from outside the local stack through the engine's documented local bridge)",
+      "interface": "The run sets `FORGEL_MODEL_MODE=bridge` and `FORGEL_MODEL_BRIDGE_DIR=<home>/bridge`; the deterministic `Bridge` fixture watches that directory for `<id>.request.json` model requests and writes the supplied deterministic answer to `<id>.response.txt` (the documented bridge also accepts `.response.json` or `.error.json`). No network call and no provider credential are used.",
+      "docs": "docs/engine-behaviour.md and docs/engine-behaviour-audit.md (file bridge); tests/e2e/README.md bridge protocol; tests/e2e/terminal_driver.py Bridge; tests/e2e/run_client_terminal_e2e.py environment",
+      "mode": "direct",
+      "evidence": "docs/engine-behaviour.md:461-464 states a local run can be served by a driver outside the engine that supplies the answer, spending no paid model budget; docs/engine-behaviour-audit.md:194-196 and 200-206 confirm the file bridge: the engine writes the request and waits for the answer supplied outside it, without a provider credential or paid call, and unusable bridge answers are retried. tests/e2e/README.md:775-794 documents the bridge protocol: `<id>.request.json` in `$FORGEL_HOME/model-bridge`, answered with `<id>.response.json` (`{\"content\": \"...\"}`), raw `<id>.response.txt`, or `<id>.error.json`, with streamed answers appended to `<id>.response.txt`. tests/e2e/terminal_driver.py:397-537 implements the deterministic `Bridge` fixture, reading `*.request.json` and writing `*.response.txt`; tests/e2e/run_client_terminal_e2e.py:1847-1848 sets `FORGEL_MODEL_MODE=bridge` and `FORGEL_MODEL_BRIDGE_DIR` for the run, and the driver docstring (lines 13-15) states only the external model service's answers are supplied through the engine's documented file bridge.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "startup_identity",
+        "screen_regions",
+        "work_state",
+        "work_movement",
+        "other_project",
+        "folder_project",
+        "no_inheritance",
+        "project_command",
+        "live_progress",
+        "live_activity",
+        "in_flight_indicator",
+        "task_list",
+        "bounded_history",
+        "resize_live",
+        "long_line",
+        "typing",
+        "enter_send",
+        "empty_task_list",
+        "free_text",
+        "command",
+        "slash",
+        "hand_typed",
+        "ordinary_input",
+        "answer",
+        "details",
+        "markup",
+        "select_and_copy",
+        "diff",
+        "multi_line",
+        "paste",
+        "edit_line",
+        "edit_multi_line",
+        "long_answer",
+        "scrolling",
+        "idle",
+        "resize",
+        "resize_cleanup",
+        "interrupt",
+        "continuing",
+        "session_exit",
+        "question_pick",
+        "question_typed",
+        "question_multi",
+        "question_list",
+        "task_accept",
+        "task_send_back"
+      ]
+    },
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+      "scenarios": []
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T22:37:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T04:30:04+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T05:41:41+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T22:37:42+00:00",
+  "started_at": "2026-12-27T04:30:04+00:00",
+  "finished_at": "2026-12-27T05:41:41+00:00",
+  "result": {
+    "summary": "Implemented the installed-client SDK path in the declared end-to-end gates. Added tests/e2e/client_path.py to provision the real client and real SDK offline in an isolated venv, verify both came from the project repositories, wrap the engine executable with per-scenario invocation recording, classify permitted lifecycle/version calls versus forbidden client operations, and judge one-daemon-per-scenario lifecycle and same-machine access. Reworked run_client_e2e.py to drive the installed client against a real daemon over the daemon API and assert the engine-executable boundary; reworked run_client_terminal_e2e.py to provision the real library, start with no daemon per scenario, start exactly one local daemon through the client, record and judge engine invocations per scenario, keep run inspections apart, and make streamed-answer and task-list checks deterministic; supplied the real SDK repository to the release-session client installation via FORGEL_SDK_SOURCE. Updated environment.yaml and tests/e2e/README.md to describe the new path. Added unit tests in tests/test_client_path_gate.py.\n\nVerification: all 288 affected unit tests pass. run_client_e2e is green with the delivered client and library; release-session daemon_command_surface is green; the real-terminal gate provisions and drives the installed client correctly, but the delivered client 0.14.0-alpha.5 has concrete defects that keep real-terminal scenarios red (recorded in spec_issues). With only those client-side defects temporarily patched out-of-tree, the gate's checks pass on the scenarios exercised, isolating the remaining failures to the delivered client.\n\nFiles changed:\n- tests/e2e/client_path.py (new)\n- tests/e2e/run_client_e2e.py\n- tests/e2e/run_client_terminal_e2e.py\n- tests/e2e/run_release_session_e2e.py\n- tests/test_client_path_gate.py (new)\n- environment.yaml\n- tests/e2e/README.md",
+    "files_changed": [
+      "environment.yaml",
+      "tests/e2e/README.md",
+      "tests/e2e/client_path.py",
+      "tests/e2e/run_client_e2e.py",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_client_path_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la",
+          "/Users/okalistratov/Documents/sites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites/code",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f",
+          "-not",
+          "-path",
+          "*/.git/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites/sdk",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f",
+          "-not",
+          "-path",
+          "*/.git/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/code/pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/Documents/sites/sdk/pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,sys,os; env=dict(os.environ); env['PYTHONPATH']='/Users/okalistratov/Documents/sites/code:/Users/okalistratov/Documents/sites/sdk'; r=subprocess.run([sys.executable,'-m','forgel_code','--help'],env=env,capture_output=True,text=True); print(r.stdout); print(r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,sys,os; env=dict(os.environ); env['PYTHONPATH']='/Users/okalistratov/Documents/sites/code:/Users/okalistratov/Documents/sites/sdk';\nfor c in ['say','status','projects','session','use','tasks','task','accept','rework']:\n r=subprocess.run([sys.executable,'-m','forgel_code',c,'--help'],env=env,capture_output=True,text=True); print('##',c); print(r.stdout)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_client_path.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "head",
+          "-30",
+          "pyproject.toml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); import forgel.cli as c, inspect; print(c.__file__); print(inspect.getsource(c.cmd_daemon)[:2000])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil; print(shutil.which('Xvfb'), shutil.which('xterm'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'src'); from forgel.engine_version import engine_version; print(engine_version())"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os,subprocess; env=dict(os.environ); env['PYTHONPATH']='src'; r=subprocess.run(['python3','-c','import sdk,sys; print(sdk.__file__, sys.version)'],env=dict(env,PYTHONPATH='/Users/okalistratov/Documents/sites/sdk'),capture_output=True,text=True); print(r.stdout,r.stderr)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import sdk, importlib.metadata; print(getattr(sdk,'__version__',None), sdk.API_VERSION, getattr(sdk,'__file__',None))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code; print(forgel_code.__version__, forgel_code.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import shutil; print(shutil.which('git'), shutil.which('ps'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/e2e/run_client_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_decisions",
+          "tests.test_environment",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=other_project,folder_project,no_inheritance,command,slash,hand_typed,empty_task_list,enter_send,free_text,session_exit,task_accept,task_send_back,question_pick",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_paused.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.daemon as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; src=inspect.getsource(m); print('\\n'.join(line for line in src.splitlines() if line.strip().startswith('def ') or line.strip().startswith('class ')))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m.InteractiveSession.answer))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.stream as m; print(inspect.getsource(m))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.daemon as m; print(inspect.getsource(m.Daemon.stream)); print(inspect.getsource(m.Daemon.call))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_probe_interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m.InteractiveSession.on_finish)); print(inspect.getsource(m.InteractiveSession.settle)); print(inspect.getsource(m.InteractiveSession.message_shown))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.interactive as m; print(inspect.getsource(m.InteractiveSession.on_event)); print(inspect.getsource(m.InteractiveSession._work)); print(inspect.getsource(m.InteractiveSession.submit))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,inspect; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); import forgel_code.stream as m; print(inspect.getsource(m.classify)); print(inspect.getsource(m.Runner._dispatch))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/tasks/20261226223742_prove-the-installed-client-on-the-sdk-pa.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'/Users/okalistratov/Documents/sites/code'); sys.path.insert(0,'/Users/okalistratov/Documents/sites/sdk'); from forgel_code.project import project_names; print(project_names({'kind':'text','text':'hi'}))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys, inspect; sys.path.insert(0, '/Users/okalistratov/Documents/sites/code'); sys.path.insert(0, '/Users/okalistratov/Documents/sites/sdk'); import forgel_code.project as p; print(inspect.getsource(p.project_names))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_find_phrase.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_show_source.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_list_release_tasks.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_gate.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_show_installer.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_gate.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_detail.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_show_source.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_show_source.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_detail.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_detail.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_detail.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_find_phrase.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/_validate_detail.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "tests.test_project_test_environment",
+          "tests.test_daemon_command_surface_gate",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=daemon_command_surface",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_identity",
+          "tests.test_client_terminal_project_modes",
+          "tests.test_client_terminal_resume",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_work_state",
+          "tests.test_environment",
+          "tests.test_e2e",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_project_test_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_path_gate"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001545, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\npassed tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00024, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\npassed tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0001, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000113, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000133, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red\", \"type\": \"test_finish\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 9.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\npassed tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00086, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\npassed tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused (0.006s)\nFORGEL_TEST_EVENT {\"duration\": 0.005893, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\npassed tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001679, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\npassed tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.003901, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\npassed tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001133, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\", \"type\": \"test_start\"}\nrunning tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\npassed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named (0.135s)\nrunning tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\nFORGEL_TEST_EVENT {\"duration\": 0.135125, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository (0.007s)\nrunning tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\nFORGEL_TEST_EVENT {\"duration\": 0.006787, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\", \"type\": \"test_start\"}\npassed tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected (1.111s)\nFORGEL_TEST_EVENT {\"duration\": 1.111434, \"status\": \"passed\", \"test\": \"tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 14 tests in 1.270s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 14, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Each scenario's client starts its local daemon through the engine's documented daemon --ensure life-cycle operation, with the engine version report allowed by the recorded owner answer.",
+      "The run's own engine inspections read engine state directly or use an environment without the client call recorder, so they never appear as client invocations or start a daemon.",
+      "The release-session client installer receives the real SDK repository through FORGEL_SDK_SOURCE so the installation runs offline instead of fetching the SDK from its default remote source.",
+      "The two earlier removed no-project terminal scenarios stay out of the declared set and were not restored."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 205,
+      "estimated_input_tokens": 58775792,
+      "provider_input_tokens": 78479100,
+      "provider_output_tokens": 212951,
+      "cache_hit_tokens": 78060800,
+      "cache_miss_tokens": 418300,
+      "estimated_tokens": 448265,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "run_client_e2e: say reaches the engine through --text",
+        "reason": "replaced",
+        "replacement": "run_client_e2e: say reaches the daemon through the daemon API and returns its answer"
+      },
+      {
+        "test": "run_client_e2e: the engine receives --project on status",
+        "reason": "replaced",
+        "replacement": "run_client_e2e: the client used the engine executable only for the local daemon's life cycle and the engine's own version report"
+      },
+      {
+        "test": "run_client_e2e: say sends --text and --project",
+        "reason": "replaced",
+        "replacement": "run_client_e2e: the client used the engine executable only for the local daemon's life cycle and the engine's own version report"
+      }
+    ],
+    "spec_issues": [
+      {
+        "requirement": "FR-7, FR-8, AC-6, AC-7, AC-8: real-terminal client answer text on the new path",
+        "problem": "The delivered client 0.14.0-alpha.5 hides streamed answer text whenever a project is selected: forgel_code/interactive.py message_shown filters stream.TEXT events whose projects list is empty while self.project is set, but the engine's documented say text progress events (docs/daemon-api.md lines 419-421; src/forgel/client_cli.py _on_text) carry only kind, text and live, no project. Real-terminal scenarios sending messages with a project active (e.g. folder_project, answer, typing, enter_send, free_text) therefore never display the answer. Fixing this needs a client change, which the task non-goals exclude, and changing the daemon API/engine is also excluded.",
+        "proposal": "Fix the client repository to show streamed text events belonging to the active request/project when they carry no project attribution (or attribute text progress to the project without changing the daemon API contract), in the client task of this release."
+      },
+      {
+        "requirement": "FR-8, AC-7: forwarded slash commands in the real-terminal run",
+        "problem": "The delivered client forwards slash commands with forgel_code/commands.py forward sending argv [name] without --json, while the daemon's command operation executes argv unchanged (src/forgel/daemon_api.py argv_for_operation) and legacy commands such as resume print human text; forgel_code/daemon.py _command_answer then expects a JSON envelope and reports the command as failed. The command scenario fails on /resume in the real-terminal run. Fixing this needs a client change or an engine behavior change, both excluded by the task non-goals.",
+        "proposal": "Fix the client's forwarded-command handling in the delivered client repository (request the structured JSON result or accept the command's documented output) so the slash command scenario passes without changing the daemon API."
+      },
+      {
+        "requirement": "FR-8, AC-8: answer text after an agent action in the real-terminal run",
+        "problem": "The engine emits newline-only kind:text progress events for an action turn; the delivered client's stream.Runner sets streamed_text=True for any TEXT event including whitespace, and forgel_code/interactive.py settle skips appending result.payload.text whenever result.streamed is true. In live_activity the QA pass answer 'The verification checks passed.' arrives in the result payload but is never displayed, so 'running the verification checks is shown as an action with its result' fails. Fixing this needs a client change, excluded by the task non-goals.",
+        "proposal": "Fix the client to ignore whitespace-only streamed text when deciding whether the payload text was already shown, or to append the payload answer text when no visible answer text was rendered; deliver it in the client repository of this release."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "740befda52b6869cbb747846b008d16784a20b6a",
+      "head": "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5",
+      "commit": "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5",
+      "commits": [
+        "57d7fcd4e9804d172b57b2ef86ada20f678c2cb5"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.md"
+  }
+}
