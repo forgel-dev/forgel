@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -82,6 +82,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-27T04:26:30+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-27T04:26:30+00:00"
     }
   ],
@@ -123,6 +127,237 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261226223742_describe-the-sdk-based-client-in-its-doc.md"
+    "report": "docs/program/agent/20261226223742_describe-the-sdk-based-client-in-its-doc.md",
+    "qa": {
+      "status": "skipped",
+      "runtime": "documentation-only",
+      "report": "docs/program/agent/20261226223742_describe-the-sdk-based-client-in-its-doc.qa.md",
+      "commands": [],
+      "checks": [],
+      "review_required": true,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change rewrites the client's README.md and the single engine-interface record docs/engine-contract.md so that Forgel Code is documented as a terminal client performing its operations through the SDK over the daemon's API. I read both files in full and cross-checked their claims against the delivered client (cli.py, remote.py, daemon.py, engine.py, compat.py, interactive.py, pyproject.toml) and against the engine side in main (install.sh, cli.py/client_cli.py, daemon.py, engine_version.py, docs/install.md, docs/engine-behaviour.md). The replaced process-and-output description is gone, the unchanged user-visible behaviour stays fully described, remote addressing with address and token, the no-token same-machine default, the protocol-version judgement for a remote target, the minimum engine version handling, the remaining engine command-line boundary (local daemon life cycle plus the version report), the installation's SDK delivery and the engine-contract record all match delivered behaviour. Only the two documentation files changed, no code, installer or test file was touched and no documentation-reading test was added. Every acceptance criterion is met by the text as it now stands; no blocking defect was found.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Reading the client's documentation, the client is described as performing its operations through the SDK over the daemon's API, and no passage presents running an engine command as a separate process and reading its output as the client's current path. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md lines 3-19 present Forgel Code as a terminal client over the daemon's API through its SDK and state that every operation goes through the SDK. Searches for \"separate process\", \"machine-readable commands\", \"wrapper\" and \"forgel <command>\" find no remaining passage presenting the replaced path; the remaining \"--json\" mentions (674, 719-733) describe the client's own output form and options. docs/engine-contract.md section 5 (158-166) and section 7 (212-218) likewise restrict the direct engine child process to the version report and the daemon life cycle."
+        },
+        {
+          "requirement": "**AC-2**: The documentation still describes the client's user-visible behaviour unchanged — interactive session, replies arriving as written, agent questions and answers including the multi-select variant, interrupting a running request, the two project modes, slash commands with suggestions, the screen regions and keyboard and paste behaviour, the kept conversation. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md keeps the interactive-session sections intact: continuous session and line editor (343-380), replies written as they arrive and pending messages (371-380), questions with ready-made options, checkbox multi-select and several questions as one list (551-593), the two project modes (738-817), slash commands with arrow navigation and Enter (595-612), screen regions with colours, input border, resize and paste behaviour (447-473, 348-369), diffs, action entries and proposals (475-549), and the conversation kept per working place (649-669). Only the daemon/SDK attribution wording inside these passages changed (e.g. 382-431)."
+        },
+        {
+          "requirement": "**AC-3**: No passage or table in the documentation pairs a client capability with a specific engine command line and its options; each described capability is presented as the operation the client performs through the SDK. Checked by review.",
+          "verdict": "pass",
+          "note": "The Commands table (README.md 685-699) lists only the client's own `forgel-code` commands as purposes; line 678-679 states that every client command performs one operation of the daemon's published API through the SDK. No `forgel say/status/tasks/task/accept/rework/resume/pause/plan/history/projects/session/use` with options appears in README.md or docs/engine-contract.md; accept/rework are described as the daemon's task operation (706-715) and slash commands as forwarded to the daemon's command operation (595-612)."
+        },
+        {
+          "requirement": "**AC-4**: The documentation records the SDK as the client's only new runtime requirement, no other third-party runtime requirement, and that the client contains no engine code and imports nothing from the engine. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md 9-10 (contains no engine code, imports nothing from the engine), 18-19 and 241-243 (declares the SDK as its one new runtime requirement, adds no other third-party runtime requirement). This matches pyproject.toml, whose dependencies list is `sdk>=0.1.0` alone, and engine.py, whose direct engine use is limited to version and daemon."
+        },
+        {
+          "requirement": "**AC-5**: The documentation explains that a remote daemon is addressed by an explicit address together with an access token, and that a same-machine daemon needs no token configured by the owner. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md 268-273 state the same-machine daemon is used automatically with no token configured by the owner; 275-298 document `--remote` with `--token`, the `FORGEL_CODE_REMOTE`/`FORGEL_CODE_TOKEN` variables, option-over-environment precedence and the https host/port address rules. These match forgel_code/remote.py (ADDRESS_OPTION, TOKEN_OPTION, ADDRESS_ENV, TOKEN_ENV, resolve, address_error) and forgel_code/cli.py 111-127."
+        },
+        {
+          "requirement": "**AC-6**: The documentation states that a local daemon is started only for a same-machine target, that a remote target without an address or a token yields a clear error naming what is missing, and that an unsupported daemon protocol version is reported as a clear incompatibility. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md 295-305 and 826-830 state all three: one setting without the other is refused before any connection with a message naming what is missing; a local daemon is started only for a same-machine target and never for a remote one, with the address and outcome reported and no local daemon started; an unsupported interface version is reported as a clear incompatibility. remote.py validate() (104-154), unavailable_statement() (307-321) and version_statement() (324-328) produce exactly these statements, and daemon.py only calls engine.ensure_daemon() on the non-remote connect path (181-205)."
+        },
+        {
+          "requirement": "**AC-7**: The documentation names the engine's command line as used by the client only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for the engine's own version report, and offers no other use of it. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md 12-16, 269-271 and 832-835 name exactly the local daemon's life cycle and the engine's version report and state that every other client operation goes through the SDK. No other engine sub-command is offered anywhere in the client's documentation. This matches engine.py (`ENGINE_COMMANDS = {\"version\", \"daemon\"}`, ensure_daemon, daemon_status, stop_daemon) and the engine side's daemon --ensure/--status/--stop."
+        },
+        {
+          "requirement": "**AC-8**: The documentation states that the minimum supported engine version is judged from the same-machine engine's own version report with a refusal naming the minimum and the next step, and that a remote daemon is judged by its protocol version instead. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md 166-203 state that the minimum is judged against the same-machine engine from that engine's own version report, that a remote connection is judged by the daemon's interface version instead, and give the No engine / Too old / Unconfirmed / Unreadable refusals, each naming the declared minimum and pointing at the install or upgrade line. compat.py missing_message/outdated_message/unconfirmed_message/unreadable_message and cli.py 442-443 (`if not daemon.is_remote: compat.confirm(engine)`) match this."
+        },
+        {
+          "requirement": "**AC-9**: The single published record of the engine interfaces the client relies on lists only the interfaces the client still uses — the engine's installation interfaces, its version report and the local daemon's life-cycle operations — and contains no client-facing engine operation that the client now performs through the SDK. Checked by review.",
+          "verdict": "pass",
+          "note": "docs/engine-contract.md records only: obtaining the engine's installer (1), the installer's modes and inputs (2), the installation's dependency environment (2a), `--resolve` (3), the `forgel version --json` report (4), how `forgel` is located and that it is started only for the version report and the daemon life cycle (5), the daemon --status/--stop/--ensure life cycle (6) and a closing \"Nothing else\" section (7) referring every client operation to the SDK. The envelope fields it records (`ok`/`version`, `running`/`pid`/`engine`/`version`) match the engine side (engine_version.py, client_cli.py `_daemon_state`/`_daemon_stop`), and no client-facing operation now served through the SDK is recorded."
+        },
+        {
+          "requirement": "**AC-10**: The documentation states that the client's installation provides the SDK the client uses in the dependency environment the installation owns, that the SDK does not bring the engine, and that the engine's command line remains the engine's own interface. Checked by review.",
+          "verdict": "pass",
+          "note": "README.md 38-67 state that the installer places the client, the SDK and every runtime dependency in the environment the installation owns and that every launcher starts from it; 44-45 state the SDK does not bring the engine and the engine's command line remains the engine's own interface; 62-67 state the SDK is placed from a released source satisfying the declared requirement, that a successful run states the SDK version, and that failure names required/available version and the next action. 143-150 repeat the shared environment rule. These match install.sh (SDK_SOURCE default https://github.com/forgel-dev/sdk, prepare_sdk/publish_sdk, SDK_REPORT, sdk_failure) and FORGEL_SDK_SOURCE in the Options table (257)."
+        },
+        {
+          "requirement": "**AC-11**: Reading the change, the documentation text is the only thing altered: no behaviour of the client, of its installation or of its interaction with the daemon is described differently from how the delivered client behaves. Checked by review.",
+          "verdict": "pass",
+          "note": "The attributed files are README.md and docs/engine-contract.md only; no code, installer or test file changed, and no test that reads documentation was added (the Tests section, 844-859, only states how the suite runs). Spot checks of documented behaviour against the delivered client all match: one-shot command set and JSON envelope (cli.py 46-60, 468-478), remote refusal and redaction texts (remote.py 104-154, 235-328), daemon connection and local-daemon start (daemon.py 181-205), startup identity block with engine version or \"Engine version unavailable\" (interactive.py 3272-3298, 6952-6992), and the packaging statement (pyproject.toml)."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261226223742_describe-the-sdk-based-client-in-its-doc.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The attributed change rewrites the client's README.md and the single engine-interface record docs/engine-contract.md so that Forgel Code is documented as a terminal client performing its operations through the SDK over the daemon's API. I read both files in full and cross-checked their claims against the delivered client (cli.py, remote.py, daemon.py, engine.py, compat.py, interactive.py, pyproject.toml) and against the engine side in main (install.sh, cli.py/client_cli.py, daemon.py, engine_version.py, docs/install.md, docs/engine-behaviour.md). The replaced process-and-output description is gone, the unchanged user-visible behaviour stays fully described, remote addressing with address and token, the no-token same-machine default, the protocol-version judgement for a remote target, the minimum engine version handling, the remaining engine command-line boundary (local daemon life cycle plus the version report), the installation's SDK delivery and the engine-contract record all match delivered behaviour. Only the two documentation files changed, no code, installer or test file was touched and no documentation-reading test was added. Every acceptance criterion is met by the text as it now stands; no blocking defect was found.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Reading the client's documentation, the client is described as performing its operations through the SDK over the daemon's API, and no passage presents running an engine command as a separate process and reading its output as the client's current path. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md lines 3-19 present Forgel Code as a terminal client over the daemon's API through its SDK and state that every operation goes through the SDK. Searches for \"separate process\", \"machine-readable commands\", \"wrapper\" and \"forgel <command>\" find no remaining passage presenting the replaced path; the remaining \"--json\" mentions (674, 719-733) describe the client's own output form and options. docs/engine-contract.md section 5 (158-166) and section 7 (212-218) likewise restrict the direct engine child process to the version report and the daemon life cycle."
+          },
+          {
+            "requirement": "**AC-2**: The documentation still describes the client's user-visible behaviour unchanged — interactive session, replies arriving as written, agent questions and answers including the multi-select variant, interrupting a running request, the two project modes, slash commands with suggestions, the screen regions and keyboard and paste behaviour, the kept conversation. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md keeps the interactive-session sections intact: continuous session and line editor (343-380), replies written as they arrive and pending messages (371-380), questions with ready-made options, checkbox multi-select and several questions as one list (551-593), the two project modes (738-817), slash commands with arrow navigation and Enter (595-612), screen regions with colours, input border, resize and paste behaviour (447-473, 348-369), diffs, action entries and proposals (475-549), and the conversation kept per working place (649-669). Only the daemon/SDK attribution wording inside these passages changed (e.g. 382-431)."
+          },
+          {
+            "requirement": "**AC-3**: No passage or table in the documentation pairs a client capability with a specific engine command line and its options; each described capability is presented as the operation the client performs through the SDK. Checked by review.",
+            "verdict": "pass",
+            "note": "The Commands table (README.md 685-699) lists only the client's own `forgel-code` commands as purposes; line 678-679 states that every client command performs one operation of the daemon's published API through the SDK. No `forgel say/status/tasks/task/accept/rework/resume/pause/plan/history/projects/session/use` with options appears in README.md or docs/engine-contract.md; accept/rework are described as the daemon's task operation (706-715) and slash commands as forwarded to the daemon's command operation (595-612)."
+          },
+          {
+            "requirement": "**AC-4**: The documentation records the SDK as the client's only new runtime requirement, no other third-party runtime requirement, and that the client contains no engine code and imports nothing from the engine. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md 9-10 (contains no engine code, imports nothing from the engine), 18-19 and 241-243 (declares the SDK as its one new runtime requirement, adds no other third-party runtime requirement). This matches pyproject.toml, whose dependencies list is `sdk>=0.1.0` alone, and engine.py, whose direct engine use is limited to version and daemon."
+          },
+          {
+            "requirement": "**AC-5**: The documentation explains that a remote daemon is addressed by an explicit address together with an access token, and that a same-machine daemon needs no token configured by the owner. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md 268-273 state the same-machine daemon is used automatically with no token configured by the owner; 275-298 document `--remote` with `--token`, the `FORGEL_CODE_REMOTE`/`FORGEL_CODE_TOKEN` variables, option-over-environment precedence and the https host/port address rules. These match forgel_code/remote.py (ADDRESS_OPTION, TOKEN_OPTION, ADDRESS_ENV, TOKEN_ENV, resolve, address_error) and forgel_code/cli.py 111-127."
+          },
+          {
+            "requirement": "**AC-6**: The documentation states that a local daemon is started only for a same-machine target, that a remote target without an address or a token yields a clear error naming what is missing, and that an unsupported daemon protocol version is reported as a clear incompatibility. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md 295-305 and 826-830 state all three: one setting without the other is refused before any connection with a message naming what is missing; a local daemon is started only for a same-machine target and never for a remote one, with the address and outcome reported and no local daemon started; an unsupported interface version is reported as a clear incompatibility. remote.py validate() (104-154), unavailable_statement() (307-321) and version_statement() (324-328) produce exactly these statements, and daemon.py only calls engine.ensure_daemon() on the non-remote connect path (181-205)."
+          },
+          {
+            "requirement": "**AC-7**: The documentation names the engine's command line as used by the client only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for the engine's own version report, and offers no other use of it. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md 12-16, 269-271 and 832-835 name exactly the local daemon's life cycle and the engine's version report and state that every other client operation goes through the SDK. No other engine sub-command is offered anywhere in the client's documentation. This matches engine.py (`ENGINE_COMMANDS = {\"version\", \"daemon\"}`, ensure_daemon, daemon_status, stop_daemon) and the engine side's daemon --ensure/--status/--stop."
+          },
+          {
+            "requirement": "**AC-8**: The documentation states that the minimum supported engine version is judged from the same-machine engine's own version report with a refusal naming the minimum and the next step, and that a remote daemon is judged by its protocol version instead. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md 166-203 state that the minimum is judged against the same-machine engine from that engine's own version report, that a remote connection is judged by the daemon's interface version instead, and give the No engine / Too old / Unconfirmed / Unreadable refusals, each naming the declared minimum and pointing at the install or upgrade line. compat.py missing_message/outdated_message/unconfirmed_message/unreadable_message and cli.py 442-443 (`if not daemon.is_remote: compat.confirm(engine)`) match this."
+          },
+          {
+            "requirement": "**AC-9**: The single published record of the engine interfaces the client relies on lists only the interfaces the client still uses — the engine's installation interfaces, its version report and the local daemon's life-cycle operations — and contains no client-facing engine operation that the client now performs through the SDK. Checked by review.",
+            "verdict": "pass",
+            "note": "docs/engine-contract.md records only: obtaining the engine's installer (1), the installer's modes and inputs (2), the installation's dependency environment (2a), `--resolve` (3), the `forgel version --json` report (4), how `forgel` is located and that it is started only for the version report and the daemon life cycle (5), the daemon --status/--stop/--ensure life cycle (6) and a closing \"Nothing else\" section (7) referring every client operation to the SDK. The envelope fields it records (`ok`/`version`, `running`/`pid`/`engine`/`version`) match the engine side (engine_version.py, client_cli.py `_daemon_state`/`_daemon_stop`), and no client-facing operation now served through the SDK is recorded."
+          },
+          {
+            "requirement": "**AC-10**: The documentation states that the client's installation provides the SDK the client uses in the dependency environment the installation owns, that the SDK does not bring the engine, and that the engine's command line remains the engine's own interface. Checked by review.",
+            "verdict": "pass",
+            "note": "README.md 38-67 state that the installer places the client, the SDK and every runtime dependency in the environment the installation owns and that every launcher starts from it; 44-45 state the SDK does not bring the engine and the engine's command line remains the engine's own interface; 62-67 state the SDK is placed from a released source satisfying the declared requirement, that a successful run states the SDK version, and that failure names required/available version and the next action. 143-150 repeat the shared environment rule. These match install.sh (SDK_SOURCE default https://github.com/forgel-dev/sdk, prepare_sdk/publish_sdk, SDK_REPORT, sdk_failure) and FORGEL_SDK_SOURCE in the Options table (257)."
+          },
+          {
+            "requirement": "**AC-11**: Reading the change, the documentation text is the only thing altered: no behaviour of the client, of its installation or of its interaction with the daemon is described differently from how the delivered client behaves. Checked by review.",
+            "verdict": "pass",
+            "note": "The attributed files are README.md and docs/engine-contract.md only; no code, installer or test file changed, and no test that reads documentation was added (the Tests section, 844-859, only states how the suite runs). Spot checks of documented behaviour against the delivered client all match: one-shot command set and JSON envelope (cli.py 46-60, 468-478), remote refusal and redaction texts (remote.py 104-154, 235-328), daemon connection and local-daemon start (daemon.py 181-205), startup identity block with engine version or \"Engine version unavailable\" (interactive.py 3272-3298, 6952-6992), and the packaging statement (pyproject.toml)."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: the diff is documentation-only and the documented SDK-over-daemon behaviour, remote addressing, version handling, installation and engine-contract changes match all acceptance criteria, with no recorded check failures or supported blocking findings.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Reading the client's documentation, the client is described as performing its operations through the SDK over the daemon's API, and no passage presents running an engine command as a separate process and reading its output as the client's current path. Checked by review.",
+            "**AC-2**: The documentation still describes the client's user-visible behaviour unchanged — interactive session, replies arriving as written, agent questions and answers including the multi-select variant, interrupting a running request, the two project modes, slash commands with suggestions, the screen regions and keyboard and paste behaviour, the kept conversation. Checked by review.",
+            "**AC-3**: No passage or table in the documentation pairs a client capability with a specific engine command line and its options; each described capability is presented as the operation the client performs through the SDK. Checked by review.",
+            "**AC-4**: The documentation records the SDK as the client's only new runtime requirement, no other third-party runtime requirement, and that the client contains no engine code and imports nothing from the engine. Checked by review.",
+            "**AC-5**: The documentation explains that a remote daemon is addressed by an explicit address together with an access token, and that a same-machine daemon needs no token configured by the owner. Checked by review.",
+            "**AC-6**: The documentation states that a local daemon is started only for a same-machine target, that a remote target without an address or a token yields a clear error naming what is missing, and that an unsupported daemon protocol version is reported as a clear incompatibility. Checked by review.",
+            "**AC-7**: The documentation names the engine's command line as used by the client only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for the engine's own version report, and offers no other use of it. Checked by review.",
+            "**AC-8**: The documentation states that the minimum supported engine version is judged from the same-machine engine's own version report with a refusal naming the minimum and the next step, and that a remote daemon is judged by its protocol version instead. Checked by review.",
+            "**AC-9**: The single published record of the engine interfaces the client relies on lists only the interfaces the client still uses — the engine's installation interfaces, its version report and the local daemon's life-cycle operations — and contains no client-facing engine operation that the client now performs through the SDK. Checked by review.",
+            "**AC-10**: The documentation states that the client's installation provides the SDK the client uses in the dependency environment the installation owns, that the SDK does not bring the engine, and that the engine's command line remains the engine's own interface. Checked by review.",
+            "**AC-11**: Reading the change, the documentation text is the only thing altered: no behaviour of the client, of its installation or of its interaction with the daemon is described differently from how the delivered client behaves. Checked by review."
+          ],
+          "qa_status": "skipped",
+          "checks": []
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Reading the client's documentation, the client is described as performing its operations through the SDK over the daemon's API, and no passage presents running an engine command as a separate process and reading its output as the client's current path. Checked by review.\"; \"**AC-2**: The documentation still describes the client's user-visible behaviour unchanged — interactive session, replies arriving as written, agent questions and answers including the multi-select variant, interrupting a running request, the two project modes, slash commands with suggestions, the screen regions and keyboard and paste behaviour, the kept conversation. Checked by review.\"; '**AC-3**: No passage or table in the documentation pairs a client capability with a specific engine command line and its options; each described capability is presented as the operation the client performs through the SDK. Checked by review.'; \"**AC-4**: The documentation records the SDK as the client's only new runtime requirement, no other third-party runtime requirement, and that the client contains no engine code and imports nothing from the engine. Checked by review.\"; '**AC-5**: The documentation explains that a remote daemon is addressed by an explicit address together with an access token, and that a same-machine daemon needs no token configured by the owner. Checked by review.'; '**AC-6**: The documentation states that a local daemon is started only for a same-machine target, that a remote target without an address or a token yields a clear error naming what is missing, and that an unsupported daemon protocol version is reported as a clear incompatibility. Checked by review.'; \"**AC-7**: The documentation names the engine's command line as used by the client only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for the engine's own version report, and offers no other use of it. Checked by review.\"; \"**AC-8**: The documentation states that the minimum supported engine version is judged from the same-machine engine's own version report with a refusal naming the minimum and the next step, and that a remote daemon is judged by its protocol version instead. Checked by review.\"; \"**AC-9**: The single published record of the engine interfaces the client relies on lists only the interfaces the client still uses — the engine's installation interfaces, its version report and the local daemon's life-cycle operations — and contains no client-facing engine operation that the client now performs through the SDK. Checked by review.\"; \"**AC-10**: The documentation states that the client's installation provides the SDK the client uses in the dependency environment the installation owns, that the SDK does not bring the engine, and that the engine's command line remains the engine's own interface. Checked by review.\"; '**AC-11**: Reading the change, the documentation text is the only thing altered: no behaviour of the client, of its installation or of its interaction with the daemon is described differently from how the delivered client behaves. Checked by review.'"
+          ],
+          "at": "2026-12-27T04:29:32+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Reading the client's documentation, the client is described as performing its operations through the SDK over the daemon's API, and no passage presents running an engine command as a separate process and reading its output as the client's current path. Checked by review.",
+              "**AC-2**: The documentation still describes the client's user-visible behaviour unchanged — interactive session, replies arriving as written, agent questions and answers including the multi-select variant, interrupting a running request, the two project modes, slash commands with suggestions, the screen regions and keyboard and paste behaviour, the kept conversation. Checked by review.",
+              "**AC-3**: No passage or table in the documentation pairs a client capability with a specific engine command line and its options; each described capability is presented as the operation the client performs through the SDK. Checked by review.",
+              "**AC-4**: The documentation records the SDK as the client's only new runtime requirement, no other third-party runtime requirement, and that the client contains no engine code and imports nothing from the engine. Checked by review.",
+              "**AC-5**: The documentation explains that a remote daemon is addressed by an explicit address together with an access token, and that a same-machine daemon needs no token configured by the owner. Checked by review.",
+              "**AC-6**: The documentation states that a local daemon is started only for a same-machine target, that a remote target without an address or a token yields a clear error naming what is missing, and that an unsupported daemon protocol version is reported as a clear incompatibility. Checked by review.",
+              "**AC-7**: The documentation names the engine's command line as used by the client only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for the engine's own version report, and offers no other use of it. Checked by review.",
+              "**AC-8**: The documentation states that the minimum supported engine version is judged from the same-machine engine's own version report with a refusal naming the minimum and the next step, and that a remote daemon is judged by its protocol version instead. Checked by review.",
+              "**AC-9**: The single published record of the engine interfaces the client relies on lists only the interfaces the client still uses — the engine's installation interfaces, its version report and the local daemon's life-cycle operations — and contains no client-facing engine operation that the client now performs through the SDK. Checked by review.",
+              "**AC-10**: The documentation states that the client's installation provides the SDK the client uses in the dependency environment the installation owns, that the SDK does not bring the engine, and that the engine's command line remains the engine's own interface. Checked by review.",
+              "**AC-11**: Reading the change, the documentation text is the only thing altered: no behaviour of the client, of its installation or of its interaction with the daemon is described differently from how the delivered client behaves. Checked by review."
+            ],
+            "qa_status": "skipped",
+            "checks": []
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: the diff is documentation-only and the documented SDK-over-daemon behaviour, remote addressing, version handling, installation and engine-contract changes match all acceptance criteria, with no recorded check failures or supported blocking findings.",
+          "errors": [],
+          "at": "2026-12-27T04:29:49+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Reading the client's documentation, the client is described as performing its operations through the SDK over the daemon's API, and no passage presents running an engine command as a separate process and reading its output as the client's current path. Checked by review.",
+              "**AC-2**: The documentation still describes the client's user-visible behaviour unchanged — interactive session, replies arriving as written, agent questions and answers including the multi-select variant, interrupting a running request, the two project modes, slash commands with suggestions, the screen regions and keyboard and paste behaviour, the kept conversation. Checked by review.",
+              "**AC-3**: No passage or table in the documentation pairs a client capability with a specific engine command line and its options; each described capability is presented as the operation the client performs through the SDK. Checked by review.",
+              "**AC-4**: The documentation records the SDK as the client's only new runtime requirement, no other third-party runtime requirement, and that the client contains no engine code and imports nothing from the engine. Checked by review.",
+              "**AC-5**: The documentation explains that a remote daemon is addressed by an explicit address together with an access token, and that a same-machine daemon needs no token configured by the owner. Checked by review.",
+              "**AC-6**: The documentation states that a local daemon is started only for a same-machine target, that a remote target without an address or a token yields a clear error naming what is missing, and that an unsupported daemon protocol version is reported as a clear incompatibility. Checked by review.",
+              "**AC-7**: The documentation names the engine's command line as used by the client only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for the engine's own version report, and offers no other use of it. Checked by review.",
+              "**AC-8**: The documentation states that the minimum supported engine version is judged from the same-machine engine's own version report with a refusal naming the minimum and the next step, and that a remote daemon is judged by its protocol version instead. Checked by review.",
+              "**AC-9**: The single published record of the engine interfaces the client relies on lists only the interfaces the client still uses — the engine's installation interfaces, its version report and the local daemon's life-cycle operations — and contains no client-facing engine operation that the client now performs through the SDK. Checked by review.",
+              "**AC-10**: The documentation states that the client's installation provides the SDK the client uses in the dependency environment the installation owns, that the SDK does not bring the engine, and that the engine's command line remains the engine's own interface. Checked by review.",
+              "**AC-11**: Reading the change, the documentation text is the only thing altered: no behaviour of the client, of its installation or of its interaction with the daemon is described differently from how the delivered client behaves. Checked by review."
+            ],
+            "qa_status": "skipped",
+            "checks": []
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.14.0-alpha.5",
+      "tag": "v0.14.0-alpha.5",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.14.0-alpha.5"
+      },
+      "status": "pushed"
+    }
   }
 }
