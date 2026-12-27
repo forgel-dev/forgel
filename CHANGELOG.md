@@ -269,6 +269,13 @@ the release.
   times out or answers nothing readable — ends that request with its cause and
   the next step while the session stays open and answers the next message.
 
+## [0.23.0] - 2026-12-27
+
+### Added
+
+- Measure Forgel Code typing latency in the real terminal and fail on regression — Extend the declared real-terminal end-to-end verification so it measures, in a real terminal session of the real client on the full local stack (installed client, installed engine, running daemon), the time between a synthesized keystroke and the character appearing on the terminal screen, and fails with the measured value when that time exceeds 100 milliseconds — replacing the looser existing typing bound. The measurement covers typing while the session is idle, while a reply streams and while live work events arrive with a populated session on screen, keeps measurement overhead out of the measured latency by construction, and stays deterministic with state fully reset between scenarios. Unit tests cover the measurement and bound logic; the real-terminal run is the regression gate.
+
+
 ## [0.22.0] - 2026-12-27
 
 ### Added
