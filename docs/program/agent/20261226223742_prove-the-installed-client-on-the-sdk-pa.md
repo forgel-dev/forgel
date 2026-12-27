@@ -3,8 +3,8 @@
 - Task: `20261226223742_prove-the-installed-client-on-the-sdk-pa`
 - Status: `done`
 - Repository: `main`
-- Steps: 397
-- Finished: 2026-12-27T08:29:40+00:00
+- Steps: 448
+- Finished: 2026-12-27T11:48:44+00:00
 
 ## Requirements
 
@@ -20,7 +20,7 @@
 
 ## Assumptions
 
-- The failing supervisor routing test's premise changed with the documented machine-readable forwarding form: identifying the project id anywhere in the forwarded argv keeps the test's input-stream isolation proof intact without weakening it.
+- The coverage record is maintained by the QA/release control stage from its recorded gate run; this task records the actual passing run (47/47 scenarios, exit 0) in its completion evidence and does not edit control artifacts under docs/program.
 
 ## Test Removals
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 397
-- Estimated input tokens (all calls): 90380718
-- Provider input/output tokens: 116891601 / 311496
-- Provider cache hit/miss tokens: 116094080 / 797521
-- Estimated prompt at the end: 86654 tokens
+- Model calls: 448
+- Estimated input tokens (all calls): 95856564
+- Provider input/output tokens: 123353129 / 350176
+- Provider cache hit/miss tokens: 122409088 / 944041
+- Estimated prompt at the end: 160820 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261226223742_prove-the-installed-client-on-the-sdk-pa.md`)
@@ -227,7 +227,9 @@ The owner installs Forgel Code as shipped, starts it in a real terminal and work
 
 ## Summary
 
-Addressed the reviewer's defect: the overlapping-request input-stream test in the engine suite failed because a forwarded command in the JSON surface now runs in the engine's machine-readable form on the daemon's engine home, so its argv carries `--json` and `--home` and no longer ends with the project id. The test's execute side effect now identifies the request's project by matching the project id among the forwarded arguments instead of assuming it is the last argument; every assertion and the behaviour it proves (two overlapping project requests each read their own input stream on their own worker thread) is unchanged. The earlier attempt's daemon contract changes (project attribution of streamed answer text, one output frame per complete output line, readable forwarded commands with stated failure reason, documentation update, and the added unit and real-terminal checks) remain in the change set. Verified by running the full engine unit suite (`python3 -m unittest discover -s tests`): 2682 tests, all green, including `tests.test_supervisor_routing`, `tests.test_client_path_gate` and `tests.test_daemon_questions_interrupt`.
+Fixed the real-terminal gate so every scenario owns its displays and terminals and leaves none running before the next scenario begins. In tests/e2e/terminal_driver.py, Terminal.close now stops its terminal emulator and display, waits until both processes are gone, and raises naming any process that survives; a failed start still reports the start error after stopping what was started. In tests/e2e/run_client_terminal_e2e.py, every terminal a scenario opens (interactive sessions, working-state sessions, second sessions, decision screens, remote-daemon terminals) is registered with the scenario through a single owned-terminal helper that records its display; Steps.close closes all of them, waits until no process of the scenario's displays remains, stops and reports any leftover, and the run now judges for each scenario that its terminal sessions and displays are stopped and gone before the next scenario starts. tests/e2e/README.md describes this per-scenario ownership and waiting behaviour. Earlier work in this task remains: daemon-side project attribution of streamed answer text, readable forwarded commands with stated failure reason, the action-answer text, daemon contract documentation, invocation judging, and the added unit checks.
+
+Verification: the declared real-terminal gate was run over the whole declared set with the test wrapper (`python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python3 tests/e2e/run_client_terminal_e2e.py`) and finished green with exit code 0: 47 of 47 scenarios passed, 0 failed, including question_typed and remote_daemon, in 726.7s of the 1800s budget with 46.63s reset, and the run reported that every terminal, display and engine process started by the run has ended. The previously failing scenarios (question_pick, question_typed, question_multi, question_list, task_accept, task_send_back, remote_daemon) also passed in the declared order, and question_typed first followed by remote_daemon, question_pick, question_multi and question_list passed in another order. The task unit tests pass: 59 tests OK (`python3 -m unittest tests.test_client_path_gate tests.test_daemon_questions_interrupt tests.test_supervisor_routing`).
 
 ## Files Changed
 
@@ -243,6 +245,7 @@ This task's own work only; work another task recorded is not part of it.
 - `tests/e2e/run_client_e2e.py`
 - `tests/e2e/run_client_terminal_e2e.py`
 - `tests/e2e/run_release_session_e2e.py`
+- `tests/e2e/terminal_driver.py`
 - `tests/test_client_path_gate.py`
 - `tests/test_daemon_questions_interrupt.py`
 - `tests/test_supervisor_routing.py`
@@ -381,249 +384,299 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client_path_gate", "tests.test_daemon_questions_interrupt", "tests.test_supervisor_routing"]` → exit 0
+- `["grep", "-n", "-E", "class |def start|def close|def stop|display|Xvfb|xterm", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-n", "-E", "def scenario_|def _ready|Terminal\\(|terminal_driver|display|SCENARIOS|def main", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-n", "-E", "_terminals|\\.close\\(|_session\\(|Terminal\\(", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-rn", "did not start", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py"]` → exit 2
+- `["grep", "-o", "-E", ".{0,300}did not start.{0,300}", "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"]` → exit 2
+- `["grep", "-rn", "-E", "question_typed|coverage|record", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "-o", "-E", "question_typed[^\"]{0,200}", "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "-o", "-E", ".{0,200}49857.{0,300}", "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"]` → exit 2
+- `["grep", "-rn", "-E", "tests/e2e/run_client_terminal_e2e.py|client terminal e2e|terminal e2e", "environment.yaml", "docs/program", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "-E", "^    def (question_|task_|command|slash|hand_typed|remote_daemon|startup_identity|session_exit|project_command|folder_project|no_inheritance|other_project)", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-n", "-E", "_question_waited|def _session|_session\\(", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["sed", "-n", "3190,3290p", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-n", "-E", "timeout|TIMEOUT|CLEANUP|BUDGET|SEND_TIMEOUT", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-c", "did not start", "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "CLIENT TERMINAL E2E", "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"]` → exit 0
+- `["grep", "-n", "-o", "the display :[0-9]* did not start", "docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl"]` → exit 0
+- `["ls", "docs/program/releases"]` → exit 0
+- `["find", "docs/program", "-maxdepth", "3", "-name", "*coverage*"]` → exit 0
+- `["grep", "-rln", "question_typed", "docs/program/releases"]` → exit 0
+- `["grep", "-n", "-E", "question_typed|did not start|FAIL", "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit-e2e.txt"]` → exit 0
+- `["ls", "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop"]` → exit 0
+- `["grep", "-n", "-E", "cleanup:|still running|no terminal, display", "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit-e2e.txt"]` → exit 0
+- `["diff", "-u", "tmp/baseline/tests/e2e/terminal_driver.py", "tests/e2e/terminal_driver.py"]` → exit 1
+- `["diff", "-u", "tmp/baseline/tests/e2e/run_client_terminal_e2e.py", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["grep", "-n", "-E", "display_number|display_counter|_next_display|wait_no_leftovers|leftover_processes|def close|_terminals|Terminal\\(", "tmp/baseline/tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-n", "-E", "cleanup:|displays =|for name in requested|steps.close|finally:", "tmp/baseline/tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["which", "Xvfb", "xterm"]` → exit 0
+- `["file", "/opt/X11/bin/Xvfb"]` → exit 0
+- `["grep", "-rn", "did not start", "docs/program/releases"]` → exit 0
+- `["grep", "-rn", "question_typed", "docs/program/releases/20261226135117613730_a-thin-client-library-in-a-separate-new-public-p/audit-e2e.txt"]` → exit 0
+- `["grep", "-rn", "47/47", "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop", "docs/program/tasks"]` → exit 0
+- `["grep", "-rn", "-E", "client terminal e2e|run_client_terminal_e2e", "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/plan.md", "docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/release.json"]` → exit 0
+- `["grep", "-rn", "-E", "run_client_terminal_e2e|real-terminal", "docs/program/tasks"]` → exit 0
+- `["grep", "-n", "-E", "47/47|46 passed|green|coverage|passed", "docs/program/tasks/20261226223742_prove-the-installed-client-on-the-sdk-pa.json"]` → exit 0
+- `["grep", "-n", "-E", "coverage|repeat|order|alone|green|47", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "-E", "47/47|46/47|whole declared|declared set|scenario set|repeated in another order|alone", "tests/e2e/README.md"]` → exit 0
+- `["grep", "-n", "-A", "14", "-E", "= self\\._session\\(", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["grep", "-n", "-A", "45", "def terminate_process_tree", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-n", "-B", "4", "-A", "30", "def _errors", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-n", "-A", "40", "def session_processes", "tests/e2e/terminal_driver.py"]` → exit 0
+- `["grep", "-rn", "-E", "terminal sessions and display|steps\\.close|wait_no_leftovers|display_counter|_next_display", "tests"]` → exit 0
+- `["grep", "-n", "-A", "25", "def _decision_screen", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["python3", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py", "tests/e2e/terminal_driver.py"]` → exit 2
+- `["python3", "-m", "unittest", "tests.test_client_terminal_gate", "tests.test_client_path_gate", "tests.test_daemon_questions_interrupt", "tests.test_supervisor_routing"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python", "tests/e2e/run_client_terminal_e2e.py"]` → exit 127
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_path_gate", "tests.test_daemon_questions_interrupt", "tests.test_supervisor_routing"]` → exit 0
+- `["env", "FORGEL_E2E_SCENARIOS=question_typed,remote_daemon,question_pick,question_multi,question_list", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_path_gate", "tests.test_daemon_questions_interrupt", "tests.test_supervisor_routing"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000132, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000145, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000162, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0001, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home", "type": "test_start"}
 passed tests.test_client_path_gate.DaemonClientContractTest.test_a_failing_forwarded_command_reports_the_stated_reason (0.000s)
 running tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded
 passed tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_answer_is_printed_and_recorded (0.000s)
 running tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home", "type": "test_start"}
 passed tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home (0.001s)
 running tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame
-FORGEL_TEST_EVENT {"duration": 0.000804, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001084, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_forwarded_command_runs_in_machine_readable_form_on_the_home", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000174, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame", "type": "test_finish"}
 passed tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame (0.000s)
+FORGEL_TEST_EVENT {"duration": 9.8e-05, "status": "passed", "test": "tests.test_client_path_gate.DaemonClientContractTest.test_a_progress_record_and_its_newline_arrive_as_one_output_frame", "type": "test_finish"}
 running tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access", "type": "test_start"}
-passed tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access (0.001s)
-running tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden
-FORGEL_TEST_EVENT {"duration": 0.001417, "status": "passed", "test": "tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access", "type": "test_finish"}
+passed tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001589, "status": "passed", "test": "tests.test_client_path_gate.EnvironmentTest.test_the_environment_sets_the_engine_home_and_no_access", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden", "type": "test_start"}
+running tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden
 passed tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden (0.000s)
-running tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted
-FORGEL_TEST_EVENT {"duration": 0.000312, "status": "passed", "test": "tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000227, "status": "passed", "test": "tests.test_client_path_gate.InvocationKindTest.test_client_operations_on_the_engine_command_line_are_forbidden", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000114, "status": "passed", "test": "tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red", "type": "test_start"}
+running tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted
 passed tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted (0.000s)
 running tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red
+FORGEL_TEST_EVENT {"duration": 0.000108, "status": "passed", "test": "tests.test_client_path_gate.InvocationKindTest.test_lifecycle_and_version_invocations_are_permitted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00015, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red", "type": "test_start"}
 passed tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red (0.000s)
 running tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red
-FORGEL_TEST_EVENT {"duration": 0.000179, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_client_operation_on_the_engine_command_line_is_red", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red", "type": "test_start"}
 passed tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red (0.000s)
 running tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green
-FORGEL_TEST_EVENT {"duration": 0.000123, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000134, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_a_daemon_before_or_two_started_daemons_are_red", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green", "type": "test_start"}
-passed tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000151, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00012, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red", "type": "test_start"}
+passed tests.test_client_path_gate.InvocationVerdictTest.test_lifecycle_and_version_with_one_started_daemon_are_green (0.000s)
 running tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red
 passed tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000815, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00109, "status": "passed", "test": "tests.test_client_path_gate.InvocationVerdictTest.test_no_invocation_or_a_malformed_record_is_red", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused", "type": "test_start"}
 running tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused
 passed tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused (0.006s)
-running tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one
-FORGEL_TEST_EVENT {"duration": 0.00568, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.006299, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_a_missing_or_stand_in_library_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one", "type": "test_start"}
-passed tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one (0.001s)
-running tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted
-FORGEL_TEST_EVENT {"duration": 0.001202, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one", "type": "test_finish"}
+running tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one
+passed tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001556, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_missing_repositories_are_refused_naming_the_missing_one", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted", "type": "test_start"}
-passed tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted (0.003s)
+running tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted
+passed tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted (0.004s)
 running tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository
-FORGEL_TEST_EVENT {"duration": 0.002913, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00395, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_real_reports_from_the_run_environment_are_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository", "type": "test_start"}
 passed tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000764, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named", "type": "test_start"}
 running tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named
-FORGEL_TEST_EVENT {"duration": 0.013144, "status": "passed", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository", "type": "test_start"}
-passed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.00079, "status": "passed", "test": "tests.test_client_path_gate.ProvisioningTest.test_the_sdk_root_names_the_missing_library_repository", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named", "type": "test_start"}
+passed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named (0.019s)
 running tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository
-passed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.00717, "status": "passed", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.018645, "status": "passed", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_a_missing_real_library_repository_is_named", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository", "type": "test_start"}
+passed tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.007912, "status": "passed", "test": "tests.test_client_path_gate.ReleaseSessionLibraryTest.test_the_client_installation_is_given_the_real_library_repository", "type": "test_finish"}
 running tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected
-passed tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected (1.023s)
-FORGEL_TEST_EVENT {"duration": 1.022769, "status": "passed", "test": "tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected", "type": "test_start"}
+passed tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected (0.925s)
+FORGEL_TEST_EVENT {"duration": 0.92523, "status": "passed", "test": "tests.test_client_path_gate.WrapperTest.test_the_wrapper_records_a_version_report_and_nothing_inspected", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted (0.388s)
-FORGEL_TEST_EVENT {"duration": 0.388475, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted (0.373s)
+FORGEL_TEST_EVENT {"duration": 0.37291, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_client_issued_request_carries_an_id_and_is_interrupted", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.816s)
-FORGEL_TEST_EVENT {"duration": 0.815584, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it (0.753s)
+FORGEL_TEST_EVENT {"duration": 0.752516, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_message_accepted_after_an_interrupted_request_waits_for_it", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.364s)
-FORGEL_TEST_EVENT {"duration": 0.363833, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted (0.331s)
+FORGEL_TEST_EVENT {"duration": 0.331148, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_partially_delivered_answer_is_kept_and_marked_interrupted", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.367s)
-FORGEL_TEST_EVENT {"duration": 0.366906, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused (0.368s)
+FORGEL_TEST_EVENT {"duration": 0.367836, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_a_request_identifier_already_in_flight_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided (0.367s)
-FORGEL_TEST_EVENT {"duration": 0.36702, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided (0.336s)
+FORGEL_TEST_EVENT {"duration": 0.336009, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_request_waiting_for_confirmation_keeps_it_undecided", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (0.406s)
-FORGEL_TEST_EVENT {"duration": 0.405806, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_finish"}
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session (0.379s)
+FORGEL_TEST_EVENT {"duration": 0.378789, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_a_running_request_stops_it_and_keeps_the_session", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (1.003s)
-FORGEL_TEST_EVENT {"duration": 1.003402, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing (0.971s)
+FORGEL_TEST_EVENT {"duration": 0.971008, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interrupting_unknown_finished_or_other_project_changes_nothing", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.656s)
-FORGEL_TEST_EVENT {"duration": 0.655688, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes (0.639s)
+FORGEL_TEST_EVENT {"duration": 0.638843, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_leaves_a_pending_question_and_never_resumes", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops", "type": "test_start"}
+running tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops
 passed tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops (0.017s)
+FORGEL_TEST_EVENT {"duration": 0.017418, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to
-FORGEL_TEST_EVENT {"duration": 0.017161, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_interruption_outcomes_are_distinct_and_only_accepted_stops", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to (0.131s)
-FORGEL_TEST_EVENT {"duration": 0.13059, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to (0.122s)
+FORGEL_TEST_EVENT {"duration": 0.121691, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_streamed_answer_text_names_the_project_it_belongs_to", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.095s)
-FORGEL_TEST_EVENT {"duration": 0.094767, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing (0.087s)
+FORGEL_TEST_EVENT {"duration": 0.086532, "status": "passed", "test": "tests.test_daemon_questions_interrupt.InterruptionTest.test_structured_errors_and_version_mismatch_change_nothing", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered (0.155s)
-FORGEL_TEST_EVENT {"duration": 0.155481, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered (0.137s)
+FORGEL_TEST_EVENT {"duration": 0.136732, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_declined_planner_question_resumes_the_plan_when_answered", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.107652, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles (0.098s)
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.102s)
-FORGEL_TEST_EVENT {"duration": 0.102009, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.097666, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_a_group_of_questions_delivers_only_after_every_one_settles", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once (0.122s)
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.071s)
-running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open
-FORGEL_TEST_EVENT {"duration": 0.070935, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.121844, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answer_forms_record_the_decision_and_deliver_it_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue (0.070s)
+FORGEL_TEST_EVENT {"duration": 0.069609, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_answering_through_the_api_lets_a_waiting_agent_continue", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.170s)
-FORGEL_TEST_EVENT {"duration": 0.170481, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_finish"}
+running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open (0.126s)
+FORGEL_TEST_EVENT {"duration": 0.126304, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_invalid_answers_are_refused_and_leave_the_question_open", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics", "type": "test_start"}
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.132s)
-FORGEL_TEST_EVENT {"duration": 0.132279, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics (0.086s)
 running tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once
-passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.101s)
-FORGEL_TEST_EVENT {"duration": 0.101493, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.086238, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_settled_answers_and_declines_keep_their_existing_semantics", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once (0.088s)
+FORGEL_TEST_EVENT {"duration": 0.087564, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionAnswerTest.test_simultaneous_answers_settle_a_question_exactly_once", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope
-passed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.168s)
-FORGEL_TEST_EVENT {"duration": 0.167827, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_start"}
+passed tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope (0.145s)
+FORGEL_TEST_EVENT {"duration": 0.145356, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionCommandSurfaceTest.test_the_questions_command_keeps_its_project_scope", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.078s)
-running tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content
-FORGEL_TEST_EVENT {"duration": 0.077828, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions (0.061s)
+FORGEL_TEST_EVENT {"duration": 0.060591, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_listing_is_read_only_and_gates_are_never_questions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.110s)
+running tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.064465, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none
-FORGEL_TEST_EVENT {"duration": 0.109771, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_questions_are_listed_in_scope_oldest_first_with_full_content", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.054026, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none", "type": "test_finish"}
-running tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none (0.077s)
+FORGEL_TEST_EVENT {"duration": 0.076755, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_reading_an_empty_scope_succeeds_and_says_there_are_none", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.095s)
+running tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope (0.048s)
+FORGEL_TEST_EVENT {"duration": 0.047882, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_finish"}
 running tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors
-FORGEL_TEST_EVENT {"duration": 0.094557, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_the_active_project_never_decides_the_question_scope", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_start"}
-passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.128s)
-FORGEL_TEST_EVENT {"duration": 0.128267, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_finish"}
+passed tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors (0.077s)
+FORGEL_TEST_EVENT {"duration": 0.077075, "status": "passed", "test": "tests.test_daemon_questions_interrupt.QuestionListingTest.test_unknown_project_and_unknown_question_are_structured_errors", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project (0.050s)
-FORGEL_TEST_EVENT {"duration": 0.050105, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_finish"}
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project (0.046s)
+FORGEL_TEST_EVENT {"duration": 0.045914, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_failing_request_changes_nothing_in_another_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events (0.270s)
-FORGEL_TEST_EVENT {"duration": 0.270172, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_finish"}
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events (0.285s)
+FORGEL_TEST_EVENT {"duration": 0.285462, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_late_subscriber_receives_state_then_live_events", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream (0.009s)
-FORGEL_TEST_EVENT {"duration": 0.009114, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream (0.006s)
+FORGEL_TEST_EVENT {"duration": 0.006105, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_a_request_thread_watcher_reports_to_the_request_stream", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (0.061s)
-FORGEL_TEST_EVENT {"duration": 0.06058, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (0.056s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project
+FORGEL_TEST_EVENT {"duration": 0.056124, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project (0.130s)
-FORGEL_TEST_EVENT {"duration": 0.129617, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project (0.110s)
+FORGEL_TEST_EVENT {"duration": 0.109665, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_an_owner_message_preempts_only_the_addressed_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams", "type": "test_start"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams (0.034s)
-FORGEL_TEST_EVENT {"duration": 0.034242, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams (0.027s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held
+FORGEL_TEST_EVENT {"duration": 0.027329, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_command_project_resolution_never_swaps_process_streams", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held (0.169s)
-FORGEL_TEST_EVENT {"duration": 0.169141, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held (0.150s)
+FORGEL_TEST_EVENT {"duration": 0.149805, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_global_operations_answer_while_projects_are_held", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request (0.661s)
-FORGEL_TEST_EVENT {"duration": 0.66148, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_finish"}
-running tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request (0.641s)
+FORGEL_TEST_EVENT {"duration": 0.64107, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_interruption_stops_only_the_named_projects_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds (0.273s)
-FORGEL_TEST_EVENT {"duration": 0.272862, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "type": "test_start"}
+running tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds (0.257s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams (0.111s)
-FORGEL_TEST_EVENT {"duration": 0.11068, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.257025, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_operations_of_one_project_are_serial_and_another_proceeds", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams (0.104s)
+FORGEL_TEST_EVENT {"duration": 0.103723, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project (0.071s)
-FORGEL_TEST_EVENT {"duration": 0.070864, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project (0.068s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held
+FORGEL_TEST_EVENT {"duration": 0.067855, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_question_listing_and_answer_reach_only_the_addressed_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held (0.059s)
-FORGEL_TEST_EVENT {"duration": 0.058516, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.055632, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_refusals_change_nothing_while_a_project_step_is_held", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.007475, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams (0.006s)
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.00603, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_request_views_isolate_their_own_input_streams", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream (0.007s)
+FORGEL_TEST_EVENT {"duration": 0.006762, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events
-FORGEL_TEST_EVENT {"duration": 0.007878, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_runtime_warnings_stay_out_of_a_request_output_stream", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events (0.284s)
-FORGEL_TEST_EVENT {"duration": 0.284164, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events (0.265s)
+FORGEL_TEST_EVENT {"duration": 0.264692, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_shared_stream_attributes_concurrent_projects_events", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers (0.073s)
-FORGEL_TEST_EVENT {"duration": 0.073382, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_start"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers (0.072s)
+FORGEL_TEST_EVENT {"duration": 0.071764, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_task_state_writes_stay_readable_for_concurrent_readers", "type": "test_finish"}
 running tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_start"}
-passed tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.064324, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_finish"}
+passed tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work (0.059s)
+FORGEL_TEST_EVENT {"duration": 0.058798, "status": "passed", "test": "tests.test_supervisor_routing.SupervisorRoutingTest.test_the_daemon_lock_stays_with_the_supervisor_while_projects_work", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 59 tests in 9.482s
+Ran 59 tests in 8.762s
 
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 59, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
@@ -632,40 +685,108 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 59, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- search_files: test_overlapping_requests_keep_their_own_input_streams @ tests/test_supervisor_routing.py — locate the failing test from reviewer feedback
-- search_files: def  @ src/forgel/forwarding.py — list functions in forwarding module changed by prior attempt
-- read_file: tests/test_supervisor_routing.py — read the failing test and its helper
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams', '-v'] — reproduce the reviewer's failing test in isolation
-- read_file: src/forgel/forwarding.py — read request execution path changed in prior attempt
-- read_file: src/forgel/forwarding.py — continue reading _execute_request
-- run: ['git', 'diff', '--stat', 'HEAD', '--', 'src/forgel/forwarding.py', 'src/forgel/daemon_api.py', 'src/forgel/client_cli.py'] — see what the prior attempt changed in the daemon path
-- read_file: src/forgel/forwarding.py — read _ReplyInput pump used as stdin for a request
-- search_files: def argv_for_operation @ src/forgel/daemon_api.py — inspect forwarded command argv construction
-- read_file: src/forgel/daemon_api.py — read argv_for_operation implementation
-- run: ['git', 'log', '--oneline', '-8'] — see which commits contain the prior attempt's changes
-- search_files: CLIENT_COMMANDS|JSON_COMMANDS @ src/forgel/client.py — see which commands are machine-readable
-- run: ['grep', '-n', '-A', '40', 'def argv_for_operation', 'tmp/baseline/src/forgel/daemon_api.py'] — compare with the pre-change argv_for_operation baseline
-- recall: from 233 — see how the delivered client forwards slash commands
-- read_file: src/forgel/client.py — see client command classification
-- search_files: reported_result|def capture_result @ src/forgel — understand the new envelope capture helper
-- read_file: src/forgel/client_cli.py — read result capture helpers
-- search_files: ^## |^### |command @ docs/daemon-api.md — see documented command operation contract
-- read_file: docs/daemon-api.md — read the documented command operation section in full
-- search_files: _forwarded_command_argv|--json|surface @ tests/test_client_path_gate.py — see the tests added by the prior attempt for forwarded commands
-- read_file: tests/test_client_path_gate.py — read the forwarded-command gate test added by the prior attempt
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/forwarding.py', 'src/forgel/forwarding.py'] — review prior attempt's forwarding changes against baseline
-- run: ['grep', '-n', 'test_overlapping_requests_keep_their_own_input_streams', 'tmp/baseline/tests/test_supervisor_routing.py'] — check whether the failing test predates this task's changes
-- run: ['git', 'log', '--oneline', '-L', '1768,1830:tests/test_supervisor_routing.py', '--no-patch'] — see when the failing test was introduced
-- run: ['grep', '-n', '-E', 'failing|/status|/use|/task|forwarded|command', 'tests/e2e/run_client_terminal_e2e.py'] — see which forwarded commands the real-terminal scenarios exercise
-- read_file: tests/e2e/run_client_terminal_e2e.py — read the slash scenario including the new failing command assertion
-- read_file: tests/e2e/run_client_terminal_e2e.py — see the forwarded slash commands used in the scenario
-- search_files: def _frame @ tests/test_supervisor_routing.py — see what surface the failing test's request carries
-- read_file: tests/test_supervisor_routing.py — read the frame helper used by the failing test
-- run: ['grep', '-rn', 'surface', 'tests/e2e/sdk_probe_client.py', 'tests/e2e/client_path.py', 'tests/e2e/run_client_e2e.py'] — find what surface the client library sends with a command request
-- run: ['grep', '-rn', 'COMMAND_OPERATION', 'tests'] — find command operation tests
-- search_files: surface @ tests — see what surface values tests send
-- recall: from 236 — see the SDK request body surface used by the delivered client
-- run: ['grep', '-n', 'surface', 'src/forgel/daemon_api.py', 'src/forgel/daemon_http.py', 'src/forgel/forwarding.py'] — see how surface is defaulted for HTTP requests from the SDK
-- edit_file: tests/test_supervisor_routing.py — identify the request's project in the forwarded argv, which now also carries the machine-readable form flags
-- run: ['python3', '-m', 'unittest', 'tests.test_supervisor_routing.SupervisorRoutingTest.test_overlapping_requests_keep_their_own_input_streams', '-v'] — verify the overlapping input-stream test now passes
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — the reviewer requires the full engine unit suite green before finishing
+- run: ['bash', '-c', "grep -n 'def scenario_\\|def _ready\\|Terminal(\\|terminal_driver\\|display\\|SCENARIOS\\|def main' tests/e2e/run_client_terminal_e2e.py | head -120"] — Map scenarios and terminal/display usage in the real-terminal run.
+- run: ['grep', '-n', '-E', 'class |def start|def close|def stop|display|Xvfb|xterm', 'tests/e2e/terminal_driver.py'] — Locate display and terminal lifecycle handling in the real-terminal driver."
+- run: ['grep', '-n', '-E', 'def scenario_|def _ready|Terminal\\(|terminal_driver|display|SCENARIOS|def main', 'tests/e2e/run_client_terminal_e2e.py'] — Map scenarios and terminal/display usage in the real-terminal run.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/terminal_driver.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-n', '-E', '_terminals|\\.close\\(|_session\\(|Terminal\\(', 'tests/e2e/run_client_terminal_e2e.py'] — Find every terminal creation and close site in the scenario code.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-rn', 'did not start', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Find the exact display start failure site and any related handling.
+- run: ['grep', '-o', '-E', '.{0,300}did not start.{0,300}', 'docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl'] — See the recorded failing run details around the display start failure.
+- run: ['grep', '-rn', '-E', 'question_typed|coverage|record', 'tests/e2e/README.md'] — Find the coverage record that must state the passing run.
+- run: ['grep', '-n', '-o', '-E', 'question_typed[^"]{0,200}', 'docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl'] — Find references to the failing question_typed scenario in the transcript.
+- run: ['grep', '-n', '-o', '-E', '.{0,200}49857.{0,300}', 'docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl'] — Find the recorded failing display details in the transcript.
+- run: ['grep', '-rn', '-E', 'tests/e2e/run_client_terminal_e2e.py|client terminal e2e|terminal e2e', 'environment.yaml', 'docs/program', 'tests/e2e/README.md'] — Locate the declared real-terminal gate and its recorded coverage.
+- run: ['grep', '-n', '-E', '^    def (question_|task_|command|slash|hand_typed|remote_daemon|startup_identity|session_exit|project_command|folder_project|no_inheritance|other_project)', 'tests/e2e/run_client_terminal_e2e.py'] — Locate the question scenarios and other scenario method definitions.
+- read_file: tests/e2e/README.md
+- read_file: environment.yaml
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/terminal_driver.py
+- read_file: tests/e2e/terminal_driver.py
+- run: ['grep', '-n', '-E', '_question_waited|def _session|_session\\(', 'tests/e2e/run_client_terminal_e2e.py'] — Find how question scenarios acquire sessions and whether any terminal escapes close tracking.
+- run: ['bash', '-c', 'Xvfb :49857 -screen 0 1280x960x24 > /tmp/xvfb.out 2>&1 & pid=$!; sleep 2; kill -0 $pid && echo ALIVE; cat /tmp/xvfb.out; ls -l /tmp/.X11-unix 2>/dev/null | tail -5; kill $pid 2>/dev/null; wait $pid 2>/dev/null; echo done'] — Check whether Xvfb can start on a high display number in this environment.
+- run: ['sed', '-n', '3190,3290p', 'tests/e2e/run_client_terminal_e2e.py'] — Inspect a scenario that opens several terminals and its lifecycle handling.
+- run: ['python3', '-c', 'import subprocess,time,sys\nfor name in (\':49857\', \':1001\'):\n p=subprocess.Popen([\'Xvfb\',name,\'-screen\',\'0\',\'1280x960x24\'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)\n time.sleep(3)\n print(name,\'poll\',p.poll())\n if p.poll() is None:\n  print(\'connectable:\', subprocess.run([\'python3\',\'-c\',\'import ctypes;l=ctypes.CDLL("libX11.dylib" if __import__("os").uname().sysname=="Darwin" else "libX11.so.6");print(bool(l.XOpenDisplay(b"%s")))\'%name],capture_output=True,text=True).stdout.strip())\n  p.terminate(); p.wait(timeout=5)\n else:\n  print(p.stderr.read()[:500])'] — Test whether Xvfb starts on a high display number and is connectable.
+- run: ['grep', '-n', '-E', 'timeout|TIMEOUT|CLEANUP|BUDGET|SEND_TIMEOUT', 'tests/e2e/run_client_terminal_e2e.py'] — Check timeouts and cleanup budget constants relevant to display start.
+- bash: python3 -c "import subprocess,time
+for name in (':49857', ':1001'):
+ p=subprocess.Popen(['Xvfb',name,'-screen','0','1280x960x24'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ time.sleep(3)
+ print(name,'poll',p.poll())
+ if p.poll() is None:
+  p.terminate(); p.wait(timeout=5)
+ else:
+  print('stderr',p.stderr.read()[:500])" — Test Xvfb startup on a high display number to explain the display start failure.
+- run: ['grep', '-c', 'did not start', 'docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl'] — Count occurrences of the display start failure in the transcript.
+- run: ['grep', '-n', 'CLIENT TERMINAL E2E', 'docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl'] — Find the recorded real-terminal gate runs in the transcript.
+- run: ['grep', '-n', '-o', 'the display :[0-9]* did not start', 'docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl'] — Locate transcript lines recording the display start failure.
+- read_file: docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl
+- run: ['ls', 'docs/program/releases'] — List release directories to find the current release artifacts.
+- run: ['find', 'docs/program', '-maxdepth', '3', '-name', '*coverage*'] — Find any coverage record file in the control layer.
+- run: ['grep', '-rln', 'question_typed', 'docs/program/releases'] — Locate release run artifacts mentioning the failing scenario.
+- read_file: docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/coverage.md
+- run: ['grep', '-n', '-E', 'question_typed|did not start|FAIL', 'docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit-e2e.txt'] — Find the failing scenario details in the current release e2e audit output.
+- run: ['ls', 'docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop'] — List the current release artifacts to find recorded run logs.
+- read_file: docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit-e2e.txt
+- run: ['grep', '-n', '-E', 'cleanup:|still running|no terminal, display', 'docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit-e2e.txt'] — Check whether the preceding scenario reported leftover display processes.
+- read_file: docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/audit-e2e.txt
+- run: ['diff', '-u', 'tmp/baseline/tests/e2e/terminal_driver.py', 'tests/e2e/terminal_driver.py'] — Compare the terminal driver against the earlier baseline to see what lifecycle code changed.
+- run: ['diff', '-u', 'tmp/baseline/tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/run_client_terminal_e2e.py'] — Compare the terminal gate against its baseline for lifecycle changes.
+- run: ['grep', '-n', '-E', 'display_number|display_counter|_next_display|wait_no_leftovers|leftover_processes|def close|_terminals|Terminal\\(', 'tmp/baseline/tests/e2e/run_client_terminal_e2e.py'] — Compare baseline terminal/display lifecycle code with the current version.
+- run: ['grep', '-n', '-E', 'cleanup:|displays =|for name in requested|steps.close|finally:', 'tmp/baseline/tests/e2e/run_client_terminal_e2e.py'] — Locate the baseline scenario loop teardown for comparison.
+- run: ['which', 'Xvfb', 'xterm'] — Identify the Xvfb implementation used by the real-terminal gate.
+- run: ['file', '/opt/X11/bin/Xvfb'] — Inspect the Xvfb binary path and type on this machine.
+- run: ['grep', '-rn', 'did not start', 'docs/program/releases'] — Check whether the display start failure occurred in earlier release audits.
+- run: ['grep', '-rn', 'question_typed', 'docs/program/releases/20261226135117613730_a-thin-client-library-in-a-separate-new-public-p/audit-e2e.txt'] — See the previous release's real-terminal run of question_typed.
+- run: ['grep', '-rn', '47/47', 'docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop', 'docs/program/tasks'] — Find the coverage record that claims the real-terminal run passed.
+- run: ['grep', '-rn', '-E', 'client terminal e2e|run_client_terminal_e2e', 'docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/plan.md', 'docs/program/releases/20261226213425843299_forgel-code-in-its-existing-repository-code-stop/release.json'] — Find where the real-terminal run outcome is recorded for this release.
+- run: ['grep', '-rn', '-E', 'run_client_terminal_e2e|real-terminal', 'docs/program/tasks'] — Check task records for coverage claims about the real-terminal gate.
+- run: ['grep', '-n', '-E', '47/47|46 passed|green|coverage|passed', 'docs/program/tasks/20261226223742_prove-the-installed-client-on-the-sdk-pa.json'] — See what the task record claims about the real-terminal run and coverage.
+- run: ['grep', '-n', '-E', 'coverage|repeat|order|alone|green|47', 'tests/e2e/README.md'] — Find coverage statements in the e2e documentation that may need to reflect the passing run.
+- read_file: docs/program/tasks/20261226223742_prove-the-installed-client-on-the-sdk-pa.json
+- read_file: docs/program/tasks/20261226223742_prove-the-installed-client-on-the-sdk-pa.json
+- read_file: tests/e2e/README.md
+- run: ['grep', '-n', '-E', '47/47|46/47|whole declared|declared set|scenario set|repeated in another order|alone', 'tests/e2e/README.md'] — Find where the README records the declared real-terminal set and its run outcome.
+- run: ['grep', '-n', '-A', '14', '-E', '= self\\._session\\(', 'tests/e2e/run_client_terminal_e2e.py'] — Inspect every direct session creation site for its terminal teardown.
+- run: ['grep', '-n', '-A', '45', 'def terminate_process_tree', 'tests/e2e/terminal_driver.py'] — Inspect how the terminal driver terminates display and terminal processes.
+- run: ['grep', '-n', '-B', '4', '-A', '30', 'def _errors', 'tests/e2e/terminal_driver.py'] — Review display startup wait and error reporting.
+- run: ['grep', '-n', '-A', '40', 'def session_processes', 'tests/e2e/terminal_driver.py'] — Inspect how process sessions are enumerated for termination.
+- read_file: tests/e2e/terminal_driver.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-rn', '-E', 'terminal sessions and display|steps\\.close|wait_no_leftovers|display_counter|_next_display', 'tests'] — Check whether any unit test asserts the terminal gate teardown strings or display helper APIs.
+- edit_file: tests/e2e/terminal_driver.py — Keep the display start failure as the reported reason while still stopping what was started.
+- edit_file: tests/e2e/terminal_driver.py — Make Terminal.close wait until its terminal and display processes are gone and fail naming any process that survives.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Use the driver's process-tree termination to stop any display process left behind.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Add bounded per-display process checks so each scenario can wait until its own display is gone before the next starts.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Give each scenario its own record of the displays and terminals it opened.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Track every display and every terminal a scenario opens so none can outlive the scenario.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Open every client session through the scenario-owned terminal helper.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Open remote terminal sessions through the same owned-terminal helper.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Track the decision-command terminal as one of the scenario's own.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Use the scenario-owned terminal helper for the decision command terminal.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Close every scenario terminal and wait until all its displays and terminals are gone.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge per scenario that its terminals and displays are gone before the next scenario begins.
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- read_file: tests/e2e/run_client_terminal_e2e.py
+- run: ['grep', '-n', '-A', '25', 'def _decision_screen', 'tests/e2e/run_client_terminal_e2e.py'] — Inspect the edited decision-command terminal helper for the leftover display allocation.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Register every interactive session terminal with its scenario.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Register remote terminal sessions with their scenario through the same helper.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Drop the unused display allocation now that the helper owns it.
+- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py', 'tests/e2e/terminal_driver.py'] — Check both edited real-terminal gate modules compile.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_gate', 'tests.test_client_path_gate', 'tests.test_daemon_questions_interrupt', 'tests.test_supervisor_routing'] — Run the task-related unit tests after the lifecycle change.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the question, decision and remote-daemon scenarios with per-scenario display teardown.
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python', 'tests/e2e/run_client_terminal_e2e.py'] — Re-run the declared real-terminal gate over the whole scenario set as the reviewer requires.
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the declared real-terminal gate over the whole scenario set with this machine's python3.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_path_gate', 'tests.test_daemon_questions_interrupt', 'tests.test_supervisor_routing'] — Confirm the task's unit tests pass on the final tree.
+- run: ['env', 'FORGEL_E2E_SCENARIOS=question_typed,remote_daemon,question_pick,question_multi,question_list', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the formerly failing question scenarios and remote_daemon pass in another order and on their own displays.
+- edit_file: tests/e2e/README.md — Document the per-scenario display and terminal ownership and waiting behaviour the gate now enforces.
