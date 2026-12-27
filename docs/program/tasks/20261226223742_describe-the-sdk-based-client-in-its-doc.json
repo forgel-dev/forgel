@@ -1,0 +1,128 @@
+{
+  "id": "20261226223742_describe-the-sdk-based-client-in-its-doc",
+  "title": "Describe the SDK-based client in its documentation",
+  "spec": "docs/program/specs/20261226223742_describe-the-sdk-based-client-in-its-doc.md",
+  "summary": "The client's documentation presents Forgel Code as a terminal client that performs its operations through the Python SDK over the daemon HTTP API, explains how a remote daemon is addressed with an address and an access token, states what the installer brings with it, and records that the engine's command line remains only for the local daemon's life cycle — starting a local daemon when none is running, stopping it and reporting its state — and for reporting the engine version the client shows, and nothing else. The description of the client as a reader of the engine's command-line output is removed so nothing presents the replaced path as current. Documentation only: correctness is judged by reading the text.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The client is documented on the SDK path",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Remote daemon and same-machine access",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The engine command line's remaining boundary and its published record",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "What the installation brings and that only the documentation changes",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
+  "plan_goal": "Forgel Code in its existing repository `code` stops calling the engine CLI as a subprocess and parsing its output, and performs all client operations through the Python SDK over the daemon HTTP REST API while keeping the user-visible behaviour unchanged: messages, streaming replies, agent questions and answers, request interruption, project handling, slash commands with suggestions, and the terminal interface. Forgel Code can additionally connect to a remote daemon by an explicit address and access token. The Forgel Code installer ships the SDK. The SDK does not pull in the engine, and the engine CLI remains the engine's own interface. Unit tests and the real-terminal end-to-end verification are updated to prove the same behaviour on the new path.",
+  "release_id": "20261226213425843299_forgel-code-in-its-existing-repository-code-stop",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-26T22:37:42+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T04:22:43+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-27T04:26:30+00:00"
+    }
+  ],
+  "created_at": "2026-12-26T22:37:42+00:00",
+  "started_at": "2026-12-27T04:22:43+00:00",
+  "finished_at": "2026-12-27T04:26:30+00:00",
+  "result": {
+    "summary": "Restated the Forgel Code documentation for the SDK-over-daemon-API client and narrowed the engine-interface record to the interfaces the client still uses.\n\n- README.md now describes Forgel Code as a terminal client performing every operation through the SDK over the daemon's API, with no process-and-output wrapper description. It records the SDK as the client's one runtime requirement, no other third-party requirement, no engine code or engine imports, and states what the installation brings (client and SDK in the installation's dependency environment, every launcher starting from it, the SDK not bringing the engine, the engine command line remaining the engine's own interface).\n- Added the remote-daemon documentation: explicit protected address plus access token through options or environment, automatic same-machine access with no configured token, refusal naming the missing setting when only one is supplied, no local daemon started for a remote target, and a clear incompatibility for an unsupported daemon interface version. The engine version section now distinguishes the same-machine minimum-engine check from the remote protocol-version check and keeps the refusal wording and next step.\n- Removed the capability-to-engine-command table and engine command examples; each client command is now described as one daemon API operation through the SDK, keeping the unchanged output, task-selection, accept/rework and failure behaviour. Kept all user-visible session behaviour (streaming replies, questions and multi-select answers, interruption, two project modes, slash suggestions, screen regions, keyboard/paste, kept conversation) and restated its state, question, slash-command and live-work flows on the daemon path.\n- docs/engine-contract.md now records only the engine's installation interfaces, version report and local daemon life-cycle operations (`daemon --status`, `--stop`, `--ensure`), removing the client-facing project, event, release, proposal and question engine commands; it notes that all other client operations use the SDK over the daemon API.",
+    "files_changed": [
+      "README.md",
+      "docs/engine-contract.md"
+    ],
+    "commands": [],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 49,
+      "estimated_input_tokens": 4913152,
+      "provider_input_tokens": 5761807,
+      "provider_output_tokens": 40365,
+      "cache_hit_tokens": 5639168,
+      "cache_miss_tokens": 122639,
+      "estimated_tokens": 141805,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "c4560eaae42a4dc89e1f238f7107a99ae7bd3253",
+      "head": "f4c5684f1b314723d2b1b0e3c215a7d0344b0745",
+      "commit": "f4c5684f1b314723d2b1b0e3c215a7d0344b0745",
+      "commits": [
+        "f4c5684f1b314723d2b1b0e3c215a7d0344b0745"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261226223742_describe-the-sdk-based-client-in-its-doc.md"
+  }
+}
