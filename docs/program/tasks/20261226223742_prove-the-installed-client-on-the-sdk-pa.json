@@ -2369,13 +2369,13 @@
       "status": "pushed"
     },
     "push": {
-      "status": "failed",
+      "status": "pushed",
       "repo": "main",
-      "branch": "",
-      "detail": "push failed (no force-push is attempted): remote: error: Trace: d2e461b9101ccb75b99e6852e0bd93ac5cb95242298faae64a8285e32d89be1f        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   main -> main (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
+      "branch": "main",
+      "detail": "",
       "control": null,
-      "attempts": 5,
-      "next_at": "2026-12-27T13:17:27+00:00"
+      "attempts": 6,
+      "next_at": ""
     },
     "feedback": [
       "Scenario question_typed aborts in the declared real-terminal run: 'GateError: the display :49857 did not start: it is still running' - a display process of the preceding scenario was still alive when the next scenario tried to start its own, so the scenario never ran and four of its judgements failed.",

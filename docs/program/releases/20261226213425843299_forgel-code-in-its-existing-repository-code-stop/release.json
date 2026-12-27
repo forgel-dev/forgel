@@ -607,7 +607,7 @@
   },
   "finalized_at": "2026-12-27T13:15:25+00:00",
   "detail": "push failed (no force-push is attempted): remote: error: Trace: 8664d2ad8c5d8df7330447345d7cc7e008ff00a52c78e200645c6de86252065a        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   main -> main (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
-  "revision": 37,
+  "revision": 39,
   "state_history": [
     {
       "status": "planned",
