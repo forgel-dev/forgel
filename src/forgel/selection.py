@@ -15,7 +15,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from . import product, tasks
 from .artifacts import read_json, write_json
@@ -570,6 +570,87 @@ def _remove_roadmap_entry(
     return True
 
 
+def _roadmap_entry_recorded(
+    layout: ProjectLayout, title: str, functionality: str
+) -> bool:
+    """Whether the entry being planned is still recorded unchanged."""
+
+    data = product.load(layout)
+    wanted_title = _norm(title)
+    wanted_functionality = _norm(functionality)
+    for item in (data.get("roadmap") or {}).get("milestones") or []:
+        if _norm(item.get("title")) != wanted_title:
+            continue
+        if wanted_functionality and (
+            _norm(item.get("functionality")) != wanted_functionality
+        ):
+            continue
+        return True
+    return False
+
+
+class _RoadmapEntryChanged(RuntimeError):
+    """The roadmap entry being planned was removed or changed."""
+
+
+class _RoadmapEntryGuard:
+    """Stop a planning run when its roadmap entry disappears or changes."""
+
+    preemption_aware = True
+
+    def __init__(
+        self,
+        inner: ModelClient,
+        layout: ProjectLayout,
+        title: str,
+        functionality: str,
+    ) -> None:
+        self.inner = inner
+        self.layout = layout
+        self.title = title
+        self.functionality = functionality
+
+    def _ensure(self) -> None:
+        if not _roadmap_entry_recorded(
+            self.layout, self.title, self.functionality
+        ):
+            raise _RoadmapEntryChanged(
+                f"the roadmap entry '{self.title}' was removed or changed "
+                "while it was being planned"
+            )
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    def complete(self, messages: Any, model: str | None = None) -> str:
+        self._ensure()
+        answer = self.inner.complete(messages, model=model)
+        self._ensure()
+        return answer
+
+    def complete_with_tools(
+        self, messages: Any, tools: Any, model: str | None = None
+    ) -> Any:
+        self._ensure()
+        reply = self.inner.complete_with_tools(
+            messages, tools, model=model
+        )
+        self._ensure()
+        return reply
+
+    def stream(self, messages: Any, model: str | None = None) -> Any:
+        self._ensure()
+        source = self.inner.stream(messages, model=model)
+
+        def pieces() -> Iterator[Any]:
+            for piece in source:
+                self._ensure()
+                yield piece
+            self._ensure()
+
+        return pieces()
+
+
 def _activate_roadmap_entry(
     layout: ProjectLayout,
     chosen: Mapping[str, Any],
@@ -623,12 +704,17 @@ def _activate_roadmap_entry(
 
         # The roadmap entry is already recorded in the product description;
         # planning it neither refreshes the product nor sizes it again.
+        planning_client = (
+            _RoadmapEntryGuard(client, layout, title, functionality)
+            if client is not None
+            else None
+        )
         planned = plan_project(
             replace(settings, product_agent=False),
             ledger,
             dict(project),
             description,
-            client=client,
+            client=planning_client,
             log=log,
         )
     except Exception as exc:  # noqa: BLE001 - the entry stays on the roadmap
@@ -640,6 +726,12 @@ def _activate_roadmap_entry(
     finally:
         if own_ledger is not None:
             own_ledger.close()
+    if not _roadmap_entry_recorded(layout, title, functionality):
+        log(
+            f"[selection] the roadmap entry '{title}' was removed or changed "
+            "while it was being planned"
+        )
+        return ""
     release_id = str(planned.release_id or "")
     release = load_release(layout, release_id)
     if release is None:

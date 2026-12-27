@@ -904,6 +904,38 @@ class NextReleaseSelectionTest(unittest.TestCase):
         after_task = tasks.get_task(self.layout, str(existing["id"]))
         self.assertEqual(after_task, before_task)
 
+    def test_a_roadmap_entry_removed_during_planning_is_not_activated(
+        self,
+    ) -> None:
+        description = "The roadmap work that the owner removed"
+        self._roadmap([self._milestone("Next piece", description)])
+        layout = self.layout
+
+        class RemovingClient(ScriptedModelClient):
+            def complete(self, messages, model=None):  # noqa: ANN001
+                answer = super().complete(messages, model=model)
+                data = product.load(layout)
+                data["roadmap"] = {"milestones": []}
+                product.save(layout, data)
+                return answer
+
+        client = RemovingClient(_plan_answers())
+        result = selection.run_selection(
+            self.layout,
+            client=client,
+            log=lambda _m: None,
+            ledger=self.ledger,
+            project=self.project,
+            settings=self.settings,
+        )
+
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(list_releases(self.layout), [])
+        self.assertEqual(selection.list_selections(self.layout), [])
+        self.assertEqual(
+            product.load(self.layout)["roadmap"]["milestones"], []
+        )
+
     def test_a_roadmap_entry_whose_planning_fails_stays_on_the_roadmap(
         self,
     ) -> None:
