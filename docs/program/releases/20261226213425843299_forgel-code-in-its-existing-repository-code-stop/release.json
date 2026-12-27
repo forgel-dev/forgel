@@ -7,7 +7,7 @@
   "plan_id": "20261226213635_forgel-code-in-its-existing-repository-c",
   "scope": {},
   "created_at": "2026-12-26T22:37:42+00:00",
-  "status": "partial",
+  "status": "finalizing",
   "tasks": [
     "20261226223742_perform-every-client-operation-over-the-",
     "20261226223742_stream-replies-agent-questions-interrupt",
@@ -607,7 +607,7 @@
   },
   "finalized_at": "2026-12-27T13:13:56+00:00",
   "detail": "push failed (no force-push is attempted): remote: error: Trace: 4610ed28e0b13187adddc2609a4147c730da62b77e92601393d40f8f8f705846        \nremote: error: See https://gh.io/lfs for more information.        \nremote: error: File docs/program/agent/20261226223742_prove-the-installed-client-on-the-sdk-pa.transcript.jsonl is 136.11 MB; this exceeds GitHub's file size limit of 100.00 MB        \nremote: error: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        \nremote: pre-receive hook declined\nTo github.com:forgel-dev/forgel.git\n ! [remote rejected]   main -> main (pre-receive hook declined)\nerror: не удалось отправить некоторые ссылки в «github.com:forgel-dev/forgel.git»",
-  "revision": 30,
+  "revision": 32,
   "state_history": [
     {
       "status": "planned",
@@ -628,6 +628,10 @@
     {
       "status": "partial",
       "at": "2026-12-27T13:13:56+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-27T13:14:41+00:00"
     }
   ],
   "roadmap_entry": {
