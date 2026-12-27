@@ -36,6 +36,7 @@ coverage/
 # Local state
 .forgel/
 .forgel-demo/
+/docs/program/command-output/
 *.sqlite
 *.sqlite3
 *.egg-info/
