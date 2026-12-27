@@ -2736,6 +2736,9 @@ def _native_audit_turn(
     target = str(release.get("title") or release.get("id") or "")
 
     def observe(call_id: str, action: ParsedAction) -> str:
+        from . import preemption
+
+        preemption.checkpoint()
         if action.name == "context_page":
             key = str(action.arguments.get("key") or "").strip()
             text = _context_page_text(
@@ -2862,6 +2865,9 @@ def _native_audit_turn(
         ]
         if submits and others:
             for call_id, action, failure in entries:
+                from . import preemption
+
+                preemption.checkpoint()
                 if action is None:
                     messages.append(
                         ModelMessage(
@@ -2891,6 +2897,9 @@ def _native_audit_turn(
             accepted: dict[str, Any] | None = None
             errors: list[str] = []
             for call_id, action in submits:
+                from . import preemption
+
+                preemption.checkpoint()
                 parsed, error = _audit_submit_result(action.arguments)
                 if parsed is None:
                     errors.append(error)
@@ -2933,6 +2942,9 @@ def _native_audit_turn(
             continue
         summary = "requested context or reviewer findings"
         for call_id, action, failure in entries:
+            from . import preemption
+
+            preemption.checkpoint()
             if action is None:
                 messages.append(
                     ModelMessage("tool", failure, tool_call_id=call_id)

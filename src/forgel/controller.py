@@ -1704,6 +1704,9 @@ def _decide_native(
         )
         chosen: tuple[str, dict[str, Any]] | None = None
         for call in reply_calls:
+            from . import preemption
+
+            preemption.checkpoint()
             call_id = str(getattr(call, "id", "") or "")
             action, failure = _native_action_call(call, declaration)
             if action is None:

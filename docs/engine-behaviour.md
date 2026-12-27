@@ -154,17 +154,28 @@ new work arrives for it.
 
 **A message during running work.** A message the owner sends while the engine
 is working on the project is handled inside the daemon's own loop after the
-single step of agent work in progress completes — one model call or one action
-an agent performs — for every agent role, not only the coding agent and never
-after a whole task or iteration. Background work is suspended while the chat
-agent handles the message, and then resumes from the step it reached: the task
-is neither abandoned, failed, cancelled nor restarted, and no completed step is
-lost, repeated or rolled back. Messages that arrive while an earlier one is
-being handled are taken up one at a time in the order the owner sent them, none
-lost and none merged. The relation between the message and the running work is
-visible to the owner: the message is taken up at a step boundary, handled while
-work is suspended, and the work is then resumed. A message sent while nothing is
-working on the project is handled at once.
+single step of agent work in progress completes — one model call, one tool call
+or one command — and before that agent takes its next step. This holds for
+every agent role and at every stage of the work: the product stage, sizing,
+next-release selection, planning, requirements writing, coding, quality
+verification, review, the release audit together with its separate review parts,
+and release finalization together with its per-repository and per-file
+decisions. It never waits for a handover between agents, for a task to end, for
+a stage to end or for a release to end, and no agent and no stage is exempt at
+its own step boundaries. Background work is suspended while the chat agent
+handles the message, and then resumes from the step it reached: the step in
+progress always finishes and keeps its effect, the task is neither abandoned,
+failed, cancelled nor restarted, and no completed step is lost, repeated or
+rolled back. Messages that arrive while an earlier one is being handled wait
+for that handling to end and are then taken up one at a time in the order the
+owner sent them, none lost and none merged. With several projects worked at the
+same time, a message of one project is taken up by that project's own work and
+never by another project's work, which is neither suspended nor delayed. The
+relation between the message and the running work is visible to the owner: the
+message is taken up at a step boundary, handled while work is suspended, and
+the work is then resumed; when the daemon finishes its working cycle no owner
+message is left waiting. A message sent while nothing is working on the project
+is handled at once.
 
 **Pausing.** The engine can be paused and resumed. While it is paused it starts
 no new work; a resume lets new work start again.
@@ -442,13 +453,19 @@ confirm each of the following from the text above:
   roadmap as it stands when the run starts, and a request that was never split
   is planned and audited as the whole recorded request;
 - a message that arrives while the engine is working on the project is taken up
-  inside the daemon after the single step in progress for every agent role,
-  work is suspended while the chat agent handles it and then resumes from the
-  step it reached with nothing lost or repeated, messages that arrive meanwhile
-  are taken up one at a time in arrival order with none lost or merged, the
-  owner sees the step-boundary take-up and the resumption, the interrupted task
-  is neither abandoned nor restarted, and a message sent while nothing is
-  working is handled at once.
+  inside the daemon after the single step in progress — one model call, one
+  tool call or one command — and before the next step, for every agent role and
+  at every stage of the work, including the stages driven apart from a task's
+  own work; it never waits for a handover, a task end, a stage end or a release
+  end, work is suspended while the chat agent handles it and then resumes from
+  the step it reached with the finished step's effect kept and nothing lost or
+  repeated, messages that arrive meanwhile wait for the running handling and
+  are taken up one at a time in arrival order with none lost or merged, a
+  message of one project is taken only by that project's own work while another
+  project's work is undisturbed, the owner sees the step-boundary take-up and
+  the resumption, the interrupted work is neither failed, paused, cancelled nor
+  restarted, no message is left waiting when a working cycle ends, and a
+  message sent while nothing is working is handled at once.
 
 ## 3. Model communication
 

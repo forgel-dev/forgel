@@ -2059,7 +2059,21 @@ def _run_once_in_scope(
             else contextlib.nullcontext()
         )
         try:
-            with scope, preemption.project_work(project_id):
+            # The whole iteration is this project's own work, so a step
+            # boundary anywhere inside it - in a stage or between stages -
+            # takes up a waiting owner message of this project.
+            with (
+                scope,
+                preemption.project_work(project_id),
+                preemption.project_scope(
+                    project,
+                    ProjectLayout.detect(str(project["workspace"])),
+                    settings=settings,
+                    ledger=ledger,
+                    client=client,
+                    log=log,
+                ),
+            ):
                 processed = _run_project_once(
                     settings, ledger, project, client, log
                 )

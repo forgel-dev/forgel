@@ -1359,6 +1359,9 @@ def write_task_spec(
             asked_records: list[question_store.Question] = []
             research = provider_for(settings, model, client)
             for call in reply_calls:
+                from . import preemption
+
+                preemption.checkpoint()
                 call_id = str(getattr(call, "id", "") or "")
                 name = str(getattr(call, "name", "") or "").strip()
                 if name not in declaration:
@@ -1637,6 +1640,9 @@ def write_task_spec(
             )
         research = provider_for(settings, model, client)
         for data in actions:
+            from . import preemption
+
+            preemption.checkpoint()
             args = dict(data.get("action_args") or {})
             for key in ("path", "repo_id"):
                 if key in data and key not in args:

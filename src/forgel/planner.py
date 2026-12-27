@@ -1660,6 +1660,9 @@ def plan_project(
                 tuple[str, list[dict[str, Any]], list[dict[str, Any]]] | None
             ) = None
             for call in reply_calls:
+                from . import preemption
+
+                preemption.checkpoint()
                 call_id = str(getattr(call, "id", "") or "")
                 name = str(getattr(call, "name", "") or "").strip()
                 if name not in declaration:
@@ -1894,6 +1897,9 @@ def plan_project(
             settings, project_model_name(layout.control), model_client
         )
         for action_data in actions:
+            from . import preemption
+
+            preemption.checkpoint()
             try:
                 observation = execute_repo_action(
                     layout,

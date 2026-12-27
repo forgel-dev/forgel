@@ -658,6 +658,18 @@ HANDOFF_RULE = (
     "next handoff from it."
 )
 
+# When a waiting owner message is taken up. It binds every agent at every
+# stage, so every role receives it with the map instead of inferring it.
+OWNER_MESSAGE_RULE = (
+    "A waiting owner message is taken up between the individual steps of "
+    "whichever agent is working — after one model call, one tool call or one "
+    "command and before that agent's next step — at every stage of the work, "
+    "not only at a handover between agents. The step in progress always "
+    "completes and keeps its effect, the interrupted work resumes from the "
+    "step it reached without repeating a completed step, and the message "
+    "never fails, pauses, cancels, reworks or stops that work."
+)
+
 
 def process_model(
     layout: ProjectLayout,
@@ -713,6 +725,8 @@ def process_model(
     lines.append("Pipeline:")
     for stage, owner, detail in PROCESS:
         lines.append(f"- {stage}: {owner} — {detail}")
+    lines.append("Owner messages:")
+    lines.append(f"- {OWNER_MESSAGE_RULE}")
     lines.append("Requirement rules (binding on every requirement and "
                  "acceptance criterion):")
     for item in REQUIREMENT_RULES:

@@ -777,10 +777,12 @@ client with an answer it cannot read.
 - Every operation and owner message (`say`) submitted while work runs is
   processed: none is lost, reordered within its project or duplicated.
 - An owner message taken up while background work runs suspends only the work
-  of the project the message names, after the step in progress — one model call
-  or one action of the work — and that work resumes from the step it reached
-  once the message is handled. Work is never interrupted beyond the step in
-  progress, and no other project's work is suspended, ended or delayed.
+  of the project the message names, after the single step in progress — one
+  model call, one tool call or one command — at every stage of that work, and
+  that work resumes from the step it reached once the message is handled. The
+  step in progress always completes and keeps its effect. Work is never
+  interrupted beyond the step in progress, and no other project's work is
+  suspended, ended or delayed.
 - An `interrupt` operation submitted while a request runs is taken up at the
   next step boundary of that request rather than queued behind it; that request
   then ends at that boundary, and no other project's work is suspended, ended

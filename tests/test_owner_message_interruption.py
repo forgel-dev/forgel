@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from forgel import daemon_api, daemon_http, forwarding, transcripts
+from forgel import daemon_api, daemon_http, forwarding, pending, transcripts
 from forgel.adopt import adopt_repository
 from forgel.config import Settings
 from forgel.daemon import run_daemon
@@ -50,6 +50,8 @@ class StepClient:
         plans: list[str] | None = None,
         gates: list[str] | None = None,
         requests: list[str] | None = None,
+        reviews: list[str] | None = None,
+        review_gates: list[str] | None = None,
         hold_role: str = "coding",
         hold_first_agent: bool = False,
         hold_planner: bool = False,
@@ -61,6 +63,8 @@ class StepClient:
         self.plans = list(plans or [])
         self.gates = list(gates or [])
         self.requests = list(requests or [])
+        self.reviews = list(reviews or [])
+        self.review_gates = list(review_gates or [])
         self.calls: list[str] = []
         self.prompts: list[tuple[str, str]] = []
         self.full_prompts: list[tuple[str, str]] = []
@@ -99,6 +103,12 @@ class StepClient:
         elif "You maintain the recorded product request" in system:
             role = "request"
             answers = self.requests
+        elif "You are an independent reviewer." in system:
+            role = "review"
+            answers = self.reviews
+        elif "You review one returned task review verdict" in system:
+            role = "review_gate"
+            answers = self.review_gates
         else:
             role = "coding"
             answers = self.coding
@@ -559,6 +569,95 @@ class OwnerMessageInterruptionTest(unittest.TestCase):
         assert stored is not None
         self.assertEqual(stored["status"], "done", stored)
         self.assertTrue(stored["spec"].endswith("docs/program/specs/20260101000003_spec.md"))
+
+    def test_the_reviewer_yields_after_its_step_and_continues(self) -> None:
+        self.settings = Settings(
+            home=self.home,
+            registry_path=REPO_ROOT / "registry" / "recipes.json",
+            templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+            jurisdiction_path=REPO_ROOT / "jurisdiction",
+            qa_runtime="local",
+            task_qa=False,
+            task_review=True,
+            peak_policy="always",
+        )
+        task = create_task(
+            self.layout,
+            "Add a feature module",
+            ["The feature module exists"],
+            ["The feature module can be imported"],
+            repo_id="main",
+        )
+        client = StepClient(
+            coding=[json.dumps({"action": "done", "summary": "done"})],
+            agent=[
+                json.dumps({"kind": "answer", "reply": "Reviewing the work."})
+            ],
+            reviews=[
+                json.dumps(
+                    {
+                        "verdict": "pass",
+                        "summary": "The change implements the requirements.",
+                        "requirements": [
+                            {
+                                "requirement": "The feature module can be "
+                                "imported",
+                                "verdict": "pass",
+                                "note": "",
+                            }
+                        ],
+                        "blocking": [],
+                    }
+                )
+            ],
+            review_gates=[
+                json.dumps(
+                    {
+                        "decision": "agree",
+                        "reason": "The review verdict is correct.",
+                        "findings": [],
+                        "errors": [],
+                    }
+                )
+            ],
+            hold_role="review",
+        )
+        logs: list[str] = []
+        thread, errors = self._start_daemon(client, logs)
+        self.assertTrue(client.started.wait(10), "review step did not start")
+        pending.queue_message(
+            self.layout,
+            self.project_id,
+            "0",
+            "owner",
+            "how is the review going?",
+        )
+        client.message_sent.set()
+        thread.join(30)
+        self.assertFalse(errors, errors)
+        self.assertEqual(
+            client.calls[:4], ["coding", "review", "agent", "review_gate"]
+        )
+        self.assertEqual(pending.waiting(self.layout), [])
+        taken = [
+            pending.read_message(path)
+            for path in sorted(
+                self.layout.artifact(pending.TAKEN_DIR).glob("*.json")
+            )
+        ]
+        self.assertEqual([item["status"] for item in taken], ["acted"])
+        started_index = next(
+            i for i, line in enumerate(logs) if "step boundary" in line
+        )
+        resumed_index = next(
+            i
+            for i, line in enumerate(logs)
+            if "background work resumes" in line
+        )
+        self.assertLess(started_index, resumed_index)
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        self.assertEqual(stored["status"], "done", stored)
 
     def test_a_command_agent_yields_after_its_step_and_continues(
         self,

@@ -3313,6 +3313,9 @@ class ProjectAgent:
                 else reply_text.strip()
             )
             for call, action, failure in parsed:
+                from . import preemption
+
+                preemption.checkpoint()
                 call_id = str(getattr(call, "id", "") or "")
                 self._stopped()
                 if action is None:

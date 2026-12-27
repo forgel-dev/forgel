@@ -1779,6 +1779,9 @@ def _run_task_review(
                 )
             )
             for call in reply_calls:
+                from . import preemption
+
+                preemption.checkpoint()
                 call_id = str(getattr(call, "id", "") or "")
                 action, failure = verdict_gate.parse_action_call(
                     call, REVIEW_DECLARATION
@@ -1866,6 +1869,9 @@ def _run_task_review(
             ]
             observations: list[str] = []
             for data in actions:
+                from . import preemption
+
+                preemption.checkpoint()
                 args = dict(data.get("action_args") or {})
                 for key in (
                     "path",

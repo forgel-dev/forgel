@@ -7,6 +7,7 @@ from pathlib import Path
 from forgel.artifacts import write_json
 from forgel.layout import ProjectLayout
 from forgel.runtime_model import (
+    DEFAULT_ROLE,
     E2E_RULES,
     HANDOFFS,
     HANDOFF_ACTORS,
@@ -106,6 +107,18 @@ class RuntimeModelTest(unittest.TestCase):
             for fragment in (
                 DETERMINISTIC_OUTCOME_FRAGMENTS
                 + STATE_ISOLATION_FRAGMENTS
+            ):
+                self.assertIn(fragment, text, role)
+
+    def test_every_role_receives_the_step_level_owner_message_rule(self) -> None:
+        for role in (DEFAULT_ROLE, *ROLES):
+            text = process_model(self.layout, {"id": "demo"}, role=role)
+            self.assertIn("Owner messages:", text, role)
+            for fragment in (
+                "between the individual steps of whichever agent is working",
+                "one model call, one tool call or one command",
+                "at every stage of the work",
+                "not only at a handover between agents",
             ):
                 self.assertIn(fragment, text, role)
 

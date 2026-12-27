@@ -1296,6 +1296,9 @@ def run_command(
     outlives the run.
     """
 
+    from . import preemption
+
+    preemption.checkpoint()
     try:
         proc = subprocess.Popen(
             list(argv),
@@ -1308,7 +1311,7 @@ def run_command(
         )
     except OSError as exc:
         return 127, f"cannot run command: {exc}"
-    return watch_process(
+    code, output = watch_process(
         proc,
         context,
         diagnoser,
@@ -1316,6 +1319,10 @@ def run_command(
         command=shlex.join([str(item) for item in argv]),
         preserve=preserve,
     )
+    # The command is one step of the work: a waiting owner message is taken
+    # up once it finishes and before the next step starts.
+    preemption.checkpoint()
+    return code, output
 
 
 def watch_process(

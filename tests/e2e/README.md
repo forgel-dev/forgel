@@ -262,6 +262,21 @@ or the set in another order:
   flow, and the task then resumes from the step it reached to completion;
 - `owner_message_other_agent` — the same step-level interruption holds for the
   requirements writer, whose interrupted work is kept and continues;
+- `owner_message_planning` — a message sent while the planner works is taken up
+  after the planner's single step and before its next step, and planning carries
+  on to its recorded plan;
+- `owner_message_quality_verification` — a message sent while a task's check
+  command runs waits for that command to finish, is taken up before the next
+  step, and the task completes;
+- `owner_message_review` — a message sent while the reviewer works is taken up
+  after the reviewer's single step and before the next review step, and the
+  task completes;
+- `owner_message_release_audit` — a message sent while the release audit works
+  is taken up after the auditor's single step and before the next audit step,
+  and the release is audited and published;
+- `owner_message_release_finalization` — a message sent while release
+  finalization decides the uncommitted files is taken up after that single step
+  and before the release is published;
 - `owner_message_task_respec` — requests to change the current and a queued
   task's requirements rewrite both, keep the queued task queued and let the
   current task continue;

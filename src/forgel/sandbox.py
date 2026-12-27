@@ -514,6 +514,9 @@ class DockerSession:
         return self._exec(wrapped, what=" ".join(command))
 
     def _exec(self, command: list[str], what: str = "") -> tuple[int, str]:
+        from . import preemption
+
+        preemption.checkpoint()
         code, output = self.sandbox._watch(
             ["exec", self.name, *command],
             kind="sandbox command",
@@ -525,6 +528,9 @@ class DockerSession:
         if code == 137:
             self._dead = True
             self.stop()
+        # The command is one step of the work: a waiting owner message is
+        # taken up once it finishes and before the next step starts.
+        preemption.checkpoint()
         return code, output
 
 

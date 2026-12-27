@@ -923,6 +923,9 @@ def judge_verdict(
             decisions: list[tuple[str, dict[str, Any]]] = []
             page_requested = False
             for call in reply_calls:
+                from . import preemption
+
+                preemption.checkpoint()
                 call_id = str(getattr(call, "id", "") or "")
                 action, failure = parse_action_call(call, declaration)
                 if action is None:
