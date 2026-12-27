@@ -94,7 +94,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -118,6 +118,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-27T23:29:39+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-27T23:29:39+00:00"
     }
   ],
@@ -611,6 +615,400 @@
       "kind": "qa",
       "message": "The chat agent now answers about the current work state from the live state at the moment of the answer, including a release that has just been chosen and whose planning is under way, and never in internal stage/role jargon.\n\nWhat changed:\n- `src/forgel/work_state.py`: the live state is now read from the project's records and activity journal together. It reports the release's concrete stage using the same vocabulary the client shows (planning, execution, verification, audit, finalization, released, failed/blocked/stopped/partial) with finished/total task counts, the task's concrete stage (planning, execution, verification, review) with plain words (\"implementing the change\", \"in independent review\", etc.), a release chosen and being planned before any plan or task exists (named from the planner's release-planning action and the recorded roadmap entry title, with an explicit note that the plan and tasks are not recorded yet), and the agent working at this moment with what it is doing (\"Working now: ... — ...\" or \"nobody is working at this moment\"), or none when no background action is open. Reading the state still changes nothing.\n- `src/forgel/activity.py` and `src/forgel/daemon.py`: actions still open when the daemon stops (or a process exits) are closed as failed, so a stopped engine is never reported as still working; `src/forgel/preemption.py` exposes the owner-message announcement texts so the state can tell message handling apart from background work.\n- `src/forgel/agent.py`: both chat system prompts and the narration prompt now require ordinary product language about what is happening, what has happened and what comes next, forbid presenting internal stage names or agent role names as the explanation unless asked, and forbid naming a release, stage, task, roadmap item or working agent the live block does not show or promising a next step it does not hold.\n- `docs/engine-behaviour.md` and `tests/e2e/README.md`: document the accurate, plain-language state-answer behaviour and the updated end-to-end scenarios.\n- `tests/test_work_state.py` and `tests/test_owner_message_interruption.py`: updated expectations to the concrete stages and added tests for a release chosen and being planned, planning continuing through the requirements writer, a failed plan not being reported as in progress, the release stage across its whole life, the working agent and activity switching and stopping, an action left open by a stopped process, and the plain-language prompt rules.\n- `tests/e2e/run_release_session_e2e.py`: `release_lifecycle` now asks a status question with no work in progress and expects concrete stages, task counts and a truthful working-agent line; `owner_message_step_boundary` checks the concrete stage and working agent in the mid-task answer and adds a real `forgel live` interactive-session phase asking while a chosen release is being planned (never \"no release is in progress\"); `owner_message_planning` also asserts the planning-time answer.\n\nVerification: unit tests `tests.test_work_state` and `tests.test_owner_message_interruption` pass (52 tests), the related daemon/activity/interruption/live-reporting modules pass, and the declared release-session end-to-end runner (`tests/e2e/run_release_session_e2e.py`, including the repeat-in-another-order determinism checks) is green.; final test command exited 1"
     },
-    "failure": {}
+    "failure": {},
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261227174240_answer-any-question-about-the-current-wo.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_work_state tests.test_owner_message_interruption",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_work_state tests.test_owner_message_interruption",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change makes the chat agent's answers about the running work truthful and plain, in the engine's own records. `src/forgel/work_state.py` now derives the live state from the project's task, release, product and activity records at the moment the answer is built: a release that has been chosen and is being planned but has no record yet is identified from the release-planning action the planner already records (naming the release, stating planning is under way with no plan or tasks recorded yet, and never saying \"no release is in progress\"), the release stage follows the whole life from planning through execution, verification, audit and finalization using the same concrete-stage derivation the client shows, the current task and its concrete stage follow the task across its stages, the working agent and the activity it performs come from the actions the journal records as begun and not yet ended, and the roadmap is read fresh in recorded order with plain statements when nothing is recorded. The message-handling announcements are factored into constants in `preemption.py`, so they are never mistaken for background work or for the last planning step, and `activity.close_open()` with an exit hook plus the daemon's shutdown path closes actions a stopping process left open, so a stopped process never keeps claiming an agent is working. The chat agent's guidance in `agent.py` (both the JSON and the native system prompt and the narration prompt) now requires ordinary product language about what is happening, what has happened and what comes next, forbids presenting internal stage or role names as the explanation, forbids naming a release, stage, task, roadmap item or working agent the block does not show, and forbids promising a next step the state does not hold; the earlier instruction to answer status questions from the README was removed so the live block is the single source. `docs/engine-behaviour.md` and `tests/e2e/README.md` describe the new behaviour accurately as text, and no test reads them. The proof is real: the `forgel live` session on a real pseudo-terminal answers a status question with nothing in progress, a status question while a task is recorded running at its developer stage, and — in the extended `owner_message_step_boundary` scenario — a status question asked while the real daemon is held in the planning of a release whose plan and tasks are not recorded yet; the scripted model returns the state block the engine actually passed, so a missing release, a missing working agent or a stale stage turns the run red, and every existing scenario and assertion is kept and strengthened. Residual limits I judged acceptable rather than blocking: the planning-time release is inferred from the journal, so an abandoned planning run's record could in principle be read as planning if a planning-role action is open much later (guarded against the immediate failed-plan case and by a last-activity check); a hard-killed process that bypasses both exit hooks would leave an open action; and the task-in-review wording differs by one word from the client's shared phrase because that phrase still names the removed acceptance stage.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: A question about the state asked while a release has been chosen and its planning is under way is answered with that release named and planning under way; an answer stating that no release is in progress in that situation fails the check.",
+          "verdict": "pass",
+          "note": "work_state._planning_release reads the planner's recorded release-planning action (work=release, stage=planning, work_id not yet a recorded release), so render emits 'Current release: <id> — <title>' plus 'Release stage: planning — planning the release (the plan and its tasks are not recorded yet)' and never 'no release is in progress'. Unit test test_a_release_chosen_for_planning_is_named_and_never_reported_absent and the planning half of the owner_message_step_boundary e2e scenario assert exactly this; the answer stating no release is in progress is an explicit failing fact in both."
+        },
+        {
+          "requirement": "**AC-2**: At each stage of a release — planning, work on its tasks, verification, audit and finalization — the stage reported in the answer is the stage the release actually holds at the moment of the answer, and after a stage change the next answer reports the new stage.",
+          "verdict": "pass",
+          "note": "The concrete stage comes from progress.LiveState — the same derivation the client shows — mapped through _PROCESS_FOR_CONCRETE for the current and next process stage, with the plan-only release handled separately as planning. test_the_release_stage_follows_the_whole_release_life walks planning, execution, verification, audit and finalization; test_the_next_answer_reflects_a_changed_release_and_task shows the change in the next answer."
+        },
+        {
+          "requirement": "**AC-3**: The answer names the current task and the concrete stage it is at, the next answer reports the next stage after the task moves, and when no task is in progress the answer says so plainly.",
+          "verdict": "pass",
+          "note": "state() picks the running or review task of the current release and renders 'Current task: <id> — <title>', 'Task status' and 'Task stage: <concrete> — <plain words>', and 'Current task: no task is in progress.' when none runs (also for a queued or stopped task). Covered by test_the_next_answer_reflects_a_changed_release_and_task, test_a_queued_task_is_not_named_as_a_task_in_progress, test_a_release_without_a_running_task_names_no_task and the real-session status steps."
+        },
+        {
+          "requirement": "**AC-4**: The answer names the agent working at the moment and what it is doing at every stage, names the new agent once another takes over, and names no agent or activity that is not occurring.",
+          "verdict": "pass",
+          "note": "_working() returns the last background action the journal records as begun and not yet ended; the chat agent's own actions, the intake-and-control stage and the message-handling announcements are excluded, so the chat agent never reports itself as working. activity.close_open() with the exit hook and the daemon shutdown closes actions a stopping process left open so a dead process cannot keep claiming work. Verified by test_the_working_agent_and_its_activity_follow_the_actions, test_a_running_task_without_an_active_step_claims_no_working_agent, test_an_action_left_open_by_a_stopped_process_is_not_working and the e2e assertions on 'Working now: the coder — decide the next implementation step' and on the planner while planning is held."
+        },
+        {
+          "requirement": "**AC-5**: The answer lists the later releases in recorded order from the roadmap as it stands at that moment; with no roadmap recorded or an empty roadmap it says so and names no entry; after the roadmap is edited the next answer shows the edit.",
+          "verdict": "pass",
+          "note": "roadmap() reads the product description on every answer; render prints the entries in recorded order, or 'the roadmap is not recorded, so this information is not available', or 'none recorded — this line of work is a single release' naming no entry. Covered by test_the_next_answer_reflects_a_changed_roadmap, test_functionality_moved_between_later_releases_is_reported, test_a_line_of_work_without_later_releases_says_so and test_a_missing_roadmap_is_reported_as_unavailable."
+        },
+        {
+          "requirement": "**AC-6**: A change of release, stage, task, working agent or roadmap made between two questions is visible in the second answer without any restart.",
+          "verdict": "pass",
+          "note": "Nothing is cached: build_context calls render_work_state on each answer and state() re-reads the release, task, product and journal records. Proven by test_the_context_reads_fresh_work_state_each_time and by the successive status steps of the real session, which sees the moved roadmap item and the changed task state in later answers of the same session."
+        },
+        {
+          "requirement": "**AC-7**: Answering a question about the state leaves the records of the release, the tasks and the roadmap unchanged.",
+          "verdict": "pass",
+          "note": "work_state only reads. test_reading_the_state_changes_nothing and test_answering_a_question_changes_no_work_record snapshot the artifacts before and after, and the idle status step of the real session asserts the recorded state is identical before and after the answer."
+        },
+        {
+          "requirement": "**AC-8**: Review of the answers and of the guidance given to the chat agent shows the state described in ordinary product language about what is happening, what has happened and what comes next, with internal stage names and agent role names not used as the explanation of where the work stands.",
+          "verdict": "pass",
+          "note": "Both system prompts (JSON and native) and the narration prompt now require ordinary product language about what is happening, what has happened and what comes next, and forbid presenting internal stage or agent role names as the explanation unless the owner asks; the earlier 'use README and the project's docs for any question about status' instruction was removed so the live block is the single source. The state block supplies plain words beside each concrete stage and maps role names, so the model can phrase the answer plainly. test_the_chat_prompt_asks_for_plain_language_matching_the_state guards the guidance text."
+        },
+        {
+          "requirement": "**AC-9**: Review shows the plain wording contradicts nothing in the state: no work presented as finished while it is under way, no working agent claimed when none is working, no next step promised that the state does not hold.",
+          "verdict": "pass",
+          "note": "The rendered block states 'nobody is working at this moment' when no background action is open (and a running task without an active step claims nobody), 'no task is in progress' for a queued or stopped task, and the next stage comes from the code-owned process order; the prompt forbids naming, inventing or promising anything the block does not hold. The final phrasing is the model's, which the spec records as the accepted assumption."
+        },
+        {
+          "requirement": "**AC-10**: Review of the project guidance and documentation that describe what the chat agent says about the current state shows they describe this accurate and plain-language behaviour.",
+          "verdict": "pass",
+          "note": "docs/engine-behaviour.md gained an 'Answers about the current work state' section and a matching acceptance bullet describing behaviour only with no implementation detail; tests/e2e/README.md describes the corresponding session checks; no other documentation carried a stale account of this behaviour, and no test reads either document."
+        },
+        {
+          "requirement": "**AC-11**: In a real interactive session, a question about the state asked while a release has been chosen and planning is under way is answered with that release named and planning under way, and a question asked while a task is being worked on names the task, its concrete stage and what the working agent is doing, matching the state at that moment.",
+          "verdict": "pass",
+          "note": "run_release_session_e2e drives a real `forgel live` process on a real pseudo-terminal with the real daemon and project records, only the external model answers supplied through the bridge: step 0 asks with nothing in progress, step 6 asks while a task is recorded running at its developer stage, step 4 asks while the daemon works a task and asserts the task, its concrete stage and the coder's activity, and the second half of owner_message_step_boundary asks while the daemon is held in the planning of a release whose plan and tasks are not recorded yet. The declared environment e2e gate ran green."
+        },
+        {
+          "requirement": "**AC-12**: The real-session check fails when the chat agent again answers that no release is in progress while one is being planned, or when any of its state answers stops matching the state at the moment it is given.",
+          "verdict": "pass",
+          "note": "The scripted answer returns the state block the engine actually passed, so dropping the planned release, reporting a stale stage, dropping the working agent or naming a release the records do not hold turns the corresponding fact red; 'the answer never said no release is in progress' is an explicit fact, and a step that cannot be exercised counts as a failure and never as a skip."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261227174240_answer-any-question-about-the-current-wo.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change makes the chat agent's answers about the running work truthful and plain, in the engine's own records. `src/forgel/work_state.py` now derives the live state from the project's task, release, product and activity records at the moment the answer is built: a release that has been chosen and is being planned but has no record yet is identified from the release-planning action the planner already records (naming the release, stating planning is under way with no plan or tasks recorded yet, and never saying \"no release is in progress\"), the release stage follows the whole life from planning through execution, verification, audit and finalization using the same concrete-stage derivation the client shows, the current task and its concrete stage follow the task across its stages, the working agent and the activity it performs come from the actions the journal records as begun and not yet ended, and the roadmap is read fresh in recorded order with plain statements when nothing is recorded. The message-handling announcements are factored into constants in `preemption.py`, so they are never mistaken for background work or for the last planning step, and `activity.close_open()` with an exit hook plus the daemon's shutdown path closes actions a stopping process left open, so a stopped process never keeps claiming an agent is working. The chat agent's guidance in `agent.py` (both the JSON and the native system prompt and the narration prompt) now requires ordinary product language about what is happening, what has happened and what comes next, forbids presenting internal stage or role names as the explanation, forbids naming a release, stage, task, roadmap item or working agent the block does not show, and forbids promising a next step the state does not hold; the earlier instruction to answer status questions from the README was removed so the live block is the single source. `docs/engine-behaviour.md` and `tests/e2e/README.md` describe the new behaviour accurately as text, and no test reads them. The proof is real: the `forgel live` session on a real pseudo-terminal answers a status question with nothing in progress, a status question while a task is recorded running at its developer stage, and — in the extended `owner_message_step_boundary` scenario — a status question asked while the real daemon is held in the planning of a release whose plan and tasks are not recorded yet; the scripted model returns the state block the engine actually passed, so a missing release, a missing working agent or a stale stage turns the run red, and every existing scenario and assertion is kept and strengthened. Residual limits I judged acceptable rather than blocking: the planning-time release is inferred from the journal, so an abandoned planning run's record could in principle be read as planning if a planning-role action is open much later (guarded against the immediate failed-plan case and by a last-activity check); a hard-killed process that bypasses both exit hooks would leave an open action; and the task-in-review wording differs by one word from the client's shared phrase because that phrase still names the removed acceptance stage.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: A question about the state asked while a release has been chosen and its planning is under way is answered with that release named and planning under way; an answer stating that no release is in progress in that situation fails the check.",
+            "verdict": "pass",
+            "note": "work_state._planning_release reads the planner's recorded release-planning action (work=release, stage=planning, work_id not yet a recorded release), so render emits 'Current release: <id> — <title>' plus 'Release stage: planning — planning the release (the plan and its tasks are not recorded yet)' and never 'no release is in progress'. Unit test test_a_release_chosen_for_planning_is_named_and_never_reported_absent and the planning half of the owner_message_step_boundary e2e scenario assert exactly this; the answer stating no release is in progress is an explicit failing fact in both."
+          },
+          {
+            "requirement": "**AC-2**: At each stage of a release — planning, work on its tasks, verification, audit and finalization — the stage reported in the answer is the stage the release actually holds at the moment of the answer, and after a stage change the next answer reports the new stage.",
+            "verdict": "pass",
+            "note": "The concrete stage comes from progress.LiveState — the same derivation the client shows — mapped through _PROCESS_FOR_CONCRETE for the current and next process stage, with the plan-only release handled separately as planning. test_the_release_stage_follows_the_whole_release_life walks planning, execution, verification, audit and finalization; test_the_next_answer_reflects_a_changed_release_and_task shows the change in the next answer."
+          },
+          {
+            "requirement": "**AC-3**: The answer names the current task and the concrete stage it is at, the next answer reports the next stage after the task moves, and when no task is in progress the answer says so plainly.",
+            "verdict": "pass",
+            "note": "state() picks the running or review task of the current release and renders 'Current task: <id> — <title>', 'Task status' and 'Task stage: <concrete> — <plain words>', and 'Current task: no task is in progress.' when none runs (also for a queued or stopped task). Covered by test_the_next_answer_reflects_a_changed_release_and_task, test_a_queued_task_is_not_named_as_a_task_in_progress, test_a_release_without_a_running_task_names_no_task and the real-session status steps."
+          },
+          {
+            "requirement": "**AC-4**: The answer names the agent working at the moment and what it is doing at every stage, names the new agent once another takes over, and names no agent or activity that is not occurring.",
+            "verdict": "pass",
+            "note": "_working() returns the last background action the journal records as begun and not yet ended; the chat agent's own actions, the intake-and-control stage and the message-handling announcements are excluded, so the chat agent never reports itself as working. activity.close_open() with the exit hook and the daemon shutdown closes actions a stopping process left open so a dead process cannot keep claiming work. Verified by test_the_working_agent_and_its_activity_follow_the_actions, test_a_running_task_without_an_active_step_claims_no_working_agent, test_an_action_left_open_by_a_stopped_process_is_not_working and the e2e assertions on 'Working now: the coder — decide the next implementation step' and on the planner while planning is held."
+          },
+          {
+            "requirement": "**AC-5**: The answer lists the later releases in recorded order from the roadmap as it stands at that moment; with no roadmap recorded or an empty roadmap it says so and names no entry; after the roadmap is edited the next answer shows the edit.",
+            "verdict": "pass",
+            "note": "roadmap() reads the product description on every answer; render prints the entries in recorded order, or 'the roadmap is not recorded, so this information is not available', or 'none recorded — this line of work is a single release' naming no entry. Covered by test_the_next_answer_reflects_a_changed_roadmap, test_functionality_moved_between_later_releases_is_reported, test_a_line_of_work_without_later_releases_says_so and test_a_missing_roadmap_is_reported_as_unavailable."
+          },
+          {
+            "requirement": "**AC-6**: A change of release, stage, task, working agent or roadmap made between two questions is visible in the second answer without any restart.",
+            "verdict": "pass",
+            "note": "Nothing is cached: build_context calls render_work_state on each answer and state() re-reads the release, task, product and journal records. Proven by test_the_context_reads_fresh_work_state_each_time and by the successive status steps of the real session, which sees the moved roadmap item and the changed task state in later answers of the same session."
+          },
+          {
+            "requirement": "**AC-7**: Answering a question about the state leaves the records of the release, the tasks and the roadmap unchanged.",
+            "verdict": "pass",
+            "note": "work_state only reads. test_reading_the_state_changes_nothing and test_answering_a_question_changes_no_work_record snapshot the artifacts before and after, and the idle status step of the real session asserts the recorded state is identical before and after the answer."
+          },
+          {
+            "requirement": "**AC-8**: Review of the answers and of the guidance given to the chat agent shows the state described in ordinary product language about what is happening, what has happened and what comes next, with internal stage names and agent role names not used as the explanation of where the work stands.",
+            "verdict": "pass",
+            "note": "Both system prompts (JSON and native) and the narration prompt now require ordinary product language about what is happening, what has happened and what comes next, and forbid presenting internal stage or agent role names as the explanation unless the owner asks; the earlier 'use README and the project's docs for any question about status' instruction was removed so the live block is the single source. The state block supplies plain words beside each concrete stage and maps role names, so the model can phrase the answer plainly. test_the_chat_prompt_asks_for_plain_language_matching_the_state guards the guidance text."
+          },
+          {
+            "requirement": "**AC-9**: Review shows the plain wording contradicts nothing in the state: no work presented as finished while it is under way, no working agent claimed when none is working, no next step promised that the state does not hold.",
+            "verdict": "pass",
+            "note": "The rendered block states 'nobody is working at this moment' when no background action is open (and a running task without an active step claims nobody), 'no task is in progress' for a queued or stopped task, and the next stage comes from the code-owned process order; the prompt forbids naming, inventing or promising anything the block does not hold. The final phrasing is the model's, which the spec records as the accepted assumption."
+          },
+          {
+            "requirement": "**AC-10**: Review of the project guidance and documentation that describe what the chat agent says about the current state shows they describe this accurate and plain-language behaviour.",
+            "verdict": "pass",
+            "note": "docs/engine-behaviour.md gained an 'Answers about the current work state' section and a matching acceptance bullet describing behaviour only with no implementation detail; tests/e2e/README.md describes the corresponding session checks; no other documentation carried a stale account of this behaviour, and no test reads either document."
+          },
+          {
+            "requirement": "**AC-11**: In a real interactive session, a question about the state asked while a release has been chosen and planning is under way is answered with that release named and planning under way, and a question asked while a task is being worked on names the task, its concrete stage and what the working agent is doing, matching the state at that moment.",
+            "verdict": "pass",
+            "note": "run_release_session_e2e drives a real `forgel live` process on a real pseudo-terminal with the real daemon and project records, only the external model answers supplied through the bridge: step 0 asks with nothing in progress, step 6 asks while a task is recorded running at its developer stage, step 4 asks while the daemon works a task and asserts the task, its concrete stage and the coder's activity, and the second half of owner_message_step_boundary asks while the daemon is held in the planning of a release whose plan and tasks are not recorded yet. The declared environment e2e gate ran green."
+          },
+          {
+            "requirement": "**AC-12**: The real-session check fails when the chat agent again answers that no release is in progress while one is being planned, or when any of its state answers stops matching the state at the moment it is given.",
+            "verdict": "pass",
+            "note": "The scripted answer returns the state block the engine actually passed, so dropping the planned release, reporting a stale stage, dropping the working agent or naming a release the records do not hold turns the corresponding fact red; 'the answer never said no release is in progress' is an explicit fact, and a step that cannot be exercised counts as a failure and never as a skip."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both declared checks passed, and each of the twelve acceptance criteria is backed by the attributed change and the named unit/e2e assertions, with residual limits disclosed and reasoned as non-blocking.",
+        "errors": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "AC-1 pass is backed by work_state deriving the planning-time release from the planner's recorded release-planning action and rendering it as planning rather than absent; both unit and e2e assertions treat 'no release is in progress' as a failing fact.",
+            "evidence": "Diff to src/forgel/work_state.py (_planning_release) and the review's note citing test_a_release_chosen_for_planning_is_named_and_never_reported_absent and the planning half of owner_message_step_boundary; recorded 'environment e2e' and 'task test command' checks pass."
+          },
+          {
+            "index": 2,
+            "supported": true,
+            "reason": "AC-2 pass is backed by concrete stage derived from the client-shared progress derivation across planning, execution, verification, audit and finalization, with the next answer reflecting a change.",
+            "evidence": "work_state.py imports progress and maps concrete stages via _PROCESS_FOR_CONCRETE; review cites test_the_release_stage_follows_the_whole_release_life and test_the_next_answer_reflects_a_changed_release_and_task; both recorded checks pass."
+          },
+          {
+            "index": 3,
+            "supported": true,
+            "reason": "AC-3 pass is consistent: current task and concrete stage are rendered, and 'no task is in progress' is emitted for queued/stopped or absent tasks.",
+            "evidence": "work_state.py render/state logic described in the diff; review cites test_a_queued_task_is_not_named_as_a_task_in_progress and test_a_release_without_a_running_task_names_no_task; tests pass."
+          },
+          {
+            "index": 4,
+            "supported": true,
+            "reason": "AC-4 pass is supported by _working() reading open background actions from the journal while excluding chat-agent actions and message-handling announcements, plus activity.close_open()/atexit/daemon shutdown closing orphaned actions.",
+            "evidence": "Diff to activity.py (_open_handles, close_open, atexit), daemon.py finally block, preemption.py ANNOUNCE_TAKEN_UP/ANNOUNCE_RESUMED constants; review cites test_the_working_agent_and_its_activity_follow_the_actions and test_an_action_left_open_by_a_stopped_process_is_not_working."
+          },
+          {
+            "index": 5,
+            "supported": true,
+            "reason": "AC-5 pass is consistent: roadmap is re-read per answer, printed in recorded order, and plain statements are given for missing or empty roadmaps without naming entries.",
+            "evidence": "work_state.py roadmap() described as re-reading product description; review cites test_the_next_answer_reflects_a_changed_roadmap and test_a_missing_roadmap_is_reported_as_unavailable; both recorded checks pass."
+          },
+          {
+            "index": 6,
+            "supported": true,
+            "reason": "AC-6 pass is backed by no caching: the state is built per answer from release, task, product and journal records.",
+            "evidence": "Review cites test_the_context_reads_fresh_work_state_each_time and successive real-session status steps; tests pass."
+          },
+          {
+            "index": 7,
+            "supported": true,
+            "reason": "AC-7 pass is consistent: work_state only reads records, verified by before/after snapshots and the idle session step.",
+            "evidence": "Review cites test_reading_the_state_changes_nothing, test_answering_a_question_changes_no_work_record and the real-session assertion; both recorded checks pass."
+          },
+          {
+            "index": 8,
+            "supported": true,
+            "reason": "AC-8 pass is supported by the prompt changes requiring ordinary product language and removing the status-from-README instruction in both system prompts and the narration prompt.",
+            "evidence": "Diff to src/forgel/agent.py (both system prompts and narration prompt); review cites test_the_chat_prompt_asks_for_plain_language_matching_the_state; unit tests pass."
+          },
+          {
+            "index": 9,
+            "supported": true,
+            "reason": "AC-9 pass is consistent: the block states nobody is working when no action is open, states no task in progress for queued/stopped tasks, and the guidance forbids naming or promising what the block does not hold.",
+            "evidence": "work_state render logic, agent.py prompt constraints, and the review's acknowledgement that final phrasing is the model's per the accepted assumption; checks pass."
+          },
+          {
+            "index": 10,
+            "supported": true,
+            "reason": "AC-10 pass is supported by the added documentation section and acceptance bullet describing only behaviour, with no other document carrying a stale account and no test reading them.",
+            "evidence": "Diff to docs/engine-behaviour.md and the review's note on tests/e2e/README.md."
+          },
+          {
+            "index": 11,
+            "supported": true,
+            "reason": "AC-11 pass is backed by the real pseudo-terminal session driving the real daemon and asserting planning-time release naming and task/stage/working-agent facts.",
+            "evidence": "Recorded check 'environment e2e' (FORGEL_E2E_SCENARIOS=release_lifecycle,owner_message_step_boundary) passed with exit code 0."
+          },
+          {
+            "index": 12,
+            "supported": true,
+            "reason": "AC-12 pass is consistent: the scripted model returns the state block the engine actually passed, so a missing planned release or stale stage turns the run red, and 'never said no release is in progress' is an explicit asserted fact.",
+            "evidence": "Review note on run_release_session_e2e and owner_message_step_boundary; recorded e2e check passed with exit code 0."
+          }
+        ],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A question about the state asked while a release has been chosen and its planning is under way is answered with that release named and planning under way; an answer stating that no release is in progress in that situation fails the check.",
+            "**AC-2**: At each stage of a release — planning, work on its tasks, verification, audit and finalization — the stage reported in the answer is the stage the release actually holds at the moment of the answer, and after a stage change the next answer reports the new stage.",
+            "**AC-3**: The answer names the current task and the concrete stage it is at, the next answer reports the next stage after the task moves, and when no task is in progress the answer says so plainly.",
+            "**AC-4**: The answer names the agent working at the moment and what it is doing at every stage, names the new agent once another takes over, and names no agent or activity that is not occurring.",
+            "**AC-5**: The answer lists the later releases in recorded order from the roadmap as it stands at that moment; with no roadmap recorded or an empty roadmap it says so and names no entry; after the roadmap is edited the next answer shows the edit.",
+            "**AC-6**: A change of release, stage, task, working agent or roadmap made between two questions is visible in the second answer without any restart.",
+            "**AC-7**: Answering a question about the state leaves the records of the release, the tasks and the roadmap unchanged.",
+            "**AC-8**: Review of the answers and of the guidance given to the chat agent shows the state described in ordinary product language about what is happening, what has happened and what comes next, with internal stage names and agent role names not used as the explanation of where the work stands.",
+            "**AC-9**: Review shows the plain wording contradicts nothing in the state: no work presented as finished while it is under way, no working agent claimed when none is working, no next step promised that the state does not hold.",
+            "**AC-10**: Review of the project guidance and documentation that describe what the chat agent says about the current state shows they describe this accurate and plain-language behaviour.",
+            "**AC-11**: In a real interactive session, a question about the state asked while a release has been chosen and planning is under way is answered with that release named and planning under way, and a question asked while a task is being worked on names the task, its concrete stage and what the working agent is doing, matching the state at that moment.",
+            "**AC-12**: The real-session check fails when the chat agent again answers that no release is in progress while one is being planned, or when any of its state answers stops matching the state at the moment it is given."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_work_state tests.test_owner_message_interruption",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A question about the state asked while a release has been chosen and its planning is under way is answered with that release named and planning under way; an answer stating that no release is in progress in that situation fails the check.'; '**AC-2**: At each stage of a release — planning, work on its tasks, verification, audit and finalization — the stage reported in the answer is the stage the release actually holds at the moment of the answer, and after a stage change the next answer reports the new stage.'; '**AC-3**: The answer names the current task and the concrete stage it is at, the next answer reports the next stage after the task moves, and when no task is in progress the answer says so plainly.'; '**AC-4**: The answer names the agent working at the moment and what it is doing at every stage, names the new agent once another takes over, and names no agent or activity that is not occurring.'; '**AC-5**: The answer lists the later releases in recorded order from the roadmap as it stands at that moment; with no roadmap recorded or an empty roadmap it says so and names no entry; after the roadmap is edited the next answer shows the edit.'; '**AC-6**: A change of release, stage, task, working agent or roadmap made between two questions is visible in the second answer without any restart.'; '**AC-7**: Answering a question about the state leaves the records of the release, the tasks and the roadmap unchanged.'; '**AC-8**: Review of the answers and of the guidance given to the chat agent shows the state described in ordinary product language about what is happening, what has happened and what comes next, with internal stage names and agent role names not used as the explanation of where the work stands.'; '**AC-9**: Review shows the plain wording contradicts nothing in the state: no work presented as finished while it is under way, no working agent claimed when none is working, no next step promised that the state does not hold.'; '**AC-10**: Review of the project guidance and documentation that describe what the chat agent says about the current state shows they describe this accurate and plain-language behaviour.'; '**AC-11**: In a real interactive session, a question about the state asked while a release has been chosen and planning is under way is answered with that release named and planning under way, and a question asked while a task is being worked on names the task, its concrete stage and what the working agent is doing, matching the state at that moment.'; '**AC-12**: The real-session check fails when the chat agent again answers that no release is in progress while one is being planned, or when any of its state answers stops matching the state at the moment it is given.'"
+          ],
+          "at": "2026-12-27T23:35:24+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A question about the state asked while a release has been chosen and its planning is under way is answered with that release named and planning under way; an answer stating that no release is in progress in that situation fails the check.",
+              "**AC-2**: At each stage of a release — planning, work on its tasks, verification, audit and finalization — the stage reported in the answer is the stage the release actually holds at the moment of the answer, and after a stage change the next answer reports the new stage.",
+              "**AC-3**: The answer names the current task and the concrete stage it is at, the next answer reports the next stage after the task moves, and when no task is in progress the answer says so plainly.",
+              "**AC-4**: The answer names the agent working at the moment and what it is doing at every stage, names the new agent once another takes over, and names no agent or activity that is not occurring.",
+              "**AC-5**: The answer lists the later releases in recorded order from the roadmap as it stands at that moment; with no roadmap recorded or an empty roadmap it says so and names no entry; after the roadmap is edited the next answer shows the edit.",
+              "**AC-6**: A change of release, stage, task, working agent or roadmap made between two questions is visible in the second answer without any restart.",
+              "**AC-7**: Answering a question about the state leaves the records of the release, the tasks and the roadmap unchanged.",
+              "**AC-8**: Review of the answers and of the guidance given to the chat agent shows the state described in ordinary product language about what is happening, what has happened and what comes next, with internal stage names and agent role names not used as the explanation of where the work stands.",
+              "**AC-9**: Review shows the plain wording contradicts nothing in the state: no work presented as finished while it is under way, no working agent claimed when none is working, no next step promised that the state does not hold.",
+              "**AC-10**: Review of the project guidance and documentation that describe what the chat agent says about the current state shows they describe this accurate and plain-language behaviour.",
+              "**AC-11**: In a real interactive session, a question about the state asked while a release has been chosen and planning is under way is answered with that release named and planning under way, and a question asked while a task is being worked on names the task, its concrete stage and what the working agent is doing, matching the state at that moment.",
+              "**AC-12**: The real-session check fails when the chat agent again answers that no release is in progress while one is being planned, or when any of its state answers stops matching the state at the moment it is given."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_state tests.test_owner_message_interruption",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, both declared checks passed, and each of the twelve acceptance criteria is backed by the attributed change and the named unit/e2e assertions, with residual limits disclosed and reasoned as non-blocking.",
+          "errors": [],
+          "at": "2026-12-27T23:35:43+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A question about the state asked while a release has been chosen and its planning is under way is answered with that release named and planning under way; an answer stating that no release is in progress in that situation fails the check.",
+              "**AC-2**: At each stage of a release — planning, work on its tasks, verification, audit and finalization — the stage reported in the answer is the stage the release actually holds at the moment of the answer, and after a stage change the next answer reports the new stage.",
+              "**AC-3**: The answer names the current task and the concrete stage it is at, the next answer reports the next stage after the task moves, and when no task is in progress the answer says so plainly.",
+              "**AC-4**: The answer names the agent working at the moment and what it is doing at every stage, names the new agent once another takes over, and names no agent or activity that is not occurring.",
+              "**AC-5**: The answer lists the later releases in recorded order from the roadmap as it stands at that moment; with no roadmap recorded or an empty roadmap it says so and names no entry; after the roadmap is edited the next answer shows the edit.",
+              "**AC-6**: A change of release, stage, task, working agent or roadmap made between two questions is visible in the second answer without any restart.",
+              "**AC-7**: Answering a question about the state leaves the records of the release, the tasks and the roadmap unchanged.",
+              "**AC-8**: Review of the answers and of the guidance given to the chat agent shows the state described in ordinary product language about what is happening, what has happened and what comes next, with internal stage names and agent role names not used as the explanation of where the work stands.",
+              "**AC-9**: Review shows the plain wording contradicts nothing in the state: no work presented as finished while it is under way, no working agent claimed when none is working, no next step promised that the state does not hold.",
+              "**AC-10**: Review of the project guidance and documentation that describe what the chat agent says about the current state shows they describe this accurate and plain-language behaviour.",
+              "**AC-11**: In a real interactive session, a question about the state asked while a release has been chosen and planning is under way is answered with that release named and planning under way, and a question asked while a task is being worked on names the task, its concrete stage and what the working agent is doing, matching the state at that moment.",
+              "**AC-12**: The real-session check fails when the chat agent again answers that no release is in progress while one is being planned, or when any of its state answers stops matching the state at the moment it is given."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=release_lifecycle,owner_message_step_boundary python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_state tests.test_owner_message_interruption",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.24.0-alpha.3",
+      "tag": "v0.24.0-alpha.3",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.24.0-alpha.3"
+      },
+      "status": "pushed"
+    }
   }
 }
