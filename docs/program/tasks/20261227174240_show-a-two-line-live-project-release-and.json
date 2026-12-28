@@ -119,7 +119,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -176,11 +176,19 @@
     {
       "status": "done",
       "at": "2026-12-28T11:45:42+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-28T11:50:53+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T11:51:54+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-28T11:40:45+00:00",
-  "finished_at": "2026-12-28T11:45:42+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "The two-line live project, release and task block directly below the input window is implemented and verified in the code repository; no further code change was needed in this retry.\n\nState carried from the earlier sessions and confirmed here:\n- The client draws a dedicated block of exactly two rows directly under the framed input window on every screen drawing, with its own colour, no content between the input window and the block, and two rows kept at every window size, including after resizes (the input window's clean redraw still holds).\n- The upper line names the current project, the current release, the release stage in ordinary words and the finished/total task counts as reported by the engine; the lower line names the current task and its concrete stage in ordinary words. Nothing unreported is invented; a part with nothing under way is stated plainly; finished/queued tasks and ended releases are never named as current.\n- With no project selected both lines state that no project is set and name no release, task, stage or count; with a project selected only that project's work is read.\n- The block follows reported work by itself (stage moves, task changes, counts change, a task finishing), replacing its two rows in place without touching the dialogue, typed text or caret, and writes nothing when the report is unchanged.\n- The README describes the block, its placement, its live updates, the no-project state and the resize behaviour truthfully, without volatile implementation detail.\n\nVerification in this retry: `python3 -m unittest tests.test_work_block tests.test_screen tests.test_regions tests.test_resize_redraw tests.test_work_section tests.test_live_work tests.test_live_activity tests.test_in_flight_indicator tests.test_prompt_echo tests.test_startup_history tests.test_work_as_it_moves tests.test_slash` ran 258 tests with OK (exit code 0).\n\nRemaining unrelated-to-code failure: the task's stored declared real-terminal end-to-end set lives in the control repository (main), not in this repository, and the supplied rewritten specification records the narrowed set only in prose — its structured End-to-end Scope section is empty (\"—\") and it does not name the kept or excluded scenarios. Recorded as a spec issue below.",
     "files_changed": [
@@ -722,13 +730,6 @@
         "replacement": "tests/test_resize_redraw.py: NoResidueTest.test_the_bottom_of_the_screen_holds_the_closing_border_and_the_block"
       }
     ],
-    "spec_issues": [
-      {
-        "requirement": "A4/A5 and R7 — the declared real-terminal end-to-end set must pass in a real terminal session of the real client over the real engine, and the excluded scenarios must be recorded with justification and handed to the release's real-terminal verification task.",
-        "problem": "The task's stored declared real-terminal scenario set is a control artifact in the main repository, not in the code repository, so nothing in this repository can narrow it. In the specification supplied with the task, the structured End-to-end Scope section is empty (\"—\") and the exclusion is stated only in prose in Assumptions, without naming the kept or the excluded scenarios; the three scenarios whose assertions forbid anything drawn below the input frame (startup history, live resize and resize cleanup) use a frame check that collects every non-empty row below the input frame as a failure, which directly contradicts R0/AC-1 requiring the two-line block there. As long as the stored declared set still names those three scenarios, a correct implementation in the code repository can never make the declared run pass and QA will repeat the same failure.",
-        "proposal": "Record the narrowed set in the task's declared end-to-end entry in the release plan (main repository): keep startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity and resize; exclude bounded_history, resize_live and resize_cleanup with the recorded justification that their current expectations require nothing below the input frame and contradict the two-line block, and hand their update to the release's own real-terminal verification task in the main repository. The requirements and acceptance criteria about the two-line block stay unchanged."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "92fa6dcb3304870d35d03abf27d5a52bb1e5d969",
@@ -789,17 +790,21 @@
     },
     "spec_rework_count": 1,
     "feedback": [
-      "The specification was rewritten after an invalid check: The task's declared end-to-end verification set contains real-terminal scenarios whose assertions contradict the requirement the task itself must implement, and whose update the specification explicitly places outside this task's repository. In repository main, tests/e2e/run_client_terminal_e2e.py: clean_frame() (line 1484-1554) requires \"The input window must be an intact box and nothing may be drawn below it\" (line 1487; lines 1531-1533 collect every non-empty row below the frame's bottom edge as a failure, and line 1542 requires `not below`), and single_input_frame() builds on it. bounded_history uses single_input_frame() for its \"the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border\" check (line 5304, 5323-5349); resize_live uses _clean_after_resize()/single_input_frame() for both its resize checks (lines 4396-4421, 5373, 5417, 5440); resize_cleanup uses clean_frame()/_resized_clean() (lines 7582-7609, 7629, 7729). D-158 and FR-1/AC-1 require a two-line block directly below the input window, so a correct implementation necessarily fails those checks: the QA run shows \"FAIL bounded history: the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border\" and \"FAIL resize live: repeated resizes while the input area holds text leave exactly one clean input frame and keep the input\", and because clean_frame() can never accept the block below the frame, each of the five resize waits in _clean_after_resize() burns its 45s timeout, dragging resize_live to 512s until the watchdog terminates the run at 600s before resize_cleanup ran. The specification's Non-Goals state \"Changing the real-terminal scenarios themselves in this task: the scenarios live outside this repository, and bringing their screen expectations in line belongs to the release's real-terminal verification work\", and its own Risks say the full declared run \"fails on them until the release's real-terminal verification brings their screen expectations in line\", so no code change in the code repository can ever make this task's declared end-to-end set pass and every rework repeats the same QA failure. Rewrite the specification so that this task's declared end-to-end set names only the real-terminal scenarios whose expectations remain valid with the two-line block below the input window and that exercise the block in a real terminal (startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, resize), and record with its justification, as the end-to-end rules require, that bounded_history, resize_live and resize_cleanup are brought into line with the two-line block (nothing may no longer be drawn below the input frame) and run by the release's real-terminal verification task in the main repository; remove the specification's acceptance of a guaranteed-failing declared run from Risks, Assumptions and Scope, and keep the requirements and acceptance criteria about the two-line block unchanged.",
-      "Implement the new specification. Do not change code only to satisfy the old check."
+      "The specification was rewritten by the planner to v1.1.x after accepting your specification issue; implement and verify this new version rather than the earlier one. Its revision history records that no real-terminal scenario is excluded and the task's declared end-to-end set is the recorded one (startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, bounded_history, resize, resize_live, resize_cleanup).",
+      "The contradiction you reported has been resolved in repository main: tests/e2e/run_client_terminal_e2e.py now treats the two-line block as expected rather than forbidden. clean_frame()/input_block() read the two rows directly below the input frame (first row starting with 'project:', second row starting with 'task:' or 'no task', with nothing else drawn below them) and fail when the block is missing or misplaced; work_block()/block_fields() parse the rows as 'project: ... · release: ... · stage: ... · tasks: N of M finished' and 'task: ... · stage: ...', which is the wording the client's work_block() already emits.",
+      "Check the delivered client against those updated main-repository real-terminal expectations (block row wording and field order, the 'no release under way' and 'no task under way' rows, the block staying exactly two rows directly below the input frame at every window size tried, and clean redraw on resize) and run the task's declared checks; fix any mismatch you find in the client."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "The task's declared end-to-end verification set contains real-terminal scenarios whose assertions contradict the requirement the task itself must implement, and whose update the specification explicitly places outside this task's repository. In repository main, tests/e2e/run_client_terminal_e2e.py: clean_frame() (line 1484-1554) requires \"The input window must be an intact box and nothing may be drawn below it\" (line 1487; lines 1531-1533 collect every non-empty row below the frame's bottom edge as a failure, and line 1542 requires `not below`), and single_input_frame() builds on it. bounded_history uses single_input_frame() for its \"the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border\" check (line 5304, 5323-5349); resize_live uses _clean_after_resize()/single_input_frame() for both its resize checks (lines 4396-4421, 5373, 5417, 5440); resize_cleanup uses clean_frame()/_resized_clean() (lines 7582-7609, 7629, 7729). D-158 and FR-1/AC-1 require a two-line block directly below the input window, so a correct implementation necessarily fails those checks: the QA run shows \"FAIL bounded history: the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border\" and \"FAIL resize live: repeated resizes while the input area holds text leave exactly one clean input frame and keep the input\", and because clean_frame() can never accept the block below the frame, each of the five resize waits in _clean_after_resize() burns its 45s timeout, dragging resize_live to 512s until the watchdog terminates the run at 600s before resize_cleanup ran. The specification's Non-Goals state \"Changing the real-terminal scenarios themselves in this task: the scenarios live outside this repository, and bringing their screen expectations in line belongs to the release's real-terminal verification work\", and its own Risks say the full declared run \"fails on them until the release's real-terminal verification brings their screen expectations in line\", so no code change in the code repository can ever make this task's declared end-to-end set pass and every rework repeats the same QA failure. Rewrite the specification so that this task's declared end-to-end set names only the real-terminal scenarios whose expectations remain valid with the two-line block below the input window and that exercise the block in a real terminal (startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, resize), and record with its justification, as the end-to-end rules require, that bounded_history, resize_live and resize_cleanup are brought into line with the two-line block (nothing may no longer be drawn below the input frame) and run by the release's real-terminal verification task in the main repository; remove the specification's acceptance of a guaranteed-failing declared run from Risks, Assumptions and Scope, and keep the requirements and acceptance criteria about the two-line block unchanged.",
-      "retryable": null
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
+      "retryable": false
     },
-    "attempts": 0,
+    "attempts": 1,
     "rework_count": 0,
     "manual_retries": 1,
-    "failure": {}
+    "spec_feedback": [
+      "the planner accepted the specification issue and rewrote the specification; implement the new version"
+    ],
+    "retry_after": "2026-12-28T11:52:54+00:00"
   }
 }
