@@ -3,7 +3,7 @@
 - Task: `20261227174240_show-concrete-work-actions-one-page-diff`
 - Project: `forgel-1d2bf685`
 - Verdict: **FAIL**
-- Finished: 2026-12-28T15:03:23+00:00
+- Finished: 2026-12-28T15:12:37+00:00
 
 ## Summary
 
@@ -30,7 +30,7 @@ other tasks recorded before it or between its commits is not part of it.
 
 ## Blocking
 
-- Unjustified test removal: line:def test_reported_history_is_shown_in_order_without_a_replayed_stage(self) -> None:
+- Unjustified test removal: line:def test_recent_history_and_current_stage_are_shown_once_in_order(self) -> None:
 
 ## Verdict Gate
 
@@ -38,6 +38,6 @@ other tasks recorded before it or between its commits is not part of it.
 
 ## Test Removals
 
-- line:def test_reported_history_is_shown_in_order_without_a_replayed_stage(self) -> None:
+- line:def test_recent_history_and_current_stage_are_shown_once_in_order(self) -> None:
 
 

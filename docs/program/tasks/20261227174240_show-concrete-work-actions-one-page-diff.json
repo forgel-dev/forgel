@@ -113,7 +113,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -210,13 +210,25 @@
     {
       "status": "done",
       "at": "2026-12-28T15:06:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-28T15:06:08+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-28T15:12:38+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T15:13:42+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-28T15:04:25+00:00",
-  "finished_at": "2026-12-28T15:06:08+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Restored the original test name `test_reported_history_is_shown_in_order_without_a_replayed_stage` in `tests/test_work_history_and_diffs.py`, which the review flagged as an unjustified test removal after the previous attempt renamed it to `test_recent_history_and_current_stage_are_shown_once_in_order`. The test body and all of its checks remain intact; the cumulative task diff against the base no longer removes any test. The rest of the task work from earlier attempts is unchanged: concrete action entries in the main area, one-page diffs with a truncation marker and on-request expansion, release history with the current stage as the starting point, the release-stage row and the two-line live block. Verified with the task unit test command: 67 tests, OK.",
+    "summary": "Restored the original test name `test_reported_history_is_shown_in_order_without_a_replayed_stage` in `tests/test_work_history_and_diffs.py`, which the review flagged as an unjustified test removal after the previous attempt renamed it to `test_recent_history_and_current_stage_are_shown_once_in_order`. The test body and all of its checks remain intact; the cumulative task diff against the base no longer removes any test. The rest of the task work from earlier attempts is unchanged: concrete action entries in the main area, one-page diffs with a truncation marker and on-request expansion, release history with the current stage as the starting point, the release-stage row and the two-line live block. Verified with the task unit test command: 67 tests, OK.; task review failed",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -2941,9 +2953,9 @@
       "review_required": false,
       "failure_kind": ""
     },
-    "rework_count": 3,
+    "rework_count": 4,
     "feedback": [
-      "Unjustified test removal: line:def test_reported_history_is_shown_in_order_without_a_replayed_stage(self) -> None:"
+      "Unjustified test removal: line:def test_recent_history_and_current_stage_are_shown_once_in_order(self) -> None:"
     ],
     "last_failure": {
       "kind": "review",
@@ -2955,10 +2967,9 @@
       "summary": "Tests were deleted without a justification.",
       "requirements": [],
       "blocking": [
-        "Unjustified test removal: line:def test_reported_history_is_shown_in_order_without_a_replayed_stage(self) -> None:"
+        "Unjustified test removal: line:def test_recent_history_and_current_stage_are_shown_once_in_order(self) -> None:"
       ],
       "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.review.md"
-    },
-    "failure": {}
+    }
   }
 }
