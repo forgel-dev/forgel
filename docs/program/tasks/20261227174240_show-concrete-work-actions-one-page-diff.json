@@ -161,12 +161,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-28T14:57:05+00:00"
-    },
     {
       "status": "failed",
       "at": "2026-12-28T15:03:24+00:00"
@@ -362,11 +358,15 @@
     {
       "status": "failed",
       "at": "2026-12-28T18:11:16+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T18:15:17+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-28T17:54:24+00:00",
-  "finished_at": "2026-12-28T17:59:04+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Addressed the review defect about an unjustified test removal by restoring `test_a_feed_action_that_stays_running_keeps_later_entries_moving` in `tests/test_work_history_and_diffs.py`. The test keeps its whole scenario and checks (a feed action that stays running while a request is live is drawn once, before the later release-stage entry and later work, and the request's end never freezes subsequent entries); only its wait condition was brought in line with the current screen: it waits for the drawn history entry `▸ release stage: finalization` rather than for any occurrence of the release-stage text, since the live working-state section now also carries that text before the journal entry is drawn, and the ordering check compares against that same drawn entry. The test passes together with the previously delivered implementation (proposal diff visible while a started action waits, one-page shortened diffs with a marker, concrete actions and release history in the main area). The declared task test command passes 78 tests.; task review failed",
     "files_changed": [
@@ -5802,14 +5802,12 @@
     },
     "rework_count": 12,
     "feedback": [
-      "forgel_code/screen.py (LogPainter._pending_settled/_pending_movable/_block) together with forgel_code/interactive.py (merge_action_item clearing progress): a running action of the followed work and its on-going progress are never shown on the terminal — the journal holds the started action and writes it only once settled, when progress is dropped — so FR-1/FR-3 and AC-A1 are violated ('an action that runs long keeps showing that it is alive'). tests/test_work_history_and_diffs.py:839 and :878 assert this absent behaviour, and README.md:436-444 documents the opposite.",
-      "forgel_code/screen.py (LogPainter._pending_movable/_flush_pending/_block): when a later entry arrives behind a still-running feed action, the action is written once as 'running'; because the journal is write-once and never revisits a written item, the later finished/failed outcome with its result/reason never reaches the screen and the scrollback permanently reads 'running'. Violates FR-2/AC-A2; tests/test_work_history_and_diffs.py:1056-1058 encodes the 'running' row and never settles that action.",
-      "forgel_code/interactive.py (add_feed_action, lines 7205-7219): when the work reports retry_of as the contract specifies (the failed action's id), the retry entry is shown as 'retry of <id>' because action_reference is used only when retry_of is empty or '?'; the owner never sees that id on the earlier entry, so the retry does not name the action it repeats (FR-2/AC-A2).",
-      "forgel_code/interactive.py (observe_stage lines 6679-6704 and history_entries lines 7388-7415): release-stage history entries read only 'release stage: <stage>' and never name the release they belong to (the extracted release value is unused), and the snapshot-history fallback reads the recorded 'stage' instead of the concrete release_stage/task_stage, so release history entries can show the recorded status rather than the stage the release or task passed through (FR-10/AC-C1)."
+      "The specification was rewritten after an invalid check: The specification contradicts itself about a running action and never states an observable outcome that satisfies both sides: FR-1/FR-2/FR-3/AC-A1/AC-A2/AC-A4 require a running action and its on-going progress to be visible in the main area with its state changing in place from running to finished or failed, while FR-12/FR-14/AC-C3/AC-D1 require everything shown in the main area to be ordinary output written once and never written again. The implementation resolved this by holding a running action out of the terminal until it settles (discarding its progress) and, when a later entry forces it out, writing it once as 'running' so it stays 'running' forever; the review rejects both, its four blocking findings have recurred across repeated reworks, and the tests and README were made to claim the behaviour the terminal does not have. The rewritten specification must state the observable outcome unambiguously: while an action runs, the owner sees it on the screen with its running state and its latest reported progress, updated as progress arrives, so a long-running action stays visibly alive and does not hold later entries back; when it finishes or fails, the owner sees a single entry for that action reading finished or failed with its result or reason and no row is left reading 'running'; a retried action appears as its own entry naming the earlier action in terms the owner has already seen, not an opaque identifier; release-stage and task-stage history entries name the release or task they belong to and show the stage that was actually passed through; and the settled history already in the terminal scrollback is never rewritten.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
     ],
     "last_failure": {
       "kind": "review",
-      "message": "Tests were deleted without a justification.",
+      "message": "The specification contradicts itself about a running action and never states an observable outcome that satisfies both sides: FR-1/FR-2/FR-3/AC-A1/AC-A2/AC-A4 require a running action and its on-going progress to be visible in the main area with its state changing in place from running to finished or failed, while FR-12/FR-14/AC-C3/AC-D1 require everything shown in the main area to be ordinary output written once and never written again. The implementation resolved this by holding a running action out of the terminal until it settles (discarding its progress) and, when a later entry forces it out, writing it once as 'running' so it stays 'running' forever; the review rejects both, its four blocking findings have recurred across repeated reworks, and the tests and README were made to claim the behaviour the terminal does not have. The rewritten specification must state the observable outcome unambiguously: while an action runs, the owner sees it on the screen with its running state and its latest reported progress, updated as progress arrives, so a long-running action stays visibly alive and does not hold later entries back; when it finishes or fails, the owner sees a single entry for that action reading finished or failed with its result or reason and no row is left reading 'running'; a retried action appears as its own entry naming the earlier action in terms the owner has already seen, not an opaque identifier; release-stage and task-stage history entries name the release or task they belong to and show the stage that was actually passed through; and the settled history already in the terminal scrollback is never rewritten.",
       "retryable": false
     },
     "review": {
@@ -6226,10 +6224,6 @@
         }
       ]
     },
-    "failure": {
-      "kind": "review",
-      "message": "The change adds the work feed's concrete actions, one-page diffs and reported release history to the client and updates the documentation, and most diff/history/terminal-preservation behaviour holds (QA's environment e2e and task test command are green, no test removals). However the core live-action behaviour is not delivered on the product's real terminal: a running action of the work the session follows is held out of the journal by LogPainter and only written once settled (at which point its progress is discarded), so an owner watching a long-running action never sees it or its progress and cannot tell a slow action from a stalled one; when a later entry forces a still-running action into the journal it is written once as \"running\" and never revisited, so it stays \"running\" in the scrollback after it finishes or fails; a retry entry names the earlier action by an opaque id the owner never sees; and release-stage history entries do not name the release they belong to. The README and new tests encode/claim behaviour the terminal does not have.",
-      "retryable": false
-    }
+    "spec_rework_count": 1
   }
 }
