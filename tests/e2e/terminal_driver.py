@@ -85,6 +85,17 @@ NOTE_EDIT_REPLY = "Replace the fixture note with the edited one."
 NOTE_EDIT_PATH = "app/note.txt"
 NOTE_EDIT_BEFORE = "A plain fixture note.\n"
 NOTE_EDIT_AFTER = "An edited fixture note.\n"
+# The status question answered by the chat agent from the live state the engine
+# gives it, and the deliberately oversized code change whose diff is longer
+# than one visible page.
+STATUS_QUESTION = "Tell me where the work stands right now."
+BIG_DIFF_MESSAGE = "Rewrite the big fixture notes."
+BIG_DIFF_PATH = "app/big_notes.txt"
+BIG_DIFF_REPLY = "Rewrite the big notes file with sixty lines."
+BIG_DIFF_CONTENT = "".join(
+    f"line {number:03d} of the changed notes\n" for number in range(1, 61)
+)
+BIG_DIFF_LAST = "line 060 of the changed notes"
 # The block the run pastes into the session as a genuine terminal paste. Every
 # line is short enough to stand on one row of the input window, so the block can
 # be read back exactly as it was pasted.
@@ -181,7 +192,7 @@ STREAM_END = "streamed-answer-end"
 TYPING_STREAM_MESSAGE = "TypingWhileStreaming"
 TYPING_WORK_MESSAGE = "ShowLiveWork"
 TYPING_WORK_ANSWER = "The live work ran while the message was typed."
-TYPING_LIVE_MESSAGE = "TypingWhileWorkRuns"
+TYPING_LIVE_MESSAGE = "TypingWhileWorkRunsDuringLiveWork"
 # The release's input-path scenarios: one Enter sends the typed message, free
 # text reaches the engine as a model request, and a session-exit word ends the
 # client session locally while a phrase merely containing it does not.
@@ -251,6 +262,13 @@ REPLIES: dict[str, dict[str, Any]] = {
         "files": [
             {"path": NOTE_EDIT_PATH, "content": NOTE_EDIT_AFTER}
         ],
+    },
+    STATUS_QUESTION: {"kind": "answer", "reply": ""},
+    BIG_DIFF_MESSAGE: {
+        "kind": "file_changes",
+        "repo_id": "main",
+        "reply": BIG_DIFF_REPLY,
+        "files": [{"path": BIG_DIFF_PATH, "content": BIG_DIFF_CONTENT}],
     },
 }
 
@@ -464,6 +482,9 @@ class Bridge(threading.Thread):
             text: list(replies) for text, replies in SEQUENCES.items()
         }
         self.contains: dict[str, dict[str, Any]] = {}
+        self.state_replies: set[str] = set()
+        self.state_prompts: list[str] = []
+        self.held_count = 0
         self.delays: dict[str, float] = {}
         self.progressive: dict[str, ProgressiveAnswer] = {}
         self.holds: set[str] = set()
@@ -509,6 +530,9 @@ class Bridge(threading.Thread):
             text: list(replies) for text, replies in SEQUENCES.items()
         }
         self.contains = {}
+        self.state_replies = set()
+        self.state_prompts = []
+        self.held_count = 0
         self.delays = {}
         for state in self._streams.values():
             with state.condition:
@@ -587,6 +611,23 @@ class Bridge(threading.Thread):
                 )
             return True
 
+    @staticmethod
+    def _state_text(messages: list[dict[str, Any]]) -> str:
+        """The live work state the engine gave the model, as it rendered it."""
+
+        whole = "\n\n".join(
+            str(item.get("content", "")) for item in messages
+        )
+        index = whole.find("Live work state (")
+        if index < 0:
+            return ""
+        lines: list[str] = []
+        for line in whole[index:].splitlines():
+            lines.append(line)
+            if line.startswith("Next stage:"):
+                break
+        return "\n".join(lines).strip()
+
     def _remember_reply(self, carried: str) -> None:
         self.reply_times.setdefault(carried, []).append(time.monotonic())
 
@@ -654,10 +695,27 @@ class Bridge(threading.Thread):
             index = self._taken.get(carried, 0)
             self._taken[carried] = index + 1
             reply = sequence[min(index, len(sequence) - 1)]
+        elif carried in self.state_replies:
+            whole = "\n\n".join(
+                str(item.get("content", "")) for item in messages
+            )
+            self.state_prompts.append(whole)
+            reply = {
+                "kind": "answer",
+                "reply": self._state_text(messages),
+            }
         else:
             reply = self.answers[carried]
-        if carried in self.holds and not self._await_permit(carried):
-            return
+        if carried in self.holds:
+            with self._hold_condition:
+                self.held_count += 1
+            try:
+                allowed = self._await_permit(carried)
+            finally:
+                with self._hold_condition:
+                    self.held_count -= 1
+            if not allowed:
+                return
         plan = self.progressive.get(carried)
         state = self._streams.get(carried)
         if plan is not None and state is not None:

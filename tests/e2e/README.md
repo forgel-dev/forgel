@@ -476,6 +476,40 @@ content are on screen, leave exactly one clean input frame with no stray
 fragments or duplicated borders. Each is a named scenario of its own, and the
 earlier scenarios of the gate keep their behaviour.
 
+The same gate also proves the live work visibility added by this release on the
+real terminal against the running engine. The `message_visibility` scenario
+holds an earlier request and sends another message from the installed client,
+then samples the terminal screen continuously from the sending until the work
+output for that message appears, presenting the sampled screens, passing only
+when the sent message is never absent and failing naming the moment it was.
+The `pickup_planning`, `pickup_requirements`, `pickup_coding`, `pickup_quality`,
+`pickup_review`, `pickup_audit` and `pickup_finalization` scenarios drive a real
+planning, requirements writing, coding, quality verification, review, release
+audit and release finalization stage, send an owner message from the terminal
+while that stage works, and record the stage, the agent, the completed step and
+the moment the message was taken up; a message that waits for a handover
+between agents, a task end, a stage end or a release end fails naming the
+boundary it waited for. The `work_block_live` scenario reads the two-line block
+directly below the input window, proves it names the current project, the
+release with its stage and the finished and total task counts and the task
+with its concrete stage agreeing with the engine's state, and proves that it
+changes by itself while the session stays open and keeps its two lines with no
+artefacts elsewhere on the screen. The `oversized_diff` scenario proposes a
+change larger than one page and proves it is drawn as at most one page with a
+visible truncation marker and that the remaining part is reached from the
+terminal without the change being worked out a second time. The
+`release_history_actions` scenario proves the main area shows the concrete
+actions of the work individually and successively with their attribution and
+keeps the history of work on the release — its stages and its tasks. The
+`status_answers` scenario asks the chat agent about the live state while work
+runs and compares the answer with the state the engine holds and the state
+given to the chat agent at that moment; the planning pickup scenario also asks
+while a release is being planned. The existing scenarios whose screen
+expectations the delivered screen changes — the two rows directly below the
+input window, the live entries, the one-page shortened diff and the release's
+work history — expect that screen on the display and keep every other check
+they carried.
+
 The run also carries the owner's own task decisions. In a terminal of its own the
 installed client accepts a finished task and, in another, sends a finished task
 back with the reason the owner states; the run reads the outcome each terminal

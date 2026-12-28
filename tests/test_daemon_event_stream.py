@@ -1549,8 +1549,8 @@ class VersionAndMainLoopTest(_EventStreamTest):
                 {
                     "api_version": daemon_api.API_VERSION,
                     "type": "request",
-                    "operation": "tasks",
-                    "params": {"project": self.project_id},
+                    "operation": "projects",
+                    "params": {},
                     "context": {
                         "cwd": str(self.layout.control),
                         "env": environment,
@@ -1589,7 +1589,7 @@ class VersionAndMainLoopTest(_EventStreamTest):
                     and frame.get("actor") == "runtime"
                     and frame.get("action")
                     == "serve the client operation"
-                    and frame.get("target") == "tasks"
+                    and frame.get("target") == "projects"
                     and frame.get("state") == "completed"
                     for frame in seen
                 ),
@@ -1642,7 +1642,7 @@ class VersionAndMainLoopTest(_EventStreamTest):
             event="activity",
             actor="runtime",
             action="serve the client operation",
-            target="tasks",
+            target="projects",
             state="completed",
         )
         for item in (

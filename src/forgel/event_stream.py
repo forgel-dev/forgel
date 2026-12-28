@@ -208,8 +208,15 @@ def _snapshot_frame(
 class _Attribution:
     """Turns a work report into an attributed stream event."""
 
-    def __init__(self, layouts: Mapping[str, ProjectLayout]) -> None:
+    def __init__(
+        self,
+        layouts: Mapping[str, ProjectLayout],
+        names: Mapping[str, str] | None = None,
+    ) -> None:
         self._layouts = dict(layouts)
+        self._names = {
+            str(key): str(value) for key, value in (names or {}).items()
+        }
         self._tasks: dict[
             tuple[str, str], tuple[tuple[int, int], str]
         ] = {}
@@ -253,12 +260,14 @@ class _Attribution:
         fields.pop("release", None)
         fields.pop("task", None)
         fields.pop("stage", None)
+        fields.pop("name", None)
         return daemon_api.event_frame(
             kind,
             project=project,
             release=release,
             task=task,
             stage=stage,
+            name=self._names.get(project, ""),
             **fields,
         )
 
@@ -361,6 +370,11 @@ def begin_operation(
     """Report the daemon's handling of one request as a runtime action."""
 
     if operation == daemon_api.STREAM_OPERATION:
+        return None
+    if operation in {"status", "tasks", "session", "project-for"}:
+        # The terminal client's work feed refreshes these read-only state
+        # queries continuously; reporting each refresh as an action of the
+        # work would flood the history and feed the refresh loop.
         return None
     try:
         project = _operation_project(
@@ -564,23 +578,23 @@ class DaemonEventStream:
                         str(exc),
                     )
                     return False
-                targets = [
-                    (
-                        str(project["id"]),
-                        ProjectLayout.detect(str(project["workspace"])),
-                    )
-                ]
+                records = [project]
             else:
-                targets = [
-                    (
-                        str(project["id"]),
-                        ProjectLayout.detect(str(project["workspace"])),
-                    )
-                    for project in ledger.list_projects()
-                ]
+                records = list(ledger.list_projects())
         finally:
             ledger.close()
-        attribution = _Attribution(dict(targets))
+        targets = [
+            (
+                str(project["id"]),
+                ProjectLayout.detect(str(project["workspace"])),
+            )
+            for project in records
+        ]
+        names = {
+            str(project["id"]): str(project.get("name") or "")
+            for project in records
+        }
+        attribution = _Attribution(dict(targets), names)
         collected: list[dict[str, Any]] = []
         holder: dict[str, Any] = {"subscriber": None}
 

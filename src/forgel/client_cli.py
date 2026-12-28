@@ -32,6 +32,7 @@ from . import model_adapters
 from . import pending
 from . import progress
 from . import project_resolution
+from . import work_state
 from . import questions as question_store
 from . import release_train
 from . import session as session_store
@@ -369,12 +370,43 @@ def target(ledger: Ledger, args: Any) -> dict[str, Any]:
     return resolve_project(ledger, token)
 
 
-def task_view(task: dict[str, Any]) -> dict[str, Any]:
+def _concrete_stages(
+    layout: ProjectLayout,
+    task_list: list[dict[str, Any]],
+    releases: list[dict[str, Any]],
+) -> tuple[dict[str, str], dict[str, str]]:
+    """The concrete stage of every task and every release the records hold."""
+
+    hints = progress.JournalHints()
+    for record in progress.read_journal(layout):
+        hints.observe(record)
+    state = progress.LiveState(task_list, releases, hints)
+    release_stages = {
+        release_id: str(info.get("stage") or "")
+        for release_id, info in state.release_info.items()
+    }
+    return dict(state.task_stages), release_stages
+
+
+def _task_stage(task: dict[str, Any], stages: dict[str, str]) -> str:
+    """The concrete stage a task is being worked at, or nothing when idle."""
+
+    status = str(task.get("status") or "")
+    stage = stages.get(str(task.get("id") or ""), "")
+    if status not in project_resolution.ACTIVE_TASK_STATES and (
+        stage not in progress.TASK_STAGE_ACTIVITY
+    ):
+        return ""
+    return work_state.stage_words(progress.TASK, stage, status) or stage
+
+
+def task_view(task: dict[str, Any], stage: str = "") -> dict[str, Any]:
     result = dict(task.get("result") or {})
     return {
         "id": task.get("id"),
         "title": task.get("title"),
         "status": task.get("status"),
+        "stage": stage,
         "repo_id": task.get("repo_id") or "",
         "plan_id": task.get("plan_id") or "",
         "release_id": task.get("release_id") or "",
@@ -1026,10 +1058,11 @@ def tasks(settings: Settings, ledger: Ledger, args: Any) -> int:
     except ProjectError as exc:
         return fail(args, "tasks", str(exc))
     layout = ProjectLayout.detect(project["workspace"])
-    items = [
-        task_view(task)
-        for task in task_store.listed_tasks(layout)
-    ]
+    listed = task_store.listed_tasks(layout)
+    stages, _release_stages = _concrete_stages(
+        layout, listed, release_train.list_releases(layout)
+    )
+    items = [task_view(task, _task_stage(task, stages)) for task in listed]
     if items:
         lines = [
             _say(args, "client_tasks_header", count=len(items))
@@ -1159,8 +1192,15 @@ def answer(settings: Settings, ledger: Ledger, args: Any) -> int:
 
 
 def _finish_task(
-    args: Any, project: dict[str, Any], updated: dict[str, Any], text: str
+    args: Any,
+    project: dict[str, Any],
+    layout: ProjectLayout,
+    updated: dict[str, Any],
+    text: str,
 ) -> int:
+    stages, _release_stages = _concrete_stages(
+        layout, task_store.list_tasks(layout), release_train.list_releases(layout)
+    )
     emit(
         args,
         envelope(
@@ -1168,7 +1208,7 @@ def _finish_task(
             "task",
             text,
             project=project_ref(project),
-            task=task_view(updated),
+            task=task_view(updated, _task_stage(updated, stages)),
         ),
     )
     return 0
@@ -1204,6 +1244,7 @@ def task(settings: Settings, ledger: Ledger, args: Any) -> int:
         return _finish_task(
             args,
             project,
+            layout,
             created,
             _say(args, "client_queued", task=created["id"]),
         )
@@ -1267,7 +1308,7 @@ def task(settings: Settings, ledger: Ledger, args: Any) -> int:
         except ValueError as exc:
             return fail(args, "task", str(exc))
         task_store.commit_task(layout, updated["id"], commit_message)
-        return _finish_task(args, project, updated, message)
+        return _finish_task(args, project, layout, updated, message)
     if action == "review":
         from .model import build_model_client
         from .task_review import rerun_review
@@ -1291,6 +1332,7 @@ def task(settings: Settings, ledger: Ledger, args: Any) -> int:
         return _finish_task(
             args,
             project,
+            layout,
             updated,
             _say(
                 args,
@@ -1321,6 +1363,7 @@ def task(settings: Settings, ledger: Ledger, args: Any) -> int:
         return _finish_task(
             args,
             project,
+            layout,
             updated,
             _say(args, verb_key, task=updated["id"]),
         )
@@ -1333,12 +1376,13 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
         state[1] if state is not None else ledger.current_generation(project_id)
     )
     latest = task_store.latest_task(layout)
-    tasks = [
-        task_view(item)
-        for item in sorted(
-            task_store.list_tasks(layout), key=task_store.schedule_key
-        )
-    ]
+    listed = sorted(
+        task_store.list_tasks(layout), key=task_store.schedule_key
+    )
+    stages, _release_stages = _concrete_stages(
+        layout, listed, release_train.list_releases(layout)
+    )
+    tasks = [task_view(item, _task_stage(item, stages)) for item in listed]
     staging: dict[str, Any] | None = None
     staging_path = layout.artifact("staging.json")
     if staging_path.exists():
@@ -1363,6 +1407,7 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
             if approval is not None
             else None
         )
+    latest_id = str(latest.get("id") or "") if latest is not None else ""
     return {
         "id": project_id,
         "name": project["name"],
@@ -1371,7 +1416,11 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
         "generation": generation,
         "checkpoint": checkpoint,
         "state": project_state(ledger, project),
-        "task": task_view(latest) if latest is not None else None,
+        "task": (
+            task_view(latest, _task_stage(latest, stages))
+            if latest is not None
+            else None
+        ),
         "tasks": tasks,
         "staging": staging,
         "approvals": approvals,
@@ -1394,13 +1443,23 @@ def release_view(layout: ProjectLayout) -> dict[str, Any] | None:
     once every release is published, so nothing is named as the current one.
     """
 
-    for release in release_train.list_releases(layout):
-        stage = str(release.get("status") or "")
-        if stage in progress.RELEASE_WORKING_STATES or stage == "planned":
+    releases = release_train.list_releases(layout)
+    _, release_stages = _concrete_stages(
+        layout, task_store.list_tasks(layout), releases
+    )
+    for release in releases:
+        status = str(release.get("status") or "")
+        if status in progress.RELEASE_WORKING_STATES or status == "planned":
+            release_id = str(release.get("id") or "")
+            stage = release_stages.get(release_id, status) or status
             return {
-                "id": str(release.get("id") or ""),
+                "id": release_id,
                 "title": str(release.get("title") or ""),
-                "status": stage,
+                "status": status,
+                "stage": work_state.stage_words(
+                    progress.RELEASE, stage, status
+                )
+                or stage,
             }
     return None
 

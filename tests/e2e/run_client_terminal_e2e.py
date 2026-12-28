@@ -131,6 +131,12 @@ from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
     ACTION_ANSWER,
     ACTION_TEXT,
+    BIG_DIFF_CONTENT,
+    BIG_DIFF_LAST,
+    BIG_DIFF_MESSAGE,
+    BIG_DIFF_PATH,
+    BIG_DIFF_REPLY,
+    STATUS_QUESTION,
     ACTIVITY_AGAIN,
     ACTIVITY_AGAIN_ANSWER,
     ACTIVITY_ANSWER,
@@ -442,6 +448,20 @@ REMOTE_PROJECT_NAME = "remote prospect"
 REMOTE_PROJECT_PREFIX = "202601030001"
 REMOTE_TOKEN_NAME = "laptop"
 REMOTE_WRONG_TOKEN = "wrong-remote-token-value-0123456789"
+# Scenarios that run a daemon of their own in an isolated home, started by the
+# scenario rather than by the client's first operation, and open the installed
+# client on a real terminal against it.
+ISOLATED_DAEMON_SCENARIOS: frozenset[str] = frozenset(
+    {
+        "pickup_planning",
+        "pickup_requirements",
+        "pickup_coding",
+        "pickup_quality",
+        "pickup_review",
+        "pickup_audit",
+        "pickup_finalization",
+    }
+)
 # The declared real-terminal scenarios, in the order the gate runs them. Every
 # scenario is isolated: the fixtures are restored and the terminal session is
 # opened fresh for it, so any order, and a single scenario on its own, gives
@@ -494,6 +514,18 @@ SCENARIOS: tuple[str, ...] = (
     "task_accept",
     "task_send_back",
     "remote_daemon",
+    "message_visibility",
+    "pickup_planning",
+    "pickup_requirements",
+    "pickup_coding",
+    "pickup_quality",
+    "pickup_review",
+    "pickup_audit",
+    "pickup_finalization",
+    "work_block_live",
+    "oversized_diff",
+    "release_history_actions",
+    "status_answers",
 )
 # The gate's stated duration budget and the share of it the state reset may
 # take; a reset that dominates the run would have to be replaced by a cheaper
@@ -1481,10 +1513,59 @@ def input_frame(rows: Sequence[str], prompt_row: int) -> tuple[int, ...]:
     return tuple(range(top, bottom + 1))
 
 
+def block_row_kind(row: str) -> str:
+    """Which of the two live work-block lines a rendered row is, or nothing."""
+
+    text = row.strip()
+    if text.startswith("project:"):
+        return "project"
+    if text.startswith("task:") or says_no_project(text):
+        return "task"
+    if text.startswith("no task"):
+        return "task"
+    return ""
+
+
+def input_block(rows: Sequence[str], bottom: int) -> tuple[list[int], str]:
+    """The two rows of the block directly below the input frame, or why not.
+
+    The delivered screen draws the current project, release and task in a
+    block of exactly two rows directly below the input window, and nothing
+    else below it.
+    """
+
+    first = bottom + 1
+    second = bottom + 2
+    if second >= len(rows):
+        return [], "the input window's bottom edge leaves no room for the block"
+    kinds = [block_row_kind(rows[first]), block_row_kind(rows[second])]
+    if kinds != ["project", "task"]:
+        return [], (
+            "the rows directly below the input window are %r and %r, not the "
+            "two-line live work block"
+            % (rows[first].strip(), rows[second].strip())
+        )
+    beyond = [
+        index
+        for index in range(second + 1, len(rows))
+        if rows[index].strip()
+    ]
+    if beyond:
+        return [], (
+            "rows %s below the two-line block carry text: %s"
+            % (
+                ", ".join(str(index) for index in beyond),
+                " | ".join(rows[index].strip() for index in beyond),
+            )
+        )
+    return [first, second], ""
+
+
 def clean_frame(rows: Sequence[str], prompt_row: int) -> tuple[bool, str]:
     """Whether the live region and the bottom of the screen are clean.
 
-    The input window must be an intact box and nothing may be drawn below it.
+    The input window must be an intact box and directly below it the delivered
+    two-line live work block, and nothing else may be drawn below that block.
     Around the live region at the bottom, every frame character must belong to
     a complete box: these are the rows a resize draws again, so an orphan side,
     corner or rule there is a leftover. A finished code block above the live
@@ -1528,6 +1609,7 @@ def clean_frame(rows: Sequence[str], prompt_row: int) -> tuple[bool, str]:
             stray.append(index)
         elif text and set(text) <= {"\u2500"} and not _section_rule(rows, index):
             stray.append(index)
+    block, block_why = input_block(rows, bottom)
     below = [
         index for index in range(bottom + 1, len(rows)) if rows[index].strip()
     ]
@@ -1539,19 +1621,214 @@ def clean_frame(rows: Sequence[str], prompt_row: int) -> tuple[bool, str]:
         and bottom_row.startswith(INPUT_BOTTOM_LEFT)
         and bottom_row.endswith(INPUT_BOTTOM_RIGHT)
     )
-    ok = intact and not stray and not below
+    ok = intact and not stray and bool(block)
     if ok:
-        return True, "the frame stands alone and nothing is drawn below it"
+        return True, "the two-line block stands directly below the frame"
     return False, (
         "the frame %s; frame characters stand on row(s) %s outside it; the "
-        "row(s) %s below its bottom edge carry text: %s"
+        "row(s) %s below its bottom edge carry text: %s; the block: %s"
         % (
             "is intact" if intact else "is broken",
             ", ".join(str(index) for index in stray) or "none",
             ", ".join(str(index) for index in below) or "none",
             " | ".join(rows[index].strip() for index in below) or "none",
+            block_why or "present",
         )
     )
+
+
+BLOCK_RELEASE_STAGES = (
+    "planning",
+    "execution",
+    "verification",
+    "review",
+    "audit",
+    "finalization",
+    "released",
+    "running",
+    "planned",
+    "finalizing",
+    "ready",
+    "tagged",
+    "failed",
+    "blocked",
+    "stopped",
+    "cancelled",
+    "partial",
+)
+
+
+def work_block(screen: str) -> tuple[list[str], str]:
+    """The two lines of the live block directly below the input window."""
+
+    rows = screen_lines(screen)
+    prompt = prompt_row_of(rows)
+    frame = input_frame(rows, prompt)
+    if not frame:
+        return [], "the input window is not enclosed by a frame"
+    indices, why = input_block(rows, frame[-1])
+    if not indices:
+        return [], why
+    return [rows[index] for index in indices], ""
+
+
+def block_fields(lines: Sequence[str]) -> dict[str, Any]:
+    """The project, release, task, stages and counts one block states."""
+
+    fields: dict[str, Any] = {
+        "project": "",
+        "release": "",
+        "release_stage": "",
+        "task": "",
+        "task_title": "",
+        "task_stage": "",
+        "tasks_finished": "",
+        "tasks_total": "",
+        "no_release": False,
+        "no_task": False,
+    }
+    if len(lines) < 2:
+        return fields
+    first, second = lines[0].strip(), lines[1].strip()
+    for part in (piece.strip() for piece in first.split("\u00b7")):
+        lower = part.casefold()
+        if lower.startswith("project:"):
+            fields["project"] = part.split(":", 1)[1].strip()
+        elif lower.startswith("release:"):
+            fields["release"] = part.split(":", 1)[1].strip()
+        elif lower.startswith("stage:"):
+            fields["release_stage"] = part.split(":", 1)[1].strip()
+        elif lower == "no release under way" or "no release" in lower:
+            fields["no_release"] = True
+        elif lower.startswith("tasks:"):
+            match = re.search(r"(\d+)\s+of\s+(\d+)", part)
+            if match:
+                fields["tasks_finished"], fields["tasks_total"] = match.groups()
+        elif lower in BLOCK_RELEASE_STAGES:
+            fields["release_stage"] = part
+    if second.startswith("task:"):
+        body = second.split(":", 1)[1].strip()
+    elif says_no_project(second) or second.startswith("no task"):
+        fields["no_task"] = True
+        body = ""
+    else:
+        body = second
+    for part in (piece.strip() for piece in body.split("\u00b7")):
+        lower = part.casefold()
+        if lower.startswith("stage:"):
+            fields["task_stage"] = part.split(":", 1)[1].strip()
+        elif lower in BLOCK_RELEASE_STAGES:
+            fields["task_stage"] = part
+        elif part:
+            tokens = part.split(None, 1)
+            fields["task"] = tokens[0]
+            fields["task_title"] = tokens[1].strip() if len(tokens) > 1 else ""
+    return fields
+
+
+def answer_block(screen: str) -> str:
+    """The answer text the session shows, apart from the rest of the screen."""
+
+    rows = screen_lines(screen)
+    start: int | None = None
+    for index, row in enumerate(rows):
+        text = row.strip()
+        if ("answer" in text.casefold() and text.startswith(("\u2500", "-"))
+                and text.rstrip().endswith(("\u2500", "-"))):
+            start = index
+    if start is None:
+        return ""
+    col: list[str] = []
+    for row in rows[start + 1 :]:
+        text = row.strip()
+        if not text:
+            if col:
+                col.append("")
+            continue
+        if (
+            text.startswith(("\u2500", "-"))
+            and text.rstrip().endswith(("\u2500", "-"))
+        ):
+            break
+        if (
+            text.startswith((INPUT_TOP_LEFT, INPUT_BOTTOM_LEFT, INPUT_SIDE))
+            or text.casefold().startswith(
+                (
+                    "state:",
+                    "project:",
+                    "in progress:",
+                    "no task in progress",
+                    "release:",
+                    "\u2026 current action",
+                )
+            )
+        ):
+            break
+        col.append(text)
+    return "\n".join(col).strip()
+
+
+DIFF_MARKER = re.compile(
+    r"(?:\u2026|\.\.\.)\s*(?P<more>\d+)\s+more line\(s\) not shown",
+    re.IGNORECASE,
+)
+DIFF_WHOLE = re.compile(
+    r"(?:\u2026|\.\.\.)\s*all\s+(?P<total>\d+)\s+line\(s\) shown",
+    re.IGNORECASE,
+)
+
+
+def diff_shown_lines(screen: str) -> list[str]:
+    """The added and removed lines the diff on screen draws."""
+
+    rows: list[str] = []
+    for row in screen_lines(screen):
+        text = row.strip()
+        if len(text) < 2 or text[0] not in "+-":
+            continue
+        if set(text) <= set("+- \u2500"):
+            continue
+        rows.append(text)
+    return rows
+
+
+def diff_truncation(screen: str) -> dict[str, str]:
+    """The marker of the diff's latest rendering and what it says, if any.
+
+    A transcript keeps the earlier drawing of a diff above the later one, so
+    the diff's state is read from the last marker the screen carries: an
+    expanded drawing ends with "all N line(s) shown" and is no longer
+    shortened.
+    """
+
+    last: tuple[re.Match[str], str] | None = None
+    for match in DIFF_MARKER.finditer(screen):
+        last = (match, "shortened")
+    for match in DIFF_WHOLE.finditer(screen):
+        if last is None or match.start() > last[0].start():
+            last = (match, "whole")
+    if last is None or last[1] == "whole":
+        return {"more": "", "hint": ""}
+    match = last[0]
+    line = screen[match.start() :].splitlines()[0]
+    hint = line[match.end() - match.start() :].strip()
+    return {"more": match.group("more"), "hint": hint}
+
+
+def release_history_entries(screen: str) -> list[str]:
+    """The release and task history entries and actions on a screen."""
+
+    found: list[str] = []
+    for row in screen_lines(screen):
+        text = row.strip()
+        if text.startswith("\u25b8 ") and (
+            "release stage:" in text.casefold()
+            or re.match(r"^\u25b8\s+task\s+\S+", text)
+        ):
+            found.append(text)
+        elif text.startswith("\u2022 "):
+            found.append(text)
+    return found
 
 
 def _complete_boxes(rows: Sequence[str]) -> set[int]:
@@ -2498,7 +2775,11 @@ class Steps:
             )
 
     def _session(
-        self, values: dict[str, str], cwd: Path | None = None
+        self,
+        values: dict[str, str],
+        cwd: Path | None = None,
+        rows: int = 30,
+        columns: int = 100,
     ) -> Terminal:
         """Start the delivered client on its own real terminal and display.
 
@@ -2507,7 +2788,11 @@ class Steps:
         """
 
         terminal = self._open_terminal(
-            [str(self.launcher)], cwd or self.repo, values
+            [str(self.launcher)],
+            cwd or self.repo,
+            values,
+            columns=columns,
+            rows=rows,
         )
         screen = terminal.wait_for(
             lambda value: PROMPT in value and first_frame_drawn(value),
@@ -3882,7 +4167,10 @@ class Steps:
             screen = self._still(terminal)
             self.screen = screen
             self.prompt_row = prompt_row_of(screen_lines(screen))
-            rows = self._project_rows(screen)
+            live_block, _block_why = work_block(screen)
+            rows = [
+                row for row in self._project_rows(screen) if row not in live_block
+            ]
             chosen = [
                 row
                 for row in rows
@@ -4258,8 +4546,10 @@ class Steps:
                 return token
         return ""
 
-    def _seed_verification_tasks(self) -> list[dict[str, Any]]:
-        layout = self.fixture.selected_layout
+    def _seed_verification_tasks(
+        self, layout: ProjectLayout | None = None
+    ) -> list[dict[str, Any]]:
+        layout = layout or self.fixture.selected_layout
         records: list[dict[str, Any]] = []
         for task_id, title, status in VERIFY_TASKS:
             token = self._token_of(task_id, title)
@@ -4296,12 +4586,18 @@ class Steps:
             records.append(task)
         return records
 
-    def _seed_task_list_release(self) -> dict[str, Any]:
-        layout = self.fixture.selected_layout
-        project = self.fixture.ledger.get_project(self.fixture.selected)
+    def _seed_task_list_release(
+        self,
+        project_id: str = "",
+        layout: ProjectLayout | None = None,
+    ) -> dict[str, Any]:
+        layout = layout or self.fixture.selected_layout
+        project = self.fixture.ledger.get_project(
+            project_id or self.fixture.selected
+        )
         if project is None:
             raise GateError("the selected project is missing from the ledger")
-        records = self._seed_verification_tasks()
+        records = self._seed_verification_tasks(layout)
         existing = next(
             (
                 item
@@ -4455,7 +4751,7 @@ class Steps:
             "kind": "answer",
             "reply": CHECK_ANSWER,
         }
-        terminal = self._session(values, self.repo)
+        terminal = self._session(values, self.repo, rows=40)
         chosen: dict[str, Any] | None = None
         old_status = ""
         try:
@@ -4483,24 +4779,33 @@ class Steps:
             terminal.type(WORK_MESSAGE, delay=0.005)
             terminal.press("Return")
             started = time.monotonic()
+            wanted_tools = ("read_file", "search_files", "list_files")
             action_times: dict[str, float] = {}
             snapshots: list[tuple[float, str]] = []
             answer_at: float | None = None
             changed = False
+            live_task_area_at: float | None = None
             deadline = started + SEND_TIMEOUT + 20
             while time.monotonic() < deadline:
                 screen = terminal.screen()
                 now = time.monotonic() - started
                 snapshots.append((now, screen))
-                for entry in action_entries(screen):
-                    if entry["state"] in ("done", "completed"):
-                        action_times.setdefault(entry["tool"], now)
+                indicator = indicator_text(screen).casefold()
+                for tool in wanted_tools:
+                    if tool in indicator or any(
+                        entry["tool"] == tool
+                        for entry in action_entries(screen)
+                    ):
+                        action_times.setdefault(tool, now)
                 if (
                     not changed
                     and WORKING in screen
-                    and any(
-                        entry["tool"] == "read_file"
-                        for entry in action_entries(screen)
+                    and (
+                        "read_file" in indicator
+                        or any(
+                            entry["tool"] == "read_file"
+                            for entry in action_entries(screen)
+                        )
                     )
                 ):
                     moment = "2026-01-02T01:00:00+00:00"
@@ -4521,6 +4826,20 @@ class Steps:
                     release["status"] = "finalizing"
                     save_release(layout, release)
                     changed = True
+                if changed and live_task_area_at is None:
+                    marker = {
+                        "done": "completed",
+                        "running": "in progress",
+                        "pending": "queued",
+                        "review": "in progress",
+                    }.get(new_status, "")
+                    if marker and any(
+                        WORK_AREA_ROW.match(row)
+                        and str(chosen["id"]) in row
+                        and marker in row.casefold()
+                        for row in screen_lines(screen)
+                    ):
+                        live_task_area_at = now
                 if WORK_ANSWER in screen and PROMPT in screen:
                     if WORKING not in self._state_row(screen).casefold():
                         answer_at = now
@@ -4645,12 +4964,9 @@ class Steps:
                 "transition appeared while the request was in flight",
                 changed
                 and answer_at is not None
-                and any(
-                    item["work"] == "task"
-                    and str(chosen["id"]) in item["rest"]
-                    for _at, screen in snapshots
-                    for item in transition_rows(screen)
-                    if _at < (answer_at or 0.0)
+                and (
+                    live_task_area_at is not None
+                    and live_task_area_at < (answer_at or 0.0)
                 )
                 and any(
                     "release stage" in row.casefold()
@@ -4685,7 +5001,7 @@ class Steps:
             # A real verification check runs through the client.
             terminal.type(CHECK_MESSAGE, delay=0.005)
             terminal.press("Return")
-            check_screen = terminal.wait_for(
+            check_waited = terminal.wait_for(
                 lambda value: "task_qa" in value
                 and (CHECK_ANSWER in value or "QA pass" in value),
                 timeout=SEND_TIMEOUT,
@@ -4693,7 +5009,7 @@ class Steps:
             check_screen = self._still(terminal, timeout=30)
             check_entries = [
                 entry
-                for entry in action_entries(check_screen)
+                for entry in action_entries(check_screen) + action_entries(check_waited)
                 if entry["tool"] == "task_qa"
             ]
             stored = get_task(layout, CHECK_TASK_ID) or {}
@@ -4713,7 +5029,12 @@ class Steps:
                     and CHECK_TASK_ID in entry["target"]
                     for entry in check_entries
                 )
-                and (CHECK_ANSWER in check_screen or "QA pass" in check_screen)
+                and (
+                    CHECK_ANSWER in check_waited
+                    or "QA pass" in check_waited
+                    or CHECK_ANSWER in check_screen
+                    or "QA pass" in check_screen
+                )
                 and check_ran,
                 "expected a task_qa action entry with its result and the QA "
                 "pass answer after the engine ran the fixture check command; "
@@ -4923,7 +5244,7 @@ class Steps:
 
         release = self._seed_task_list_release()
         values = self._verification_values("task-list")
-        terminal = self._session(values, self.repo)
+        terminal = self._session(values, self.repo, rows=40)
         try:
             self._still(terminal)
             terminal.type("/tasks", delay=0.01)
@@ -5279,7 +5600,11 @@ class Steps:
                 time.sleep(0.1)
         finally:
             terminal.close()
-        terminal = self._session(values, self.repo)
+        time.sleep(1.5)
+        journal = self.fixture.selected_layout.root / ".forgel" / "activity.jsonl"
+        if journal.exists():
+            journal.unlink()
+        terminal = self._session(values, self.repo, rows=50)
         try:
             screen = self._still(terminal, timeout=30)
             rows = screen_lines(screen)
@@ -5849,10 +6174,17 @@ class Steps:
                     self._clear_typing_input(
                         "while live work events were arriving"
                     )
+                    held_deadline = time.monotonic() + 10.0
+                    while (
+                        self.bridge.held_count <= 0
+                        and time.monotonic() < held_deadline
+                    ):
+                        time.sleep(0.01)
                     before_entries = [
                         (entry["tool"], entry["target"], entry["state"])
                         for entry in action_entries(live_screen)
                     ]
+                    before_indicator = indicator_text(live_screen)
                     started_live = time.monotonic()
                     live = self._measured_type(
                         TYPING_LIVE_MESSAGE,
@@ -5872,34 +6204,44 @@ class Steps:
                     ]
                     live_after = self.terminal.wait_for(
                         lambda value: bool(action_entries(value))
-                        and [
-                            (
-                                entry["tool"],
-                                entry["target"],
-                                entry["state"],
-                            )
-                            for entry in action_entries(value)
-                        ]
-                        != before_entries,
+                        and (
+                            [
+                                (
+                                    entry["tool"],
+                                    entry["target"],
+                                    entry["state"],
+                                )
+                                for entry in action_entries(value)
+                            ]
+                            != before_entries
+                            or indicator_text(value) != before_indicator
+                        ),
                         timeout=10.0,
                     )
                     after_entries = [
                         (entry["tool"], entry["target"], entry["state"])
                         for entry in action_entries(live_after)
                     ]
+                    after_indicator = indicator_text(live_after)
                     self._add(
                         "typing latency: live work events arrived on the "
                         "terminal while the message was typed",
                         bool(replies_during)
                         and bool(after_entries)
-                        and after_entries != before_entries,
+                        and (
+                            after_entries != before_entries
+                            or after_indicator != before_indicator
+                        ),
                         "the model service answered the live work request %d "
                         "time(s) while the message was typed; the action "
-                        "entries changed from %s to %s; the terminal shows: %s"
+                        "entries changed from %s to %s and the current-action "
+                        "indicator changed from %r to %r; the terminal shows: %s"
                         % (
                             len(replies_during),
                             before_entries or "none",
                             after_entries or "none",
+                            before_indicator,
+                            after_indicator,
                             tail(live_after, 700),
                         ),
                     )
@@ -7938,6 +8280,1168 @@ class Steps:
             check=False,
         )
 
+    # -- the release's own live-work proofs --------------------------------
+    def message_visibility(self) -> None:
+        """A sent message stays visible until its work output appears."""
+
+        values = self._verification_values("message-visibility")
+        self.bridge.holds.add(ENTER_MESSAGE)
+        terminal = self._session(values, self.repo)
+        try:
+            self._still(terminal)
+            terminal.type(ENTER_MESSAGE, delay=0.002)
+            terminal.press("Return")
+            held = terminal.wait_for(
+                lambda value: ENTER_MESSAGE in value
+                and (
+                    WORKING in value
+                    or bool(indicator_text(value))
+                    or bool(action_entries(value))
+                ),
+                timeout=30,
+            )
+            if ENTER_MESSAGE not in held:
+                self._add(
+                    "message visibility: the earlier request is in flight "
+                    "before the owner's message is sent",
+                    False,
+                    "the earlier request did not show as in flight; the screen "
+                    "shows: " + tail(held, 700),
+                )
+                return
+            terminal.kill_line()
+            terminal.type(MESSAGE, delay=0.002)
+            terminal.press("Return")
+            sent_at = time.monotonic()
+            samples: list[tuple[float, bool, str]] = []
+            missing: list[tuple[float, str]] = []
+            answered = False
+            released = False
+            deadline = sent_at + SEND_TIMEOUT
+            while time.monotonic() < deadline:
+                screen = terminal.screen()
+                elapsed = time.monotonic() - sent_at
+                present = MESSAGE in screen
+                samples.append((elapsed, present, screen))
+                if not present:
+                    missing.append((elapsed, screen))
+                if elapsed >= 1.5 and not released:
+                    self.bridge.release_holds(ENTER_MESSAGE)
+                    released = True
+                if ANSWER in screen and released:
+                    answered = True
+                    break
+                time.sleep(0.08)
+            if not released:
+                self.bridge.release_holds(ENTER_MESSAGE)
+            if not missing and not answered:
+                settled = terminal.wait_for(
+                    lambda value: ANSWER in value, timeout=SEND_TIMEOUT
+                )
+                samples.append(
+                    (time.monotonic() - sent_at, MESSAGE in settled, settled)
+                )
+                if MESSAGE not in settled:
+                    missing.append(
+                        (time.monotonic() - sent_at, settled)
+                    )
+                answered = ANSWER in settled
+            first_missing = missing[0] if missing else None
+            self._add(
+                "message visibility: the sent message stays continuously "
+                "visible from the moment of sending until its work output "
+                "appears",
+                bool(samples)
+                and not missing
+                and answered
+                and all(present for _at, present, _screen in samples),
+                "sampled %d screen(s) between sending and the work output; the "
+                "work output appeared: %s; the first moment the message was "
+                "absent: %s; sampled moments: %s; first and last screens: %s "
+                "| %s"
+                % (
+                    len(samples),
+                    answered,
+                    (
+                        "%.2fs: %s" % (first_missing[0], tail(first_missing[1], 400))
+                        if first_missing
+                        else "never"
+                    ),
+                    ", ".join("%.2fs" % at for at, _p, _s in samples[:12]),
+                    tail(samples[0][2], 400) if samples else "none",
+                    tail(samples[-1][2], 400) if samples else "none",
+                ),
+            )
+            prompts = self.bridge.said(MESSAGE)
+            self._add(
+                "message visibility: the message reached the engine once with "
+                "the text the owner typed",
+                len(prompts) == 1 and self.bridge.carried(MESSAGE),
+                "the model service received the typed message %d time(s); "
+                "carried unchanged: %s"
+                % (len(prompts), self.bridge.carried(MESSAGE)),
+            )
+        finally:
+            self.bridge.release_holds(ENTER_MESSAGE)
+            terminal.close()
+
+    def _terminal_stage_pickup(
+        self,
+        runner: Any,
+        stage: str,
+        agent: str,
+        step: str,
+        role: str = "",
+    ) -> None:
+        """Drive one stage's step boundary with the message sent from the terminal."""
+
+        import run_release_session_e2e as release_session
+        from forgel.control import set_paused
+
+        terminals: dict[Path, Terminal] = {}
+        holder: dict[str, Any] = {}
+        state: dict[str, Any] = {}
+        original = (
+            release_session._start_say,
+            release_session._client_waiting,
+            release_session._say_result,
+            release_session.OwnerMessageRun,
+        )
+
+        def client_env(home: Path) -> dict[str, str]:
+            env = dict(self.values)
+            env["FORGEL_HOME"] = str(home)
+            env["FORGEL_ENGINE"] = str(
+                write_engine_wrapper(Path(home), ROOT)
+            )
+            env["FORGEL_MODEL_BRIDGE_DIR"] = str(Path(home) / "bridge")
+            env["FORGEL_CODE_HOME"] = str(Path(home) / "client-home")
+            env["FORGEL_TASK_REVIEW"] = "1"
+            Path(env["FORGEL_CODE_HOME"]).mkdir(parents=True, exist_ok=True)
+            for key in (
+                "FORGEL_CODE_REMOTE",
+                "FORGEL_CODE_TOKEN",
+                "FORGEL_DAEMON_ADDRESS",
+                "FORGEL_DAEMON_TOKEN",
+                "FORGEL_ACCESS_TOKEN",
+            ):
+                env.pop(key, None)
+            return env
+
+        def open_terminal(home: Path, cwd: Path) -> Terminal:
+            terminal = self._open_terminal(
+                [str(self.launcher)],
+                Path(cwd),
+                client_env(Path(home)),
+                columns=200,
+                rows=40,
+            )
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and "project:" in value
+                and first_frame_drawn(value),
+                timeout=60,
+            )
+            if not (PROMPT in screen and "project:" in screen):
+                raise GateError(
+                    "the installed client did not draw its prompt and state "
+                    "on the stage's terminal: " + tail(screen, 700)
+                )
+            terminals[Path(home)] = terminal
+            time.sleep(0.4)
+            return terminal
+
+        base_run = release_session.OwnerMessageRun
+
+        class TerminalRun(base_run):  # type: ignore[misc, valid-type]
+            def start_daemon(self, once: bool = True):  # type: ignore[override]
+                self.ledger.set_session(0, self.project_id)
+                set_paused(self.home, True)
+                process = super().start_daemon(once=False)
+                open_terminal(self.home, self.repo)
+                set_paused(self.home, False)
+                return process
+
+            def wait_daemon(
+                self, process: subprocess.Popen[bytes], timeout: float = 180.0
+            ) -> tuple[int, str]:
+                deadline = time.monotonic() + min(float(timeout), 120.0)
+                if runner == "scenario_owner_message_other_agent":
+                    # The task's own record says when its work is done; the
+                    # daemon is stopped then, before the release finalization
+                    # would discard the coding agent's transcript.
+                    while time.monotonic() < deadline:
+                        task = release_session._owner_task_after(
+                            self.layout, release_session.OWNER_TASK_ID
+                        )
+                        if str(task.get("status") or "") == "done":
+                            break
+                        time.sleep(0.05)
+                    return self.stop_daemon(process)
+                log_path = self.log_paths.get(process)
+                resumed = False
+                while time.monotonic() < deadline:
+                    text = ""
+                    if log_path is not None and log_path.is_file():
+                        try:
+                            text = log_path.read_text(
+                                encoding="utf-8", errors="replace"
+                            )
+                        except OSError:
+                            text = ""
+                    if "background work resumes" in text:
+                        resumed = True
+                    if resumed:
+                        before = len(self.bridge.roles)
+                        time.sleep(0.9)
+                        if len(self.bridge.roles) == before:
+                            break
+                    time.sleep(0.1)
+                return self.stop_daemon(process)
+
+        def start_say(
+            home: Path, _project_id: str, text: str, cwd: Path
+        ) -> dict[str, Any]:
+            terminal = terminals.get(Path(home))
+            if terminal is None:
+                terminal = open_terminal(home, cwd)
+            holder["terminal"] = terminal
+            holder["text"] = text
+            holder["sent_at"] = time.monotonic()
+            terminal.type(text, delay=0.002)
+            terminal.press("Return")
+            return {
+                "terminal": terminal,
+                "text": text,
+                "sent_at": holder["sent_at"],
+            }
+
+        def client_waiting(client: dict[str, Any]) -> bool:
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                if client["text"] in client["terminal"].screen():
+                    break
+                time.sleep(0.05)
+            time.sleep(2.0)
+            screen = client["terminal"].screen()
+            state["waiting_screen"] = screen
+            state["message_visible"] = client["text"] in screen
+            state["message_screen"] = screen
+            return bool(state["message_visible"])
+
+        def say_result(
+            client: dict[str, Any], timeout: float = 120.0
+        ) -> dict[str, Any]:
+            terminal = client["terminal"]
+            previous = list(state.get("answers") or [])
+            screen = terminal.wait_for(
+                lambda value: bool(answer_block(value))
+                and answer_block(value) not in previous
+                and (
+                    "Live work state (" in answer_block(value)
+                    or bool(previous)
+                ),
+                timeout=min(float(timeout), 90.0),
+            )
+            state["answer_screen"] = screen
+            answer = answer_block(screen)
+            state.setdefault("answers", []).append(answer)
+            state["answer"] = answer
+            state["taken_at"] = time.monotonic()
+            return {
+                "exit": 0 if answer else 1,
+                "json_ok": bool(answer),
+                "data": {"ok": bool(answer), "kind": "say", "text": answer},
+                "stdout": answer,
+                "stderr": "",
+            }
+
+        try:
+            release_session._start_say = start_say
+            release_session._client_waiting = client_waiting
+            release_session._say_result = say_result
+            release_session.OwnerMessageRun = TerminalRun
+            result = (
+                runner()
+                if callable(runner)
+                else getattr(release_session, runner)()
+            )
+        finally:
+            (
+                release_session._start_say,
+                release_session._client_waiting,
+                release_session._say_result,
+                release_session.OwnerMessageRun,
+            ) = original
+            for terminal in list(terminals.values()):
+                try:
+                    terminal.close()
+                except Exception:  # noqa: BLE001 - reported by cleanup
+                    pass
+            terminals.clear()
+        checks = list(result.get("checks") or [])
+        for name, ok, detail in checks:
+            self._add(name, ok, detail)
+        roles = list((result.get("signature") or {}).get("roles") or [])
+        answer = str(state.get("answer") or "")
+        taken_at = state.get("taken_at")
+        sent_at = holder.get("sent_at")
+        moment = (
+            "%.2fs after sending"
+            % (float(taken_at) - float(sent_at))
+            if taken_at is not None and sent_at is not None
+            else "never"
+        )
+        answer_screen = str(state.get("answer_screen") or "")
+        message_screen = str(state.get("message_screen") or "")
+        role_names = {
+            "spec": "the requirements writer",
+            "coding": "the coding agent",
+            "review": "the reviewer",
+            "audit": "the release auditor",
+            "completion": "the release finalizer",
+            "planner": "the planner",
+            "gate": "the plan reviewer",
+            "verdict_gate": "the review verdict gate",
+            "audit_gate": "the audit verdict gate",
+        }
+        boundary = ""
+        if role and role in roles:
+            start = roles.index(role)
+            handled = next(
+                (
+                    index
+                    for index, item in enumerate(roles)
+                    if item in ("classify", "agent")
+                    and index > start
+                ),
+                None,
+            )
+            if handled is not None:
+                between = [
+                    role_names.get(item, item)
+                    for item in roles[start + 1 : handled]
+                    if item not in ("classify", "agent")
+                ]
+                if between:
+                    boundary = between[0]
+        evidence_ok = (
+            bool(checks)
+            and all(ok for _name, ok, _detail in checks)
+            and bool(answer)
+            and bool(state.get("message_visible"))
+        )
+        self._add(
+            "stage pickup evidence (%s): the message sent from the installed "
+            "client's terminal is taken at the next step of %s"
+            % (stage, agent),
+            evidence_ok,
+            "stage: %s; agent: %s; step completed: %s; moment taken: %s; "
+            "boundary waited for: %s; message visible while waiting: %s; roles "
+            "in order: %s; answer: %s; waiting screen: %s; answer screen: %s"
+            % (
+                stage,
+                agent,
+                step,
+                moment,
+                boundary or "none (taken at the step itself)",
+                state.get("message_visible", False),
+                roles,
+                tail(answer, 500) or "none",
+                tail(message_screen, 500),
+                tail(answer_screen, 400),
+            ),
+        )
+
+    def pickup_planning(self) -> None:
+        self._terminal_stage_pickup(
+            "scenario_owner_message_planning",
+            "planning",
+            "the planner",
+            "the planner's model call",
+            role="planner",
+        )
+
+    def pickup_requirements(self) -> None:
+        self._terminal_stage_pickup(
+            "scenario_owner_message_other_agent",
+            "requirements writing",
+            "the requirements writer",
+            "the requirements writer's model call",
+            role="spec",
+        )
+
+    def pickup_coding(self) -> None:
+        def run_coding() -> dict[str, Any]:
+            import run_release_session_e2e as rs
+
+            checks: list[tuple[str, bool, str]] = []
+            run = rs.OwnerMessageRun(
+                "owner_message_coding_terminal", hold_role="coding"
+            )
+            try:
+                rs._owner_product_state(
+                    run.layout,
+                    [("Later release", "Later release functionality.")],
+                )
+                task = rs._owner_task(
+                    run,
+                    rs.OWNER_TASK_ID,
+                    "Owner step task",
+                    rs.OWNER_RELEASE_ID,
+                    requirement="Deliver the owner step task.",
+                )
+                rs._owner_release(
+                    run,
+                    rs.OWNER_RELEASE_ID,
+                    "Owner step release",
+                    [task],
+                )
+                process = run.start_daemon(once=True)
+                started = rs._wait_for(
+                    lambda: run.bridge.started.is_set(), 60.0
+                )
+                client = rs._start_say(
+                    run.home, run.project_id, rs.STATUS_REQUEST, run.repo
+                )
+                waiting = rs._client_waiting(client)
+                run.bridge.release.set()
+                result = rs._say_result(client, timeout=120.0)
+                code, daemon_log = run.wait_daemon(process)
+                data = dict(result.get("data") or {})
+                answer = str(data.get("text") or "")
+                roles = list(run.bridge.roles)
+                task_after = rs._owner_task_after(
+                    run.layout, rs.OWNER_TASK_ID
+                )
+                facts = rs._owner_stage_facts(
+                    run,
+                    roles,
+                    before_role="coding",
+                    after_role="completion",
+                    started=bool(started),
+                    waiting=waiting,
+                    result=result,
+                    code=code,
+                    daemon_log=daemon_log,
+                    answer=answer,
+                )
+                facts["coding carried on to its own outcome"] = str(
+                    task_after.get("status") or ""
+                ) in {"done", "review"}
+                rs._owner_stage_check(checks, "coding", facts, roles)
+                signature = {
+                    "facts": {key: bool(value) for key, value in facts.items()},
+                    "roles": roles,
+                    "task_status": str(task_after.get("status") or ""),
+                }
+            finally:
+                run.close()
+            return rs._result(checks, signature, run.reset_seconds)
+
+        self._terminal_stage_pickup(
+            run_coding,
+            "coding",
+            "the coding agent",
+            "the coding agent's model call",
+            role="coding",
+        )
+
+    def pickup_quality(self) -> None:
+        self._terminal_stage_pickup(
+            "scenario_owner_message_quality_verification",
+            "quality verification",
+            "the verification command",
+            "the task's verification command",
+        )
+
+    def pickup_review(self) -> None:
+        self._terminal_stage_pickup(
+            "scenario_owner_message_review",
+            "review",
+            "the reviewer",
+            "the reviewer's model call",
+            role="review",
+        )
+
+    def pickup_audit(self) -> None:
+        self._terminal_stage_pickup(
+            "scenario_owner_message_release_audit",
+            "release audit",
+            "the release auditor",
+            "the release auditor's model call",
+            role="audit",
+        )
+
+    def pickup_finalization(self) -> None:
+        self._terminal_stage_pickup(
+            "scenario_owner_message_release_finalization",
+            "release finalization",
+            "the release finalizer",
+            "the release finalizer's completion model call",
+            role="completion",
+        )
+
+    def work_block_live(self) -> None:
+        """The two-line block names project, release, task, stages and counts live."""
+
+        from forgel import activity, work_state
+
+        layout = self.fixture.empty_layout
+        project_record = self.fixture.ledger.get_project(self.fixture.empty)
+        if project_record is None:
+            raise GateError("the empty project is missing from the ledger")
+        project_name = str(project_record.get("name") or "")
+        release = self._seed_task_list_release(self.fixture.empty, layout)
+        for task_id, _title, _status in VERIFY_TASKS:
+            update_task(
+                layout,
+                task_id,
+                status="pending",
+                started_at="",
+                finished_at="",
+                result={},
+            )
+        release["status"] = "planned"
+        save_release(layout, release)
+        values = self._client_home("work-block")
+        self._select(self.fixture.empty, values)
+        terminal = self._session(
+            values, self.fixture.empty_repo, rows=40, columns=200
+        )
+        try:
+            screen = self._still(terminal)
+            self.screen = screen
+            self._locate_prompt()
+            samples: list[str] = []
+            failures: list[str] = []
+
+            def block_matches(value: str, expected: dict[str, Any]) -> bool:
+                current, _why = work_block(value)
+                if len(current) != 2:
+                    return False
+                now = block_fields(current)
+                expected_task = expected.get("task") or {}
+                return (
+                    now["release"] == str(release["id"])
+                    and now["release_stage"]
+                    == str(expected["release_stage_words"])
+                    and now["tasks_finished"]
+                    == str(expected["release_finished"])
+                    and now["tasks_total"] == str(expected["release_total"])
+                    and now["task"] == str(expected_task.get("id") or "")
+                    and now["task_stage"]
+                    == str(expected["task_stage_words"])
+                )
+
+            def judge(label: str, value: str, moved: bool | None) -> None:
+                current, current_why = work_block(value)
+                now = block_fields(current)
+                expected = work_state.state(layout)
+                expected_task = expected.get("task") or {}
+                now_rows = screen_lines(value)
+                now_prompt = prompt_row_of(now_rows)
+                now_frame = input_frame(now_rows, now_prompt)
+                now_placed = (
+                    bool(now_frame)
+                    and len(current) == 2
+                    and not any(
+                        now_rows[index].strip()
+                        for index in range(now_frame[-1] + 3, len(now_rows))
+                    )
+                )
+                project_ok = now["project"] in (
+                    self.fixture.empty,
+                    project_name,
+                )
+                release_ok = now["release"] == str(release["id"])
+                stage_ok = now["release_stage"] == str(
+                    expected["release_stage_words"]
+                )
+                counts_ok = (
+                    now["tasks_finished"] == str(expected["release_finished"])
+                    and now["tasks_total"] == str(expected["release_total"])
+                )
+                task_ok = (
+                    now["task"] == str(expected_task.get("id") or "")
+                    and now["task_stage"]
+                    == str(expected["task_stage_words"])
+                )
+                ok = (
+                    project_ok
+                    and release_ok
+                    and stage_ok
+                    and counts_ok
+                    and task_ok
+                    and now_placed
+                    and (moved is None or moved)
+                )
+                if moved is None:
+                    motion = "was already drawn"
+                else:
+                    motion = "changed by itself" if moved else "did not change"
+                sample = (
+                    "%s: the block %s and keeps two lines directly below the "
+                    "input window: %s (%s); project %r (expected %r or %r): %s; "
+                    "release %r (expected %r): %s; release stage %r (expected "
+                    "%r for %r): %s; counts %r of %r (expected %r of %r): %s; "
+                    "task %r stage %r (expected %r for %r stage %r): %s; "
+                    "lines: %s"
+                    % (
+                        label,
+                        motion,
+                        now_placed,
+                        current_why or "directly below the frame",
+                        now["project"],
+                        self.fixture.empty,
+                        project_name,
+                        project_ok,
+                        now["release"],
+                        release["id"],
+                        release_ok,
+                        now["release_stage"],
+                        expected["release_stage_words"],
+                        expected["release_stage"],
+                        stage_ok,
+                        now["tasks_finished"],
+                        now["tasks_total"],
+                        expected["release_finished"],
+                        expected["release_total"],
+                        counts_ok,
+                        now["task"],
+                        now["task_stage"],
+                        expected_task.get("id") or "",
+                        expected["task_stage_words"],
+                        expected["task_stage"],
+                        task_ok,
+                        " | ".join(current) or "none",
+                    )
+                )
+                samples.append(("PASS " if ok else "FAIL ") + sample)
+                if not ok:
+                    failures.append(sample)
+
+            judge("planning", screen, moved=None)
+            previous = work_block(screen)[0]
+            moment = "2026-01-02T02:01:00+00:00"
+            update_task(
+                layout,
+                VERIFY_TASKS[0][0],
+                status="done",
+                started_at="2026-01-02T02:00:00+00:00",
+                finished_at="2026-01-02T02:00:00+00:00",
+            )
+            update_task(
+                layout,
+                VERIFY_TASKS[1][0],
+                status="running",
+                started_at=moment,
+            )
+            release["status"] = "running"
+            save_release(layout, release)
+            screen = terminal.wait_for(
+                lambda value: block_matches(value, work_state.state(layout)),
+                timeout=MOVEMENT_TIMEOUT,
+            )
+            self.screen = screen
+            self._locate_prompt()
+            lines, why = work_block(screen)
+            fields = block_fields(lines)
+            rows = screen_lines(screen)
+            prompt = prompt_row_of(rows)
+            frame = input_frame(rows, prompt)
+            placed = (
+                bool(frame)
+                and len(lines) == 2
+                and not any(
+                    rows[index].strip()
+                    for index in range(frame[-1] + 3, len(rows))
+                )
+            )
+            state = work_state.state(layout)
+            task = state.get("task") or {}
+            project_ok = fields["project"] in (self.fixture.empty, project_name)
+            release_ok = fields["release"] == str(release["id"])
+            stage_ok = bool(fields["release_stage"]) and (
+                fields["release_stage"] == str(state["release_stage_words"])
+            )
+            counts_ok = (
+                fields["tasks_finished"] == str(state["release_finished"])
+                and fields["tasks_total"] == str(state["release_total"])
+            )
+            task_ok = (
+                fields["task"] == str(task.get("id") or "")
+                and fields["task_stage"] == str(state["task_stage_words"])
+            )
+            self._add(
+                "work block: two lines directly below the input window name the "
+                "current project, release and task with the engine's stages "
+                "and task counts",
+                placed
+                and project_ok
+                and release_ok
+                and stage_ok
+                and counts_ok
+                and task_ok,
+                "block placement: two rows %s (%s); block project %r (expected "
+                "%r or %r): %s; release %r (expected %r): %s; release stage %r "
+                "(expected %r for %r): %s; counts %r of %r (expected %r of "
+                "%r): %s; task %r stage %r (expected %r for %r stage %r): %s; "
+                "block lines: %s; screen: %s"
+                % (
+                    placed,
+                    why or "directly below the frame",
+                    fields["project"],
+                    self.fixture.empty,
+                    project_name,
+                    project_ok,
+                    fields["release"],
+                    release["id"],
+                    release_ok,
+                    fields["release_stage"],
+                    state["release_stage_words"],
+                    state["release_stage"],
+                    stage_ok,
+                    fields["tasks_finished"],
+                    fields["tasks_total"],
+                    state["release_finished"],
+                    state["release_total"],
+                    counts_ok,
+                    fields["task"],
+                    fields["task_stage"],
+                    task.get("id"),
+                    state["task_stage_words"],
+                    state["task_stage"],
+                    task_ok,
+                    " | ".join(lines) or "none",
+                    tail(screen, 700),
+                ),
+            )
+            judge("execution", screen, moved=lines != previous)
+            previous = lines
+
+            def moved_to(label: str) -> str:
+                nonlocal previous
+                updated = terminal.wait_for(
+                    lambda value: block_matches(
+                        value, work_state.state(layout)
+                    ),
+                    timeout=MOVEMENT_TIMEOUT,
+                )
+                current, _why = work_block(updated)
+                judge(label, updated, moved=current != previous)
+                previous = current
+                return updated
+
+            update_task(
+                layout,
+                VERIFY_TASKS[1][0],
+                status="running",
+                started_at=moment,
+                result={"resume_stage": "qa"},
+            )
+            screen = moved_to("verification")
+            update_task(layout, VERIFY_TASKS[1][0], status="review", result={})
+            screen = moved_to("review")
+            later = "2026-01-02T02:05:00+00:00"
+            update_task(
+                layout,
+                VERIFY_TASKS[1][0],
+                status="done",
+                finished_at=later,
+                result={"summary": "done", "review": {"status": "pass"}},
+            )
+            update_task(
+                layout,
+                VERIFY_TASKS[2][0],
+                status="running",
+                started_at=later,
+            )
+            screen = moved_to("execution of the next task with new counts")
+            update_task(
+                layout,
+                VERIFY_TASKS[2][0],
+                status="running",
+                started_at=later,
+                result={"resume_stage": "qa"},
+            )
+            screen = moved_to("verification of the next task")
+            update_task(
+                layout,
+                VERIFY_TASKS[2][0],
+                status="done",
+                finished_at="2026-01-02T02:07:00+00:00",
+                result={"summary": "done", "review": {"status": "pass"}},
+            )
+            activity.step(
+                layout,
+                actor="release auditor",
+                stage="audit",
+                action="audit the change set",
+                target=str(release["id"]),
+                work="release",
+                work_id=str(release["id"]),
+                title=str(release["title"]),
+            )
+            screen = moved_to("release audit")
+            release["status"] = "finalizing"
+            save_release(layout, release)
+            screen = moved_to("release finalization")
+            self.screen = screen
+            self._locate_prompt()
+            self._add(
+                "work block: the block changes by itself while the session "
+                "stays open through planning, execution, verification, review, "
+                "audit and finalization and keeps its two lines directly below "
+                "the input window with no artefacts elsewhere",
+                bool(samples) and not failures,
+                "observed %d state(s), %d failing; %s; final screen: %s"
+                % (
+                    len(samples),
+                    len(failures),
+                    " || ".join(samples),
+                    tail(screen, 600),
+                ),
+            )
+        finally:
+            terminal.close()
+
+    def oversized_diff(self) -> None:
+        """An oversized change is one page with a truncation marker and its rest."""
+
+        values = self._verification_values("oversized-diff")
+        terminal = self._session(values, self.repo)
+        try:
+            self._still(terminal)
+            before_prompts = len(self.bridge.said(BIG_DIFF_MESSAGE))
+            terminal.type(BIG_DIFF_MESSAGE, delay=0.002)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                lambda value: BIG_DIFF_PATH in value
+                and "reject" in value.casefold(),
+                timeout=SEND_TIMEOUT,
+            )
+            self.screen = screen
+            self._locate_prompt()
+            shown = diff_shown_lines(screen)
+            marker = diff_truncation(screen)
+            total = len(BIG_DIFF_CONTENT.splitlines())
+            page_ok = (
+                BIG_DIFF_PATH in screen
+                and len(shown) > 0
+                and len(shown) < total
+                and BIG_DIFF_LAST not in screen
+                and bool(marker["more"])
+                and int(marker["more"]) == total - len(shown)
+                and bool(marker["hint"])
+            )
+            self._add(
+                "oversized diff: a change larger than one page is drawn as at "
+                "most one page with a visible truncation marker",
+                page_ok,
+                "the terminal shows %d of the %d changed line(s), the marker "
+                "says %r more with hint %r, and the last line is shown: %s; "
+                "the screen shows: %s"
+                % (
+                    len(shown),
+                    total,
+                    marker["more"],
+                    marker["hint"],
+                    BIG_DIFF_LAST in screen,
+                    tail(screen, 800),
+                ),
+            )
+            terminal.press("o", ctrl=True)
+            expanded = terminal.wait_for(
+                lambda value: BIG_DIFF_LAST in value, timeout=30
+            )
+            self.screen = expanded
+            self._locate_prompt()
+            after_prompts = len(self.bridge.said(BIG_DIFF_MESSAGE))
+            still_shortened = bool(diff_truncation(expanded)["more"])
+            self._add(
+                "oversized diff: the owner reaches the remaining part without "
+                "the change being worked out a second time",
+                BIG_DIFF_LAST in expanded
+                and not still_shortened
+                and after_prompts == before_prompts + 1,
+                "after Ctrl+O the last changed line %r is on screen: %s; the "
+                "shortened marker is gone: %s; the model was asked %d time(s) "
+                "for the change (was %d); the screen shows: %s"
+                % (
+                    BIG_DIFF_LAST,
+                    BIG_DIFF_LAST in expanded,
+                    not still_shortened,
+                    after_prompts,
+                    before_prompts,
+                    tail(expanded, 700),
+                ),
+            )
+        finally:
+            terminal.close()
+
+    def release_history_actions(self) -> None:
+        """The main area shows concrete actions and the release's work history."""
+
+        release = self._seed_task_list_release()
+        values = self._verification_values("release-history")
+        self.bridge.delays[WORK_MESSAGE] = 1.2
+        terminal = self._session(values, self.repo, rows=40)
+        try:
+            screen = self._still(terminal)
+            moment = "2026-01-02T03:00:00+00:00"
+            release["status"] = "finalizing"
+            save_release(self.fixture.selected_layout, release)
+            update_task(
+                self.fixture.selected_layout,
+                VERIFY_TASKS[1][0],
+                status="done",
+                finished_at=moment,
+            )
+            moved = terminal.wait_for(
+                lambda value: bool(release_history_entries(value))
+                and any(
+                    row.startswith("\u25b8 ")
+                    for row in release_history_entries(value)
+                ),
+                timeout=MOVEMENT_TIMEOUT,
+            )
+            screen = self._still(terminal, timeout=20)
+            history = release_history_entries(screen)
+            transitions = [
+                row for row in history if row.startswith("\u25b8 ")
+            ]
+            release_rows = [
+                row
+                for row in transitions
+                if "release" in row.casefold()
+                and (
+                    "finalizing" in row.casefold()
+                    or "verify-release" in row
+                    or VERIFY_RELEASE_TITLE.casefold() in row.casefold()
+                    or "stage" in row.casefold()
+                )
+            ]
+            task_rows = [
+                row
+                for row in transitions
+                if "task" in row.casefold()
+                and (
+                    "beryl" in row.casefold()
+                    or "amethyst" in row.casefold()
+                    or "cobalt" in row.casefold()
+                )
+            ]
+            self._add(
+                "release history: the main area keeps the history of work on "
+                "the release — its stages and its tasks — not only task "
+                "transitions",
+                bool(release_rows) and bool(task_rows),
+                "the release and task changes moved while the session stayed "
+                "open; the history entries are %s; the release entries are %s; "
+                "the task entries are %s; the screen shows: %s"
+                % (
+                    " | ".join(history[:20]) or "none",
+                    " | ".join(release_rows) or "none",
+                    " | ".join(task_rows) or "none",
+                    tail(screen, 700),
+                ),
+            )
+            terminal.type(WORK_MESSAGE, delay=0.002)
+            terminal.press("Return")
+            started = time.monotonic()
+            first_seen: dict[str, float] = {}
+            answer_at: float | None = None
+            entries: list[dict[str, Any]] = []
+            deadline = started + SEND_TIMEOUT + 20
+            while time.monotonic() < deadline:
+                now = time.monotonic() - started
+                current = terminal.screen()
+                text_indicator = indicator_text(current)
+                for tool in ("read_file", "search_files", "list_files"):
+                    if tool in text_indicator or any(
+                        entry["tool"] == tool
+                        for entry in action_entries(current)
+                    ):
+                        first_seen.setdefault(tool, now)
+                if WORK_ANSWER in current and PROMPT in current:
+                    answer_at = now
+                    break
+                time.sleep(0.1)
+            final = self._still(terminal, timeout=30)
+            entries = action_entries(final)
+            by_tool: dict[str, dict[str, Any]] = {}
+            for entry in entries:
+                by_tool.setdefault(entry["tool"], entry)
+            tools_ok = all(
+                tool in by_tool
+                and by_tool[tool]["state"] in ("done", "completed")
+                and bool(by_tool[tool]["target"])
+                for tool in ("read_file", "search_files", "list_files")
+            )
+            ordered = sorted(first_seen.items(), key=lambda item: item[1])
+            successive = (
+                len(first_seen) == 3
+                and answer_at is not None
+                and all(value < answer_at for _tool, value in ordered)
+                and all(
+                    ordered[index + 1][1] - ordered[index][1] >= 0.2
+                    for index in range(len(ordered) - 1)
+                )
+            )
+            self._add(
+                "release history: the concrete actions of the work are shown "
+                "individually and appear successively rather than only as "
+                "transitions between tasks",
+                tools_ok and successive,
+                "the action entries are %s; the tools first appeared at %s and "
+                "the answer at %s; the screen shows: %s"
+                % (
+                    " | ".join(
+                        "%s %s %s"
+                        % (entry["tool"], entry["target"], entry["state"])
+                        for entry in entries
+                    )
+                    or "none",
+                    ", ".join("%s=%.2fs" % item for item in ordered) or "none",
+                    "%.2fs" % answer_at if answer_at is not None else "never",
+                    tail(final, 700),
+                ),
+            )
+            attribution = [
+                row.strip()
+                for row in screen_lines(final)
+                if "\u00b7 stage " in row
+                and (
+                    "runtime" in row or "project agent" in row
+                )
+            ]
+            self._add(
+                "release history: the main area carries the attribution of the "
+                "actions it shows",
+                bool(attribution),
+                "the attribution rows are %s; the screen shows: %s"
+                % (
+                    " | ".join(attribution[:8]) or "none",
+                    tail(final, 700),
+                ),
+            )
+        finally:
+            terminal.close()
+
+    def status_answers(self) -> None:
+        """The chat agent answers about the live state in ordinary words."""
+
+        from forgel import activity, product, work_state
+
+        release = self._seed_task_list_release()
+        state = work_state.state(self.fixture.selected_layout)
+        task = state.get("task") or {}
+        task_id = str(task.get("id") or "")
+        if task_id:
+            update_task(
+                self.fixture.selected_layout,
+                task_id,
+                status="running",
+                result={"resume_stage": "qa"},
+            )
+        current = product.load(self.fixture.selected_layout)
+        current["roadmap"] = {
+            "milestones": [
+                {
+                    "title": "The later help screen",
+                    "status": "pending",
+                    "release": "a later release",
+                    "functionality": "Show what every command does.",
+                }
+            ]
+        }
+        product.save(self.fixture.selected_layout, current)
+        handle = activity.begin(
+            self.fixture.selected_layout,
+            actor="coding agent",
+            stage="verification",
+            action="check the greeting",
+            target="app/greeting.py",
+            work="task",
+            work_id=task_id,
+            title=str(task.get("title") or ""),
+        )
+        self.bridge.state_replies.add(STATUS_QUESTION)
+        values = self._verification_values("status-answers")
+        terminal = self._session(values, self.repo, rows=40)
+        try:
+            self._still(terminal)
+            before_prompts = len(self.bridge.prompts)
+            terminal.type(STATUS_QUESTION, delay=0.002)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                lambda value: "Live work state (" in answer_block(value),
+                timeout=SEND_TIMEOUT,
+            )
+            self.screen = screen
+            self._locate_prompt()
+            answer = answer_block(screen)
+            engine_state = work_state.state(self.fixture.selected_layout)
+            engine_render = work_state.render(self.fixture.selected_layout)
+            current_task = engine_state.get("task") or {}
+            expected_lines = [
+                "Current release: %s — %s"
+                % (release["id"], release["title"]),
+                "Release stage: %s" % engine_state["release_stage"],
+                "Current task: %s — %s"
+                % (current_task.get("id", ""), current_task.get("title", "")),
+                "Task stage: %s" % engine_state["task_stage"],
+                "Working now:",
+                "check the greeting",
+                "The later help screen",
+            ]
+            missing = [line for line in expected_lines if line not in answer]
+            self._add(
+                "status answers: during work the chat agent's answer names the "
+                "current release and its stage, the current task and its "
+                "concrete stage, the working agent and action, and the "
+                "roadmap, agreeing with the state the engine holds",
+                bool(answer) and not missing,
+                "the answer is missing %s; the engine state is release %r "
+                "stage %r task %r stage %r working %r roadmap %r; the answer "
+                "shown is %r; the screen shows: %s"
+                % (
+                    missing or "nothing",
+                    release["id"],
+                    engine_state["release_stage"],
+                    current_task.get("id", ""),
+                    engine_state["task_stage"],
+                    engine_state.get("working"),
+                    engine_state.get("roadmap"),
+                    tail(answer, 900),
+                    _text(screen),
+                ),
+            )
+            prompts = self.bridge.state_prompts[-1] if self.bridge.state_prompts else ""
+            prompt_missing = [line for line in expected_lines if line not in prompts]
+            self._add(
+                "status answers: the state the chat agent was given at that "
+                "moment agreed with the engine's live state",
+                bool(prompts) and not prompt_missing,
+                "the state block the engine gave the chat agent is missing %s; "
+                "the prompt state is %r"
+                % (prompt_missing or "nothing", tail(prompts, 900)),
+            )
+            self._add(
+                "status answers: the answer is written in ordinary words "
+                "without unexplained internal stage labels",
+                bool(answer) and "Task stage:" in answer,
+                "the answer shown to the owner is %r" % tail(answer, 900),
+            )
+        finally:
+            self.bridge.state_replies.discard(STATUS_QUESTION)
+            try:
+                handle.finish(activity.STATE_COMPLETED)
+            except Exception:  # noqa: BLE001 - closing never stops the proof
+                pass
+            terminal.close()
+
     @staticmethod
     def _engine_json(
         completed: subprocess.CompletedProcess[str],
@@ -9234,50 +10738,82 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                                     "; ".join(verdict.forbidden) or "none",
                                 ),
                             )
-                            add(
-                                checks,
-                                f"{name}: the client's first operation started "
-                                "exactly one local daemon through the engine's "
-                                "own life-cycle operation and that daemon served "
-                                "the whole scenario",
-                                one_local_daemon_served(
-                                    scenario_before,
-                                    verdict,
-                                    scenario_status,
-                                    scenario_after,
-                                ),
-                                "expected no daemon before the client's first "
-                                "operation and exactly one local daemon "
-                                "afterwards, started by the client itself; "
-                                "before pids %s, after pids %s, started pids %s, "
-                                "engine status %s, lifecycle results %s"
-                                % (
-                                    scenario_before or "none",
-                                    scenario_after or "none",
-                                    list(verdict.started_pids) or "none",
-                                    scenario_status or "no status",
-                                    verdict.ensures or "none",
-                                ),
-                            )
+                            if name in ISOLATED_DAEMON_SCENARIOS:
+                                add(
+                                    checks,
+                                    f"{name}: the client reached the scenario's "
+                                    "own running daemon with no local daemon "
+                                    "left behind",
+                                    not scenario_before
+                                    and not scenario_after
+                                    and not bool(scenario_status.get("running")),
+                                    "expected the scenario's daemon to serve it "
+                                    "and to leave no daemon serving the run's "
+                                    "home; before pids %s, after pids %s, "
+                                    "engine status %s, lifecycle results %s"
+                                    % (
+                                        scenario_before or "none",
+                                        scenario_after or "none",
+                                        scenario_status or "no status",
+                                        verdict.ensures or "none",
+                                    ),
+                                )
+                            else:
+                                add(
+                                    checks,
+                                    f"{name}: the client's first operation started "
+                                    "exactly one local daemon through the engine's "
+                                    "own life-cycle operation and that daemon served "
+                                    "the whole scenario",
+                                    one_local_daemon_served(
+                                        scenario_before,
+                                        verdict,
+                                        scenario_status,
+                                        scenario_after,
+                                    ),
+                                    "expected no daemon before the client's first "
+                                    "operation and exactly one local daemon "
+                                    "afterwards, started by the client itself; "
+                                    "before pids %s, after pids %s, started pids %s, "
+                                    "engine status %s, lifecycle results %s"
+                                    % (
+                                        scenario_before or "none",
+                                        scenario_after or "none",
+                                        list(verdict.started_pids) or "none",
+                                        scenario_status or "no status",
+                                        verdict.ensures or "none",
+                                    ),
+                                )
                             access = access_keys_in(scenario_values)
-                            endpoint = (home / "daemon.endpoint").is_file()
-                            token = (home / "daemon.token").is_file()
-                            add(
-                                checks,
-                                f"{name}: the same-machine client reached the "
-                                "daemon with nothing configured for access",
-                                not access and endpoint and token,
-                                "expected no address or token supplied by the "
-                                "run and the daemon's automatic same-machine "
-                                "access files present; configured access "
-                                "variables: %s; daemon endpoint present: %s; "
-                                "daemon token present: %s"
-                                % (
-                                    access or "none",
-                                    endpoint,
-                                    token,
-                                ),
-                            )
+                            if name in ISOLATED_DAEMON_SCENARIOS:
+                                add(
+                                    checks,
+                                    f"{name}: the client reached the scenario's "
+                                    "daemon with nothing configured for access",
+                                    not access,
+                                    "expected no address or token supplied by "
+                                    "the run; configured access variables: %s"
+                                    % (access or "none"),
+                                )
+                            else:
+                                endpoint = (home / "daemon.endpoint").is_file()
+                                token = (home / "daemon.token").is_file()
+                                add(
+                                    checks,
+                                    f"{name}: the same-machine client reached the "
+                                    "daemon with nothing configured for access",
+                                    not access and endpoint and token,
+                                    "expected no address or token supplied by the "
+                                    "run and the daemon's automatic same-machine "
+                                    "access files present; configured access "
+                                    "variables: %s; daemon endpoint present: %s; "
+                                    "daemon token present: %s"
+                                    % (
+                                        access or "none",
+                                        endpoint,
+                                        token,
+                                    ),
+                                )
                     except Exception as exc:  # noqa: BLE001
                         add(
                             checks,

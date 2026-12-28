@@ -494,9 +494,11 @@ Read the task queue of a project.
 | `session` | string | `local` | The session whose project is used when `project` is absent. |
 
 Result: `project` (an object with `id` and `name`) and `tasks`, a list of task
-objects, each with `id`, `title`, `status`, `repo_id`, `plan_id`, `release_id`,
-`summary`, `requirements`, `acceptance`, `constraints`, `spec` and
-`created_at`.
+objects, each with `id`, `title`, `status`, `stage`, `repo_id`, `plan_id`,
+`release_id`, `summary`, `requirements`, `acceptance`, `constraints`, `spec`
+and `created_at`; `stage` is the concrete stage the task is at while it is
+being worked — what the task is doing now, in the project's ordinary words —
+and empty when the task is not being worked.
 
 ### `active`
 
@@ -646,8 +648,12 @@ Result: `project`, an object with `id`, `name`, `layout`, `recipe`,
 `approvals` (for `staging` and `production`: `decision`, `actor` and `at`, or
 `null`), `reconciliation`, `proposals` (the number of proposals) and `events`
 (the recent stage events, each with `stage` and `status`); and `release` — the
-current release as an object with `id`, `title` and `status`, or `null` when
-the project has none.
+current release as an object with `id`, `title`, `status` and `stage`, or
+`null` when the project has none. The task objects and the current release
+carry the concrete stage the work has reached in the project's ordinary words:
+the stage a task is at while it is being worked (empty when it is not) and the
+stage the release has reached across its life from planning through the work
+on its tasks and their verification to its audit, finalization and release.
 
 ### `task`
 
@@ -828,6 +834,7 @@ these attribution fields:
 | Field | Type | Meaning |
 |---|---|---|
 | `project` | string | The project the event belongs to; empty only when the event applies to no project, such as `idle` over every project. |
+| `name` | string | The project's displayed name; empty when the event applies to no project. |
 | `release` | string | The release the event belongs to; empty when the event belongs to no release or the work has none. |
 | `task` | string | The task the event belongs to; empty when the event belongs to no task. |
 | `stage` | string | The work stage the event belongs to: the action's stage for an activity, the status entered for a task status change, the stage entered for a release stage change, and the active work's stage for a snapshot; empty when none applies. |

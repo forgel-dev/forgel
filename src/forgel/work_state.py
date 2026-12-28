@@ -397,6 +397,12 @@ def _stage_words(work: str, concrete: str, status: str = "") -> str:
     return ""
 
 
+def stage_words(work: str, concrete: str, status: str = "") -> str:
+    """What the work is doing at a concrete stage, in the project's words."""
+
+    return _stage_words(work, concrete, status)
+
+
 def _task_concrete_stage(
     task: Mapping[str, Any], live: progress.LiveState
 ) -> str:

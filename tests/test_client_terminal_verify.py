@@ -146,10 +146,14 @@ class HelperTest(unittest.TestCase):
         )
 
     def test_single_input_frame_rejects_a_second_border(self) -> None:
-        ok, _why = single_input_frame(INPUT_FRAME, 1)
+        block = [
+            "project: acme · no release under way",
+            "no task under way",
+        ]
+        ok, _why = single_input_frame([*INPUT_FRAME, *block], 1)
         self.assertTrue(ok)
-        twice = [*INPUT_FRAME, "", *INPUT_FRAME]
-        ok, _why = single_input_frame(twice, 4)
+        twice = [*INPUT_FRAME, *block, "", *INPUT_FRAME, *block]
+        ok, _why = single_input_frame(twice, 7)
         self.assertFalse(ok)
 
     def test_visible_history_bound_rejects_a_flooded_screen(self) -> None:

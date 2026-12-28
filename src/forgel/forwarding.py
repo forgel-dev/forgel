@@ -62,6 +62,10 @@ SUPERVISOR_OPERATIONS = frozenset(
     {"projects", "session", "use", "status", daemon_api.STREAM_OPERATION}
 )
 
+# Read-only state queries that report the state as it stands at the moment of
+# the read.
+STATE_READ_OPERATIONS = frozenset({"status", "tasks"})
+
 # The JSON envelope kind each forwarded client command reports on failure.
 _KINDS = {
     "say": "say",
@@ -502,6 +506,36 @@ class DaemonRequestServer:
                 with self._request_project_lock:
                     return self._request_projects.get(target, "")
         return ""
+
+    def _is_state_read(self, request: Mapping[str, Any]) -> bool:
+        """Whether a request is a state read of a project whose work runs now."""
+
+        operation = str(request.get("operation") or "")
+        if operation not in STATE_READ_OPERATIONS:
+            return False
+        params = request.get("params") or {}
+        if not isinstance(params, Mapping):
+            return False
+        db_path = self.home / "ledger.sqlite3"
+        if not db_path.exists():
+            return False
+        from . import daemon
+        from .ledger import Ledger
+
+        ledger = None
+        try:
+            ledger = Ledger(db_path)
+            project_id, _targeted = project_resolution.resolve_request_project(
+                ledger, operation, params
+            )
+        except Exception:  # noqa: BLE001 - a read that cannot resolve waits
+            return False
+        finally:
+            if ledger is not None:
+                ledger.close()
+        if not project_id:
+            return False
+        return daemon.project_work_running(project_id)
 
     def _remember_request_project(
         self, request_id: str, project_id: str
@@ -1270,6 +1304,18 @@ class DaemonRequestServer:
         """Hand one accepted operation to the work that carries it out."""
 
         request = item[2]
+        if self._is_state_read(request):
+            # A state read of a project whose work runs now reports the state
+            # as it stands at the moment of the read and is never queued
+            # behind that work. With no work running there is nothing to wait
+            # behind, so the read keeps its ordinary place in the loop.
+            threading.Thread(
+                target=self._serve_connection,
+                args=item,
+                name="forgel-state-read",
+                daemon=True,
+            ).start()
+            return
         project_id = self._route_project(request)
         if project_id:
             self._remember_request_project(

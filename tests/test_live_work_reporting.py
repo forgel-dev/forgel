@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Callable
 
-from forgel import activity, event_stream, release_train, tasks
+from forgel import activity, client_cli, event_stream, release_train, tasks
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
@@ -1080,6 +1080,126 @@ class ActionsDuringAuditAndFinalizationTest(_Base):
                 if item.get("project")
             )
         )
+
+
+class ClientStatusStagesTest(_Base):
+    """The status result the client's block reads states the real stages."""
+
+    def _project_view(self) -> dict[str, Any]:
+        project = self.ledger.get_project(self.project_id)
+        assert project is not None
+        return client_cli.project_view(self.ledger, project)
+
+    def test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none(
+        self,
+    ) -> None:
+        release_id = "20261227000002_status"
+        release = self._release("planned", release_id=release_id)
+        task = self._task("First change", release_id, 1)
+        self._save_release(release)
+        view = self._project_view()
+        self.assertEqual(view["tasks"][0]["stage"], "")
+        self.assertEqual(view["task"]["stage"], "")
+        self._move(
+            task, "running", started_at="2026-12-27T01:00:00+00:00"
+        )
+        view = self._project_view()
+        self.assertEqual(view["task"]["id"], task)
+        self.assertEqual(view["task"]["stage"], "implementing the change")
+        self._move(task, "running", result={"resume_stage": "qa"})
+        self.assertEqual(
+            self._project_view()["task"]["stage"],
+            "running the quality checks",
+        )
+        self._move(task, "review", result={"resume_stage": "review"})
+        self.assertEqual(
+            self._project_view()["task"]["stage"], "in independent review"
+        )
+        self._move(
+            task, "done", finished_at="2026-12-27T02:00:00+00:00"
+        )
+        view = self._project_view()
+        self.assertEqual(view["task"]["stage"], "")
+        self.assertEqual(view["tasks"][0]["stage"], "")
+
+    def test_the_release_reports_each_concrete_stage_from_planning_to_finalization(
+        self,
+    ) -> None:
+        release_id = "20261227000003_stages"
+        release = self._release("planned", release_id=release_id)
+        task = self._task("First change", release_id, 1)
+        self._save_release(release)
+        self.assertEqual(
+            client_cli.release_view(self.layout)["stage"],
+            "planning the release",
+        )
+        release["status"] = "running"
+        self._save_release(release)
+        self.assertEqual(
+            client_cli.release_view(self.layout)["stage"],
+            "working on the release tasks",
+        )
+        self._move(
+            task, "running", started_at="2026-12-27T01:00:00+00:00"
+        )
+        self.assertEqual(
+            client_cli.release_view(self.layout)["stage"],
+            "working on the release tasks",
+        )
+        self._move(task, "running", result={"resume_stage": "qa"})
+        self.assertEqual(
+            client_cli.release_view(self.layout)["stage"],
+            "verifying the release tasks",
+        )
+        self._move(
+            task, "done", finished_at="2026-12-27T02:00:00+00:00"
+        )
+        activity.step(
+            self.layout,
+            actor="release auditor",
+            stage="audit",
+            action="audit the change set",
+            target=release_id,
+            work="release",
+            work_id=release_id,
+            title=release["title"],
+        )
+        self.assertEqual(
+            client_cli.release_view(self.layout)["stage"],
+            "auditing the change set",
+        )
+        release["status"] = "finalizing"
+        self._save_release(release)
+        self.assertEqual(
+            client_cli.release_view(self.layout)["stage"],
+            "finalizing and publishing the release",
+        )
+
+
+class StreamProjectNameTest(_Base):
+    """Every stream frame names the project so the block shows its name."""
+
+    def test_every_stream_frame_names_its_project(self) -> None:
+        attribution = event_stream._Attribution(
+            {self.project_id: self.layout},
+            {self.project_id: "Live reporting"},
+        )
+        activity_frame = attribution.frame(
+            {
+                "event": "activity",
+                "project": self.project_id,
+                "actor": "runtime",
+                "action": "do the work",
+                "state": "completed",
+            }
+        )
+        self.assertEqual(activity_frame["project"], self.project_id)
+        self.assertEqual(activity_frame["name"], "Live reporting")
+        snapshot = attribution.frame(
+            event_stream._snapshot_frame(self.project_id, self.layout)
+        )
+        self.assertEqual(snapshot["project"], self.project_id)
+        self.assertEqual(snapshot["name"], "Live reporting")
 
 
 if __name__ == "__main__":
