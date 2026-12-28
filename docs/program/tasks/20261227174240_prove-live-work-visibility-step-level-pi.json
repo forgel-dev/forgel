@@ -203,7 +203,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -272,11 +272,15 @@
     {
       "status": "running",
       "at": "2026-12-28T11:13:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-28T11:38:57+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-28T10:46:23+00:00",
-  "finished_at": "2026-12-28T11:13:34+00:00",
+  "finished_at": "2026-12-28T11:38:57+00:00",
   "result": {
     "summary": "Fixed the pickup_coding failure in the real-terminal end-to-end verification. The scenario wrapper stopped the running daemon as soon as the bridge's model-role calls paused for 0.9s, which cut the coding stage short after its step-boundary pickup before the post-agent QA and review pipeline finished. The wrapper now stops each pickup scenario only when that stage has reached its own recorded outcome: the reviewed task outcome for planning, requirements writing, coding, quality verification and review, an audited release for the audit scenario, and a tagged or released change set with its change committed for finalization. The full declared 59-scenario real-terminal run now passes with all 59 scenarios green, and pickup_coding alone passes with the coding stage carried through QA, review and verdict gate. The earlier unit test command passes (80 tests).",
     "files_changed": [
@@ -3316,6 +3320,15 @@
         "tag": "v0.24.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
