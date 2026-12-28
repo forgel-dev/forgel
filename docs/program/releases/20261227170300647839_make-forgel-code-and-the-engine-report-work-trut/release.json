@@ -55,7 +55,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 2,
+  "revision": 3,
   "state_history": [
     {
       "status": "planned",
@@ -66,5 +66,6 @@
       "at": "2026-12-27T17:42:49+00:00"
     }
   ],
-  "next_at": ""
+  "next_at": "",
+  "error_retries": 0
 }
