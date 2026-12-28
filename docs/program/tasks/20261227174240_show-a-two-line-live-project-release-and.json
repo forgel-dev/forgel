@@ -139,7 +139,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -272,11 +272,19 @@
     {
       "status": "done",
       "at": "2026-12-28T13:18:41+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-28T13:20:42+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T13:21:02+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-28T12:58:25+00:00",
-  "finished_at": "2026-12-28T13:18:41+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Fixed the block's live stage reporting that the review rejected. The block now takes the release stage from the concrete stage field of the daemon's snapshot and release progress frames (and from the release record's concrete field) instead of the frame's recorded status, and the task's concrete stage is applied from task progress reports, so while a request is in flight both lines name the stage the engine actually reported rather than a status or a stage the task has left. Stage identifiers are shown to the owner as ordinary words (e.g. quality verification, writing the requirements, auditing the release, finalizing the release) in every session language, with any unknown stage still rendered as words and the engine's own wording passed through unchanged. The test daemon now builds snapshot, task and progress frames in the documented shape (recorded status in the status field, concrete stages in the separate stage fields), the block tests for the snapshot and progress shape and a new in-flight test cover the path the defect occurred on, and the README states that the block shows the reported concrete stage in ordinary words. Verified with the task test command and the neighbouring feed, history, order and release-audit suites (314 tests) — all pass.",
     "files_changed": [
@@ -1634,26 +1642,22 @@
     },
     "spec_rework_count": 1,
     "feedback": [
-      "forgel_code/interactive.py — the block takes the release stage from the event stream's coarse `stage` field (feed_stage, line ~4161) and the task stage from the task's stored snapshot `stage`, ignoring the `release_stage` / `task_stage` fields docs/daemon-api.md documents as the concrete stages for the `snapshot` and `progress` events; feed_progress_task/apply_feed_event never apply `task_stage`. While a request is in flight — the only period the stream drives the block, since read_reported_beside_input returns early when self.active — the upper line names a status ('stage: running'/'stage: planned') instead of the release's stage and the lower line keeps a task stage the task has already left; the snapshot's bare stage codes ('execution', 'verification') are printed verbatim. Fails R1, R2, R6, R7, AC-4, AC-5, AC-7 and AC-10.",
-      "tests/fake_daemon.py — the block's unit and live tests cannot catch the mismatch because the fake daemon builds stream snapshot and progress frames with the concrete stage in `stage` and without `release_stage`/`task_stage`, contradicting the documented daemon API the client consumes (tests/test_work_block.py::test_the_release_name_and_counts_stay_stable_across_reports and tests/test_work_feed.py feed the block that wrong shape); and no declared real-terminal scenario (tests/e2e/run_client_terminal_e2e.py) exercises the block while a request is in flight, so the live-stage behaviour is unproven on the path where the defect occurs."
+      "The specification for this task has been rewritten (docs/program/specs/20261227174240_show-a-two-line-live-project-release-and.md, version 1.0.0, created 2026-12-28T13:20:41). Bring the delivered work into line with the new version and keep the previous change set; the behaviour requirements R0-R7 and acceptance A0-A5 of the task are expressed through FR-1..FR-16, AC-1..AC-13 and the six work packages.",
+      "Key change to account for: AC-13 / work package 6 now state that this task declares no end-to-end scenario of its own — real-terminal proof that the block updates while work is in flight is owned by the release's real-terminal verification task. Prove the in-flight stage path through this task's own client-level checks instead (block unit and feed tests against the documented daemon API frame shape), and note in the task report that the real-terminal proof of the in-flight block belongs to the release's real-terminal verification task so nothing is dropped silently.",
+      "The previously reviewed blocking findings must stay fixed and be covered by tests: while a request is in flight the upper line takes the release stage from the concrete release_stage field of snapshot and release progress frames (never the recorded status in the status/stage field) and the lower line applies the task_stage carried by task progress reports, so the task stage changes as the task moves; tests/fake_daemon.py builds snapshot and progress frames in the documented daemon API shape (recorded status in the status field, concrete stages in the separate stage fields), and an in-flight test covers a task stage change, a release stage change and a task count change visible while the request still runs.",
+      "Verify against the new acceptance criteria: stages are worded as ordinary words and the same stage is worded identically on either line; a coarse status word is never shown as a task stage or a release stage; a stage or count the engine did not report is absent rather than invented; a failed, blocked or paused task is never shown as the current task; with no project selected both lines state it plainly; switching project clears the previous project's release, task, stage and counts; a block update redraws only its two rows and the block never draws over main-area content at any terminal height; typing responsiveness, the framed input window, scrolling, selection and copying and clean resize redraw remain as delivered.",
+      "Run the task's declared test command and confirm the client repository's checks are green with the new wording and the new in-flight tests."
     ],
     "last_failure": {
-      "kind": "review",
-      "message": "The block's placement, shape, colour, shortening, in-place redraw, idle following, resize behaviour and project scoping are all implemented and verified: `forgel_code/screen.py` reserves exactly `BLOCK_ROWS` (2) rows directly under the framed input window, `set_block` keeps those rows stable, each row is shortened rather than wrapped, the block carries its own `BLOCK_REGION` colour and its own labels where colour is off, `changed_work_rows` confines an update to the work rows and the block rows, the no-project/unknown-project and cross-project cases are correct, the removed resize test has a named in-change replacement, the declared real-terminal scenario `work_block_live` passes, and QA reports the client test command and environment e2e green. The block nevertheless reports the wrong stages in the path that matters for live work: while a request is in flight the only feed of the block is the daemon event stream, and `forgel_code/interactive.py` reads the release stage from the frame's `stage` field (which docs/daemon-api.md defines as the recorded status / the work the project is on right now) instead of `release_stage`, while `feed_progress_task`/`apply_feed_event` never apply the `task_stage` a task progress report carries. The upper line therefore names a status such as 'stage: running'/'stage: planned' and the lower line keeps a task stage the task has already left until the request ends; the bare stage codes arriving from the snapshot ('execution', 'verification') are printed verbatim instead of the engine's wording. The task's own tests cannot catch this because `tests/fake_daemon.py` builds stream snapshot and progress frames with the concrete stage in `stage` and without `release_stage`/`task_stage`, and no declared real-terminal scenario exercises the block while a request runs. Work belonging to the other release task carried in commit 92fa6dcb (main-area actions, diffs, history) is not treated as this task's defect.",
+      "kind": "spec",
+      "message": "the planner accepted the specification issue and rewrote the specification; implement the new version",
       "retryable": false
     },
-    "attempts": 1,
+    "attempts": 2,
     "rework_count": 3,
     "manual_retries": 1,
     "spec_feedback": [
       "the planner accepted the specification issue and rewrote the specification; implement the new version"
-    ],
-    "spec_issues": [
-      {
-        "requirement": "R7 / A4 — the block's behaviour is proven on the real client in a real terminal session over the real engine, judged by the declared real-terminal end-to-end run",
-        "problem": "The declared end-to-end scope of this specification is empty, and the real-terminal scenarios live in the main repository (tests/e2e), outside this task's repository; no real-terminal scenario can be added or run from the client repository, so the in-flight real-terminal coverage the review asked for cannot be delivered by this task.",
-        "proposal": "The release's real-terminal verification task adds the in-flight scenario to the main repository's real-terminal set and runs it against the delivered client; this task proves the in-flight stage path with its own client tests."
-      }
     ],
     "review": {
       "status": "fail",
@@ -2092,6 +2096,6 @@
         }
       ]
     },
-    "failure": {}
+    "retry_after": "2026-12-28T13:26:02+00:00"
   }
 }
