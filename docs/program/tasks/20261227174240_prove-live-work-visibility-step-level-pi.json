@@ -154,15 +154,1449 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "failed",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-27T17:42:41+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-27T23:35:58+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-28T04:10:25+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-27T23:35:58+00:00",
+  "finished_at": "2026-12-28T04:10:25+00:00",
+  "result": {
+    "summary": "model call failed: model request failed after 1 attempt(s): HTTP 400",
+    "files_changed": [
+      "environment.yaml",
+      "src/forgel/event_stream.py",
+      "src/forgel/forwarding.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/terminal_driver.py",
+      "tests/test_client_terminal_live_work.py",
+      "tests/test_client_terminal_verify.py",
+      "tests/test_daemon_event_stream.py",
+      "tmp/diag_actions.py",
+      "tmp/diag_bigdiff.py",
+      "tmp/diag_block.py",
+      "tmp/diag_daemonlog.py",
+      "tmp/diag_e2e.py",
+      "tmp/diag_history.py",
+      "tmp/diag_journal.py",
+      "tmp/diag_poll.py",
+      "tmp/diag_screens.py",
+      "tmp/diag_scroll.py",
+      "tmp/diag_scroll2.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "tests/e2e/run_client_terminal_e2e.py",
+          "tests/e2e/terminal_driver.py",
+          "tests/test_client_terminal_work_state.py",
+          "tests/test_client_terminal_verify.py",
+          "tests/test_client_terminal_gate.py",
+          "tests/test_client_terminal_behaviours.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "run_client_terminal_e2e",
+          "tests",
+          "--include=*.py",
+          "-l"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "d2131be8",
+          "8c644d9d",
+          "8716a836",
+          "d5178354",
+          "c06542de",
+          "5f8e79d2"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-maxdepth",
+          "3",
+          "-type",
+          "f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "docs/program",
+          "-name",
+          "*20261227174240*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "project|release|task|stage|line|below",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "\"project:|\"release:|\"task:|block_|block_project|block_release|block_stage|block_task|write_block|work_block",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "forgel_code/|work_feed|sdk",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^    def |^def |^class ",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-c",
+          "history",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "^## Summary",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "^## Summary",
+          "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.md",
+          "docs/program/agent/20261227174240_take-a-queued-owner-message-at-every-sin.md",
+          "docs/program/agent/20261227174240_report-the-concrete-task-stage-release-s.md",
+          "docs/program/agent/20261227174240_answer-any-question-about-the-current-wo.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "step_boundary|boundary|owner message|OwnerMessage|held|arm|step in progress|uptake",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^class |^def |^    def ",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "^class |^    def ",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.qa.md",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md",
+          "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.qa.md",
+          "docs/program/agent/20261227174240_take-a-queued-owner-message-at-every-sin.qa.md",
+          "docs/program/agent/20261227174240_report-the-concrete-task-stage-release-s.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "project|release|task|block|planning|coding",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "below its bottom|below the input|bounded_history|resize_live|resize_cleanup|two rows|two-line|block",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "project:|release:|task:|planning|coding|terminal-e2e",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md",
+          "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.qa.md",
+          "docs/program/agent/20261227174240_take-a-queued-owner-message-at-every-sin.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "-E",
+          "project: [^│]{0,100}",
+          "docs/program/agent/20261227174240_show-a-two-line-live-project-release-and.qa.md",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md",
+          "docs/program/agent/20261227174240_report-the-concrete-task-stage-release-s.qa.md",
+          "docs/program/agent/20261227174240_take-a-queued-owner-message-at-every-sin.qa.md",
+          "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-E",
+          "shortened|truncat|diff is|remaining|more lines|page|show the rest|whole diff",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "Summary",
+          "docs/program/agent/20261227174240_report-the-concrete-task-stage-release-s.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "project:",
+          "docs/program/agent/20261227174240_report-the-concrete-task-stage-release-s.qa.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-o",
+          "-E",
+          "(project|release|task): [^│]{0,160}",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "project",
+          "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "stage: (planning|execution|verification|review|audit|finalization)|· (planning|execution|verification|audit|finalization)",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "whole diff|show more|more lines|shortened|truncat|remaining|rest of the (diff|change)|a page",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.md",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md",
+          "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.review.md",
+          "docs/program/specs/20261227174240_show-concrete-work-actions-one-page-diff.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=work_state",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,bounded_history,diff,select_and_copy,scrolling",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=startup_identity",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_screens.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=select_and_copy",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=enter_send",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_scroll.py",
+          "message"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_scroll2.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_journal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "serve the client operation",
+          "docs/program/agent",
+          "docs/program/specs",
+          "docs/daemon-api.md",
+          "docs/engine-behaviour.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-10",
+          "--",
+          "src/forgel/event_stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-10",
+          "--",
+          "src/forgel/progress.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "5deb3ad7"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_daemonlog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_poll.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "def set_paused",
+          "src/forgel/control.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_poll.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "EVENTS_PATH",
+          "src/forgel/daemon_http.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "2870,2950p",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_daemonlog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "2895,2945p",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "5350,5400p",
+          "tests/e2e/run_daemon_api_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"tasks\"",
+          "tests/e2e/run_daemon_api_e2e.py",
+          "tests/test_daemon_event_stream.py",
+          "tests/e2e/sdk_probe_client.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_journal.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "prove-live-work-visibility",
+          "docs/program/plans",
+          "docs/program/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"status\"",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_poll.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=startup_identity,work_state,screen_regions,bounded_history,work_movement",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_history.py",
+          "30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_history.py",
+          "50"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_history.py",
+          "30"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_history.py",
+          "50"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=bounded_history",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=resize_live,resize_cleanup,diff,select_and_copy,scrolling,idle,resize,long_answer",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_bigdiff.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_progress,live_activity,in_flight_indicator",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_actions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_block.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_block.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=oversized_diff",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=message_visibility",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "15",
+          "def lines",
+          "tests/e2e/terminal_driver.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "E2E_SCENARIOS\\|choose\\|scenario_selection\\|def main",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=owner_message_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "set_session_project\\|session_project",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def set_session_project\\|def set_session\\b",
+          "src/forgel/session.py",
+          "src/forgel/ledger.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "def _dispatch_operation",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "DIAG_LOG=tmp/ops.log",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "head",
+          "-n",
+          "80",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_dispatch_operation\\|class DaemonRequestServer",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "DIAG_LOG",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          ".",
+          "-name",
+          "ops.log",
+          "-maxdepth",
+          "4"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_daemonlog.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=work_block_live",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=status_answers",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=status_answers",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=status_answers",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=status_answers",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=release_history_actions",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=release_history_actions",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "diag",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_live_work",
+          "tests.test_client_terminal_gate",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_activity",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "serial|ordered|A read is not ordered|not ordered",
+          "tests/e2e/run_daemon_api_e2e.py",
+          "tests/test_daemon_event_stream.py",
+          "docs/daemon-api.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-E",
+          "ordered|serial|not ordered|read.*order",
+          "tests/test_daemon_api.py",
+          "tests/test_daemon.py",
+          "tests/test_daemon_api_e2e.py",
+          "tests/test_parallel_projects.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SUPERVISOR_OPERATIONS",
+          "src/forgel/forwarding.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_coding",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_coding",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_live_work",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_work_state",
+          "tests.test_client_terminal_verify",
+          "tests.test_daemon_event_stream",
+          "tests.test_daemon_api_e2e"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_live_work",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify",
+          "tests.test_client_terminal_work_state",
+          "tests.test_daemon_event_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_daemon_api",
+          "tests.test_parallel_projects",
+          "tests.test_daemon_questions_interrupt",
+          "tests.test_owner_message_interruption",
+          "tests.test_pending_messages"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_parallel_projects.ParallelProjectsTest.test_a_drive_request_served_in_a_cycle_does_not_rerun_projects",
+          "tests.test_parallel_projects.ParallelProjectsTest.test_a_request_served_while_a_project_steps_stays_isolated"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=pickup_planning",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=task_list,typing",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=typing",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=task_list,typing",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=typing",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=message_visibility,oversized_diff,release_history_actions,status_answers,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "forgel.test_wrapper",
+          "--adapter",
+          "forgel-e2e",
+          "--",
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=oversized_diff",
+          "PYTHONPATH=src",
+          "python3",
+          "tmp/diag_e2e.py"
+        ],
+        "exit_code": 1
+      }
+    ],
+    "test_output": "",
+    "assumptions": [],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 308,
+      "estimated_input_tokens": 109208088,
+      "provider_input_tokens": 146315617,
+      "provider_output_tokens": 272251,
+      "cache_hit_tokens": 145754368,
+      "cache_miss_tokens": 561249,
+      "estimated_tokens": 586040,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "d2131be827bb954958c511fd016e5bbac49dc70d",
+      "head": "d2131be827bb954958c511fd016e5bbac49dc70d",
+      "commit": "",
+      "commits": []
+    },
+    "failure": {
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 1 attempt(s): HTTP 400"
+    },
+    "report": "docs/program/agent/20261227174240_prove-live-work-visibility-step-level-pi.md"
+  }
 }
