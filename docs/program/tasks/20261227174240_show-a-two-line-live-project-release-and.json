@@ -139,7 +139,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -292,11 +292,15 @@
     {
       "status": "running",
       "at": "2026-12-28T13:40:03+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-28T13:50:22+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-28T13:26:03+00:00",
-  "finished_at": "2026-12-28T13:40:03+00:00",
+  "finished_at": "2026-12-28T13:50:22+00:00",
   "result": {
     "summary": "Brought the two-line live work block in line with the rewritten specification (version 3.1.0) and kept the previous change set. The block stays a dedicated two-row region directly below the framed input window, updates in place from the daemon feed, states plainly when no project is selected or nothing is under way, and never names another project's work.\n\nIn-flight stage reporting (the previously rejected defect): while a request is in flight the upper line takes the release stage from the concrete `release_stage` field of snapshot and release progress frames (never the recorded status in `stage`), the lower line applies the `task_stage` carried by task progress reports so the task stage moves with the task, stages are worded as ordinary words (e.g. carrying out the work, quality verification, auditing the release, finalizing the release) with the same wording on both lines, and a coarse state is never shown as a stage. This round also fixed a defect the in-flight test exposed: a task or release progress report's `title` (the task/release title) was read as the project name and replaced the project on the upper line; `feed_project_name` now ignores `title` on work events so the block keeps naming the actual project.\n\nTests: `tests/fake_daemon.py` builds snapshot and progress frames in the documented daemon API shape (recorded status in `status`/`stage`, concrete stages in `release_stage`/`task_stage`); `tests/test_work_block.py` covers the in-flight path with a task stage change (coding → quality verification), a release stage change (carrying out the work → auditing the release), a task count change (1 of 3 → 2 of 3 finished) and the project name staying the project's while the request still runs, plus ordinary-word wording, same stage on both lines, absent unreported stages/counts, failed/blocked/paused tasks never current, no-project and project-switch clearing, in-place redraw of only the block rows and clean resize. The declared task test command and the neighbouring feed/history/order/session suites pass (269 + 148 tests).\n\nPer AC-13, this task declares no end-to-end scenario of its own: the real-terminal proof that the block updates while work is in flight belongs to the release's real-terminal verification task, which exercises the installed client against the real engine and brings the \"nothing below the input frame\" expectations into line; nothing is dropped silently. The spec lists the project/release/task/count acceptance as judged by this repository's own checks.",
     "files_changed": [
