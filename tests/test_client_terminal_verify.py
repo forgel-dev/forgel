@@ -588,6 +588,22 @@ class ScenarioDeclarationTest(unittest.TestCase):
             }
             <= named
         )
+        for added in (
+            "message_visibility",
+            "pickup_planning",
+            "pickup_requirements",
+            "pickup_coding",
+            "pickup_quality",
+            "pickup_review",
+            "pickup_audit",
+            "pickup_finalization",
+            "work_block_live",
+            "oversized_diff",
+            "release_history_actions",
+            "status_answers",
+        ):
+            with self.subTest(scenario=added):
+                self.assertIn(added, named)
         for previous in (
             "startup_identity",
             "screen_regions",

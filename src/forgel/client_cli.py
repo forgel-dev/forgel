@@ -1407,7 +1407,6 @@ def project_view(ledger: Ledger, project: dict[str, Any]) -> dict[str, Any]:
             if approval is not None
             else None
         )
-    latest_id = str(latest.get("id") or "") if latest is not None else ""
     return {
         "id": project_id,
         "name": project["name"],
