@@ -113,7 +113,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "blocked",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -158,13 +158,25 @@
     {
       "status": "blocked",
       "at": "2026-12-27T22:44:41+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T13:51:54+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-28T13:51:55+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-28T14:46:55+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-27T21:54:09+00:00",
-  "finished_at": "2026-12-27T22:44:41+00:00",
+  "started_at": "2026-12-28T13:51:55+00:00",
+  "finished_at": "2026-12-28T14:46:55+00:00",
   "result": {
-    "summary": "stopped by the controller: The task's declared real-terminal run cannot go green from the client repository: three of its nine scenarios assert that nothing is drawn below the input window's bottom edge, which contradicts binding owner decision D-158 (a two-line block directly below the input window) and lives in the main repository's e2e, owned by this release's real-terminal task in main; a third rework would repeat the same QA failure.",
+    "summary": "Finished the remaining fix for concrete action entries and verified the declared real-terminal scenarios. In forgel_code/screen.py, a failed or not-completed action now renders its reason before the outcome so the compact row keeps the established shape (`• <tool> <target>  <state>`) with the state as the final token, and the expanded detail row keeps the tool name directly after the bullet with project/actor/stage/release/task/retry attribution under it. Extended tests/test_work_history_and_diffs.py to assert the failed row shape and reason placement. Kept the earlier implementation of concrete actions, one-page diffs with truncation marker, release history, release-stage row and the two-line live block already in HEAD. Ran the task unit test command (67 tests, OK), screen-focused unit suites (158 tests, OK), and the nine declared real-terminal scenarios (live_activity, live_progress, diff, select_and_copy, scrolling, typing, resize_live, resize_cleanup, bounded_history): all passed.",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -1392,38 +1404,1185 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs",
+          "tests.test_proposal",
+          "tests.test_work_feed",
+          "tests.test_live_activity",
+          "tests.test_live_order"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION_ENTRY\\|RELEASE_ROW\\|run_client_terminal",
+          ".forgel/agent/20261227174240_show-concrete-work-actions-one-page-diff.transcript.jsonl"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def action_lines\\|ACTION\\|release:\\|_action_rows\\|stage_entry\\|→",
+          "forgel_code/screen.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites/main/tests/e2e"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "action_outcome_\\|action_stage\\|action_retry\\|action_progress\\|action_release\\|action_task\\|\"result\"",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "pwd"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/workspace"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "remote",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/tmp"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents",
+          "-maxdepth",
+          "5",
+          "-name",
+          "run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ACTION_ENTRY\\|RELEASE_ROW\\|def main\\|argparse\\|add_argument\\|SCENARIOS\\|def run_",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py",
+          "--help"
+        ],
+        "exit_code": 137
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "^SCENARIOS",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "run_client_terminal_e2e\\|FORGEL_E2E_SCENARIOS\\|e2e:",
+          "/Users/okalistratov/Documents/sites/metaharness/environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "3",
+          "-A",
+          "30",
+          "^ACTION_ENTRY = ",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "20",
+          "^e2e:",
+          "/Users/okalistratov/Documents/sites/metaharness/environment.yaml"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def .*live_activity\\|def .*live_progress\\|def .*bounded_history\\|def .*resize_live\\|def .*resize_cleanup\\|def .*select_and_copy\\|def .*scrolling\\|def .*diff\\|def .*typing",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_last_release_stage\\|_action_rows\\|ACTION_ENTRY\\|TRANSITION_ROW\\|clean_frame\\|input_block\\|def _release",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "130",
+          "^def action_entries\\|^def .*action.*(screen",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "140",
+          "^def input_block",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "25",
+          "def _last_release_stage",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "FORGEL_CODE\\|environ\\|CODE_REPO\\|code_dir\\|CODE_ROOT\\|CLIENT",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "30",
+          "^RELEASE_ROW",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "8",
+          "-A",
+          "70",
+          "FORGEL_REPO_CODE",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "10",
+          "-A",
+          "60",
+          "FORGEL_E2E_SCENARIOS",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "60",
+          "def select_scenarios\\|def requested_scenarios\\|argv\\[",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "45",
+          "def scenario_selection",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "^def main()",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_activity,live_progress,diff,select_and_copy,scrolling,typing,resize_live,resize_cleanup,bounded_history",
+          "python3",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--format=%h %ad %s",
+          "--date=iso",
+          "-10"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "--oneline",
+          "c7c79cb",
+          "92fa6dc",
+          "146ace8",
+          "122742d",
+          "8fc4cbc",
+          "84557eb",
+          "63465c8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ACTION_ENTRY\\|•.*failed\\|failed.*reason\\|action_outcome_failed",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "reason\\|failed\\|not completed\\|not_completed",
+          "tests/test_actions.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "action_entries(\\|transition_rows(",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "60",
+          "-A",
+          "220",
+          "for entry in action_entries(screen)",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def observe_stage",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "stage",
+          "tests/test_work_history_and_diffs.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "→",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "stage",
+          "tests/test_live_order.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "240",
+          "    def live_progress(self)",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def release_text",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "92fa6dc",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "→",
+          "bd5177f",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "stage",
+          "bd5177f",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U2",
+          "92fa6dc",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "ACTION_MARKER\\|• ",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\"target\": \"\"\\|target=None\\|without a target",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "action_detail_lines",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "details",
+          "tests/test_actions.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_work_history_and_diffs",
+          "tests.test_work_feed",
+          "tests.test_live_activity",
+          "tests.test_live_order",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-5",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "-S",
+          "no task in progress",
+          "--oneline",
+          "--",
+          "forgel_code/interactive.py",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "sed",
+          "-n",
+          "1340,1375p",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "block_no_project\\|block_no_task\\|section_empty",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "block_no_project\\|block_no_task\\|section_empty",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "92fa6dc:forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "5",
+          "\"block_no_project\"\\|\"block_no_task\"\\|\"section_empty\"",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "5",
+          "\"block_no_project\"",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "5",
+          "\"block_no_task\"",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "work_section(\\|def update_section\\|def show_section\\|def block_rows\\|def show_block",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "40",
+          "def section_lines",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "90",
+          "def read_daemon_work",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov/Documents/sites/metaharness",
+          "-maxdepth",
+          "4",
+          "-name",
+          "*show-concrete-work-actions*transcript*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "5",
+          "\"block_no_task\"",
+          "bd5177f",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "projects\\|tasks\\|status\\|work\\|t-1",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "self.work_entries =",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def read_daemon_state",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "show",
+          "--stat",
+          "92fa6dc"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def start_session",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "snapshot",
+          "tests/fake_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "diff",
+          "92fa6dc",
+          "HEAD",
+          "--",
+          "tests/fake_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--",
+          "forgel_code/work_feed.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "grep",
+          "-n",
+          "def apply_feed_display",
+          "bd5177f",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--short"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "blame",
+          "-L",
+          "5918,5932",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "log",
+          "--oneline",
+          "-3",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U4",
+          "92fa6dc~1",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--unified=0",
+          "92fa6dc",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "92fa6dc",
+          "HEAD",
+          "--",
+          "tests/test_release_audit_session.py",
+          "tests/delivery_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "log",
+          "--oneline",
+          "-8",
+          "--",
+          "tests/fake_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "log",
+          "-S",
+          "keys = [\"local\"]",
+          "--oneline",
+          "--",
+          "tests/fake_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat",
+          "92fa6dc",
+          "HEAD"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "blame",
+          "-L",
+          "7529,7545",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "blame",
+          "-L",
+          "1356,1365",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "blame",
+          "-L",
+          "1873,1892",
+          "HEAD",
+          "--",
+          "tests/fake_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "blame",
+          "-L",
+          "7529,7565",
+          "HEAD",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "-U4",
+          "92fa6dc~1",
+          "92fa6dc",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--unified=3",
+          "92fa6dc",
+          "HEAD",
+          "--",
+          "tests/fake_daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "/usr/bin/git",
+          "blame",
+          "-L",
+          "1357,1367",
+          "HEAD",
+          "--",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--unified=0",
+          "92fa6dc~1",
+          "92fa6dc",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "def apply_feed_snapshot",
+          "b421a99",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "grep",
+          "-n",
+          "-A",
+          "80",
+          "def apply_feed_display",
+          "b421a99",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs",
+          "tests.test_proposal",
+          "tests.test_work_feed",
+          "tests.test_live_activity",
+          "tests.test_live_order"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_actions",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_section",
+          "tests.test_work_block",
+          "tests.test_startup_history",
+          "tests.test_idle_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=live_activity,live_progress,diff,select_and_copy,scrolling,typing,resize_live,resize_cleanup,bounded_history",
+          "python3",
+          "/Users/okalistratov/Documents/sites/metaharness/tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs",
+          "tests.test_proposal",
+          "tests.test_work_feed",
+          "tests.test_live_activity",
+          "tests.test_live_order"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry (0.160s)\nFORGEL_TEST_EVENT {\"duration\": 0.160061, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds (0.561s)\nrunning tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project\nFORGEL_TEST_EVENT {\"duration\": 0.560872, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.055843, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.003863, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001233, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it\npassed tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it (0.058s)\nFORGEL_TEST_EVENT {\"duration\": 0.057964, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it\", \"type\": \"test_finish\"}\nrunning tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output (0.559s)\nFORGEL_TEST_EVENT {\"duration\": 0.559012, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\npassed tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052741, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\", \"type\": \"test_finish\"}\nrunning tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052101, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page\", \"type\": \"test_finish\"}\nrunning tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage (0.051s)\nFORGEL_TEST_EVENT {\"duration\": 0.05143, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing\", \"type\": \"test_start\"}\npassed tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing (0.569s)\nFORGEL_TEST_EVENT {\"duration\": 0.56905, \"status\": \"passed\", \"test\": \"tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given\", \"type\": \"test_start\"}\npassed tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given (0.090s)\nFORGEL_TEST_EVENT {\"duration\": 0.090483, \"status\": \"passed\", \"test\": \"tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown\", \"type\": \"test_start\"}\npassed tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown (0.218s)\nFORGEL_TEST_EVENT {\"duration\": 0.218051, \"status\": \"passed\", \"test\": \"tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently\npassed tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently (0.090s)\nFORGEL_TEST_EVENT {\"duration\": 0.089605, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen\npassed tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.083591, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for\npassed tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for (0.105s)\nFORGEL_TEST_EVENT {\"duration\": 0.105119, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues\npassed tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues (0.087s)\nFORGEL_TEST_EVENT {\"duration\": 0.086668, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart (0.106s)\nFORGEL_TEST_EVENT {\"duration\": 0.106084, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away (0.089s)\nFORGEL_TEST_EVENT {\"duration\": 0.088671, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits\npassed tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits (0.082s)\nFORGEL_TEST_EVENT {\"duration\": 0.081848, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so\npassed tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000283, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden\npassed tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000231, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show\npassed tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000673, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour (0.000s)\nrunning tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff\nFORGEL_TEST_EVENT {\"duration\": 0.000261, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff (0.000s)\nrunning tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it\nFORGEL_TEST_EVENT {\"duration\": 0.000137, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000261, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language\npassed tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00025, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000197, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000105, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event (0.000s)\nrunning tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines\nFORGEL_TEST_EVENT {\"duration\": 5.9e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event\", \"type\": \"test_finish\"}\npassed tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines (0.000s)\nrunning tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action (0.000s)\nrunning tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in\nFORGEL_TEST_EVENT {\"duration\": 4.8e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.6e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action\", \"type\": \"test_finish\"}\npassed tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in (0.000s)\nrunning tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.4e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide\", \"type\": \"test_start\"}\npassed tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide (0.587s)\nFORGEL_TEST_EVENT {\"duration\": 0.587145, \"status\": \"passed\", \"test\": \"tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.05323, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065516, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.104215, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided (0.063s)\nFORGEL_TEST_EVENT {\"duration\": 0.062889, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session\", \"type\": \"test_start\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session\npassed tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.102908, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing (0.087s)\nFORGEL_TEST_EVENT {\"duration\": 0.086958, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_start\"}\npassed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.090s)\nFORGEL_TEST_EVENT {\"duration\": 0.089834, \"status\": \"passed\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_start\"}\npassed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.057s)\nFORGEL_TEST_EVENT {\"duration\": 0.056655, \"status\": \"passed\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065889, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052021, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\npassed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text (0.088s)\nFORGEL_TEST_EVENT {\"duration\": 0.088289, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\npassed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.511s)\nFORGEL_TEST_EVENT {\"duration\": 0.51054, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\npassed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.509s)\nFORGEL_TEST_EVENT {\"duration\": 0.509486, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.087s)\nFORGEL_TEST_EVENT {\"duration\": 0.086686, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.127s)\nFORGEL_TEST_EVENT {\"duration\": 0.12692, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_start\"}\npassed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.386s)\nFORGEL_TEST_EVENT {\"duration\": 0.385795, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\npassed tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000401, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\", \"type\": \"test_start\"}\npassed tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000261, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_start\"}\npassed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.107s)\nFORGEL_TEST_EVENT {\"duration\": 0.106561, \"status\": \"passed\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\npassed tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues (0.086s)\nFORGEL_TEST_EVENT {\"duration\": 0.086088, \"status\": \"passed\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\npassed tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues (0.088s)\nFORGEL_TEST_EVENT {\"duration\": 0.088245, \"status\": \"passed\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\", \"type\": \"test_start\"}\npassed tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage (0.762s)\nFORGEL_TEST_EVENT {\"duration\": 0.761524, \"status\": \"passed\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\", \"type\": \"test_start\"}\npassed tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.05538, \"status\": \"passed\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\", \"type\": \"test_finish\"}\nrunning tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it\", \"type\": \"test_start\"}\npassed tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.083974, \"status\": \"passed\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean\", \"type\": \"test_start\"}\nrunning tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean\npassed tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065632, \"status\": \"passed\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean\", \"type\": \"test_finish\"}\nrunning tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity\", \"type\": \"test_start\"}\npassed tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity (0.077s)\nFORGEL_TEST_EVENT {\"duration\": 0.077419, \"status\": \"passed\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry\", \"type\": \"test_start\"}\nrunning tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry\npassed tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry (0.083s)\nFORGEL_TEST_EVENT {\"duration\": 0.082931, \"status\": \"passed\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry\", \"type\": \"test_finish\"}\nrunning tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing\", \"type\": \"test_start\"}\npassed tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing (2.701s)\nFORGEL_TEST_EVENT {\"duration\": 2.700618, \"status\": \"passed\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing\", \"type\": \"test_finish\"}\nrunning tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay\", \"type\": \"test_start\"}\npassed tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay (2.500s)\nFORGEL_TEST_EVENT {\"duration\": 2.500019, \"status\": \"passed\", \"test\": \"tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay\", \"type\": \"test_finish\"}\nrunning tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first\", \"type\": \"test_start\"}\npassed tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first (3.396s)\nFORGEL_TEST_EVENT {\"duration\": 3.395911, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive\", \"type\": \"test_start\"}\nrunning tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive\npassed tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive (3.201s)\nFORGEL_TEST_EVENT {\"duration\": 3.200706, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive\", \"type\": \"test_finish\"}\nrunning tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order\", \"type\": \"test_start\"}\npassed tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order (3.100s)\nFORGEL_TEST_EVENT {\"duration\": 3.100093, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries\", \"type\": \"test_start\"}\nrunning tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries\npassed tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries (2.794s)\nFORGEL_TEST_EVENT {\"duration\": 2.793975, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 67 tests in 25.220s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 67, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "test_output": "running tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry (0.161s)\nrunning tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds\nFORGEL_TEST_EVENT {\"duration\": 0.160524, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds (0.510s)\nrunning tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project\nFORGEL_TEST_EVENT {\"duration\": 0.509925, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.05467, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.002727, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000873, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it\npassed tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.056171, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output\npassed tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output (0.558s)\nFORGEL_TEST_EVENT {\"duration\": 0.558469, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\npassed tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052333, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page\npassed tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page (0.052s)\nrunning tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage\nFORGEL_TEST_EVENT {\"duration\": 0.052163, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.051609, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing\", \"type\": \"test_start\"}\npassed tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing (0.470s)\nFORGEL_TEST_EVENT {\"duration\": 0.469507, \"status\": \"passed\", \"test\": \"tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given\", \"type\": \"test_start\"}\npassed tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given (0.086s)\nFORGEL_TEST_EVENT {\"duration\": 0.085735, \"status\": \"passed\", \"test\": \"tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown\npassed tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown (0.186s)\nFORGEL_TEST_EVENT {\"duration\": 0.185589, \"status\": \"passed\", \"test\": \"tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently (0.087s)\nrunning tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen\nFORGEL_TEST_EVENT {\"duration\": 0.087484, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen (0.082s)\nFORGEL_TEST_EVENT {\"duration\": 0.082413, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for (0.100s)\nrunning tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.099723, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues (0.088s)\nFORGEL_TEST_EVENT {\"duration\": 0.087982, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart\npassed tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.102809, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away\", \"type\": \"test_start\"}\nrunning tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away\npassed tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away (0.088s)\nFORGEL_TEST_EVENT {\"duration\": 0.0878, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits\", \"type\": \"test_start\"}\npassed tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits (0.087s)\nFORGEL_TEST_EVENT {\"duration\": 0.086574, \"status\": \"passed\", \"test\": \"tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so\npassed tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000193, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden\npassed tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000286, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show\npassed tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000545, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour\npassed tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000223, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff\npassed tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000206, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it\npassed tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it (0.000s)\nrunning tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language\nFORGEL_TEST_EVENT {\"duration\": 0.000236, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00038, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00012, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own\npassed tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000152, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 8.3e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines\", \"type\": \"test_start\"}\nrunning tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event\npassed tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event (0.000s)\nrunning tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines\npassed tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines (0.000s)\nrunning tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action\nFORGEL_TEST_EVENT {\"duration\": 6.8e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines\", \"type\": \"test_finish\"}\npassed tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action (0.000s)\nrunning tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 9.3e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.5e-05, \"status\": \"passed\", \"test\": \"tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide\", \"type\": \"test_start\"}\npassed tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in (0.000s)\nrunning tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide\npassed tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide (0.590s)\nFORGEL_TEST_EVENT {\"duration\": 0.590014, \"status\": \"passed\", \"test\": \"tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052179, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing\", \"type\": \"test_start\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing\npassed tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.067658, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted (0.102s)\nFORGEL_TEST_EVENT {\"duration\": 0.101779, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided\", \"type\": \"test_start\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided\npassed tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided (0.063s)\nFORGEL_TEST_EVENT {\"duration\": 0.062515, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session\", \"type\": \"test_start\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session\npassed tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session (0.101s)\nFORGEL_TEST_EVENT {\"duration\": 0.10109, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session\", \"type\": \"test_finish\"}\nrunning tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing\", \"type\": \"test_start\"}\npassed tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing (0.085s)\nFORGEL_TEST_EVENT {\"duration\": 0.085349, \"status\": \"passed\", \"test\": \"tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_start\"}\npassed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.083s)\nFORGEL_TEST_EVENT {\"duration\": 0.083269, \"status\": \"passed\", \"test\": \"tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\npassed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054893, \"status\": \"passed\", \"test\": \"tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted (0.061s)\nFORGEL_TEST_EVENT {\"duration\": 0.06099, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.051804, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\", \"type\": \"test_start\"}\npassed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text (0.085s)\nFORGEL_TEST_EVENT {\"duration\": 0.085021, \"status\": \"passed\", \"test\": \"tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (1.669s)\nFORGEL_TEST_EVENT {\"duration\": 1.669109, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\npassed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.509s)\nFORGEL_TEST_EVENT {\"duration\": 0.50851, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.069s)\nFORGEL_TEST_EVENT {\"duration\": 0.069307, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\npassed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.122s)\nFORGEL_TEST_EVENT {\"duration\": 0.121682, \"status\": \"passed\", \"test\": \"tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\npassed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.378s)\nFORGEL_TEST_EVENT {\"duration\": 0.378363, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\npassed tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000285, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\", \"type\": \"test_start\"}\npassed tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000261, \"status\": \"passed\", \"test\": \"tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_start\"}\npassed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.104091, \"status\": \"passed\", \"test\": \"tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\", \"type\": \"test_start\"}\nrunning tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\npassed tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues (0.070s)\nFORGEL_TEST_EVENT {\"duration\": 0.07039, \"status\": \"passed\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues\", \"type\": \"test_finish\"}\nrunning tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\", \"type\": \"test_start\"}\npassed tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues (0.070s)\nrunning tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\nFORGEL_TEST_EVENT {\"duration\": 0.06974, \"status\": \"passed\", \"test\": \"tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\", \"type\": \"test_start\"}\npassed tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage (0.764s)\nrunning tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\nFORGEL_TEST_EVENT {\"duration\": 0.764031, \"status\": \"passed\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\", \"type\": \"test_start\"}\npassed tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.054861, \"status\": \"passed\", \"test\": \"tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it\", \"type\": \"test_start\"}\nrunning tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it\npassed tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it (0.072s)\nFORGEL_TEST_EVENT {\"duration\": 0.072141, \"status\": \"passed\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it\", \"type\": \"test_finish\"}\nrunning tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean\", \"type\": \"test_start\"}\npassed tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean (0.064s)\nFORGEL_TEST_EVENT {\"duration\": 0.063548, \"status\": \"passed\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity\", \"type\": \"test_start\"}\nrunning tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity\npassed tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity (0.073s)\nFORGEL_TEST_EVENT {\"duration\": 0.073498, \"status\": \"passed\", \"test\": \"tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry\", \"type\": \"test_start\"}\nrunning tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry\npassed tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry (0.080s)\nFORGEL_TEST_EVENT {\"duration\": 0.080159, \"status\": \"passed\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing\", \"type\": \"test_start\"}\nrunning tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing\npassed tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing (2.672s)\nFORGEL_TEST_EVENT {\"duration\": 2.672007, \"status\": \"passed\", \"test\": \"tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing\", \"type\": \"test_finish\"}\nrunning tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay\", \"type\": \"test_start\"}\npassed tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay (2.506s)\nFORGEL_TEST_EVENT {\"duration\": 2.506059, \"status\": \"passed\", \"test\": \"tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay\", \"type\": \"test_finish\"}\nrunning tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first\", \"type\": \"test_start\"}\npassed tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first (3.401s)\nrunning tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive\nFORGEL_TEST_EVENT {\"duration\": 3.401359, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive\", \"type\": \"test_start\"}\npassed tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive (3.197s)\nrunning tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order\nFORGEL_TEST_EVENT {\"duration\": 3.19664, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order\", \"type\": \"test_start\"}\npassed tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order (3.092s)\nrunning tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries\nFORGEL_TEST_EVENT {\"duration\": 3.09215, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries\", \"type\": \"test_start\"}\npassed tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries (2.795s)\nFORGEL_TEST_EVENT {\"duration\": 2.794902, \"status\": \"passed\", \"test\": \"tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 67 tests in 26.045s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 67, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
     "assumptions": [
-      "Where the release record itself carries no state wording, the work-state release row names the release stage and follows stage changes; where the record already names its state (as existing fixtures and tests rely on), that wording is kept unchanged.",
-      "Reported recent history is bounded by the rows free on the screen and by one visible main-area page, consistent with the delivered bounded-startup-history decision, and is not replayed as transition entries.",
-      "The three real-terminal scenarios bounded_history, resize_live and resize_cleanup remain blocked by the existing conflict between the input-frame check and the mandated two-line block below the input window, which the feedback assigns to the release's real-terminal task in the main repository."
+      "A failed action still shows its short reason on the compact row, placed before the final state token so the established ACTION_ENTRY row shape with the state as the final token holds.",
+      "The expanded action detail entry keeps the tool name directly after the bullet and lists project, actor, stage, release, task and retry attribution on the indented rows beneath it."
     ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 279,
-      "estimated_input_tokens": 58495727,
-      "provider_input_tokens": 76319340,
-      "provider_output_tokens": 279428,
-      "cache_hit_tokens": 75700480,
-      "cache_miss_tokens": 618860,
-      "estimated_tokens": 320699,
+      "model_calls": 438,
+      "estimated_input_tokens": 83294029,
+      "provider_input_tokens": 107618154,
+      "provider_output_tokens": 396110,
+      "cache_hit_tokens": 106553088,
+      "cache_miss_tokens": 1065066,
+      "estimated_tokens": 261469,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "c7c79cb319e47cf852646745d6247c7c6b9a82a7",
-      "head": "92fa6dcb3304870d35d03abf27d5a52bb1e5d969",
-      "commit": "92fa6dcb3304870d35d03abf27d5a52bb1e5d969",
+      "base": "9367ae0f1d9e83d3a07cfbeca54f5aa60168ed81",
+      "head": "9b2316363f71a800f103cec741dc3ae92a7695df",
+      "commit": "9b2316363f71a800f103cec741dc3ae92a7695df",
       "commits": [
         "c7c79cb319e47cf852646745d6247c7c6b9a82a7",
-        "92fa6dcb3304870d35d03abf27d5a52bb1e5d969"
+        "92fa6dcb3304870d35d03abf27d5a52bb1e5d969",
+        "9b2316363f71a800f103cec741dc3ae92a7695df"
       ]
     },
     "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.md",
@@ -1476,18 +2635,18 @@
     },
     "rework_count": 1,
     "feedback": [
-      "QA e2e result: FORGEL_E2E_SCENARIOS=live_activity,live_progress,diff,select_and_copy,scrolling,typing,resize_live,resize_cleanup,bounded_history failed 8 of 9 scenarios (only diff passed). Five of the failing scenarios passed on the same engine (0.24.0-alpha.2) with the client at the previous commit bd5177f (see the sibling task 20261227174240_show-a-two-line-live-project-release-and QA log: live_activity and live_progress passed there), so these are regressions introduced by this change in the code repository.",
-      "DEFECT 1 — compact action entries no longer read as the real-terminal checks require (live_activity, typing). The real-terminal checks parse a compact action entry as: a bullet, the tool name immediately after it, the target, then two or more spaces and the state as the FINAL word of the row (tests/e2e/run_client_terminal_e2e.py ACTION_ENTRY: `^\\s*•\\s*(?P<tool>\\S+)\\s+(?P<target>.*?)\\s{2,}(?P<state>running|completed|done|failed)\\s*$`). The delivered action_lines now puts `[project]` and the actor before the action name and appends `[stage …; release …; task …]`, `— progress` and the failure reason AFTER the state, so no row on screen matches any more. Observed failures: 'live activity: the concrete work actions and their results are shown as the request runs', '… the actions arrive successively over time rather than in one block at the end', '… a task status change is shown without the owner asking', '… a release stage transition is shown without the owner asking', '… the task status change and release stage transition appeared while the request was in flight' (detail: observed screens carried task entries none and release stage entries none), '… running the verification checks is shown as an action with its result', '… editing the project is shown as a change and its result applies on the owner's decision'; 'typing latency: the live work condition runs with a populated session on screen' and 'typing latency: live work events arrived on the terminal while the message was typed' (the in-flight indicator shows 'current action: read_file …' but action_entries() finds no entry). Fix: keep every action entry in the established row shape (tool name directly after the bullet, state as the last token after two or more spaces) and carry the new attribution (actor, stage, release, task, retry, progress, outcome) inside that shape — the requirement to show actor, stage, state and outcome does not require moving them after the state.",
-      "DEFECT 2 — no work-state row naming the release stage on screen (live_progress). The real-terminal check reads the newest row starting with `release:` and takes the value as the release's stage (tests/e2e/run_client_terminal_e2e.py RELEASE_ROW = `^\\s*release\\s*:\\s*(.*)$` via release_stage()). QA reports: 'live progress: the visible progress names the release the engine is running with its current stage' FAIL — 'expected the release row to name the stage the release record holds (running); the newest release row states nothing'; and 'live progress: the release stage named follows the release while it runs' FAIL. At bd5177f these two checks passed on the same engine. The two-line block ('project: … · release: … · tasks: …') and the section row ('in progress: … · release stage: …') do not replace that work-state row. Restore a journal/work-state row that reads `release: <stage>` and follows the release stage as it moves (for example `release: running`), alongside the block and the section row.",
-      "DEFECT 3 — the answered turn no longer stays reachable and earlier output cannot be scrolled back to (select_and_copy, scrolling). QA: 'selection: a dragged selection stays after the pointer is released' FAIL and 'copy: the terminal copies exactly the selected text' FAIL — 'the earlier answer could not be reached by scrolling' / 'nothing was selected because no earlier answer was on the terminal'; 'scrolling: earlier output scrolls back intact' FAIL. After the turn is answered the session keeps writing new journal entries (reported recent history, a stage entry on the first report, concrete action entries and their in-place updates) which push the answer off the visible screen before the check can select it, and the earlier output is not found when the terminal is scrolled back. Keep the journal append-only ordinary terminal output, do not let entries added after an answer evict it from the screen, and make sure the output already written stays in the terminal scrollback intact so scrolling back reaches it.",
-      "DEFECT 4 — check the first-report stage entry wording and volume. observe_stage() now emits an entry on the first stage it sees ('▸ release stage: running'), which is neither a transition (no '→') nor a history entry the user asked for; combined with the reported recent history replayed from snapshots this floods the main area at subscribe time and is what pushes older output away. Only a real change should be reported as a transition, in the established transition wording, and startup should not replay a stream of entries.",
-      "NOT FIXABLE IN THIS REPOSITORY — do not chase: bounded_history ('the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border'), resize_live and resize_cleanup cannot pass from the code repository. tests/e2e/run_client_terminal_e2e.py in repository main has clean_frame() requiring 'The input window must be an intact box and nothing may be drawn below it' (lines 1484-1554; rows below the frame's bottom edge are collected as a failure), while binding owner decision D-158 and this release's delivered two-line task require the two-line block directly below the input window. The same conflict already blocked task 20261227174240_show-a-two-line-live-project-release-and. Do not move, hide or remove the block and do not weaken the client to satisfy those three checks: the defect is in the task's declared end-to-end set, and the release's real-terminal verification task in main owns bringing those expectations into line. (The minutes-long resize_live run is only those checks waiting out their 45s timeouts, five per resize loop, because the frame check can never pass.)",
-      "When fixing, keep the requirements of the task unchanged: concrete actions with their targets, states, results and attribution, one-page diffs with a truncation marker, and the release history in the main area; the fix must restore the real-terminal checks that passed before without dropping that content."
+      "Context that changes the earlier 'not fixable in this repository' conclusion: the main repository's real-terminal e2e was brought in line with binding decision D-158 by the release's real-terminal verification task (tests/e2e/run_client_terminal_e2e.py, commit d1bff75b): clean_frame/input_block now require the two-line live work block directly below the input frame and nothing else below it. resize_live, resize_cleanup and bounded_history are therefore no longer blocked from the code repository; keep the two-line block exactly as delivered and make all nine declared scenarios pass.",
+      "live_activity and typing: a compact action entry must keep the established row shape checked by tests/e2e/run_client_terminal_e2e.py ACTION_ENTRY `^\\s*•\\s*(?P<tool>\\S+)\\s+(?P<target>.*?)\\s{2,}(?P<state>running|completed|done|failed)\\s*$` — tool name directly after the bullet, the outcome as the FINAL token of the row after two or more spaces. Carry the new attribution (actor/role, stage, release, task, retry, progress, result) inside that shape or on the indented rows beneath it, never after the state. Check forgel_code/screen.py action_lines against current HEAD (later commits by the sibling task landed on top of this work) and fix what still breaks the pattern.",
+      "live_progress: the work-state journal must keep a row starting with `release:` whose value names the release's current stage (tests/e2e/run_client_terminal_e2e.py RELEASE_ROW `^\\s*release\\s*:\\s*(?P<value>.*)$`, read via _last_release_stage), and that row must follow the stage as the release moves. The two-line block and the `in progress: … · release stage: …` section row do not replace it. Verify against current HEAD and fix what remains.",
+      "select_and_copy and scrolling: after a turn is answered, entries written afterwards (recent history replayed from snapshots, stage entries, concrete action entries and their in-place updates) must not push the answered turn off the screen or out of reach; the terminal's scrollback must keep what was already written so scrolling back reaches earlier output, a dragged selection must survive the pointer release, and the copy shortcut must copy exactly the selected text.",
+      "First-report and startup volume: only a real stage change may be written as a transition entry, in the established transition wording (with '→'); the first stage a stream reports must not be emitted as an entry, and startup/subscribe must not replay a stream of entries that floods the main area.",
+      "Several findings may already have been addressed by the later commits now at HEAD of the code repository (from task 20261227174240_show-a-two-line-live-project-release-and). Check every finding above against the current tree and fix what is still broken; do not weaken or drop the task's requirements (concrete actions with their targets, states, results and attribution; code diffs shortened to at most one page with a truncation marker; release history in the main area), and do not move, hide or remove the two-line block.",
+      "Verify by running the task's declared unit test command and the full declared real-terminal scenario set (live_activity, live_progress, diff, select_and_copy, scrolling, typing, resize_live, resize_cleanup, bounded_history) to green."
     ],
     "last_failure": {
-      "kind": "check",
-      "message": "task QA failed: environment e2e [e2e project @ /Users/okalistratov/Documents/sites/metaharness]: $ env FORGEL_E2E_SCENARIOS=live_activity,live_progress,diff,select_and_copy,scrolling,typing,resize_live,resize_cleanup,bounded_history python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py # cwd: /Users/okalistratov/Documents/sites/metaharness === CLIENT TERMINAL E2E === PASS provisioning: the installed client and the real client library are built from the project's repositories in the run's own environment [Users/okalistratov/Documents/sites/code; the library /private/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow/client/lib/python3.14/site-packages/sdk/__init__.py reports 0.1.0 and came from file:///Users/okalistratov/Documents/sites/sdk; both live inside the run's own environment /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow/client] PASS installed copy: the launched client is an installed, versioned copy [launched /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow/client/bin/forgel-code, which reports forgel-code 0.16.0-alpha.1 minimum supported engine version: 0.1.0] PASS identity source: the installed client and the running engine report their own versions [the installed client reports '0.16.0-alpha.1' and the engine running in this stack reports '0.24.0-alpha.2'] PASS project pick: the project is picked through the client's own interface and is the engine's session [the client reported '{\"command\": \"use\", \"project\": \"terminal-e2e-e3fde464\", \"ok\": true, \"result\": {\"ok\": true, \"kind\": \"use\", \"text\": \"Selected terminal e2e (terminal-e2e-e3fde464) for session local.\", \"error\": \"\", \"session\": \"local\", \"project\": {\"id\": \"terminal-e2e-e3fde464\", \"name\": \"terminal e2e\"}}}'; the engine's session holds 'terminal-e2e-e3fde464', expected 'terminal-e2e-e3fde464'] PASS client path: the installed client's operations use the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; forbidden: none] PASS daemon lifecycle: the client's first operation started exactly one local daemon through the engine's own life-cycle operation [, 'text': 'Daemon is running (pid 32538, engine 0.24.0-alpha.2). Network access is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 32538, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 32538, 'started': True, 'running': True, 'parsed': True, 'exit': 0},)] PASS same-machine access: the client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS client path: the run's own inspections of engine state are kept apart from the client's recorded invocations [expected the run's own session inspection taken between two records of the client's invocations not to add a record; the client's recorded invocations went from 2 to 2] SCENARIO run_client_terminal_e2e.py::live_activity ... started FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::live_activity\", \"type\": \"test_start\"} PASS live_activity: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] FAIL live activity: the concrete work actions and their results are shown as the request runs [0105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the live activity release · release: 20260102000000000001_activity-release · tasks: 4 of 8… task: 20260102000004_checks-task the checks task · stage: running] FAIL live activity: the actions arrive successively over time rather than in one block at the end [0105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the live activity release · release: 20260102000000000001_activity-release · tasks: 4 of 8… task: 20260102000004_checks-task the checks task · stage: running] FAIL live activity: a task status change is shown without the owner asking [0105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the live activity release · release: 20260102000000000001_activity-release · tasks: 4 of 8… task: 20260102000004_checks-task the checks task · stage: running] FAIL live activity: a release stage transition is shown without the owner asking [0105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the live activity release · release: 20260102000000000001_activity-release · tasks: 4 of 8… task: 20260102000004_checks-task the checks task · stage: running] FAIL live activity: the task status change and release stage transition appeared while the request was in flight [the status and stage changed after submission (True) and before the answer at 7.87s; observed screens carried task entries none and release stage entries none] FAIL live activity: running the verification checks is shown as an action with its result [000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the checks task · release: 20260102000000000001_activity-release · tasks: 4 of 8 finished task: 20260102000004_checks-task the checks task · stage: running] FAIL live activity: editing the project is shown as a change and its result applies on the owner's decision [000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the checks task · release: 20260102000000000001_activity-release · tasks: 4 of 8 finished task: 20260102000004_checks-task the checks task · stage: running] PASS session: the installed client draws its prompt on the terminal [000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the checks task · release: 20260102000000000001_activity-release · tasks: 4 of 8 finished task: 20260102000004_checks-task the checks task · stage: running] PASS live_activity: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; version --json; daemon --ensure --json; version --json; daemon --ensure --json; forbidden: none] PASS live_activity: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [32562, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 32562, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 32562, 'started': False, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 32562, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS live_activity: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS live_activity: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13626, :13627; still running: none] SCENARIO run_client_terminal_e2e.py::live_activity ... failed in 31.003s FORGEL_TEST_EVENT {\"duration\": 31.002729, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::live_activity\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::live_progress\", \"type\": \"test_start\"} SCENARIO run_client_terminal_e2e.py::live_progress ... started PASS live_progress: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] PASS live progress: sending a task shows the work in progress while the engine works [t action: working on the request ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the live work of the selected project · release: 20260101000000000000_live-progress · task… task: 20260101000104_tern-task tern · stage: running] PASS live progress: the work shown keeps moving while the engine works [ finished and the next queued task started while the request was still running; expected kite, lark, tern with the numbers 2, 4; the area names kite, lark, tern and states 2, 20260101000104, 20260101000105, 20260101000106, 4: 30: in progress: 20260101000105_kite-task kite · release stage: running | 31: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark] PASS live progress: the session settles on the answer once the work ends [ · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: kite · release: 20260101000000000000_live-progress · tasks: 4 of 7 finished task: 20260101000105_kite-task kite · stage: running] FAIL live progress: the visible progress names the release the engine is running with its current stage [ · queued 2, next: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: kite · release: 20260101000000000000_live-progress · tasks: 4 of 7 finished task: 20260101000105_kite-task kite · stage: running] PASS live progress: the running work stays in one compact area that moved in place [expected the work in no more than two rows, drawn as one block, in the place it held before the work moved; the rows naming a task sit at [-3, -2], they sat at [-3, -2], and the area holds: 23: in progress: 20260101000105_kite-task kite | 24: completed 4, last: 20260101000104_tern-task tern · queued 2, next: 20260101000106_lark-task lark] FAIL live progress: the release stage named follows the release while it runs [t: 20260101000106_lark-task lark ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: the live work of the selected project · release: 20260101000000000000_live-progress · task… task: 20260101000105_kite-task kite · stage: running] PASS live_progress: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; daemon --ensure --json; forbidden: none] PASS live_progress: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [ss is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 33046, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 33046, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 33046, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS live_progress: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS live_progress: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13628; still running: none] SCENARIO run_client_terminal_e2e.py::live_progress ... failed in 31.278s SCENARIO run_client_terminal_e2e.py::diff ... started FORGEL_TEST_EVENT {\"duration\": 31.278227, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::live_progress\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::diff\", \"type\": \"test_start\"} PASS diff: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] PASS diff: a change is drawn as a diff before anything is applied [the terminal names the file ['app/greeting.py +1 / -1'], marks the added line [\"+ return 'hello there'\"] and the removed line ['-task]'], and describes the change as 'Change the greeting into a friendly one.'; the file on disk is still \"def greet() -> str:\\n return 'hello'\\n\"] PASS diff: the session asks for the decision on the shown change [shows the whole diff.; while it waited the session wrote nothing for three seconds: True; it shows: ────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS diff: deciding the change applies exactly the shown diff [completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS diff: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; daemon --ensure --json; forbidden: none] PASS diff: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [ss is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 33497, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 33497, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 33497, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS diff: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS diff: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13629; still running: none] SCENARIO run_client_terminal_e2e.py::diff ... passed in 12.192s FORGEL_TEST_EVENT {\"duration\": 12.191507, \"status\": \"passed\", \"test\": \"run_client_terminal_e2e.py::diff\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::select_and_copy\", \"type\": \"test_start\"} SCENARIO run_client_terminal_e2e.py::select_and_copy ... started PASS select_and_copy: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] FAIL selection: a dragged selection stays after the pointer is released [completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] FAIL copy: the terminal copies exactly the selected text [nothing was selected because no earlier answer was on the terminal] PASS select_and_copy: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; daemon --ensure --json; forbidden: none] PASS select_and_copy: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [ss is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 33754, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 33754, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 33754, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS select_and_copy: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS select_and_copy: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13630; still running: none] SCENARIO run_client_terminal_e2e.py::select_and_copy ... failed in 51.182s SCENARIO run_client_terminal_e2e.py::scrolling ... started FORGEL_TEST_EVENT {\"duration\": 51.182337, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::select_and_copy\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::scrolling\", \"type\": \"test_start\"} PASS scrolling: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] FAIL scrolling: earlier output scrolls back intact [completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS scrolling: scrolling neither reprints nor duplicates a row [completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS scrolling: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; daemon --ensure --json; forbidden: none] PASS scrolling: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [ss is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 34454, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 34454, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 34454, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS scrolling: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS scrolling: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13631; still running: none] SCENARIO run_client_terminal_e2e.py::scrolling ... failed in 97.520s FORGEL_TEST_EVENT {\"duration\": 97.520238, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::scrolling\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::typing\", \"type\": \"test_start\"} SCENARIO run_client_terminal_e2e.py::typing ... started PASS typing: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] PASS typing: the whole message is echoed and nothing above it is rewritten [prompt rows show '0103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> TypingLatencyProbe │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘'; the rows above the input line are the same as the ones the terminal already had] PASS typing: a typed character is on the screen at once [the first keystroke 'T' was measured at 0.0 ms (bound 100.0 ms)] PASS typing: the character typed last is not delayed [the last keystroke 'e' was measured at 0.0 ms (bound 100.0 ms)] PASS typing latency: the scripted answer starts arriving progressively on the terminal [sk wren · queued 3, next: 20260101000105_kite-task kite … current action: working on the request ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS typing latency: the answer kept arriving progressively on the terminal while the message was typed [ext: 20260101000105_kite-task kite … current action: working on the request ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> TypingWhileStreaming │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] FAIL typing latency: the live work condition runs with a populated session on screen [urrent action: read_file app/fixture_notes/for_the_owner/written_for_the_activity_view/and_kept_ ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] FAIL typing latency: live work events arrived on the terminal while the message was typed [file app/fixture_notes/for_the_owner/written_for_the_activity_view/and_kept_ ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> TypingWhileWorkRuns │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS typing latency: every keystroke typed in the idle and settled condition appears within 100 ms [0.0 ms (observation 1.6 ms), #4 'w' 0.0 ms (observation 2.2 ms), #5 'L' 0.0 ms (observation 1.7 ms), #6 'i' 0.0 ms (observation 2.1 ms), #7 'v' 0.0 ms (observation 1.8 ms), #8 'e' 0.0 ms (observation 2.0 ms), #9 'W' 0.0 ms (observation 1.8 ms), #10 'o' 0.0 ms (observation 1.9 ms), #11 'r' 0.0 ms (observation 1.6 ms), #12 'k' 0.0 ms (observation 1.8 ms); every keystroke is within the 100.0 ms bound] PASS typing latency: every keystroke typed in the answer arriving progressively condition appears within 100 ms [ (observation 1.7 ms), #12 'S' 0.0 ms (observation 1.8 ms), #13 't' 0.0 ms (observation 1.8 ms), #14 'r' 0.0 ms (observation 1.6 ms), #15 'e' 0.0 ms (observation 1.8 ms), #16 'a' 0.0 ms (observation 1.7 ms), #17 'm' 0.0 ms (observation 1.9 ms), #18 'i' 0.0 ms (observation 1.8 ms), #19 'n' 0.0 ms (observation 1.5 ms), #20 'g' 0.0 ms (observation 1.7 ms); every keystroke is within the 100.0 ms bound] PASS typing latency: every keystroke typed in the live work events with a populated session condition appears within 100 ms [ (observation 1.8 ms), #11 'e' 0.0 ms (observation 1.9 ms), #12 'W' 0.0 ms (observation 2.4 ms), #13 'o' 0.0 ms (observation 1.6 ms), #14 'r' 0.0 ms (observation 1.7 ms), #15 'k' 0.0 ms (observation 2.1 ms), #16 'R' 0.0 ms (observation 1.9 ms), #17 'u' 0.0 ms (observation 2.2 ms), #18 'n' 0.0 ms (observation 2.1 ms), #19 's' 0.0 ms (observation 2.3 ms); every keystroke is within the 100.0 ms bound] PASS typing latency: the slowest measured keystroke of the run is reported and within 100 ms [the slowest measured keystroke of the run is 'T' (#1) at 0.0 ms in the idle and settled condition (bound 100.0 ms)] PASS typing: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; daemon --ensure --json; forbidden: none] PASS typing: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [ss is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 35711, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 35711, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 35711, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS typing: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS typing: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13632; still running: none] SCENARIO run_client_terminal_e2e.py::typing ... failed in 126.733s SCENARIO run_client_terminal_e2e.py::resize_live ... started FORGEL_TEST_EVENT {\"duration\": 126.733266, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::typing\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::resize_live\", \"type\": \"test_start\"} PASS resize_live: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] FAIL resize live: repeated resizes while the input area holds text leave exactly one clean input frame and keep the input [260101000105_kite-task kite ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> This text must survive the resize. │ └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] FAIL resize live: repeated resizes while work content is on screen leave exactly one clean input frame without stray fragments or duplicated borders [wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS resize_live: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; version --json; daemon --ensure --json; version --json; daemon --ensure --json; forbidden: none] PASS resize_live: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [37467, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 37467, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 37467, 'started': False, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 37467, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS resize_live: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS resize_live: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13633, :13634; still running: none] FORGEL_TEST_EVENT {\"duration\": 582.35472, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::resize_live\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::resize_cleanup\", \"type\": \"test_start\"} SCENARIO run_client_terminal_e2e.py::resize_live ... failed in 582.355s SCENARIO run_client_terminal_e2e.py::resize_cleanup ... started PASS resize_cleanup: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] FAIL resize cleanup: repeated resizes, narrower and wider than the start, leave no stray frame character or misplaced text [26, 27 below its bottom edge carry text: project: tern · no release under way | task: 20260101000104_tern-task tern · stage: running; the rows holding a prompt or a frame character are: 23:┌────────────────────────────────────────────────────────────────────────────────────────────┐ | 24:│ forgel> │ | 25:└────────────────────────────────────────────────────────────────────────────────────────────┘] FAIL resize cleanup: the screen settles at the final size and writes nothing more [26, 27 below its bottom edge carry text: project: tern · no release under way | task: 20260101000104_tern-task tern · stage: running; the rows holding a prompt or a frame character are: 23:┌────────────────────────────────────────────────────────────────────────────────────────────┐ | 24:│ forgel> │ | 25:└────────────────────────────────────────────────────────────────────────────────────────────┘] PASS resize cleanup: a resize with text in the input window keeps the input content whole [expected the input window to keep 'This text must survive the resize.'; it holds 'This text must survive the resize.'] PASS resize cleanup: the cursor stays where it was in the input after the resizes [expected the next typed character '!' to land at the end of 'This text must survive the resize.'; the window holds 'This text must survive the resize.!'] FAIL resize cleanup: a resize while an answer is drawn leaves a readable screen with the answer shown once [wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS resize_cleanup: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; daemon --ensure --json; forbidden: none] PASS resize_cleanup: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [ss is disabled.', 'error': '', 'operation': 'status', 'running': True, 'pid': 45126, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 45126, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 45126, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS resize_cleanup: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS resize_cleanup: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13635; still running: none] SCENARIO run_client_terminal_e2e.py::resize_cleanup ... failed in 356.681s FORGEL_TEST_EVENT {\"duration\": 356.681316, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::resize_cleanup\", \"type\": \"test_finish\"} FORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"run_client_terminal_e2e.py::bounded_history\", \"type\": \"test_start\"} SCENARIO run_client_terminal_e2e.py::bounded_history ... started PASS bounded_history: the scenario begins with no daemon serving the run's home [ serving /var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-client-terminal-msvugxow before the scenario's first client operation; observed daemon pids: none; engine status: {'ok': True, 'kind': 'daemon', 'text': 'No daemon is running. Network access is disabled.', 'error': '', 'operation': 'status', 'running': False, 'pid': 0, 'host': '', 'version': '', 'engine': '', 'network_access': False}] FAIL bounded history: a long stored history opens with a bounded visible history that does not fill the terminal [completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] FAIL bounded history: the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border [completed 3, last: 20260101000103_wren-task wren · queued 3, next: 20260101000105_kite-task kite ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐ │ forgel> │ └──────────────────────────────────────────────────────────────────────────────────────────────────┘ project: tern · no release under way task: 20260101000104_tern-task tern · stage: running] PASS bounded_history: the client used the engine executable only for the local daemon's life cycle and the engine's own version report [expected only the local daemon's life cycle (starting it, stopping it and reporting its state) and the engine's own version report; recorded engine invocations: version --json; daemon --ensure --json; version --json; daemon --ensure --json; version --json; daemon --ensure --json; forbidden: none] PASS bounded_history: the client's first operation started exactly one local daemon through the engine's own life-cycle operation and that daemon served the whole scenario [49703, 'host': 'Mac-mini.local', 'version': '0.24.0-alpha.2', 'engine': '/Users/okalistratov/Documents/sites/metaharness', 'network_access': False}, lifecycle results ({'pid': 49703, 'started': True, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 49703, 'started': False, 'running': True, 'parsed': True, 'exit': 0}, {'pid': 49703, 'started': False, 'running': True, 'parsed': True, 'exit': 0})] PASS bounded_history: the same-machine client reached the daemon with nothing configured for access [expected no address or token supplied by the run and the daemon's automatic same-machine access files present; configured access variables: none; daemon endpoint present: True; daemon token present: True] PASS bounded_history: the scenario's terminal sessions and displays are stopped and gone before the next scenario [expected no terminal or display process of the scenario to remain; closed displays: :13636, :13637; still running: none] SCENARIO run_client_terminal_e2e.py::bounded_history ... failed in 32.058s FORGEL_TEST_EVENT {\"duration\": 32.058062, \"status\": \"failed\", \"test\": \"run_client_terminal_e2e.py::bounded_history\", \"type\": \"test_finish\"} PASS scenario progress: every scenario reported its start and its finished outcome while the run proceeded [started 9 of 9 scenario(s) and reported the finished outcome of 9; missing: none] PASS state reset: the run stays within its duration budget and the reset between scenarios is not its dominant cost [the 9 scenario(s) ran in 1321.0s of the 1800s budget and the state reset between them took 8.48s (limit 330.25s)] PASS cleanup: no terminal, display or engine process started by the run remains afterwards [every terminal, display and engine process started by the run has ended] FAIL client terminal e2e is red: live activity: the concrete work actions and their results are shown as the request runs, live activity: the actions arrive successively over time rather than in one block at the end, live activity: a task status change is shown without the owner asking, live activity: a release stage transition is shown without the owner asking, live activity: the task status change and release stage transition appeared while the request was in flight, live activity: running the verification checks is shown as an action with its result, live activity: editing the project is shown as a change and its result applies on the owner's decision, live progress: the visible progress names the release the engine is running with its current stage, live progress: the release stage named follows the release while it runs, selection: a dragged selection stays after the pointer is released, copy: the terminal copies exactly the selected text, scrolling: earlier output scrolls back intact, typing latency: the live work condition runs with a populated session on screen, typing latency: live work events arrived on the terminal while the message was typed, resize live: repeated resizes while the input area holds text leave exactly one clean input frame and keep the input, resize live: repeated resizes while work content is on screen leave exactly one clean input frame without stray fragments or duplicated borders, resize cleanup: repeated resizes, narrower and wider than the start, leave no stray frame character or misplaced text, resize cleanup: the screen settles at the final size and writes nothing more, resize cleanup: a resize while an answer is drawn leaves a readable screen with the answer shown once, bounded history: a long stored history opens with a bounded visible history that does not fill the terminal, bounded history: the startup screen still shows the logo, both versions, the distinct coloured regions and a single input border FORGEL_TEST_EVENT {\"failed\": 8, \"passed\": 1, \"skipped\": 0, \"status\": \"failed\", \"terminated\": 0, \"type\": \"summary\"}",
-      "retryable": null
-    }
+      "kind": "external",
+      "message": "the release stopped"
+    },
+    "failure": {}
   }
 }
