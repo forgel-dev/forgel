@@ -11,7 +11,7 @@
 | Repository | `code` |
 | Status | Specification |
 | Version | 1.0.0 |
-| Created | 2026-12-27T17:42:41+00:00 |
+| Created | 2026-12-28T18:15:17+00:00 |
 | Source | Plan `20261227170451_make-forgel-code-and-the-engine-report-w` |
 | Author | Forgel requirements writer |
 
@@ -21,17 +21,17 @@
 
 ## Overview
 
-The owner of Forgel Code cannot follow the real work from the screen: the main area shows almost nothing of the concrete things the work is actually doing, a code change is cut to a fixed few rows that has nothing to do with the size of the window, and the history of the work on the release is not visible at all. The window therefore is not a live account of the work, and the owner has to ask instead of reading the screen.
+In the Forgel Code window the main area reports only the movement from one task to the next. The owner cannot see the concrete actions the agents and the runtime are performing, the code they change or the history of work on the release. An action that is running is not shown while it runs, and the window can go on showing an action as still running long after that action ended. The window therefore misreports what the work is doing, and one specification of the main area has to state a single unambiguous behaviour for a running action, for its settled entry and for the history already settled on the screen.
 
-**Outcome:** The main area of Forgel Code shows the concrete work as it happens — each model step, tool or command call and runtime operation, with what was done, what it acted on, the role or runtime that did it, its state and its result — for the work of the session's project, whether the owner started that work or not; code changes are shown as diffs, and a diff that would take more than one visible page of the main area is shown as at most one page with a clear marker that it is shortened, the rest reachable on the owner's request without anything being run again; and the history of the work on the release — the release's stages, its tasks' stages and the actions taken — is kept in the main area in the order it happened. The input window, scrolling, selection, copying, resizing and typing latency keep behaving exactly as they do today, and the already delivered real-terminal scenarios that exercise the client screen keep every check they carry and hold with the new entries on screen.
+**Outcome:** The main area is a truthful live account of the work. Each concrete action — a model step, a tool or command call, a runtime operation — is visible while it runs, reading as running with its latest reported progress, and each new progress report updates that same entry; a running action never delays the entries reported after it, which appear as soon as the work reports them, in the order the work reported them. When an action finishes or fails, the owner sees one settled entry for it reading finished with its result or failed with its reason, and no row on the screen keeps reading as running for that action. A retried action is its own entry naming the earlier action in terms the owner has already seen. Release-stage and task-stage history entries name the release or the task they belong to and show the stage actually passed through. Code changes appear as diffs bounded to at most one visible page with a clear marker that part is not shown, the rest being reachable on request without the work being run again. History already shown above is never changed, so selection and copy keep working.
 
 ## Product Intent
 
-The owner wants Forgel Code to be a trustworthy live window into the work: the screen always shows where the work really stands — the actual actions being taken, the code changes being made and the history of the release — in shapes the owner can follow, instead of a list of task handovers that has to be interrogated to learn anything.
+The owner must be able to see what the agents and the runtime are actually doing and what is changing in the code, and follow a release from planning onward, inside the Forgel Code window, without asking and without the window showing work that is not true.
 
 ## User Experience
 
-The owner works in Forgel Code in a real terminal. While a release and its tasks are being worked on — even when the owner only watches — each concrete action appears in the main area as it happens, named for what it did and on what, showing whether it is still running, finished or failed and its result; an action that runs long keeps showing that it is alive. When the work changes code, the owner sees the change as a diff naming the file and marking the added and removed lines; a diff too large for the screen is shortened to at most one page and clearly says so, and the owner can bring up the rest without anything being run again. Looking back through the terminal, the owner sees the history of the work on the release — its stages, the stages of its tasks and the actions — rather than only the handover from one task to the next. The owner keeps typing while all of this arrives; the input window, its frame, scrolling, selection, copying and the speed of typing stay unaffected.
+The owner works in Forgel Code in a real terminal. While the work runs, an action appears in the main area reading as running with the latest progress the work reported for it; the text of that entry changes as progress arrives instead of new rows piling up. The dialogue above stays readable and the entries reported after appear in the order the work reported them, even while a long-running action has not ended. When the action finishes, one settled entry reads finished with its result, or failed with its reason, and nothing on screen keeps reading as running for it. A retry appears as its own entry naming which earlier action and target it repeats, in words the owner has already seen. Release stage changes and task stage changes appear in order, each naming the release or the task it belongs to and the stage really passed through. When the owner joins work already under way, its recent history appears in order, taking no more than one page, with the current stage stated once as the current stage. Code changes appear as diffs with added lines, removed lines and distinguishable context; a diff larger than the main area is shown as at most one page with a clear marker that part is not shown, and asking for it shows the rest without running the work again. Everything already above keeps exactly the text it had, so selecting and copying it still works. When no project is set, every project's work appears unfiltered with each entry naming its project; when a project is set, only that project's work appears.
 
 ## Roadmap
 
@@ -39,132 +39,133 @@ The owner works in Forgel Code in a real terminal. While a release and its tasks
 
 ## Goals
 
-- The concrete actions of the work appear in the main area as they happen, with their targets, states and results, for the work of the session's project whether or not this session started it.
-- Code changes are shown as diffs, and a diff larger than one visible page is shown as at most one page with a clear marker that it is shortened and the rest reachable on request.
-- The history of the work on the release — its stages, its tasks' stages and the actions — is visible in the main area instead of only transitions between tasks.
-- None of this disturbs the input window, scrolling, selection, copying, resizing or typing latency, and the already delivered real-terminal checks of the client screen keep every check they carry and hold with the new entries on screen.
+- Each concrete action of the work — model step, tool or command call, runtime operation — is visible in the main area while it runs, with its running state and its latest progress updated as progress arrives, and never delays the entries reported after it.
+- When an action finishes or fails, one settled entry for it reads finished with its result or failed with its reason, and no row is left reading as running for it.
+- A retried action is its own entry naming the earlier action in terms the owner has already seen, and an action whose work ended without a final report reads as not completed.
+- Release-stage and task-stage entries appear in order, name the release or the task they belong to and show the stage actually passed through, bounded to one page when reported for work already under way.
+- Code changes appear as diffs bounded to at most one visible page with a clear truncation marker, the rest being reachable on request without the work being run again.
+- History already shown above is never changed, so selection and copy keep working, and the shown work is scoped to the project the owner is working in.
 
 ## Non-Goals
 
-- Changing what the work itself reports or how it reports it: this task shows the work as reported, and any further truthfulness of the release's stage, the task's stage and their counts belongs to another task of this release.
-- The two-line block under the input window carrying the current project, release and task with their live stages and task counts — a separate task.
-- Keeping a sent message continuously visible until its work output appears, and taking a queued owner message between individual steps of every agent — separate tasks.
-- The chat agent's answers about the current state of the work and their wording — a separate task.
-- Extending the declared real-terminal scenario set to prove these behaviours across the whole product — the release's end-to-end task.
-- Changing the screen's regions, their colours, the frame around the input window, or the existing layouts of the task list and the working-state section.
-- Re-opening the typing-latency requirement already delivered for the input window; it stays in force and is not the subject of this task.
-- Changing the stages, gates or release policy of the work itself; this task reports them, it does not change them.
-- Adding a new repository, a new client surface, a new messaging channel or a new third-party component.
+- The two-line block under the input window with the current project, release and task and their live stages; it belongs to another task of the same release.
+- Keeping a sent message visible until the work output for it appears; another task of the same release.
+- Taking a queued owner message between individual steps of every agent; another task of the same release.
+- The chat agent's answers about the current state of the work; another task of the same release.
+- Changing the stages, gates or release policy of the work; the window reports the stages, it does not define them.
+- Defining what the engine reports — actions, progress, the retry relation, stages, history, diffs; the window shows what the engine reports.
+- Re-opening the already delivered client behaviour: clean redraw on resize, selection and copy, typing latency, bounded startup history, region colours and the framed input window.
+- A new repository, a new client surface or a new messaging channel.
+- Checks that read documentation text; correctness of documentation is judged by review.
 
 ## User Decisions
 
 | ID | Decision | Source |
 |----|----------|--------|
-| — | D-160: The main area shows concrete actions (model steps, runtime operations), code diffs limited to at most one page with a truncation marker, and the history of work on the release, not only transitions between tasks. | Owner message, item 4 of the current request; recorded decision log D-160 |
-| — | D-066: The client must show real-time progress of the release and task work as the actual actions of the model and runtime at each stage plus status and stage transition messages, continuously from request submission to release completion, without the owner asking. | Recorded decision log D-066 (owner's earlier message, item 1) |
-| — | D-039: The client must show current progress on the task or release in real time; today the task goes to the engine and nothing more is printed. | Recorded decision log D-039 (owner's earlier remark 3) |
-| — | D-047 and D-052: Exactly two project modes — an explicitly set project (by command or from the folder), where only its messages are shown and everything is attributed to it, or no project, where every message is shown unfiltered; inheriting the project from the work is removed. | Recorded decision log D-047 and D-052 |
-| — | D-031 and D-035: The screen's regions — current project, task list, input window and current work — are made visibly distinct with different colours, and the input window has a border. | Recorded decision log D-031 and D-035 |
-| — | D-042 and D-067: Window resize must leave no frame artifacts; the input border must redraw cleanly. | Recorded decision log D-042 and D-067 |
-| — | D-068 and D-069: On start the displayed history is limited and must not fill the terminal; the task list shows a structured colour-coded list of the current release's tasks with the active task marked, and detailed information only for a selected task. | Recorded decision log D-068 and D-069 |
-| — | D-070: The client must show a persistent, live-updating indicator of the current action while a request is processed so it never looks frozen. | Recorded decision log D-070 |
-| — | D-018, D-019, D-020 and D-051: Verification in a real terminal is mandatory and accepts no stand-in; the client must not reprint its status on scroll or selection, must keep selections copyable and must stay responsive to typing. | Recorded decision log D-018, D-019, D-020 and D-051 |
-| — | D-162: Changes concern Forgel Code mainly, and changes on the work's side are permitted where they are needed. | Owner message, opening paragraph of the current request; recorded decision log D-162 |
-| — | D-122 and D-142: Every end-to-end scenario has a deterministic verifiable outcome with full state reset between scenarios; D-123 and D-143: written guidance is judged by reading it, never by an automated check. | Recorded decision log D-122, D-142, D-123 and D-143 |
+| — | D-160: the main area shows concrete actions (model steps, runtime operations), code diffs limited to at most one page with a truncation marker, and the history of work on the release, not only transitions between tasks. | Owner message, remark 4, recorded in the project user-decision log |
+| — | D-066: the client shows real-time progress of the release and task work as the actual actions of the model and runtime at each stage plus status and stage transition messages, without the owner asking. | Owner message recorded in the project user-decision log |
+| — | D-052: exactly two project modes — an explicitly set project (by command or from the folder) where only its messages are shown and everything is attributed to it, or no project where every daemon message is shown unfiltered; inheritance from the engine is removed. | Owner message recorded in the project user-decision log |
+| — | D-071, D-019, D-020: real-terminal end-to-end verification is mandatory and does not accept stub, fake screen, recorded transcript or simulated input as evidence. | Owner messages recorded in the project user-decision log |
+| — | D-122: every end-to-end scenario has a deterministic verifiable outcome, and state is fully reset between scenarios or groups with a reset cost proportionate to the goal. | Owner message recorded in the project user-decision log |
+| — | D-123: automated tests that read documentation files are forbidden; documentation correctness is established by review of the text. | Owner message recorded in the project user-decision log |
+| — | D-162: changes concern Forgel Code mainly, and engine changes are permitted where they are needed. | Owner message recorded in the project user-decision log |
+| — | D-002, D-004, D-119: Forgel Code is a thin client in its own repository that imports nothing from the engine; model access, the sandbox, checks, review and release approval stay in the engine. | Owner messages recorded in the project user-decision log |
 
 ## Functional Requirements
 
-- **FR-1**: A1. While the session follows the work of its project — a release being worked on and the tasks it works on, whether this session started that work or not — the main area shows each concrete action of that work as it happens: the model step, tool or command call or runtime operation taken, what it acted on, which role or the runtime took it, the stage of the work it belongs to, and its state — running, finished or failed — with its outcome or the reason it failed.
-- **FR-2**: A2. An action reported as running and later as finished or failed is shown as one entry whose state changes in place, never as several entries for the same action; an action reported as a retry appears as its own entry that names the earlier action it repeats.
-- **FR-3**: A3. While an action runs for a long time, on-going progress reported for it updates that same running entry, so a slow action is told apart from one that stopped reporting.
-- **FR-4**: A4. Work that moves and actions that happen while the owner sits at the prompt appear on their own, in the order they happened, without the owner sending anything or asking for a refresh; a report that nothing is running adds no action entry of its own.
-- **FR-5**: A5. The actions shown belong to the session's project: with a project set, an action of another project never appears; with no project set, actions of every project appear, each labelled with the project it belongs to.
-- **FR-6**: B1. When the work changes code, the main area shows the change as a diff: the file it changes and the lines it adds and removes, with additions and removals distinguishable without colour.
-- **FR-7**: B2. A diff that would take more rows than one visible page of the main area is shown as at most one page, followed by a clear marker that the shown diff is shortened and that the change continues beyond what is shown.
-- **FR-8**: B3. The owner can ask to see the rest of a shortened change, and the rest is then shown without the change being worked out or made a second time.
-- **FR-9**: B4. The amount shown as one page follows the terminal window's current height: in a taller window more of the same change is shown, and at no window height is more than one page of a diff shown at once.
-- **FR-10**: C1. The main area shows the history of the work on the release, and not only the change from one task to the next: the stages the release passed through, the stages its tasks passed through and the actions taken on it, in the order they happened, each entry naming the release or task it belongs to.
-- **FR-11**: C2. When the session starts following work that is already under way, the main area first shows the recent history reported for that work together with its current stage as the starting point, and from then on every further stage and action appears as it happens.
-- **FR-12**: C3. The history stays in the main area as ordinary output written once, so the terminal's own scrolling, selection and copying work over it and nothing already shown is written again.
-- **FR-13**: C4. The history of the release belongs to the session's project: with a project set it holds nothing from another project; with no project set each entry names the project it belongs to.
-- **FR-14**: D1. Entries appearing in the main area never disturb the input window: the text being composed, the cursor position and the frame around the input window stay intact, and arriving entries write nothing again above themselves.
-- **FR-15**: D2. Scrolling through the output and selecting text change nothing on the screen; a selection stays and can be copied.
-- **FR-16**: D3. Typing stays responsive while entries arrive: a typed character appears within the bound the owner set for typing latency, 100 milliseconds.
-- **FR-17**: D4. Changing the window size with entries and a shortened diff on screen redraws them without leftover frame fragments or misplaced border characters.
-- **FR-18**: E1. The already delivered real-terminal checks of the client screen — the concrete actions of the work and live work during a request, diff presentation, scrolling, selection and copying, typing latency, resize cleanliness with content on screen, and the limited history at session start — keep every check they carry, unremoved and unweakened, and hold with the live entries, the shortened diff and the release history present on the screen.
+- **FR-1**: The main area shows the concrete actions of the work as they happen — each model step, each tool or command call and each runtime operation — as an entry naming the action, its target and who or at which stage reported it, instead of only the change from one task to the next.
+- **FR-2**: While an action is running, an entry for it is visible in the main area reading as running together with the latest progress reported for it; each new progress report for that action changes that same entry and adds no further entry for the same action.
+- **FR-3**: A running action stays visibly present for as long as it runs — a long-running action is never dropped from the screen and never shown as already ended — and it never delays the entries reported after it: an entry reported after it appears as soon as the work reports it, in the order the work reported it.
+- **FR-4**: When an action finishes or fails, the window shows one settled entry for that action reading as finished, carrying its result, or as failed, carrying its reason; after that no row on the screen keeps reading as running for that action.
+- **FR-5**: An action the work reports as a retry of an earlier action appears as its own entry that names the earlier action by what the owner has already seen of it — its action and its target — and not by an opaque identifier.
+- **FR-6**: An action whose work ends without ever reporting a final state is shown as not completed, with the reason the work gave when there is one, and never stays on the screen reading as running.
+- **FR-7**: A report that repeats what the screen already shows, or that carries nothing to show, adds no new output and creates no entry.
+- **FR-8**: Actions, stage history and diffs belong to the project the work reported them for: when a project is set, only that project's work is shown and the owner's own input is attributed to it; when no project is set, every project's work is shown unfiltered and each entry names the project it belongs to.
+- **FR-9**: Every settled entry appears on the screen exactly once and in the order the work reported it, and reporting the same state again adds nothing.
+- **FR-10**: The history already shown above the input window never changes — not when later work entries arrive, not while the owner types and not when the window is resized — so text the owner has already scrolled past keeps exactly the content it had.
+- **FR-11**: The work entries appear in the main area alongside the owner's own messages and the agent's answers, which stay ordinary readable output in the order they happened and are not replaced or displaced by the work entries.
+- **FR-12**: The main area shows the history of work on the release — its stage changes from planning onward through the stages it actually passes through up to audit and finalization — as entries in the order they happened, alongside the current tasks.
+- **FR-13**: A release-stage entry names the release it belongs to and shows the stage the release actually passed through.
+- **FR-14**: A task-stage entry names the task it belongs to as the owner has already seen it and shows the change from the stage or state the task was in to the one it entered.
+- **FR-15**: When the session joins work already under way, the recent history reported for that work is shown in the order it happened and bounded to at most one visible page of the main area, keeping the most recent entries; the stage the work is at right now is stated once as the current stage and is never replayed as a history entry.
+- **FR-16**: A stage change is shown once: reporting the same stage transition again adds no entry, and the stage the work is at when the session joins is not shown twice.
+- **FR-17**: When the work changes code, the main area shows the change as a diff: each changed file is named, each added line is marked as added, each removed line is marked as removed, and unchanged context lines stay distinguishable where no colour is shown at all.
+- **FR-18**: A diff shown in the main area never takes more than one visible page of the main area, whatever its real size and whatever the height of the window; when it is shortened, the entry clearly marks that part of the change is not shown.
+- **FR-19**: The rest of a shortened diff is reachable at the owner's request without the work being run again, and asking once shows the whole change; asking again for the same change shows nothing twice.
+- **FR-20**: A shortened diff stays reachable after later entries have appeared and after the answer that reported it has ended.
 
 ## User Stories
 
-- As the owner, I want to see in the main area what the agents and the runtime are actually doing while the release work proceeds, so that I follow the real work instead of guessing from task changes.
-- As the owner, I want a code change to be shown to me as a diff, with an oversized change shortened to one page and clearly marked as shortened, so that I can read it without my screen being flooded.
-- As the owner, I want the history of the work on the release to stay in front of me, so that I can see how the release got where it is and not only which task is next.
-- As the owner, I want all of this to arrive while I am typing without disturbing my input, my scrollback, my selection or the speed of my typing, so that the client remains usable.
-- As the owner, I want the real-terminal checks that already protect the client screen to keep working and to keep catching regressions now that the main area carries live entries, shortened diffs and release history.
+- As the owner, I want to see each action the agents and the runtime are performing while it runs and what it has reported so far, so that I know the work is moving and what it is doing.
+- As the owner, I want a long-running action to stay visible and alive without blocking the entries after it, so that the window never looks frozen or out of order.
+- As the owner, I want one finished or failed entry for an action once it ends, so that nothing on screen claims a finished action is still running.
+- As the owner, I want a retry to name the earlier action and target I already saw, so that I understand what is being repeated.
+- As the owner, I want release and task stage history with the release or task named and the stage really passed through, so that I can follow the release from planning to finalization.
+- As the owner, I want code changes as diffs of at most one page with a clear marker and the rest available on request, so that I see what is changing without losing the change and without re-running the work.
+- As the owner, I want text already scrolled past to stay unchanged and copyable, so that I can select and copy the history without it being changed under me.
 
 ## Acceptance Criteria
 
-- **AC-1**: AC-A1. With a release's work running and work the owner did not start from this session, the main area shows each reported action as its own entry carrying what was done, what it acted on, its state and its result, in the order the actions were reported.
-- **AC-2**: AC-A2. An action reported running and then finished or failed ends as a single entry reading finished or failed with its reason and leaves no second entry for the same action; a retried action appears as its own entry naming the earlier one.
-- **AC-3**: AC-A3. With a project active, actions of another project do not appear at all; with no project active, actions of every project appear, each carrying the project it belongs to.
-- **AC-4**: AC-A4. A report that nothing is running adds no action entry, and on-going progress of a long-running action updates its running entry instead of adding new entries.
-- **AC-5**: AC-B1. A code change shown in the main area reads as a diff that names the file and marks added and removed lines distinguishably without colour.
-- **AC-6**: AC-B2. A diff larger than the visible page is shown as no more than one page and is followed by a visible marker that the diff is shortened.
-- **AC-7**: AC-B3. The same oversized change in a taller window shows more of it, at no window height is more than one page of a diff shown at once, and the rest of a shortened change is shown on the owner's request without the change being made a second time.
-- **AC-8**: AC-C1. Over a release that moves through its stages, the main area holds entries for the release's stages, its tasks' stages and the actions taken, in the order they happened, each naming the release or task it belongs to.
-- **AC-9**: AC-C2. A session opened while work on a release already runs shows the recent history reported for that work and its current stage, and every later stage and action appears as it happens without the owner asking.
-- **AC-10**: AC-C3. History entries behave as ordinary terminal output: they stay in the scrollback, can be selected and copied, and are never written a second time.
-- **AC-11**: AC-C4. With a project set, no history entry of another project appears; with no project set, every entry names the project it belongs to.
-- **AC-12**: AC-D1. Entries arriving while the owner types leave the input window's text, cursor and frame intact and write nothing again above themselves.
-- **AC-13**: AC-D2. Scrolling and selecting over the output leave the screen unchanged, and the copied selection equals the selected text.
-- **AC-14**: AC-D3. While entries arrive, a typed character appears within 100 milliseconds of the keystroke.
-- **AC-15**: AC-D4. Resizing the window with entries and a shortened diff on screen leaves no leftover border or frame fragments in misplaced rows.
-- **AC-16**: AC-E1. In the declared real-terminal run covering the client screen, the scenarios for the concrete actions of the work, live work during a request, diff presentation, scrolling, selection and copying, typing latency, resize cleanliness with content on screen and the limited history at session start pass with every check they already carry, with the live entries, the shortened diff and the release history on screen.
+- **AC-1**: In a real terminal, while an action runs the main area shows an entry for it naming the action and its target and reading as running with the latest progress reported for it; a new progress report changes that same entry and no second entry for that action appears.
+- **AC-2**: When that action finishes or fails, the window shows one settled entry for it reading finished with its result or failed with its reason, and no row on the screen reads as running for that action any more.
+- **AC-3**: While a long-running action is still running, entries reported after it appear in the main area in the order they happened, and the running action stays visible throughout.
+- **AC-4**: A retried action appears as its own entry naming the earlier action by the action and target the owner already saw, and an action whose work ended without a final state appears as not completed rather than running.
+- **AC-5**: After further work entries arrive, after the owner types and after the window is resized, the entries already shown above keep exactly the text and the order they had.
+- **AC-6**: A settled action entry appears once, and no second entry for it appears when the same state is reported again.
+- **AC-7**: Text selected from the history already shown above copies as the text that stands there, and that history does not change after the owner has scrolled past it.
+- **AC-8**: A release stage change reported while the session runs appears in the main area as an entry naming the release and the stage the release passed through, in the order it happened.
+- **AC-9**: A task state or stage change appears as an entry naming the task as the owner saw it and showing the previous stage or state and the new one.
+- **AC-10**: When the session joins work already under way, the reported recent history appears in order, takes no more than one visible page and keeps the most recent entries, and the current stage appears once as the current stage rather than as a history entry.
+- **AC-11**: In a session with no project set a stage entry of another project names that project, and in a session with a project set another project's stage entries do not appear.
+- **AC-12**: In a real terminal, a reported code change appears in the main area naming the changed file and showing its added, removed and context lines with marks that read where no colour is shown at all.
+- **AC-13**: A change much larger than the window takes no more than one visible page in the main area, carries a clear marker that part of it is not shown, and the size of that page follows the height of the window.
+- **AC-14**: Asking for the whole of a shortened change shows the rest of it in the main area without the work being run again, and a second request for the same change adds nothing.
+- **AC-15**: A shortened change reported by the work is still reachable when asked for after later entries have appeared and after the answer that reported it has ended.
 
 ## Work Packages
 
-### 1. Concrete actions of the work in the main area
-- A1. While the session follows the work of its project — a release being worked on and the tasks it works on, whether this session started that work or not — the main area shows each concrete action of that work as it happens: the model step, tool or command call or runtime operation taken, what it acted on, which role or the runtime took it, the stage of the work it belongs to, and its state — running, finished or failed — with its outcome or the reason it failed.
-- A2. An action reported as running and later as finished or failed is shown as one entry whose state changes in place, never as several entries for the same action; an action reported as a retry appears as its own entry that names the earlier action it repeats.
-- A3. While an action runs for a long time, on-going progress reported for it updates that same running entry, so a slow action is told apart from one that stopped reporting.
-- A4. Work that moves and actions that happen while the owner sits at the prompt appear on their own, in the order they happened, without the owner sending anything or asking for a refresh; a report that nothing is running adds no action entry of its own.
-- A5. The actions shown belong to the session's project: with a project set, an action of another project never appears; with no project set, actions of every project appear, each labelled with the project it belongs to.
-- AC-A1. With a release's work running and work the owner did not start from this session, the main area shows each reported action as its own entry carrying what was done, what it acted on, its state and its result, in the order the actions were reported.
-- AC-A2. An action reported running and then finished or failed ends as a single entry reading finished or failed with its reason and leaves no second entry for the same action; a retried action appears as its own entry naming the earlier one.
-- AC-A3. With a project active, actions of another project do not appear at all; with no project active, actions of every project appear, each carrying the project it belongs to.
-- AC-A4. A report that nothing is running adds no action entry, and on-going progress of a long-running action updates its running entry instead of adding new entries.
+### 1. Concrete actions while they happen
+- The main area shows the concrete actions of the work as they happen — each model step, each tool or command call and each runtime operation — as an entry naming the action, its target and who or at which stage reported it, instead of only the change from one task to the next.
+- While an action is running, an entry for it is visible in the main area reading as running together with the latest progress reported for it; each new progress report for that action changes that same entry and adds no further entry for the same action.
+- A running action stays visibly present for as long as it runs — a long-running action is never dropped from the screen and never shown as already ended — and it never delays the entries reported after it: an entry reported after it appears as soon as the work reports it, in the order the work reported it.
+- When an action finishes or fails, the window shows one settled entry for that action reading as finished, carrying its result, or as failed, carrying its reason; after that no row on the screen keeps reading as running for that action.
+- An action the work reports as a retry of an earlier action appears as its own entry that names the earlier action by what the owner has already seen of it — its action and its target — and not by an opaque identifier.
+- An action whose work ends without ever reporting a final state is shown as not completed, with the reason the work gave when there is one, and never stays on the screen reading as running.
+- A report that repeats what the screen already shows, or that carries nothing to show, adds no new output and creates no entry.
+- Actions, stage history and diffs belong to the project the work reported them for: when a project is set, only that project's work is shown and the owner's own input is attributed to it; when no project is set, every project's work is shown unfiltered and each entry names the project it belongs to.
+- In a real terminal, while an action runs the main area shows an entry for it naming the action and its target and reading as running with the latest progress reported for it; a new progress report changes that same entry and no second entry for that action appears.
+- When that action finishes or fails, the window shows one settled entry for it reading finished with its result or failed with its reason, and no row on the screen reads as running for that action any more.
+- While a long-running action is still running, entries reported after it appear in the main area in the order they happened, and the running action stays visible throughout.
+- A retried action appears as its own entry naming the earlier action by the action and target the owner already saw, and an action whose work ended without a final state appears as not completed rather than running.
 
-### 2. Code changes as diffs, shortened to one page with a marker
-- B1. When the work changes code, the main area shows the change as a diff: the file it changes and the lines it adds and removes, with additions and removals distinguishable without colour.
-- B2. A diff that would take more rows than one visible page of the main area is shown as at most one page, followed by a clear marker that the shown diff is shortened and that the change continues beyond what is shown.
-- B3. The owner can ask to see the rest of a shortened change, and the rest is then shown without the change being worked out or made a second time.
-- B4. The amount shown as one page follows the terminal window's current height: in a taller window more of the same change is shown, and at no window height is more than one page of a diff shown at once.
-- AC-B1. A code change shown in the main area reads as a diff that names the file and marks added and removed lines distinguishably without colour.
-- AC-B2. A diff larger than the visible page is shown as no more than one page and is followed by a visible marker that the diff is shortened.
-- AC-B3. The same oversized change in a taller window shows more of it, at no window height is more than one page of a diff shown at once, and the rest of a shortened change is shown on the owner's request without the change being made a second time.
+### 2. Order and the history already shown above
+- Every settled entry appears on the screen exactly once and in the order the work reported it, and reporting the same state again adds nothing.
+- The history already shown above the input window never changes — not when later work entries arrive, not while the owner types and not when the window is resized — so text the owner has already scrolled past keeps exactly the content it had.
+- The work entries appear in the main area alongside the owner's own messages and the agent's answers, which stay ordinary readable output in the order they happened and are not replaced or displaced by the work entries.
+- After further work entries arrive, after the owner types and after the window is resized, the entries already shown above keep exactly the text and the order they had.
+- A settled action entry appears once, and no second entry for it appears when the same state is reported again.
+- Text selected from the history already shown above copies as the text that stands there, and that history does not change after the owner has scrolled past it.
 
-### 3. History of the work on the release
-- C1. The main area shows the history of the work on the release, and not only the change from one task to the next: the stages the release passed through, the stages its tasks passed through and the actions taken on it, in the order they happened, each entry naming the release or task it belongs to.
-- C2. When the session starts following work that is already under way, the main area first shows the recent history reported for that work together with its current stage as the starting point, and from then on every further stage and action appears as it happens.
-- C3. The history stays in the main area as ordinary output written once, so the terminal's own scrolling, selection and copying work over it and nothing already shown is written again.
-- C4. The history of the release belongs to the session's project: with a project set it holds nothing from another project; with no project set each entry names the project it belongs to.
-- AC-C1. Over a release that moves through its stages, the main area holds entries for the release's stages, its tasks' stages and the actions taken, in the order they happened, each naming the release or task it belongs to.
-- AC-C2. A session opened while work on a release already runs shows the recent history reported for that work and its current stage, and every later stage and action appears as it happens without the owner asking.
-- AC-C3. History entries behave as ordinary terminal output: they stay in the scrollback, can be selected and copied, and are never written a second time.
-- AC-C4. With a project set, no history entry of another project appears; with no project set, every entry names the project it belongs to.
+### 3. Release and task stage history
+- The main area shows the history of work on the release — its stage changes from planning onward through the stages it actually passes through up to audit and finalization — as entries in the order they happened, alongside the current tasks.
+- A release-stage entry names the release it belongs to and shows the stage the release actually passed through.
+- A task-stage entry names the task it belongs to as the owner has already seen it and shows the change from the stage or state the task was in to the one it entered.
+- When the session joins work already under way, the recent history reported for that work is shown in the order it happened and bounded to at most one visible page of the main area, keeping the most recent entries; the stage the work is at right now is stated once as the current stage and is never replayed as a history entry.
+- A stage change is shown once: reporting the same stage transition again adds no entry, and the stage the work is at when the session joins is not shown twice.
+- A release stage change reported while the session runs appears in the main area as an entry naming the release and the stage the release passed through, in the order it happened.
+- A task state or stage change appears as an entry naming the task as the owner saw it and showing the previous stage or state and the new one.
+- When the session joins work already under way, the reported recent history appears in order, takes no more than one visible page and keeps the most recent entries, and the current stage appears once as the current stage rather than as a history entry.
+- In a session with no project set a stage entry of another project names that project, and in a session with a project set another project's stage entries do not appear.
 
-### 4. Terminal behaviour preserved while live entries arrive
-- D1. Entries appearing in the main area never disturb the input window: the text being composed, the cursor position and the frame around the input window stay intact, and arriving entries write nothing again above themselves.
-- D2. Scrolling through the output and selecting text change nothing on the screen; a selection stays and can be copied.
-- D3. Typing stays responsive while entries arrive: a typed character appears within the bound the owner set for typing latency, 100 milliseconds.
-- D4. Changing the window size with entries and a shortened diff on screen redraws them without leftover frame fragments or misplaced border characters.
-- AC-D1. Entries arriving while the owner types leave the input window's text, cursor and frame intact and write nothing again above themselves.
-- AC-D2. Scrolling and selecting over the output leave the screen unchanged, and the copied selection equals the selected text.
-- AC-D3. While entries arrive, a typed character appears within 100 milliseconds of the keystroke.
-- AC-D4. Resizing the window with entries and a shortened diff on screen leaves no leftover border or frame fragments in misplaced rows.
-
-### 5. The existing real-terminal checks of the client screen hold with the new entries
-- E1. The already delivered real-terminal checks of the client screen — the concrete actions of the work and live work during a request, diff presentation, scrolling, selection and copying, typing latency, resize cleanliness with content on screen, and the limited history at session start — keep every check they carry, unremoved and unweakened, and hold with the live entries, the shortened diff and the release history present on the screen.
-- AC-E1. In the declared real-terminal run covering the client screen, the scenarios for the concrete actions of the work, live work during a request, diff presentation, scrolling, selection and copying, typing latency, resize cleanliness with content on screen and the limited history at session start pass with every check they already carry, with the live entries, the shortened diff and the release history on screen.
+### 4. Code diffs bounded to one page
+- When the work changes code, the main area shows the change as a diff: each changed file is named, each added line is marked as added, each removed line is marked as removed, and unchanged context lines stay distinguishable where no colour is shown at all.
+- A diff shown in the main area never takes more than one visible page of the main area, whatever its real size and whatever the height of the window; when it is shortened, the entry clearly marks that part of the change is not shown.
+- The rest of a shortened diff is reachable at the owner's request without the work being run again, and asking once shows the whole change; asking again for the same change shows nothing twice.
+- A shortened diff stays reachable after later entries have appeared and after the answer that reported it has ended.
+- In a real terminal, a reported code change appears in the main area naming the changed file and showing its added, removed and context lines with marks that read where no colour is shown at all.
+- A change much larger than the window takes no more than one visible page in the main area, carries a clear marker that part of it is not shown, and the size of that page follows the height of the window.
+- Asking for the whole of a shortened change shows the rest of it in the main area without the work being run again, and a second request for the same change adds nothing.
+- A shortened change reported by the work is still reachable when asked for after later entries have appeared and after the answer that reported it has ended.
 
 ## End-to-end Scope
 
@@ -172,35 +173,30 @@ The owner works in Forgel Code in a real terminal. While a release and its tasks
 
 ## Scope Boundaries
 
-- The main area of the Forgel Code terminal client shows the concrete actions of the work as they are reported: model steps, tool and command calls and runtime operations, with what was done, what it was done on, the role or runtime that did it, the stage it belongs to, its state and its outcome or failure reason.
-- An action first reported running and later finished or failed is one entry whose state changes in place; a retried action is its own entry naming the one it repeats; on-going progress of a long-running action updates its running entry.
-- Actions and history are scoped to the session's project the way messages already are: with a project set, another project's work never appears; with no project set, every project's work appears, each entry naming its project.
-- Code changes are shown as diffs naming the file and marking added and removed lines, with additions and removals distinguishable without colour.
-- A diff that would take more than one visible page of the main area is shown as at most one page, with a clear marker that it is shortened, the page following the current height of the window, and the rest reachable on the owner's request without the work being run again.
-- The history of the work on the release is kept in the main area — the release's stages, its tasks' stages and the actions taken — in the order they happened, including the recent history reported when the session starts following work already under way.
-- All of this arrives on its own, in the order it happened, without the owner sending anything or asking for a refresh, and without disturbing the input window, scrolling, selection, copying, resizing or typing latency.
-- The already delivered real-terminal scenarios that exercise the client screen keep every check they carry, with their screen expectations brought in line where the new live entries, the shortened diff and the release history change what the screen holds.
-- Changing what the work itself reports or how it reports it: this task shows the work as reported, and any further truthfulness of the release's stage, the task's stage and their counts belongs to another task of this release.
-- The two-line block under the input window carrying the current project, release and task with their live stages and task counts — a separate task.
-- Keeping a sent message continuously visible until its work output appears, and taking a queued owner message between individual steps of every agent — separate tasks.
-- The chat agent's answers about the current state of the work and their wording — a separate task.
-- Extending the declared real-terminal scenario set to prove these behaviours across the whole product — the release's end-to-end task.
-- Changing the screen's regions, their colours, the frame around the input window, or the existing layouts of the task list and the working-state section.
-- Re-opening the typing-latency requirement already delivered for the input window; it stays in force and is not the subject of this task.
-- Changing the stages, gates or release policy of the work itself; this task reports them, it does not change them.
-- Adding a new repository, a new client surface, a new messaging channel or a new third-party component.
+- The main area of the Forgel Code window: showing the concrete actions of the work while they run and after they settle, including progress updates on the running entry, retry naming and the state of an action whose work ends without a final report.
+- Showing the history of work on the release and the stage changes of the release and of its tasks, in order, with the release or task named, bounded to one page when reported for work already under way.
+- Showing code changes as diffs bounded to at most one visible page with a truncation marker and on-request access to the rest.
+- Scoping the shown actions, history and diffs to the project the owner is working in, with the unfiltered presentation when no project is set.
+- Keeping the history already shown above unchanged, with selection and copy intact.
+- Rewriting the client's own checks that accepted the rejected behaviour — a running action absent from the screen and an action that goes on reading as running after it ended — so they assert the new observable outcome, without weakening any other check.
+- The two-line block under the input window with the current project, release and task and their live stages; it belongs to another task of the same release.
+- Keeping a sent message visible until the work output for it appears; another task of the same release.
+- Taking a queued owner message between individual steps of every agent; another task of the same release.
+- The chat agent's answers about the current state of the work; another task of the same release.
+- Changing the stages, gates or release policy of the work; the window reports the stages, it does not define them.
+- Defining what the engine reports — actions, progress, the retry relation, stages, history, diffs; the window shows what the engine reports.
+- Re-opening the already delivered client behaviour: clean redraw on resize, selection and copy, typing latency, bounded startup history, region colours and the framed input window.
+- A new repository, a new client surface or a new messaging channel.
+- Checks that read documentation text; correctness of documentation is judged by review.
 
 ## Risks
 
-- Writing live entries into the terminal can reprint rows or disturb selection and scrolling, which the owner has already rejected once; if the entries do not follow the write-once way the rest of the screen does, the client becomes unusable again.
-- A high rate of reported actions can flood the terminal and compete with the input window's responsiveness, while hiding actions that happened would defeat the purpose; the presentation has to bound a burst without dropping what happened.
-- The same action is reported as it starts, progresses and ends; showing each report as a new entry would show one action many times instead of updating one entry.
-- Page-sized shortening depends on the current window height; a fixed row count would either overflow a short window or waste a tall one, and must not bring back a constant-length cut.
-- Shortening a diff can hide the part of the change the owner actually needs; if the marker or the way to reach the rest is missing, the owner reads a partial change as the whole change.
-- Entries arriving before the session knows which project or release the work belongs to can be attributed wrongly, especially in the mode where every project's work is shown.
-- The already delivered real-terminal checks of the client screen were written against a main area holding only task transitions and a constant-size diff; the new entries, the shortened diff and the release history change what those screens hold, so a check whose screen expectation encodes the old screen would fail — it must be brought in line by keeping the check and correcting only the expectation, never by deleting or weakening it.
-- The full-stack real-terminal proof of these behaviours across the whole product is owned by another task of the same release; until it lands, the behaviour rests on the client's own checks plus the named scenarios, so a reviewer may see the broad real-terminal evidence as still pending.
-- The two-line block under the input window and the work on message visibility change the same screen in the same release; overlapping changes to the screen layout can conflict and must keep the regions and the input frame intact.
+- A report may not carry the retry relation, the progress text or the stage of a task and of a release; where the engine does not report it, the window cannot show it and the behaviour silently regresses.
+- Showing a running action touches the same part of the screen the input window and the working state use; a careless change brings back the previously reported terminal defects: repeated status lines on scroll and selection, lost selection and input lag.
+- The client's existing checks accepted the rejected behaviour; if they are merely adjusted without changing what the screen shows, the same blocking findings return.
+- A wrong sense of the one-page bound either overflows the page or hides the change entirely when the height of the window changes.
+- Documentation describing how the work is shown can drift from what the window does and is judged by review of its text only.
+- A real-terminal scenario can become flaky; a non-deterministic scenario does not prove the behaviour and is itself a defect.
 
 ## Open Questions
 
@@ -208,23 +204,23 @@ The owner works in Forgel Code in a real terminal. While a release and its tasks
 
 ## Assumptions
 
-- One page means one visible page of the main area — the rows the terminal window shows above the input window — as recorded in the request notes under 'one page for a diff means one visible page of the main area'.
-- The work already reports the concrete actions of model roles and of the runtime with their states and results, the transitions of a task's status and of a release's stage, and the recent history a session receives when it starts following work under way; this task shows what is reported and adds no new reporting of its own.
-- Where only the current stage of work already under way is reported, that stage is the starting point of the history shown and the history accumulates from then on; the client never reconstructs stage transitions that were not reported.
-- Actions already shown for the owner's own request remain part of the same main-area behaviour and are neither removed nor shown twice by the entries for the work.
-- The already delivered requirements for the working-state section, the task list, the in-flight indicator, the limited history on start, the screen regions and typing latency stay in force alongside these entries.
-- The full-stack real-terminal proof of these behaviours across the whole product belongs to the release's real-terminal task; this task is judged by the repository's own checks together with the named real-terminal scenarios it affects.
-- Any further truthfulness of a release's stage, a task's stage and the task counts belongs to the other tasks of this release, so this task does not depend on them.
+- The main area is the part of the window above the input window: it holds the dialogue and the history of the work.
+- One page means one visible page of the main area at the current height of the window.
+- The engine already reports actions, progress, the retry relation, release and task stages, recent history and code changes; where a report lacks one of these the window cannot show it.
+- The words the owner sees for action names, task and release stages and outcomes are the window's ordinary wording; the exact wording is a presentation choice.
+- An action declared started whose work ends without a final report is shown as not completed.
+- A retry names the earlier action by the action and target already shown, since an opaque identifier means nothing to the owner.
+- The two-line block under the input window, the sent message staying visible, message pickup between steps and the chat agent's answers are delivered by other tasks of the same release and are not re-specified here.
 
 ## Related Documents
 
-- docs/program/decisions.md
-- docs/program/state.md
+- README.md
+- docs/engine-contract.md
 
 ## Revision History
 
-- 1.0.0 — 2026-12-27 — Initial request recorded; specification for the release task 'Show concrete work actions, one-page diffs with a truncation marker and release history in the main area' in Forgel Code, derived from the owner's request items 1-5 and the recorded owner decisions.
-- 1.1.0 — 2026-12-27 — Reworked: requirements and acceptance grouped into cohesive work packages, each carrying at most four acceptance criteria; implementation detail removed from requirements, acceptance, constraints, goals, user stories, risks and assumptions.
-- 1.2.0 — 2026-12-27 — Each work package now carries its title, and decision references in constraints and risks are expressed as the binding decisions they are.
-- 1.3.0 — 2026-12-27 — End-to-end scope corrected: the declared real-terminal command and only the scenarios this change affects are named; requirement E1, acceptance AC-E1, a scope item, a constraint and a risk added so those existing checks are kept and only their screen expectations are brought in line.
-- 1.4.0 — 2026-12-27 — Work packages restored with integer index lists covering every requirement and acceptance criterion exactly once, split into five cohesive packages of at most four acceptance criteria each; remaining implementation wording removed from assumptions and constraints.
+- 1.0.0 — initial specification of concrete actions, one-page diffs with a truncation marker and release history in the main area.
+- 2.0.0 — rewritten to remove the self-contradiction: one observable outcome is stated for a running action (visible on screen reading as running with the latest progress, updated as progress arrives, never delaying later entries), for its settled entry (one entry reading finished with its result or failed with its reason, no row left reading as running, an unsettled action reading as not completed), for retry naming in terms the owner already saw, for release-stage and task-stage entries naming the release or task and the stage actually passed through, and for the history already shown above never being changed.
+- 2.1.0 — requirements and acceptance grouped into four work packages with integer indices; implementation detail removed; acceptance stated as observable outcomes only, with the declared real-terminal command kept in the end-to-end declaration.
+- 2.2.0 — every work package carries an explicit title; indices remain JSON integers and every requirement and acceptance criterion appears in exactly one package.
+- 2.3.0 — wording of the problem statement, outcome, requirements, acceptance, constraints, goals and risks restated in observable product terms only; the rejected behaviour is described without implementation vocabulary.
