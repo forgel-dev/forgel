@@ -8465,38 +8465,76 @@ class Steps:
             def wait_daemon(
                 self, process: subprocess.Popen[bytes], timeout: float = 180.0
             ) -> tuple[int, str]:
+                # Stop the daemon only once the stage whose step boundary
+                # carried the message has reached its own recorded outcome, so
+                # a pause between model calls never cuts the stage short.
                 deadline = time.monotonic() + min(float(timeout), 120.0)
-                if runner == "scenario_owner_message_other_agent":
-                    # The task's own record says when its work is done; the
-                    # daemon is stopped then, before the release finalization
-                    # would discard the coding agent's transcript.
-                    while time.monotonic() < deadline:
-                        task = release_session._owner_task_after(
-                            self.layout, release_session.OWNER_TASK_ID
+
+                def carried_on() -> bool:
+                    if runner == "scenario_owner_message_planning":
+                        report = release_session.recorded(self.layout)
+                        return (
+                            bool(report.get("releases"))
+                            and len(report.get("tasks") or []) >= 1
+                            and "spec" in list(self.bridge.roles)
                         )
-                        if str(task.get("status") or "") == "done":
-                            break
-                        time.sleep(0.05)
-                    return self.stop_daemon(process)
-                log_path = self.log_paths.get(process)
-                resumed = False
-                while time.monotonic() < deadline:
-                    text = ""
-                    if log_path is not None and log_path.is_file():
-                        try:
-                            text = log_path.read_text(
-                                encoding="utf-8", errors="replace"
+                    if runner == "scenario_owner_message_release_audit":
+                        release = release_session._owner_release_after(
+                            self.layout, release_session.OWNER_RELEASE_ID
+                        )
+                        return (
+                            str(
+                                (release.get("audit") or {}).get("verdict")
+                                or ""
                             )
-                        except OSError:
-                            text = ""
-                    if "background work resumes" in text:
-                        resumed = True
-                    if resumed:
-                        before = len(self.bridge.roles)
-                        time.sleep(0.9)
-                        if len(self.bridge.roles) == before:
-                            break
-                    time.sleep(0.1)
+                            == "pass"
+                            and str(release.get("status") or "")
+                            in {"tagged", "released", "ready"}
+                        )
+                    if runner == "scenario_owner_message_release_finalization":
+                        release = release_session._owner_release_after(
+                            self.layout, release_session.OWNER_RELEASE_ID
+                        )
+                        if str(release.get("status") or "") not in {
+                            "tagged",
+                            "released",
+                        }:
+                            return False
+                        tracked = subprocess.run(
+                            [
+                                "git",
+                                "ls-files",
+                                "--error-unmatch",
+                                "release_change.py",
+                            ],
+                            cwd=str(self.repo),
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        return tracked.returncode == 0
+                    # Requirements writing, coding, quality verification and
+                    # review all carry the release's task to its reviewed
+                    # outcome; the daemon is stopped then, before release
+                    # finalization would discard the task's transcript.
+                    task = release_session._owner_task_after(
+                        self.layout, release_session.OWNER_TASK_ID
+                    )
+                    result = dict(task.get("result") or {})
+                    return (
+                        str(task.get("status") or "") == "done"
+                        and str(
+                            (result.get("review") or {}).get("status") or ""
+                        )
+                        in {"pass", "skipped"}
+                    )
+
+                while time.monotonic() < deadline:
+                    if carried_on():
+                        break
+                    if process.poll() is not None:
+                        break
+                    time.sleep(0.02)
                 return self.stop_daemon(process)
 
         def start_say(
