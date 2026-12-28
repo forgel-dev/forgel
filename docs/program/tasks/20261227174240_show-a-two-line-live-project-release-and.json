@@ -23,45 +23,54 @@
   ],
   "work_packages": [
     {
-      "title": "The two-line block and what it shows",
+      "title": "The block as a region of the screen directly below the input window",
       "requirements": [
         0,
         1,
-        2,
-        6
+        2
       ],
       "acceptance": [
         0,
-        3
-      ]
-    },
-    {
-      "title": "Live updates and a clean redraw of the block",
-      "requirements": [
-        3
-      ],
-      "acceptance": [
-        1
-      ]
-    },
-    {
-      "title": "Project scoping and the no-project state",
-      "requirements": [
-        4,
-        5
-      ],
-      "acceptance": [
+        1,
         2
       ]
     },
     {
-      "title": "Real-terminal proof and the declared end-to-end scope",
+      "title": "What the block states, and that it states only what is reported",
       "requirements": [
-        7
-      ],
-      "acceptance": [
+        3,
         4,
         5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "The block following the work by itself without disturbing the rest of the screen",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The block proven in the delivered client on a real terminal",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
       ]
     }
   ],
