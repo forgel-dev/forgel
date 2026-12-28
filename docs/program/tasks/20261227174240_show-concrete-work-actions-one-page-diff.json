@@ -113,7 +113,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -190,13 +190,25 @@
     {
       "status": "done",
       "at": "2026-12-28T14:57:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-28T14:57:05+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-28T15:03:24+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T15:04:16+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-28T14:54:15+00:00",
-  "finished_at": "2026-12-28T14:57:04+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Addressed the review finding by restoring the removed test `test_recent_history_and_current_stage_are_shown_once_in_order` in `tests/test_work_history_and_diffs.py` in place of the renamed method, keeping all of its checks (ordered reported history, release name, actor, stage attribution, the current stage shown once as the starting point, and no re-write when the same snapshot is applied again). Added the original release-name check back as well. All other work from the earlier attempts (concrete action entries, one-page diffs with a truncation marker, release history, release-stage row and two-line live block) is unchanged. Verified with the task unit test command (67 tests, OK).",
+    "summary": "Addressed the review finding by restoring the removed test `test_recent_history_and_current_stage_are_shown_once_in_order` in `tests/test_work_history_and_diffs.py` in place of the renamed method, keeping all of its checks (ordered reported history, release name, actor, stage attribution, the current stage shown once as the starting point, and no re-write when the same snapshot is applied again). Added the original release-name check back as well. All other work from the earlier attempts (concrete action entries, one-page diffs with a truncation marker, release history, release-stage row and two-line live block) is unchanged. Verified with the task unit test command (67 tests, OK).; task review failed",
     "files_changed": [
       "CHANGELOG.md",
       "README.md",
@@ -2832,9 +2844,9 @@
       "review_required": false,
       "failure_kind": ""
     },
-    "rework_count": 2,
+    "rework_count": 3,
     "feedback": [
-      "Unjustified test removal: line:def test_recent_history_and_current_stage_are_shown_once_in_order(self) -> None:"
+      "Unjustified test removal: line:def test_reported_history_is_shown_in_order_without_a_replayed_stage(self) -> None:"
     ],
     "last_failure": {
       "kind": "review",
@@ -2846,10 +2858,9 @@
       "summary": "Tests were deleted without a justification.",
       "requirements": [],
       "blocking": [
-        "Unjustified test removal: line:def test_recent_history_and_current_stage_are_shown_once_in_order(self) -> None:"
+        "Unjustified test removal: line:def test_reported_history_is_shown_in_order_without_a_replayed_stage(self) -> None:"
       ],
       "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.review.md"
-    },
-    "failure": {}
+    }
   }
 }
