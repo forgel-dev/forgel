@@ -23,7 +23,7 @@
   ],
   "work_packages": [
     {
-      "title": "The block as a region of the screen directly below the input window",
+      "title": "Place, shape and stability of the block",
       "requirements": [
         0,
         1,
@@ -36,41 +36,61 @@
       ]
     },
     {
-      "title": "What the block states, and that it states only what is reported",
+      "title": "In-place updates that leave the rest of the screen untouched",
       "requirements": [
         3,
-        4,
-        5
+        14
       ],
       "acceptance": [
         3,
-        4,
-        5
-      ]
-    },
-    {
-      "title": "The block following the work by itself without disturbing the rest of the screen",
-      "requirements": [
-        6,
-        7,
-        8
-      ],
-      "acceptance": [
-        6,
-        7,
-        8
-      ]
-    },
-    {
-      "title": "The block proven in the delivered client on a real terminal",
-      "requirements": [
-        9,
         10
+      ]
+    },
+    {
+      "title": "What the two lines report",
+      "requirements": [
+        4,
+        5,
+        6,
+        7,
+        8
       ],
       "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "No project, nothing under way and a change of project",
+      "requirements": [
         9,
         10,
         11
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Live updating as the work moves",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        9
+      ]
+    },
+    {
+      "title": "Preserved terminal behaviour and real-terminal proof",
+      "requirements": [
+        15
+      ],
+      "acceptance": [
+        11,
+        12
       ]
     }
   ],
