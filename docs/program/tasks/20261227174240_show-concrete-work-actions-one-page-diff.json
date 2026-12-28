@@ -113,7 +113,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -270,11 +270,15 @@
     {
       "status": "failed",
       "at": "2026-12-28T15:52:28+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-28T16:04:20+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-28T15:37:51+00:00",
-  "finished_at": "2026-12-28T15:52:28+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>",
     "files_changed": [
@@ -3907,16 +3911,16 @@
       "review_required": false,
       "failure_kind": ""
     },
-    "rework_count": 6,
+    "rework_count": 7,
     "feedback": [
       "forgel_code/interactive.py (with forgel_code/screen.py): `_add_new_feed_action_item` places a feed-reported action in a completed 'activity' block (`Composition.add_activity_item`, state DONE), and `LogPainter._settle_pending` holds a started action back only while `block.state == LIVE`. The entry is therefore written into the terminal journal at once and, since the journal is write-once and `self.block` has already advanced past it, it is never rewritten: an action observed while the owner sits at the prompt stays reading 'running' for the rest of the session, and its finished or failed state, result, failure reason and progress never appear on the real screen. This fails AC-1, AC-2 and the outcome shown by AC-4; the new tests only inspect `session.composition.conversation(...)`, never the drawn screen, so they pass while the product shows a stale entry.",
       "forgel_code/interactive.py (with forgel_code/screen.py): `Composition.details_item()` expands only the newest block that carries actions or proposals and returns None on the next press, while the live feed adds every action and proposal as its own block. Once any later action or proposal is reported, the rest of a shortened diff reported by the work is unreachable, failing AC-7 for exactly the feed-reported changes this task introduces.",
-      "forgel_code/interactive.py: the new feed display paths (`feed_activity_action` -> `add_feed_action`/`merge_action_item`, `history_entries` -> `apply_feed_history`, `history_entry_lines`) pass engine-reported text (action name, target, result, reason, progress, history lines) into the screen without calling `redact()`, unlike every other display path (`action_text`, `report_activity`, `mask_files`, the working-state section); key material echoed by the engine would be printed verbatim on the screen."
+      "forgel_code/interactive.py: the new feed display paths (`feed_activity_action` -> `add_feed_action`/`merge_action_item`, `history_entries` -> `apply_feed_history`, `history_entry_lines`) pass engine-reported text (action name, target, result, reason, progress, history lines) into the screen without calling `redact()`, unlike every other display path (`action_text`, `report_activity`, `mask_files`, the working-state section); key material echoed by the engine would be printed verbatim on the screen.",
+      "Note on current state: the uncommitted working tree already carries a partial change in forgel_code/interactive.py and forgel_code/screen.py that appears aimed at these findings (mask_action_data / redact calls, per-entry detail marks in Composition.details_item, LogPainter._settle_pending no longer gated on block.state == LIVE, abandon_actions preserving feed entries). Verify that partial change against each finding, complete it where incomplete (including tests that prove the drawn terminal output, not only the composition model, shows the settled state/result/reason and that a shortened feed-reported diff stays reachable after later entries), and make the task test command and the declared real-terminal e2e pass."
     ],
     "last_failure": {
-      "kind": "review",
-      "message": "The change delivers the live work feed into Forgel Code's main area — concrete actions with attribution, release/task history, page-sized diffs with a shortened marker and the rest reachable on request — plus the accompanying tests, README and CHANGELOG, and the repository test command and the declared real-terminal e2e both pass with no test removals. The composition logic is sound and the project scoping, quiet-report handling, stage/task history, diff markers and height-driven page all check out. However the delivered behaviour is not what the owner sees in the real product: actions observed from the work feed are added as completed activity blocks, so the write-once journal (LogPainter._settle_pending holds a started action only while its block is LIVE) writes them while still \"running\" and never rewrites them — the finished/failed state, result, failure reason and progress never reach the terminal, and the new tests only inspect the composition model rather than the drawn screen. The rest of a feed-reported shortened diff also becomes unreachable once any later feed action or proposal exists, because details_item expands only the newest block and returns nothing on a second press. In addition the new feed display paths print engine-supplied text without the key-material masking the project applies everywhere else.",
-      "retryable": false
+      "kind": "infrastructure",
+      "message": "model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
     },
     "review": {
       "status": "fail",
@@ -4317,10 +4321,6 @@
           }
         }
       ]
-    },
-    "failure": {
-      "kind": "infrastructure",
-      "message": "model call failed: model request failed after 6 attempts: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>"
     }
   }
 }
