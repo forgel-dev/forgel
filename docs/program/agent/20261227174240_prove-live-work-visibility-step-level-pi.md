@@ -3,8 +3,8 @@
 - Task: `20261227174240_prove-live-work-visibility-step-level-pi`
 - Status: `done`
 - Repository: `main`
-- Steps: 635
-- Finished: 2026-12-28T10:04:04+00:00
+- Steps: 674
+- Finished: 2026-12-28T10:24:24+00:00
 
 ## Requirements
 
@@ -20,10 +20,7 @@
 
 ## Assumptions
 
-- The installed client's two-line block reads the project's display name from the live stream frame's `name` field and the concrete stages from the status result's task stage and release stage; these engine fields were added in this change so the delivered client can show truthful block values, verified against the real installed client in the real terminal.
-- Stage values in the status result are the project's ordinary words already used by the chat agent's answers (for example 'implementing the change', 'running the quality checks', 'working on the release tasks'), with the task stage empty when no task is being worked.
-- The requirements-writer pickup scenario stops the daemon once the owner task is recorded done, before release finalization would discard the coding transcript, so its evidence is deterministic instead of depending on log timing.
-- A project's state read (status or tasks) is answered at once only while a daemon worker is running that project's work; otherwise it keeps its ordinary place on the daemon loop.
+- The task record's recorded end-to-end scope was stale relative to the scenarios declared in environment.yaml; it was aligned with the full 59-scenario declared real-terminal set so the recorded environment e2e check exercises every new and updated scenario.
 
 ## Test Removals
 
@@ -34,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 635
-- Estimated input tokens (all calls): 193792137
-- Provider input/output tokens: 248068039 / 525950
-- Provider cache hit/miss tokens: 246711424 / 1356615
-- Estimated prompt at the end: 460575 tokens
+- Model calls: 674
+- Estimated input tokens (all calls): 197278397
+- Provider input/output tokens: 252135540 / 551263
+- Provider cache hit/miss tokens: 250676224 / 1459316
+- Estimated prompt at the end: 117505 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md`)
@@ -302,15 +299,16 @@ The owner works in Forgel Code in a real terminal: types a message and presses E
 
 ## Summary
 
-Proved the five live-work behaviours in the real-terminal end-to-end run against the installed Forgel Code client and a running engine, and made the delivered screen truthful and the verification deterministic.
+Retry addressing the three review findings on the real-terminal live-work proof task.
 
-What changed:
-- Real-terminal e2e (`tests/e2e/run_client_terminal_e2e.py`, `tests/e2e/terminal_driver.py`): the new scenarios `message_visibility`, `pickup_planning`, `pickup_requirements`, `pickup_coding`, `pickup_quality`, `pickup_review`, `pickup_audit`, `pickup_finalization`, `work_block_live`, `oversized_diff`, `release_history_actions` and `status_answers` drive the installed client in a real terminal; `work_block_live` was rewritten to run on a dedicated clean project with exact block fields (project, release, task, concrete stages, finished/total counts) matched against the engine's own state through planning, execution, verification, review, audit and finalization, judging every move by itself. `diff_truncation` now reads the latest diff rendering (an expanded diff keeps an earlier shortened marker in the transcript). Pickup evidence stops the daemon deterministically once the requirements-writer task is done so the coding transcript survives; the active-project-by-command check excludes the live block's own project row. Existing scenarios' screen expectations brought in line (previous attempt) keep their other checks.
-- Engine support for the delivered screen (needed so the client block tells the truth): stream frames carry the project's display name (`event_stream.py`), and the status/tasks/task results carry the concrete stage in the project's ordinary words for a working task, empty when a task is not being worked, and the release's concrete stage across its life (`client_cli.py`, `work_state.stage_words`). A read of `status`/`tasks` for a project whose work is running is answered at once instead of queueing behind that work, while every other operation, and a read when nothing runs, keeps its place on the daemon loop (`forwarding.py`).
-- Documentation (`docs/daemon-api.md`, `tests/e2e/README.md`) describes the new stable contract fields and the scenarios; `environment.yaml` names the added scenarios in the declared real-terminal entry.
-- Unit tests: `tests/test_live_work_reporting.py` covers the client status stages in ordinary words (idle task empty, release from planning to finalization) and the project name on every stream frame; `tests/test_client_terminal_live_work.py` covers the latest-rendering diff reading (plus the earlier helpers' tests).
+What this attempt changed:
+- `docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json`: the task's recorded `e2e` scenario list still carried stale invented names (message_stays_visible, step_pickup_every_stage, live_state_block, work_actions_diff_history) plus 15 existing names, so the QA environment e2e check was filtered down to 15 scenarios and omitted every newly declared real-terminal scenario. The recorded list now names all 59 scenarios declared in `environment.yaml` for `run_client_terminal_e2e.py` (the 12 new/updated ones: message_visibility, pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit, pickup_finalization, work_block_live, oversized_diff, release_history_actions, status_answers, together with all existing ones), so the recorded gate check runs the full real-terminal set.
+- `tests/test_client_terminal_verify.py`: the scenario-declaration test now also asserts that message_visibility, the seven pickup scenarios, work_block_live, oversized_diff, release_history_actions and status_answers are declared in the real-terminal gate, closing the gap where dropping a new scenario from the contract kept the suite green.
+- `src/forgel/client_cli.py`: removed the unused `latest_id` local in `project_view`.
 
-Verification: the full declared real-terminal set (59 scenarios) passed in one run (999.6s of 1800s budget, reset 58.2s) — including the 11 new/rewritten scenarios alone and together; unit tests for the changed engine areas and e2e helpers passed (278 tests across test_command_forwarding, test_every_stage_owner_message_uptake, test_owner_message_interruption, test_pending_messages, test_daemon, test_daemon_api, test_parallel_projects, test_daemon_event_stream, test_live_work_reporting, test_client_terminal_live_work, test_client_terminal_verify, test_client_terminal_gate, test_client_terminal_work_state, test_work_state).
+The delivered real-terminal scenarios and engine support from the earlier attempts are kept unchanged.
+
+Verification: the task unit tests pass — `python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding` (80 tests OK), plus adjacent suites `tests.test_work_state tests.test_client_terminal_work_state tests.test_client_terminal_gate tests.test_every_stage_owner_message_uptake` (71 tests OK). The full 59-scenario declared real-terminal run recorded earlier in this task passed green on the same scenario code; the only product change here is deleting an unused local, and the task record now drives that same full set in the recorded environment e2e check.
 
 ## Files Changed
 
@@ -533,333 +531,351 @@ This task's own work only; work another task recorded is not part of it.
 - `["diff", "-u", "tmp/baseline/environment.yaml", "environment.yaml"]` → exit 2
 - `["grep", "-n", "fields = block_fields(work_block(screen)", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
 - `["python3", "-m", "unittest", "tests.test_live_work_reporting", "tests.test_client_terminal_live_work", "tests.test_client_terminal_verify", "tests.test_daemon_event_stream", "tests.test_command_forwarding"]` → exit 0
+- `["grep", "-n", "End-to-end Scope", "-A", "20", "docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md"]` → exit 0
+- `["ls", "-la", "docs/program"]` → exit 0
+- `["ls", "-la", "."]` → exit 0
+- `["ls", "docs/program/tasks"]` → exit 0
+- `["grep", "-n", "-E", "\"e2e\"|status_answers|environment e2e|FORGEL_E2E_SCENARIOS", "docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json"]` → exit 0
+- `["ls", "-l", "docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json", "docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md"]` → exit 0
+- `["grep", "-n", "-E", "\"e2e\"|scenarios", "docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md"]` → exit 0
+- `["ls", "-la", "tmp", "--hide=baseline", "--hide=forgel-e2e"]` → exit 1
+- `["grep", "-n", "-E", "^tmp/?$|^tmp/|/tmp/", ".gitignore"]` → exit 0
+- `["grep", "-n", "-E", "FORGEL_E2E_SCENARIOS|def main|SCENARIO|scenarios", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["python3", "-c", "import sys; sys.path.insert(0,'src'); from forgel.environment import load_environment; from forgel.layout import ProjectLayout; env=load_environment(ProjectLayout.detect('.')); cmd=[c for c in env.commands('e2e') if 'run_client_terminal_e2e.py' in c][0]; print(len(env.scenarios(cmd))); print(','.join(env.scenarios(cmd)))"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work_reporting", "tests.test_client_terminal_live_work", "tests.test_client_terminal_verify", "tests.test_daemon_event_stream", "tests.test_command_forwarding"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_state", "tests.test_client_terminal_work_state", "tests.test_client_terminal_gate", "tests.test_every_stage_owner_message_uptake"]` → exit 0
+- `["diff", "-rq", "tmp/baseline/src", "src"]` → exit 1
+- `["diff", "-rq", "tmp/baseline/tests", "tests"]` → exit 1
+- `["diff", "-q", "tmp/baseline/pyproject.toml", "pyproject.toml"]` → exit 1
+- `["python3", "-m", "json.tool", "docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work_reporting", "tests.test_client_terminal_live_work", "tests.test_client_terminal_verify", "tests.test_daemon_event_stream", "tests.test_command_forwarding"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_live_work_reporting.ActionsDuringAuditAndFinalizationTest.test_actions_begin_end_progress_and_failure_are_reported_live
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.ActionsDuringAuditAndFinalizationTest.test_actions_begin_end_progress_and_failure_are_reported_live", "type": "test_start"}
-passed tests.test_live_work_reporting.ActionsDuringAuditAndFinalizationTest.test_actions_begin_end_progress_and_failure_are_reported_live (0.234s)
-FORGEL_TEST_EVENT {"duration": 0.233936, "status": "passed", "test": "tests.test_live_work_reporting.ActionsDuringAuditAndFinalizationTest.test_actions_begin_end_progress_and_failure_are_reported_live", "type": "test_finish"}
+passed tests.test_live_work_reporting.ActionsDuringAuditAndFinalizationTest.test_actions_begin_end_progress_and_failure_are_reported_live (0.262s)
+FORGEL_TEST_EVENT {"duration": 0.262267, "status": "passed", "test": "tests.test_live_work_reporting.ActionsDuringAuditAndFinalizationTest.test_actions_begin_end_progress_and_failure_are_reported_live", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.ClientStatusStagesTest.test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none", "type": "test_start"}
 running tests.test_live_work_reporting.ClientStatusStagesTest.test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none
-passed tests.test_live_work_reporting.ClientStatusStagesTest.test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none (0.025s)
-FORGEL_TEST_EVENT {"duration": 0.024632, "status": "passed", "test": "tests.test_live_work_reporting.ClientStatusStagesTest.test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none", "type": "test_finish"}
+passed tests.test_live_work_reporting.ClientStatusStagesTest.test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none (0.026s)
+FORGEL_TEST_EVENT {"duration": 0.025874, "status": "passed", "test": "tests.test_live_work_reporting.ClientStatusStagesTest.test_a_working_task_reports_its_concrete_stage_and_an_idle_task_none", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.ClientStatusStagesTest.test_the_release_reports_each_concrete_stage_from_planning_to_finalization", "type": "test_start"}
 running tests.test_live_work_reporting.ClientStatusStagesTest.test_the_release_reports_each_concrete_stage_from_planning_to_finalization
 passed tests.test_live_work_reporting.ClientStatusStagesTest.test_the_release_reports_each_concrete_stage_from_planning_to_finalization (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.023084, "status": "passed", "test": "tests.test_live_work_reporting.ClientStatusStagesTest.test_the_release_reports_each_concrete_stage_from_planning_to_finalization", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.023454, "status": "passed", "test": "tests.test_live_work_reporting.ClientStatusStagesTest.test_the_release_reports_each_concrete_stage_from_planning_to_finalization", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.ConcreteTaskStageTest.test_task_stage_names_the_role_and_returns_after_rework", "type": "test_start"}
 running tests.test_live_work_reporting.ConcreteTaskStageTest.test_task_stage_names_the_role_and_returns_after_rework
-passed tests.test_live_work_reporting.ConcreteTaskStageTest.test_task_stage_names_the_role_and_returns_after_rework (0.279s)
-FORGEL_TEST_EVENT {"duration": 0.279274, "status": "passed", "test": "tests.test_live_work_reporting.ConcreteTaskStageTest.test_task_stage_names_the_role_and_returns_after_rework", "type": "test_finish"}
+passed tests.test_live_work_reporting.ConcreteTaskStageTest.test_task_stage_names_the_role_and_returns_after_rework (0.168s)
+FORGEL_TEST_EVENT {"duration": 0.167642, "status": "passed", "test": "tests.test_live_work_reporting.ConcreteTaskStageTest.test_task_stage_names_the_role_and_returns_after_rework", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.ReleaseStageAndCountsTest.test_release_stage_and_counts_arrive_across_the_release_life", "type": "test_start"}
 running tests.test_live_work_reporting.ReleaseStageAndCountsTest.test_release_stage_and_counts_arrive_across_the_release_life
-passed tests.test_live_work_reporting.ReleaseStageAndCountsTest.test_release_stage_and_counts_arrive_across_the_release_life (0.348s)
-FORGEL_TEST_EVENT {"duration": 0.347966, "status": "passed", "test": "tests.test_live_work_reporting.ReleaseStageAndCountsTest.test_release_stage_and_counts_arrive_across_the_release_life", "type": "test_finish"}
+passed tests.test_live_work_reporting.ReleaseStageAndCountsTest.test_release_stage_and_counts_arrive_across_the_release_life (0.420s)
+FORGEL_TEST_EVENT {"duration": 0.420358, "status": "passed", "test": "tests.test_live_work_reporting.ReleaseStageAndCountsTest.test_release_stage_and_counts_arrive_across_the_release_life", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.ResumedTaskStageTest.test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage", "type": "test_start"}
 running tests.test_live_work_reporting.ResumedTaskStageTest.test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage
-passed tests.test_live_work_reporting.ResumedTaskStageTest.test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.041589, "status": "passed", "test": "tests.test_live_work_reporting.ResumedTaskStageTest.test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage", "type": "test_finish"}
-running tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history
+passed tests.test_live_work_reporting.ResumedTaskStageTest.test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage (0.045s)
+FORGEL_TEST_EVENT {"duration": 0.045026, "status": "passed", "test": "tests.test_live_work_reporting.ResumedTaskStageTest.test_a_task_resumed_at_qa_or_review_is_reported_at_that_stage", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history", "type": "test_start"}
-passed tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history (0.021s)
-FORGEL_TEST_EVENT {"duration": 0.021161, "status": "passed", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history", "type": "test_finish"}
+running tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history
+passed tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history (0.022s)
+FORGEL_TEST_EVENT {"duration": 0.022005, "status": "passed", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_a_session_stream_joining_midway_receives_release_history", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_joining_midway_receives_current_state_counts_and_history", "type": "test_start"}
 running tests.test_live_work_reporting.SnapshotAndHistoryTest.test_joining_midway_receives_current_state_counts_and_history
-passed tests.test_live_work_reporting.SnapshotAndHistoryTest.test_joining_midway_receives_current_state_counts_and_history (0.023s)
-FORGEL_TEST_EVENT {"duration": 0.023392, "status": "passed", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_joining_midway_receives_current_state_counts_and_history", "type": "test_finish"}
-running tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work
+passed tests.test_live_work_reporting.SnapshotAndHistoryTest.test_joining_midway_receives_current_state_counts_and_history (0.026s)
+FORGEL_TEST_EVENT {"duration": 0.026328, "status": "passed", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_joining_midway_receives_current_state_counts_and_history", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work", "type": "test_start"}
-passed tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work (0.029s)
-FORGEL_TEST_EVENT {"duration": 0.029038, "status": "passed", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work", "type": "test_finish"}
+running tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work
+passed tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work (0.035s)
+FORGEL_TEST_EVENT {"duration": 0.034802, "status": "passed", "test": "tests.test_live_work_reporting.SnapshotAndHistoryTest.test_one_projects_snapshot_carries_no_other_projects_work", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work_reporting.StreamProjectNameTest.test_every_stream_frame_names_its_project", "type": "test_start"}
 running tests.test_live_work_reporting.StreamProjectNameTest.test_every_stream_frame_names_its_project
 passed tests.test_live_work_reporting.StreamProjectNameTest.test_every_stream_frame_names_its_project (0.010s)
-FORGEL_TEST_EVENT {"duration": 0.009999, "status": "passed", "test": "tests.test_live_work_reporting.StreamProjectNameTest.test_every_stream_frame_names_its_project", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_no_answer_section_is_an_empty_answer", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.01039, "status": "passed", "test": "tests.test_live_work_reporting.StreamProjectNameTest.test_every_stream_frame_names_its_project", "type": "test_finish"}
 running tests.test_client_terminal_live_work.AnswerReadingTest.test_no_answer_section_is_an_empty_answer
-FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_no_answer_section_is_an_empty_answer", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_no_answer_section_is_an_empty_answer", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 6.6e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_no_answer_section_is_an_empty_answer", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_the_answer_keeps_paragraphs_and_bullets_until_the_live_rows", "type": "test_start"}
 passed tests.test_client_terminal_live_work.AnswerReadingTest.test_no_answer_section_is_an_empty_answer (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000114, "status": "passed", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_the_answer_keeps_paragraphs_and_bullets_until_the_live_rows", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly", "type": "test_start"}
 running tests.test_client_terminal_live_work.AnswerReadingTest.test_the_answer_keeps_paragraphs_and_bullets_until_the_live_rows
 passed tests.test_client_terminal_live_work.AnswerReadingTest.test_the_answer_keeps_paragraphs_and_bullets_until_the_live_rows (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.AnswerReadingTest.test_the_answer_keeps_paragraphs_and_bullets_until_the_live_rows", "type": "test_finish"}
 running tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly
-passed tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly (0.000s)
-FORGEL_TEST_EVENT {"duration": 5.8e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly", "type": "test_finish"}
-running tests.test_client_terminal_live_work.BlockParsingTest.test_a_missing_or_extra_row_below_the_frame_is_refused
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_missing_or_extra_row_below_the_frame_is_refused", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.2e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_missing_or_extra_row_below_the_frame_is_refused", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_reads_project_release_stage_counts_task_and_stage", "type": "test_start"}
+passed tests.test_client_terminal_live_work.BlockParsingTest.test_a_block_without_a_release_or_task_is_read_plainly (0.000s)
+running tests.test_client_terminal_live_work.BlockParsingTest.test_a_missing_or_extra_row_below_the_frame_is_refused
 passed tests.test_client_terminal_live_work.BlockParsingTest.test_a_missing_or_extra_row_below_the_frame_is_refused (0.000s)
+FORGEL_TEST_EVENT {"duration": 6e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_a_missing_or_extra_row_below_the_frame_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_reads_project_release_stage_counts_task_and_stage", "type": "test_start"}
 running tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_reads_project_release_stage_counts_task_and_stage
 passed tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_reads_project_release_stage_counts_task_and_stage (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00022, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_reads_project_release_stage_counts_task_and_stage", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000177, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_reads_project_release_stage_counts_task_and_stage", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_sits_exactly_two_rows_below_the_input_frame", "type": "test_start"}
 running tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_sits_exactly_two_rows_below_the_input_frame
 passed tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_sits_exactly_two_rows_below_the_input_frame (0.000s)
 running tests.test_client_terminal_live_work.DiffReadingTest.test_a_shortened_diff_reports_its_marker_and_hint
-FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_sits_exactly_two_rows_below_the_input_frame", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.BlockParsingTest.test_the_block_sits_exactly_two_rows_below_the_input_frame", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_a_shortened_diff_reports_its_marker_and_hint", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.5e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_a_shortened_diff_reports_its_marker_and_hint", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_an_expanded_diff_has_no_shortening_marker", "type": "test_start"}
 passed tests.test_client_terminal_live_work.DiffReadingTest.test_a_shortened_diff_reports_its_marker_and_hint (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_a_shortened_diff_reports_its_marker_and_hint", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_an_expanded_diff_has_no_shortening_marker", "type": "test_start"}
 running tests.test_client_terminal_live_work.DiffReadingTest.test_an_expanded_diff_has_no_shortening_marker
 passed tests.test_client_terminal_live_work.DiffReadingTest.test_an_expanded_diff_has_no_shortening_marker (0.000s)
-running tests.test_client_terminal_live_work.DiffReadingTest.test_the_latest_rendering_decides_the_diff_state
 FORGEL_TEST_EVENT {"duration": 4.4e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_an_expanded_diff_has_no_shortening_marker", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_the_latest_rendering_decides_the_diff_state", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.6e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_the_latest_rendering_decides_the_diff_state", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_clean_frame_carries_the_two_line_block_below_it", "type": "test_start"}
+running tests.test_client_terminal_live_work.DiffReadingTest.test_the_latest_rendering_decides_the_diff_state
 passed tests.test_client_terminal_live_work.DiffReadingTest.test_the_latest_rendering_decides_the_diff_state (0.000s)
 running tests.test_client_terminal_live_work.FrameBlockTest.test_a_clean_frame_carries_the_two_line_block_below_it
+FORGEL_TEST_EVENT {"duration": 4.5e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.DiffReadingTest.test_the_latest_rendering_decides_the_diff_state", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_clean_frame_carries_the_two_line_block_below_it", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.1e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_clean_frame_carries_the_two_line_block_below_it", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_frame_without_the_block_is_not_clean", "type": "test_start"}
 passed tests.test_client_terminal_live_work.FrameBlockTest.test_a_clean_frame_carries_the_two_line_block_below_it (0.000s)
 running tests.test_client_terminal_live_work.FrameBlockTest.test_a_frame_without_the_block_is_not_clean
-FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_clean_frame_carries_the_two_line_block_below_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_frame_without_the_block_is_not_clean", "type": "test_start"}
 passed tests.test_client_terminal_live_work.FrameBlockTest.test_a_frame_without_the_block_is_not_clean (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.1e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_frame_without_the_block_is_not_clean", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.FrameBlockTest.test_a_frame_without_the_block_is_not_clean", "type": "test_finish"}
 running tests.test_client_terminal_live_work.PassiveRefreshReadTest.test_state_refresh_reads_are_not_recorded_as_work_actions
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.PassiveRefreshReadTest.test_state_refresh_reads_are_not_recorded_as_work_actions", "type": "test_start"}
 passed tests.test_client_terminal_live_work.PassiveRefreshReadTest.test_state_refresh_reads_are_not_recorded_as_work_actions (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00088, "status": "passed", "test": "tests.test_client_terminal_live_work.PassiveRefreshReadTest.test_state_refresh_reads_are_not_recorded_as_work_actions", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.ReleaseHistoryReadingTest.test_release_and_task_transitions_and_actions_are_history", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00083, "status": "passed", "test": "tests.test_client_terminal_live_work.PassiveRefreshReadTest.test_state_refresh_reads_are_not_recorded_as_work_actions", "type": "test_finish"}
 running tests.test_client_terminal_live_work.ReleaseHistoryReadingTest.test_release_and_task_transitions_and_actions_are_history
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.ReleaseHistoryReadingTest.test_release_and_task_transitions_and_actions_are_history", "type": "test_start"}
 passed tests.test_client_terminal_live_work.ReleaseHistoryReadingTest.test_release_and_task_transitions_and_actions_are_history (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000191, "status": "passed", "test": "tests.test_client_terminal_live_work.ReleaseHistoryReadingTest.test_release_and_task_transitions_and_actions_are_history", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000163, "status": "passed", "test": "tests.test_client_terminal_live_work.ReleaseHistoryReadingTest.test_release_and_task_transitions_and_actions_are_history", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_live_work.StateAnswerTextTest.test_the_answer_text_is_the_live_state_block_the_engine_gave", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.1e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.StateAnswerTextTest.test_the_answer_text_is_the_live_state_block_the_engine_gave", "type": "test_finish"}
 running tests.test_client_terminal_live_work.StateAnswerTextTest.test_the_answer_text_is_the_live_state_block_the_engine_gave
 passed tests.test_client_terminal_live_work.StateAnswerTextTest.test_the_answer_text_is_the_live_state_block_the_engine_gave (0.000s)
+FORGEL_TEST_EVENT {"duration": 8e-05, "status": "passed", "test": "tests.test_client_terminal_live_work.StateAnswerTextTest.test_the_answer_text_is_the_live_state_block_the_engine_gave", "type": "test_finish"}
 running tests.test_client_terminal_verify.EngineTaskPayloadTest.test_the_task_payload_carries_release_and_requirements
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.EngineTaskPayloadTest.test_the_task_payload_carries_release_and_requirements", "type": "test_start"}
 passed tests.test_client_terminal_verify.EngineTaskPayloadTest.test_the_task_payload_carries_release_and_requirements (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001613, "status": "passed", "test": "tests.test_client_terminal_verify.EngineTaskPayloadTest.test_the_task_payload_carries_release_and_requirements", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001706, "status": "passed", "test": "tests.test_client_terminal_verify.EngineTaskPayloadTest.test_the_task_payload_carries_release_and_requirements", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_action_entries_hold_a_tool_and_its_result", "type": "test_start"}
 running tests.test_client_terminal_verify.HelperTest.test_action_entries_hold_a_tool_and_its_result
 passed tests.test_client_terminal_verify.HelperTest.test_action_entries_hold_a_tool_and_its_result (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_action_entries_hold_a_tool_and_its_result", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 7.7e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_action_entries_hold_a_tool_and_its_result", "type": "test_finish"}
 running tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only
-passed tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 7.9e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_indicator_text_reads_the_current_action_and_absent_is_empty", "type": "test_start"}
+passed tests.test_client_terminal_verify.HelperTest.test_detail_sections_read_one_task_only (0.000s)
 running tests.test_client_terminal_verify.HelperTest.test_indicator_text_reads_the_current_action_and_absent_is_empty
 passed tests.test_client_terminal_verify.HelperTest.test_indicator_text_reads_the_current_action_and_absent_is_empty (0.000s)
-FORGEL_TEST_EVENT {"duration": 4.7e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_indicator_text_reads_the_current_action_and_absent_is_empty", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_single_input_frame_rejects_a_second_border", "type": "test_start"}
 running tests.test_client_terminal_verify.HelperTest.test_single_input_frame_rejects_a_second_border
+FORGEL_TEST_EVENT {"duration": 5.2e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_indicator_text_reads_the_current_action_and_absent_is_empty", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_single_input_frame_rejects_a_second_border", "type": "test_start"}
 passed tests.test_client_terminal_verify.HelperTest.test_single_input_frame_rejects_a_second_border (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000121, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_single_input_frame_rejects_a_second_border", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000136, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_single_input_frame_rejects_a_second_border", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_task_entries_parse_compact_list_rows", "type": "test_start"}
 running tests.test_client_terminal_verify.HelperTest.test_task_entries_parse_compact_list_rows
 passed tests.test_client_terminal_verify.HelperTest.test_task_entries_parse_compact_list_rows (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.5e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_task_entries_parse_compact_list_rows", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_task_entries_parse_compact_list_rows", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_transition_rows_keep_only_arrow_entries", "type": "test_start"}
 running tests.test_client_terminal_verify.HelperTest.test_transition_rows_keep_only_arrow_entries
 passed tests.test_client_terminal_verify.HelperTest.test_transition_rows_keep_only_arrow_entries (0.000s)
-FORGEL_TEST_EVENT {"duration": 5.3e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_transition_rows_keep_only_arrow_entries", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 5.5e-05, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_transition_rows_keep_only_arrow_entries", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.HelperTest.test_visible_history_bound_rejects_a_flooded_screen", "type": "test_start"}
 running tests.test_client_terminal_verify.HelperTest.test_visible_history_bound_rejects_a_flooded_screen
 passed tests.test_client_terminal_verify.HelperTest.test_visible_history_bound_rejects_a_flooded_screen (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000159, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_visible_history_bound_rejects_a_flooded_screen", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_reader_never_breaks_a_step_report", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000163, "status": "passed", "test": "tests.test_client_terminal_verify.HelperTest.test_visible_history_bound_rejects_a_flooded_screen", "type": "test_finish"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_reader_never_breaks_a_step_report
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_reader_never_breaks_a_step_report", "type": "test_start"}
 passed tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_reader_never_breaks_a_step_report (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000207, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_reader_never_breaks_a_step_report", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000195, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_reader_never_breaks_a_step_report", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_step_observer_never_stops_the_work", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.2e-05, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_step_observer_never_stops_the_work", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_concurrent_sources_pair_each_step_with_its_own_start", "type": "test_start"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_step_observer_never_stops_the_work
 passed tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_step_observer_never_stops_the_work (0.000s)
+FORGEL_TEST_EVENT {"duration": 4.2e-05, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_a_failing_step_observer_never_stops_the_work", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_concurrent_sources_pair_each_step_with_its_own_start", "type": "test_start"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_concurrent_sources_pair_each_step_with_its_own_start
 passed tests.test_client_terminal_verify.RequestActivityTest.test_concurrent_sources_pair_each_step_with_its_own_start (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000377, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_concurrent_sources_pair_each_step_with_its_own_start", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000284, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_concurrent_sources_pair_each_step_with_its_own_start", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_step_events_print_the_start_and_result_of_an_action", "type": "test_start"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_step_events_print_the_start_and_result_of_an_action
 passed tests.test_client_terminal_verify.RequestActivityTest.test_step_events_print_the_start_and_result_of_an_action (0.000s)
-FORGEL_TEST_EVENT {"duration": 9e-05, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_step_events_print_the_start_and_result_of_an_action", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 8.9e-05, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_step_events_print_the_start_and_result_of_an_action", "type": "test_finish"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_reports_a_stage_change
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_reports_a_stage_change", "type": "test_start"}
 passed tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_reports_a_stage_change (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001022, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_reports_a_stage_change", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000763, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_reports_a_stage_change", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_stop_event_keeps_thread_methods", "type": "test_start"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_stop_event_keeps_thread_methods
 passed tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_stop_event_keeps_thread_methods (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000598, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_stop_event_keeps_thread_methods", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000639, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_stop_event_keeps_thread_methods", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_survives_a_failing_read_and_report", "type": "test_start"}
 running tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_survives_a_failing_read_and_report
 passed tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_survives_a_failing_read_and_report (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001183, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_survives_a_failing_read_and_report", "type": "test_finish"}
-running tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed
+FORGEL_TEST_EVENT {"duration": 0.001019, "status": "passed", "test": "tests.test_client_terminal_verify.RequestActivityTest.test_the_release_stage_watcher_survives_a_failing_read_and_report", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed", "type": "test_start"}
-passed tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed (0.049s)
-FORGEL_TEST_EVENT {"duration": 0.048925, "status": "passed", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed", "type": "test_finish"}
+running tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed
+passed tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.052323, "status": "passed", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failed_runtime_operation_reports_failed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failing_step_reporter_never_changes_the_work", "type": "test_start"}
 running tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failing_step_reporter_never_changes_the_work
-passed tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failing_step_reporter_never_changes_the_work (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.052856, "status": "passed", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failing_step_reporter_never_changes_the_work", "type": "test_finish"}
+passed tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failing_step_reporter_never_changes_the_work (0.060s)
+FORGEL_TEST_EVENT {"duration": 0.059606, "status": "passed", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_a_failing_step_reporter_never_changes_the_work", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_each_runtime_operation_reports_running_then_completed", "type": "test_start"}
 running tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_each_runtime_operation_reports_running_then_completed
-passed tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_each_runtime_operation_reports_running_then_completed (0.131s)
-FORGEL_TEST_EVENT {"duration": 0.130563, "status": "passed", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_each_runtime_operation_reports_running_then_completed", "type": "test_finish"}
-running tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_new_and_previous_scenarios_are_declared
+passed tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_each_runtime_operation_reports_running_then_completed (0.138s)
+FORGEL_TEST_EVENT {"duration": 0.138456, "status": "passed", "test": "tests.test_client_terminal_verify.RuntimeOperationReportingTest.test_each_runtime_operation_reports_running_then_completed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_new_and_previous_scenarios_are_declared", "type": "test_start"}
+running tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_new_and_previous_scenarios_are_declared
 passed tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_new_and_previous_scenarios_are_declared (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001807, "status": "passed", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_new_and_previous_scenarios_are_declared", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_removed_no_project_scenarios_are_not_declared", "type": "test_start"}
 running tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_removed_no_project_scenarios_are_not_declared
+FORGEL_TEST_EVENT {"duration": 0.001774, "status": "passed", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_new_and_previous_scenarios_are_declared", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_removed_no_project_scenarios_are_not_declared", "type": "test_start"}
 passed tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_removed_no_project_scenarios_are_not_declared (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001336, "status": "passed", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_removed_no_project_scenarios_are_not_declared", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_requirements_marker_names_the_task", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.8e-05, "status": "passed", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_requirements_marker_names_the_task", "type": "test_finish"}
 running tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_requirements_marker_names_the_task
+FORGEL_TEST_EVENT {"duration": 0.001084, "status": "passed", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_removed_no_project_scenarios_are_not_declared", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_requirements_marker_names_the_task", "type": "test_start"}
 passed tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_requirements_marker_names_the_task (0.000s)
 running tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest
+FORGEL_TEST_EVENT {"duration": 4.5e-05, "status": "passed", "test": "tests.test_client_terminal_verify.ScenarioDeclarationTest.test_the_requirements_marker_names_the_task", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest", "type": "test_start"}
 passed tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001069, "status": "passed", "test": "tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001172, "status": "passed", "test": "tests.test_daemon_event_stream.BoundedDeliveryTest.test_events_held_for_a_client_are_bounded_and_keep_the_newest", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers", "type": "test_start"}
 running tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers
-passed tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers (0.032s)
-FORGEL_TEST_EVENT {"duration": 0.031974, "status": "passed", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang", "type": "test_start"}
+passed tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers (0.033s)
+FORGEL_TEST_EVENT {"duration": 0.033006, "status": "passed", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_closing_the_hub_while_subscribing_never_hangs_or_registers", "type": "test_finish"}
 running tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang", "type": "test_start"}
 passed tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang (0.017s)
-FORGEL_TEST_EVENT {"duration": 0.01694, "status": "passed", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.01721, "status": "passed", "test": "tests.test_daemon_event_stream.ClosedHubTest.test_subscribing_to_a_closed_hub_does_not_hang", "type": "test_finish"}
 running tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion
-passed tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion (0.467s)
-FORGEL_TEST_EVENT {"duration": 0.466574, "status": "passed", "test": "tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion", "type": "test_start"}
+passed tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion (0.471s)
+FORGEL_TEST_EVENT {"duration": 0.471204, "status": "passed", "test": "tests.test_daemon_event_stream.LiveDeliveryTest.test_work_events_arrive_live_from_start_to_completion", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every", "type": "test_start"}
 running tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every
-passed tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every (0.888s)
-FORGEL_TEST_EVENT {"duration": 0.888213, "status": "passed", "test": "tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every", "type": "test_finish"}
+passed tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every (0.871s)
+FORGEL_TEST_EVENT {"duration": 0.87102, "status": "passed", "test": "tests.test_daemon_event_stream.ProjectScopeTest.test_one_project_scope_sees_only_that_project_and_all_sees_every", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events", "type": "test_start"}
 running tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events
-passed tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events (0.304s)
-running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events
-FORGEL_TEST_EVENT {"duration": 0.30437, "status": "passed", "test": "tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events", "type": "test_finish"}
+passed tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events (0.312s)
+FORGEL_TEST_EVENT {"duration": 0.311762, "status": "passed", "test": "tests.test_daemon_event_stream.RejoinTest.test_a_returning_client_receives_current_state_then_new_events", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events", "type": "test_start"}
-passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events (0.332s)
-running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client
-FORGEL_TEST_EVENT {"duration": 0.332022, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events", "type": "test_finish"}
+running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events
+passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events (0.308s)
+FORGEL_TEST_EVENT {"duration": 0.307669, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_late_subscriber_receives_current_state_before_live_events", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client", "type": "test_start"}
-passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client (0.511s)
-FORGEL_TEST_EVENT {"duration": 0.511027, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running", "type": "test_start"}
+running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client
+passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client (0.543s)
+FORGEL_TEST_EVENT {"duration": 0.542598, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_a_slow_subscriber_never_blocks_work_or_another_client", "type": "test_finish"}
 running tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running
-passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running (0.508s)
-FORGEL_TEST_EVENT {"duration": 0.507553, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running", "type": "test_finish"}
-running tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running", "type": "test_start"}
+passed tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running (0.476s)
+FORGEL_TEST_EVENT {"duration": 0.475619, "status": "passed", "test": "tests.test_daemon_event_stream.SubscriberLifecycleTest.test_two_subscribers_and_one_disconnecting_keep_work_running", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly", "type": "test_start"}
-passed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly (0.170s)
-running tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream
-FORGEL_TEST_EVENT {"duration": 0.170163, "status": "passed", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly", "type": "test_finish"}
+running tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly
+FORGEL_TEST_EVENT {"duration": 0.175391, "status": "passed", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream", "type": "test_start"}
-passed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream (0.507s)
-FORGEL_TEST_EVENT {"duration": 0.506553, "status": "passed", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream", "type": "test_finish"}
+passed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_an_incompatible_version_on_the_stream_is_reported_clearly (0.175s)
+running tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream
+passed tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream (0.471s)
+FORGEL_TEST_EVENT {"duration": 0.470574, "status": "passed", "test": "tests.test_daemon_event_stream.VersionAndMainLoopTest.test_main_loop_messages_and_commands_appear_in_the_stream", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon (1.115s)
-FORGEL_TEST_EVENT {"duration": 1.11533, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon (1.245s)
+FORGEL_TEST_EVENT {"duration": 1.244944, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_broken_local_environment_fails_the_same_way_through_the_daemon", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine (1.498s)
-FORGEL_TEST_EVENT {"duration": 1.497756, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged
+running tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine (1.618s)
+FORGEL_TEST_EVENT {"duration": 1.618428, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_daemon_started_with_a_relative_pythonpath_runs_the_same_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged (1.203s)
-FORGEL_TEST_EVENT {"duration": 1.203474, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged (1.181s)
+FORGEL_TEST_EVENT {"duration": 1.180773, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_failure_inside_the_daemon_is_handed_back_unchanged", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input (3.198s)
-FORGEL_TEST_EVENT {"duration": 3.197524, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input (3.229s)
+FORGEL_TEST_EVENT {"duration": 3.22853, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_a_forwarded_request_needing_no_answer_does_not_wait_for_input", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it (1.777s)
-FORGEL_TEST_EVENT {"duration": 1.777255, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it (1.846s)
+FORGEL_TEST_EVENT {"duration": 1.846269, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_an_existing_daemon_is_served_by_it", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it
-passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it (3.338s)
-FORGEL_TEST_EVENT {"duration": 3.337536, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it (3.499s)
+FORGEL_TEST_EVENT {"duration": 3.498737, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_an_operation_with_no_daemon_starts_one_and_completes_through_it", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline
-passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (26.443s)
-FORGEL_TEST_EVENT {"duration": 26.443447, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (27.080s)
+FORGEL_TEST_EVENT {"duration": 27.079952, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen (2.070s)
-FORGEL_TEST_EVENT {"duration": 2.069616, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen
+passed tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen (2.341s)
+FORGEL_TEST_EVENT {"duration": 2.341087, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_exempt_operations_run_directly_while_the_daemon_loop_is_frozen", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged", "type": "test_start"}
 passed tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged (0.001s)
 running tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing
-FORGEL_TEST_EVENT {"duration": 0.001174, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000962, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_forwarded_outcome_carries_the_daemon_envelope_unchanged", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing (0.534s)
-FORGEL_TEST_EVENT {"duration": 0.533913, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing (0.572s)
+FORGEL_TEST_EVENT {"duration": 0.57216, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_lifecycle_commands_with_no_daemon_start_nothing", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged
-passed tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged (0.482s)
-FORGEL_TEST_EVENT {"duration": 0.482276, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged (0.543s)
+FORGEL_TEST_EVENT {"duration": 0.542623, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_read_only_report_stays_direct_and_leaves_state_unchanged", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon (0.285s)
-FORGEL_TEST_EVENT {"duration": 0.284548, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_finish"}
-running tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure
+passed tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon (0.324s)
+FORGEL_TEST_EVENT {"duration": 0.323936, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_the_version_report_stays_direct_and_leaves_no_daemon", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure (2.697s)
-FORGEL_TEST_EVENT {"duration": 2.696992, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_finish"}
+running tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure
+passed tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure (2.665s)
+FORGEL_TEST_EVENT {"duration": 2.665161, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_unreachable_or_unstartable_daemon_reports_a_stated_failure", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order (0.051s)
-running tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message
-FORGEL_TEST_EVENT {"duration": 0.051228, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.048584, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_a_request_deferred_during_a_message_keeps_acceptance_order (0.049s)
+running tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message
 passed tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message (0.011s)
-FORGEL_TEST_EVENT {"duration": 0.0109, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.011484, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_close_closes_connections_queued_for_another_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request (0.021s)
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request (0.018s)
 running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state
-FORGEL_TEST_EVENT {"duration": 0.020912, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.018027, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_defer_and_take_keep_every_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state (1.588s)
-FORGEL_TEST_EVENT {"duration": 1.588285, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state (1.590s)
+FORGEL_TEST_EVENT {"duration": 1.589683, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_forwarded_operations_leave_sequential_state", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once (0.110s)
-FORGEL_TEST_EVENT {"duration": 0.110194, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once (0.115s)
+FORGEL_TEST_EVENT {"duration": 0.114675, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_concurrent_take_deferred_returns_each_request_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop (2.235s)
-FORGEL_TEST_EVENT {"duration": 2.235324, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop (2.267s)
+FORGEL_TEST_EVENT {"duration": 2.267398, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_every_non_lifecycle_operation_runs_inside_the_daemon_loop", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_start"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order (0.222s)
-FORGEL_TEST_EVENT {"duration": 0.221795, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order (0.220s)
+FORGEL_TEST_EVENT {"duration": 0.21975, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_operations_are_taken_one_after_another_in_order", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps (0.088s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps (0.083s)
+FORGEL_TEST_EVENT {"duration": 0.082654, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon
-FORGEL_TEST_EVENT {"duration": 0.087665, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_forwarded_requests_are_served_between_background_steps", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon (0.020s)
-FORGEL_TEST_EVENT {"duration": 0.020445, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon (0.023s)
+FORGEL_TEST_EVENT {"duration": 0.023215, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_lifecycle_operations_stay_direct_and_never_start_a_daemon", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_start"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs (0.015s)
+FORGEL_TEST_EVENT {"duration": 0.015086, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_finish"}
 running tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one
-FORGEL_TEST_EVENT {"duration": 0.011655, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_relayed_output_reaches_the_caller_while_the_operation_runs", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one (0.400s)
-FORGEL_TEST_EVENT {"duration": 0.400168, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one (0.401s)
+FORGEL_TEST_EVENT {"duration": 0.401017, "status": "passed", "test": "tests.test_command_forwarding.ForwardingProtocolTest.test_the_daemon_loop_serves_between_iterations_and_not_during_one", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 80 tests in 54.422s
+Ran 80 tests in 55.920s
 
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 80, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
@@ -868,409 +884,74 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 80, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- recall: from 306 — Check the last full new-scenario run result
-- read_file: tmp/diag_e2e.py — See the diagnostic harness left by the previous attempt
-- recall: from 308 — See the result of the last oversized_diff diagnostic run
-- search_files: oversized_diff|oversized diff @ tests/e2e/run_client_terminal_e2e.py — Locate the oversized diff scenario implementation
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the oversized_diff scenario implementation
-- search_files: def diff_truncation|diff_truncation|def diff_shown_lines|BIG_DIFF @ tests/e2e/run_client_terminal_e2e.py — Find the diff truncation helpers and their uses
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the diff truncation helper to see why the expanded marker is considered truncation
-- search_files:     def diff\(self\)|not shown|Ctrl\+O @ tests/e2e/run_client_terminal_e2e.py — Compare with the existing diff scenario expectations
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the existing diff scenario to mirror its expectations
-- search_files: line(s) not shown|line(s) shown|Ctrl\+O @ tests — Find test expectations and helpers regarding the diff truncation marker wording
-- search_files: def read|def screen|scrollback|history|rows= @ tests/e2e/terminal_driver.py — See what screen text the terminal driver returns
-- read_file: tests/e2e/terminal_driver.py — Read how terminal_driver reads the screen text
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Temporarily widen the failure detail to see why the truncation marker is still found
-- run: ['env', 'FORGEL_E2E_SCENARIOS=oversized_diff', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Run the oversized diff scenario to capture marker lines
-- read_file: tests/test_client_terminal_live_work.py — Check unit tests for the diff helper contract
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Restore the scenario detail after diagnosing the expanded marker
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Add the pattern of the expanded diff's marker to read the latest rendering
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the diff truncation state from the latest marker on the screen
-- edit_file: tests/test_client_terminal_live_work.py — Cover a transcript holding the shortened drawing above the expanded one
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_live_work'] — Verify the diff reading unit tests pass
-- run: ['env', 'FORGEL_E2E_SCENARIOS=oversized_diff', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Rerun the oversized diff scenario with the corrected judgement
-- run: ['env', 'FORGEL_E2E_SCENARIOS=message_visibility,oversized_diff,release_history_actions,status_answers,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run all new real-terminal scenarios together to confirm green
-- search_files: ^SCENARIOS|^    "[a-z_]+":|ORDERED|def scenarios @ tests/e2e/run_client_terminal_e2e.py — Find the declared scenario list to run the complete existing set
-- run: ['bash', '-lc', 'rm -f tmp/diag_e2e.py && echo removed'] — Remove the temporary diagnostic runner
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the declared scenario names
-- delete_file: tmp/diag_e2e.py — Remove the temporary diagnostic runner left by the previous attempt
-- run: ['env', 'FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon,work_block_live', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm the existing scenarios and work_block_live pass with the delivered screen
-- search_files: def work_block_live|def _seed_task_list_release|def work_block\(|def block_fields @ tests/e2e/run_client_terminal_e2e.py — Locate the failing work_block_live scenario and helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the work_block_live scenario
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the work_block and block_fields helpers
-- write_file: tmp/diag_e2e.py — Recreate the temporary diagnostic runner to inspect the work_block_live failure
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Run work_block_live alone and print full check evidence
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the task-list release seed used by work_block_live
-- search_files: def _session\(|def _still\(|self\._session\( @ tests/e2e/run_client_terminal_e2e.py — Find the session helper and the terminal size it uses
-- search_files: DEFAULT_COLUMNS|COLUMNS|columns:|rows: @ tests/e2e/terminal_driver.py — Find the default terminal dimensions in the driver
-- read_file: src/forgel/work_state.py — Read how the engine computes the live work state block fields
-- search_files: def state\(|"release_stage"|"task_stage"|"release_finished"|"release_total"|"project" @ src/forgel/work_state.py — Locate the state fields and their source
-- read_file: src/forgel/work_state.py — Read the state() builder including the concrete stage values
-- search_files: VERIFY_RELEASE_ID =|VERIFY_RELEASE_TITLE =|VERIFY_RELEASE_REQUEST =|SELECTED_PROJECT =|VERIFY_TASKS = @ tests/e2e/run_client_terminal_e2e.py — Read the seeded release and project names
-- search_files: no release under way|finished · |tasks: .* finished|no task under way @ src/forgel — Find the engine-side builder of the two-line work block wording
-- search_files: current_block|work_block|live_block|two-line|two_line|block_line|project_line|status_block @ src/forgel — Find the engine operation that supplies the client's two-line block
-- search_files: "work_state"|work_state\.state|work_state @ src/forgel — Find where work_state is exposed to the client
-- recall: from 227 — Check the earlier work_block_live run result
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the pickup scenario seeding to see how its block values are produced
-- search_files: Owner audited|owner_step_release|def pickup_stage|def _pickup|stage pickup evidence @ tests/e2e/run_client_terminal_e2e.py — Locate the pickup scenario block values
-- search_files: owner_step_release|pickup_audit|stage pickup evidence @ tests — Find where the pickup scenarios are defined and seeded
-- search_files: VERIFY_TASKS|def _seed_verification_tasks|def verification_tasks @ tests/e2e/run_client_terminal_e2e.py — Read the seeded verification task set and helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the VERIFY_TASKS constant
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the verification task seeding helper
-- search_files: def release_info|class LiveState|finished =|"finished" @ src/forgel/progress.py — See how the engine derives the release stage and task counts
-- search_files: OWNER_RELEASE_ID|Owner audited release|project.*name=|add_project|create_project @ tests/e2e/run_release_session_e2e.py — See how the pickup scenario names its project and release
-- search_files: "release_stage"|"task_stage"|"release_finished"|"tasks_finished" @ src/forgel — Find where the work state fields are exposed to the client
-- read_file: src/forgel/event_stream.py — Read the event stream payload that feeds the client's live block
-- search_files: name=|title=.*release|create_project|add_project|project = |projects\.create @ tests/e2e/run_release_session_e2e.py — Find the project name used by the pickup session run
-- read_file: src/forgel/event_stream.py — Read the rest of the snapshot frame fields
-- search_files: release_stage|task_stage|tasks_finished|tasks_total|snapshot @ docs/daemon-api.md — Read the documented contract of the snapshot event fields the client uses
-- search_files: project: [^ ]+[^\n]{0,140}release:  @ .forgel/agent/20261227174240_prove-live-work-visibility-step-level-pi.transcript.jsonl — Collect observed block rows from previous runs to infer the client's format
-- search_files: _snapshot_frame|def subscribe|def _project_name|project_id @ src/forgel/event_stream.py — Find the caller of _snapshot_frame and what project_id it passes
-- read_file: src/forgel/event_stream.py — Read how targets are resolved for a subscription
-- search_files: OPERATIONS|def operations|"state"|"progress"|"status"|"live" @ src/forgel/daemon_api.py — List daemon API operations the client can call for live state
-- read_file: src/forgel/daemon_api.py — Read client operations and operation parameter contract
-- search_files: def status_result|def status\b|"kind": "status"|kind.*status @ src/forgel — Find the engine handler that builds the status response for the client
-- search_files: def event_frame @ src/forgel/daemon_api.py — Read the event frame builder to see field layout
-- read_file: src/forgel/daemon_api.py — Read event_frame definition
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/event_stream.py', 'src/forgel/event_stream.py'] — Compare the current engine event stream with the baseline copy
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/forwarding.py', 'src/forgel/forwarding.py'] — Compare forwarding changes against the baseline copy
-- read_file: src/forgel/api_requests.py — Check how client operations are dispatched and what state operations return
-- search_files: _proxy_operation|def _serve_operation|operation == "status"|"active" @ src/forgel/forwarding.py — See how the daemon answers status and active operations for the client
-- search_files: "kind": "status"|kind="status"|def status\( @ src/forgel/chat.py — Find the engine's status result shape
-- search_files: "kind": "status"|"kind": "tasks"|"kind": "active"|"kind": "session" @ src/forgel — Locate the builders of client operation results
-- search_files: "status":|"active":|kind = |result_kind|_KIND @ src/forgel/daemon_http.py — Find how API operation results are constructed
-- search_files: def serve_|class .*Operations|operation ==|operation in|operation not in @ src/forgel/daemon_http.py — Locate the API operation dispatcher for the non-forwarded operations
-- search_files: two-line|two lines|project:|project_name|project name @ docs — Find the documented contract the client's two-line block depends on
-- read_file: docs/daemon-api.md — Read the documented event stream contract, especially the snapshot fields
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the pickup scenario helper and its block expectations
-- search_files: kind.*=.*"session"|def session_command|def session_result|"project": @ src/forgel — Find what the engine's session operation returns for the client's project info
-- read_file: src/forgel/console.py — Read the status operation result shape the client receives
-- read_file: src/forgel/release_train.py — Read the release session payload with project info
-- search_files: def cmd_session|def session|"kind": "session"|release @ src/forgel/client_cli.py — Find the session operation result for the client
-- read_file: src/forgel/client_cli.py — Read the session result with project and release view the client starts from
-- search_files: block|project:|stage @ tests/e2e/README.md — Read the verification README for the documented block wording and scenarios
-- read_file: tests/e2e/README.md — Read the README section on the new live-work scenarios
-- search_files: SELECTED_PROJECT|fixture.selected|add_project|register_project|"name": @ tests/e2e/run_client_terminal_e2e.py — Find how the fixture projects are named
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the existing screen expectation for the project label above the input
-- search_files: "project:"|project: |startswith\("project"|no release under way @ tests/e2e/run_client_terminal_e2e.py — Find how the updated existing scenarios read the block's project row
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read how existing scenarios interpret the block rows and the project name
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read how existing scenarios judge the project shown in the block
-- search_files: work_block\(|block_fields\(|input_block\(|block_row_kind\( @ tests/e2e/run_client_terminal_e2e.py — List where the block reading helpers are used by existing scenarios
-- list_files — List the specs of this release's tasks
-- search_files: Prove live work visibility @ . — Locate the program spec tree to read sibling specs of this release
-- read_file: src/forgel/client_cli.py — Read project_view and the status result fields the client gets
-- read_file: src/forgel/progress.py — Read the progress event builder and its attribution fields
-- read_file: src/forgel/progress.py — Read how release_info computes stage and task counts
-- search_files: def verification_values|def _verification_values|class Fixture|def prepare_fixture|SELECTED_PROJECT @ tests/e2e/run_client_terminal_e2e.py — Find the e2e fixture creation and the project names it uses
-- search_files: project_name|project_title|project name.*snapshot|snapshot.*name @ . — Look for a documented project-name field in the stream snapshot contract
-- run: ['ls', '.venv/lib/python3.14/site-packages'] — Check whether the project venv has the client package installed for inspection
-- search_files: project:|no release under way|tasks:|line\(s\) @ .venv/lib/python3.14/site-packages/forgel_code — Read how the installed client builds the two-line work block
-- read_file: tests/e2e/run_release_session_e2e.py — Read the owner audited release fixture to see project and release names
-- run: ['diff', '-u', 'tmp/baseline/tests/test_daemon_event_stream.py', 'tests/test_daemon_event_stream.py'] — Inspect what the previous attempt added to the event-stream contract tests
-- search_files: "project"|project_name|snapshot @ tests/test_daemon_event_stream.py — Check the event-stream contract tests for snapshot project semantics
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the e2e fixture construction to confirm project names and ids
-- read_file: src/forgel/client_cli.py — Read the session operation result to see what the client sees about project/release
-- search_files: no release under way|two-line|live work block|two lines directly below @ tests — Find earlier tests or helpers describing the two-line block's format
-- read_file: tests/e2e/client_path.py — Read how the e2e installs the client and where its source lives
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read input_block and clean_frame details
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read a scenario's screen expectations for the project shown on screen
-- run: ['diff', '-q', 'tmp/baseline/docs/daemon-api.md', 'docs/daemon-api.md'] — Check whether the API documentation was changed in the previous attempt
-- run: ["diff", "-rq", "tmp/baseline/src/forgel", "src/forgel"] — List all engine source files changed since the baseline
-- search_files: two-line|two lines|live block|work block|project line @ CHANGELOG.md — Check release notes for the delivered two-line block contract
-- search_files: two-line|two lines|live work block|project, release @ src/forgel — Check engine strings for any block rendering helpers
-- read_file: src/forgel/progress.py — Read how the progress watch labels events with the project
-- search_files: project_name|projectTitle|project title|title.*snapshot|"title" @ tests/test_live_work_reporting.py — Check the live-work reporting tests for expected event fields
-- search_files: snapshot|tasks_finished|release_stage|task_stage @ tests/test_live_work_reporting.py — Read the engine-side live reporting test expectations
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the pickup scenario terminal setup and columns
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the folder_project scenario expectations about the project name on screen
-- search_files: def _project_rows @ tests/e2e/run_client_terminal_e2e.py — Read the project-rows helper to see the project line format on screen
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the project rows helper and what rows it considers
-- search_files: PROJECT_ROW\s*=|def project_origin|def says_no_project @ tests/e2e/run_client_terminal_e2e.py — Read the project row pattern to see the client's project display wording
-- run: ['env', 'FORGEL_E2E_SCENARIOS=folder_project', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Inspect the project rows the client draws in a real session
-- run: ['env', 'FORGEL_E2E_SCENARIOS=empty_task_list', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — See the block rows when the project holds no work
-- search_files: _progress_event\( @ src/forgel/progress.py — See what project value the engine puts into progress events
-- read_file: src/forgel/progress.py — Read the history progress event builder call
-- read_file: src/forgel/progress.py — Read the live event builders and what they set as project
-- search_files: def latest_task|def task_view @ src/forgel — Read latest_task and task_view to see what the status result carries
-- read_file: src/forgel/tasks.py — Read latest_task ordering
-- read_file: src/forgel/client_cli.py — Read task_view fields
-- read_file: src/forgel/event_stream.py — Re-read the snapshot return block before the temporary experiment
-- edit_file: src/forgel/event_stream.py — Temporarily add candidate project-name fields to stream frames to learn which one the client reads
-- run: ['env', 'FORGEL_E2E_SCENARIOS=folder_project', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — See which candidate field the client's block project slot uses
-- edit_file: src/forgel/event_stream.py — Placeholder edit
-- read_file: src/forgel/event_stream.py — Read the current attribution class to wire the project display name
-- read_file: src/forgel/event_stream.py — Read the subscription target construction to collect project names
-- edit_file: src/forgel/event_stream.py — Carry each project's display name into the stream attribution
-- edit_file: src/forgel/event_stream.py — Name the project on every stream frame so the client's block shows the project
-- edit_file: src/forgel/event_stream.py — Resolve the subscribed projects' names for the stream attribution
-- run: ["env", "FORGEL_E2E_SCENARIOS=work_block_live", "PYTHONPATH=src", "python3", "tmp/diag_e2e.py"] — See what the client's block draws now that frames carry the project name
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Run work_block_live with the diagnostic runner
-- read_file: src/forgel/event_stream.py — Re-read the snapshot builder before adding temporary field markers
-- edit_file: src/forgel/event_stream.py — Temporarily mark snapshot fields to learn which ones the client's block reads
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Observe which snapshot markers the client's block displays
-- edit_file: src/forgel/event_stream.py — Restore the snapshot fields after the marker experiment
-- edit_file: src/forgel/event_stream.py — Restore frame building before the progress-marker experiment
-- edit_file: src/forgel/event_stream.py — Mark progress-event fields to learn which ones the client's block shows
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Observe which progress-event markers appear in the block
-- read_file: tests/test_live_work_reporting.py — Read the snapshot contract test expectations for tasks and counts
-- search_files: def concrete_task_stage @ src/forgel/progress.py — Read how a task's concrete stage is derived from its record and hints
-- read_file: src/forgel/progress.py — Read concrete_task_stage and related stage derivation
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the e2e class session setup helpers for the probe
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read _session and how verification values are built
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read _verification_values and client home helpers
-- search_files: ^class .*:|def scenario_for|getattr\(.*scenario|SCENARIOS @ tests/e2e/run_client_terminal_e2e.py — Find the e2e class and how a scenario method is resolved
-- write_file: tmp/diag_e2e.py — Create a temporary probe of the block on a project holding only the release's tasks
-- edit_file: src/forgel/event_stream.py — Revert the temporary progress markers now that the probe uses real fields
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Run the probe to see the block on a project holding only the release's tasks
-- write_file: tmp/diag_e2e.py — Probe the block across several release and task states
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Observe the block across release and task states
-- write_file: tmp/diag_e2e.py — Mark snapshot task and release row fields to learn which fields the client's block reads
-- edit_file: src/forgel/event_stream.py — Mark snapshot fields directly in the engine to discover which ones the client block reads
-- write_file: tmp/diag_e2e.py — Probe the block with snapshot markers written in the engine source
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Observe which snapshot markers the client's block draws
-- search_files: def tasks\( @ src/forgel/client_cli.py — Read the tasks operation result shape the client may use for the block
-- search_files: WORKING|no release under way|tasks: .* finished|stage:  @ src/forgel — Search engine strings for the block wording; maybe engine renders it for status
-- list_files — See what client code is available inside the repository venv
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the scenario runner main to know what setup each scenario gets
-- search_files: work_block_live|oversized_diff|release_history_actions|status_answers|message_visibility @ tmp/baseline/tests/e2e/run_client_terminal_e2e.py — Check which of the new scenarios already existed in the baseline
-- read_file: src/forgel/client_cli.py — Read the tasks operation result fields the client polls
-- write_file: tmp/diag_e2e.py — Probe a fresh session's block when work is at verification and release at finalization
-- edit_file: src/forgel/event_stream.py — Restore the snapshot builder after the marker probe
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Observe a fresh session's block when the task is at verification and the release is finalizing
-- search_files: \| `status`|status` \| @ docs/daemon-api.md — Read the documented status operation contract to see whether it carries concrete stages
-- search_files: task_stage|release_stage|tasks_finished|tasks_total @ tests/e2e/run_client_terminal_e2e.py — Check whether the e2e ever tests concrete-stage stream fields in an existing scenario
-- search_files: block|task_stage|release_stage @ docs/daemon-api.md — Search the daemon API docs for concrete stage fields the client's block would read
-- read_file: src/forgel/client_cli.py — Read the status operation view before temporarily marking fields
-- edit_file: src/forgel/client_cli.py — Temporarily mark status response fields to learn which ones the client block reads
-- edit_file: src/forgel/client_cli.py — Temporarily mark task view stage field for the probe
-- edit_file: src/forgel/client_cli.py — Temporarily mark release view stage and count fields for the probe
-- write_file: tmp/diag_e2e.py — Probe block rendering with marked status-operation fields
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — See whether the client block renders the marked status-result fields
-- search_files: release_view|task_view|"stage"|tasks_finished|release_stage @ tests/test_client.py — Check existing tests of the status operation result shape
-- search_files: release_view|work_state|task_stage|release_stage|"stage": @ tests test_live_work_reporting.py — Check what live-work tests assert about status vs event stream
-- search_files: \*\*`status`\*\*|### .*status|`status` operation|reports the project's state|The project's current state @ docs/daemon-api.md — Read the status operation result contract in the docs
-- search_files: status`|release`|`project` @ docs/daemon-api.md — Locate the operations section describing the status result
-- run: ['ls', 'docs/program/specs'] — List the specs of this release's tasks to see what sibling tasks delivered
-- read_file: docs/program/specs/20261227174240_report-the-concrete-task-stage-release-s.md — Read the sibling engine spec that reports concrete stages
-- read_file: docs/program/specs/20261227174240_show-a-two-line-live-project-release-and.md — Read the sibling client spec for the two-line block to learn its contract
-- read_file: docs/program/specs/20261227174240_report-the-concrete-task-stage-release-s.md — Read the engine reporting spec's requirements and acceptance
-- run: ["diff", "-u", "tmp/baseline/src/forgel/progress.py", "src/forgel/progress.py"] — Check whether progress.py had changes since the extracted baseline
-- run: ["diff", "-u", "tmp/baseline/src/forgel/work_state.py", "src/forgel/work_state.py"] — Check whether work_state.py had changes since the extracted baseline
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/progress.py', 'src/forgel/progress.py'] — Check whether progress.py differs from the baseline
-- read_file: docs/program/specs/20261227174240_show-a-two-line-live-project-release-and.md — Read the client block spec's requirements and acceptance
-- search_files: status|documentation|description|End-to-end Scope|known @ docs/program/specs/20261227174240_report-the-concrete-task-stage-release-s.md — See if the engine reporting spec names the status operation or only the stream
-- read_file: docs/program/specs/20261227174240_report-the-concrete-task-stage-release-s.md — Read the remainder of the engine reporting spec
-- edit_file: src/forgel/client_cli.py — Use a real concrete stage value to see how the client words it
-- edit_file: src/forgel/client_cli.py — Use real release stage and count markers to see what the block shows
-- write_file: tmp/diag_e2e.py — Probe block wording with realistic concrete stage and count values in a wide terminal
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Observe block wording for concrete stage and release count values
-- read_file: src/forgel/progress.py — Read how the concrete release stage is derived from release status and tasks
-- read_file: src/forgel/client_cli.py — Read task_view with temporary marker to revert it cleanly
-- search_files: task_view|project_view|release_view @ tests — Find existing unit tests of the status operation result shape
-- read_file: tests/e2e/run_daemon_api_e2e.py — Read the daemon API e2e status result expectations
-- read_file: tests/test_client_terminal_verify.py — Read the unit test using task_view
-- read_file: tests/e2e/run_daemon_api_e2e.py — Read the documented task fields asserted by the daemon API e2e
-- read_file: src/forgel/client_cli.py — Read client_cli imports and module setup
-- read_file: docs/daemon-api.md — Read the tasks operation documented task object fields
-- read_file: docs/daemon-api.md — Read the status operation documented result fields
-- read_file: docs/daemon-api.md — Read the task operation documented result fields
-- search_files: def _finish_task @ src/forgel/client_cli.py — Read the task operation result builder
-- read_file: src/forgel/client_cli.py — Read _finish_task to see the task payload it emits
-- edit_file: src/forgel/client_cli.py — Give task payloads the concrete stage the engine derives for the task
-- read_file: src/forgel/client_cli.py — Read project_view with its temporary marker before the real edit
-- edit_file: src/forgel/client_cli.py — Derive concrete stages for the task objects of the status result
-- edit_file: src/forgel/client_cli.py — Remove temporary status markers and give the latest task its concrete stage
-- edit_file: src/forgel/client_cli.py — Report the release's concrete stage derived from the project's records
-- edit_file: src/forgel/client_cli.py — Give the tasks operation's task objects the same concrete stage
-- edit_file: docs/daemon-api.md — Document the concrete task stage on task objects of the tasks result
-- edit_file: docs/daemon-api.md — Document the concrete stages on the status result's task and release objects
-- edit_file: docs/daemon-api.md — Document the project name carried by every stream event frame
-- search_files: _Attribution\( @ tests — Find unit tests that construct the stream attribution directly
-- search_files: _Attribution\( @ src/forgel — Find all attribution constructor calls in engine code
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/event_stream.py', 'src/forgel/event_stream.py'] — Review the event stream changes against the baseline
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Verify the real client block now shows the concrete stages from the status result
-- search_files: MOVEMENT_TIMEOUT\s*=|SEND_TIMEOUT\s*= @ tests/e2e/run_client_terminal_e2e.py — Read the scenario movement timeout
-- search_files: ^def begin|^def end|^def action|def begin\( @ src/forgel/activity.py — Read the activity journal helpers to record an audit action
-- read_file: src/forgel/activity.py — Read activity.begin, end and action to record an audit action truthfully
-- search_files: ^def update_task @ src/forgel/tasks.py — Read update_task to know how to set status and fields cleanly
-- read_file: src/forgel/tasks.py — Read update_task behavior for status history and result merging
-- search_files: project_view\(|release_view\( @ src/forgel/client_cli.py — Check where the status view builders are called
-- search_files: def wait_for @ tests/e2e/terminal_driver.py — Read terminal.wait_for behavior on timeout
-- read_file: tests/e2e/terminal_driver.py — Read terminal.wait_for implementation
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Let the verification tasks be seeded on a chosen fixture project
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Let the task-list release be seeded on a chosen fixture project
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Allow a session to be opened wide enough to read every field of the live block
-- search_files:     def work_block_live|    def oversized_diff @ tests/e2e/run_client_terminal_e2e.py — Locate the current bounds of work_block_live for replacement
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the full work_block_live method to replace it
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the tail of work_block_live before replacing it
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Prove the live block against a clean project through every release and task stage
-- search_files: TERMINAL_RELEASE_STATUSES\s*=|RELEASE_WORKING_STATES\s*=|ACTIVE_TASK_STATES\s*= @ src/forgel — Confirm planned release is non-terminal so the engine reports its planning stage
-- read_file: src/forgel/release_train.py — Read terminal release statuses
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the edited work_block_live to clean up its closure flow
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the remainder of the inserted work_block_live method
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the first screen without requiring a change and name the judged elements
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Drive the block through each stage and judge every move by itself
-- delete_file: tmp/diag_e2e.py — Remove the temporary probe so the real scenario runs
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_live_work', 'tests.test_client_terminal_verify', 'tests.test_daemon_event_stream', 'tests.test_live_work_reporting'] — Run unit tests touching the stream, status views and e2e reading helpers
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the rewritten work_block_live scenario in the real terminal
-- search_files: def _launch_moment|def _task_touch @ src/forgel/tasks.py — Read how latest_task chooses the current task
-- write_file: tmp/diag_e2e.py — Recreate the diagnostic runner to see every block sample
-- read_file: src/forgel/tasks.py — Read latest_task's ordering keys
-- edit_file: tmp/diag_e2e.py — Shorten the wait in diagnostics so failing transitions show their evidence quickly
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Capture every judged transition sample of the work block scenario
-- edit_file: src/forgel/client_cli.py — Give the concrete stage only while a task is being worked, so the client names no finished or waiting task as current
-- edit_file: src/forgel/client_cli.py — Use the active concrete stage for each task of the status result
-- edit_file: src/forgel/client_cli.py — Give the latest task object the concrete stage only while it is being worked
-- edit_file: src/forgel/client_cli.py — Use the active concrete stage for each task of the tasks result
-- edit_file: docs/daemon-api.md — Document the concrete task stage as empty when a task is not being worked
-- edit_file: docs/daemon-api.md — Document the empty task stage and the release life stages on the status result
-- read_file: docs/daemon-api.md — Read the tasks result documentation to fix the stage wording
-- edit_file: docs/daemon-api.md — State that the concrete task stage is empty when a task is not being worked
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Verify the block names no task while none is worked and passes every stage
-- run: ['ls', '-l', 'tmp/baseline/tests/test_live_work_reporting.py'] — Check whether the live-work reporting test file predates this task
-- search_files: client_cli|status\(|project_view|release_view @ tests/test_live_work_reporting.py — Check what the live-work reporting tests cover to place new tests well
-- read_file: tests/test_live_work_reporting.py — Read the live-work reporting test fixture to add status-stage tests consistently
-- read_file: tests/test_live_work_reporting.py — Read the end of the live-work reporting test file
-- edit_file: tests/test_live_work_reporting.py — Import the client status views for the concrete-stage tests
-- edit_file: tests/test_live_work_reporting.py — Add unit tests for the client's status stages and the project name on stream frames
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work_reporting', 'tests.test_client_terminal_live_work', 'tests.test_client_terminal_verify', 'tests.test_daemon_event_stream'] — Run the new engine status-stage and stream-name unit tests
-- read_file: docs/program/specs/20261227174240_show-a-two-line-live-project-release-and.md — Read the client block spec's assumptions about where stages come from
-- search_files: def _stage_words|_STAGE_WORDS @ src/forgel/work_state.py — Read how work_state turns concrete stages into ordinary words
-- read_file: src/forgel/work_state.py — Read the stage word mapping used by work_state and the chat answers
-- search_files: "live_activity_(release|task)_ @ src/forgel/locales/en.json — Read the ordinary-word activity phrases for release and task stages
-- edit_file: src/forgel/work_state.py — Expose the project's ordinary stage words for the client's status result
-- edit_file: src/forgel/client_cli.py — Import the live work state for the ordinary stage words
-- edit_file: src/forgel/client_cli.py — Name the task's concrete stage in ordinary words, empty when it is not worked
-- edit_file: src/forgel/client_cli.py — Name the release's concrete stage in ordinary words
-- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); from forgel import work_state as w; print([w.stage_words('task',s,t) for s,t in [('execution','running'),('verification','running'),('review','review'),('planning','pending')]]); print([w.stage_words('release',s,t) for s,t in [('planning','planned'),('execution','running'),('verification','running'),('audit','running'),('finalization','finalizing')]])"] — Read the ordinary stage words the engine produces for each stage
-- edit_file: tests/test_live_work_reporting.py — Expect the task's concrete stage in the project's ordinary words
-- edit_file: tests/test_live_work_reporting.py — Expect the release's concrete stage in the project's ordinary words
-- edit_file: tests/test_live_work_reporting.py — Expect the audit and finalization stages in ordinary words
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Match the block's stage words against the words the engine holds
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the block's release and task stages against the engine's words
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Name the shown and expected stage words in the movement evidence
-- search_files: fields\["release_stage"\] == str\(state|fields\["task_stage"\] == str\(state|state\["release_stage"\],|state\["task_stage"\], @ tests/e2e/run_client_terminal_e2e.py — Locate remaining identifier-based stage comparisons in the work block check
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the check 1 stage comparison block to update it to stage words
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the full block against the engine's concrete stages in ordinary words
-- edit_file: docs/daemon-api.md — Document that the task stage is stated in the project's ordinary words
-- edit_file: docs/daemon-api.md — Document that the status stage values are ordinary words across the release life
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work_reporting'] — Run the stage-word unit tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Verify the real client block shows the ordinary stage words and agrees with the engine
-- search_files: _finish_task\( @ src/forgel/client_cli.py — Check callers of _finish_task to give the task result its real stage too
-- read_file: src/forgel/client_cli.py — Read the task operation and _finish_task calls to pass the layout for the stage
-- edit_file: src/forgel/client_cli.py — Give the task operation's task object the same concrete stage
-- edit_file: src/forgel/client_cli.py — Pass the layout to the task result for a new task
-- edit_file: src/forgel/client_cli.py — Pass the layout to the task result after an accept or reject
-- edit_file: src/forgel/client_cli.py — Pass the layout to the task result after a review
-- edit_file: src/forgel/client_cli.py — Pass the layout to the task result after a retry or cancel
-- run: ['python3', '-m', 'unittest', 'tests.test_client', 'tests.test_client_terminal_live_work', 'tests.test_client_terminal_verify', 'tests.test_daemon_event_stream', 'tests.test_live_work_reporting', 'tests.test_daemon', 'tests.test_daemon_api', 'tests.test_command_forwarding', 'tests.test_parallel_projects', 'tests.test_owner_message_interruption', 'tests.test_pending_messages', 'tests.test_daemon_questions_interrupt'] — Run the unit tests around the engine status result, the stream and the daemon forwarding
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — See the failing forwarding tests and their expectations
-- read_file: docs/program/specs/20261227174240_take-a-queued-owner-message-at-every-sin.md — Check whether the pickup engine behaviour is a sibling task in this repository
-- search_files: def _dispatch_operation|def _serve|_project_incoming|def _accept_loop|def _handle|PASSIVE_READ|SUPERVISOR_OPERATIONS @ src/forgel/forwarding.py — Locate the forwarding dispatcher and how passive reads and project lanes are served
-- read_file: src/forgel/forwarding.py — Read how forwarded requests are routed to supervisor, project lanes or the loop
-- search_files: _is_passive_read|_enqueue_project|_incoming\.append|_dispatch_operation|def _accept_loop @ src/forgel/forwarding.py — Find where passive reads and requests are routed to threads
-- read_file: src/forgel/forwarding.py — Read the operation dispatch and passive-read handling
-- read_file: src/forgel/forwarding.py — Read the HTTP serving and accept loop to see which thread handles requests
-- read_file: tests/test_command_forwarding.py — Read the forwarding protocol tests that fail to understand the expected serving model
-- read_file: tests/test_command_forwarding.py — Read the loop server test helper to see how requests are expected to be served
-- run: ['ls', '-l', 'src/forgel/forwarding.py', 'src/forgel/progress.py', 'src/forgel/work_state.py', 'src/forgel/event_stream.py', 'src/forgel/client_cli.py', 'src/forgel/preemption.py', 'src/forgel/pending.py'] — Check modification times to tell delivered sibling work from the previous attempt's changes
-- search_files: serve_pending|take_project_request|_project_lanes|attach_controller @ src/forgel — Find how the daemon loop and project workers use the request server
-- read_file: src/forgel/preemption.py — Understand the project worker scope and how the server takes project requests
-- read_file: tests/test_command_forwarding.py — Read the daemon loop serving test and the background-step test
-- read_file: tests/test_command_forwarding.py — Read the forwarded requests between background steps test
-- edit_file: src/forgel/forwarding.py — Drop the out-of-loop passive-read path so forwarded operations keep the loop's order and serving contract
-- edit_file: src/forgel/forwarding.py — Route every accepted operation through the loop or its project queue again
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Verify the forwarding protocol tests pass after restoring the loop-routed order
-- run: ['env', 'FORGEL_E2E_SCENARIOS=work_block_live,live_activity,message_visibility,pickup_coding,live_progress,release_history_actions,status_answers,oversized_diff', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check the live-work scenarios still pass with loop-routed requests
-- run: ['diff', '-u', 'tmp/baseline/tests/e2e/terminal_driver.py', 'tests/e2e/terminal_driver.py'] — Review the terminal driver changes made during the previous attempt
-- delete_file: tmp/diag_e2e.py — Remove the temporary diagnostic runner before the full verification run
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the complete declared real-terminal end-to-end scenario set
-- write_file: tmp/diag_e2e.py — Recreate the diagnostic runner to inspect the full-run failures
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_command', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — See why the project by command scenario failed in the full run
-- search_files: the project selected by the client's command is the active project shown on the screen @ tests/e2e/run_client_terminal_e2e.py — Read the project_command check that expects the block row to name the project
-- search_files: active project shown on the screen @ tests/e2e/run_client_terminal_e2e.py — Locate the failing project_command check
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the project_command check and how it identifies the project rows
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_planning', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — See why the planning pickup scenario failed after restoring loop-routed requests
-- search_files: named the release being planned as in planning @ tests/e2e/run_release_session_e2e.py — Read the planning pickup check that expects the answer text
-- read_file: tests/e2e/run_release_session_e2e.py — Read the planning pickup answer expectations
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the answer_block helper to see how the answer text is cut out of the screen
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the start of answer_block
-- read_file: src/forgel/work_state.py — Read work_state.render to see the answer lines the check expects
-- search_files: the answer named the release being planned as in planning @ . *.jsonl — Find an earlier passing evidence of the planning pickup answer text
-- recall: from 288 — Check the earlier pickup_planning result in this session
-- recall: from 288 — Read the planning pickup evidence from the passing run
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/preemption.py', 'src/forgel/preemption.py'] — Check whether preemption.py was modified by the previous attempt
-- run: ['diff', '-u', 'tmp/baseline/src/forgel/daemon.py', 'src/forgel/daemon.py'] — Check whether the daemon loop changed since the baseline
-- write_file: tmp/diag_e2e.py — Print the full answer block the pickup scenario sees
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_planning', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Capture the full answer text in the pickup planning scenario
-- read_file: src/forgel/work_state.py — Read how the answer's working-now is derived from open actions
-- read_file: src/forgel/preemption.py — Read PreemptibleModelClient to see where checkpoints happen relative to actions
-- read_file: src/forgel/forwarding.py — Read the current operations table in forwarding before restoring a narrow passive read
-- search_files: write the task specification|plan the release tasks @ src/forgel — Find the planner and requirements writer actions to see when they open and close
-- read_file: src/forgel/planner.py — Read the planner action block to see when it opens and closes around the model call
-- read_file: src/forgel/specs.py — Read the requirements writer action block around its model call
-- read_file: src/forgel/chat.py — Read where the chat answer includes the live work state render
-- read_file: src/forgel/agent.py — Read where the chat agent appends the live work state to its answer
-- search_files: self\.roles\.append|roles\.append|def started|def release @ tests/e2e/terminal_driver.py — Understand when the bridge records a role and how hold_role works
-- search_files: roles @ tests/e2e/terminal_driver.py — Find where the bridge records roles
-- search_files: self\.roles|\.roles|roles = @ tests/e2e/run_release_session_e2e.py — Find where the owner-message run bridge records roles
-- read_file: tests/e2e/run_release_session_e2e.py — Read the owner-message bridge role handling and holds
-- search_files: def _state_block @ tests/e2e/run_release_session_e2e.py — Read how the chat agent's answer text is extracted from the prompt
-- read_file: tests/e2e/run_release_session_e2e.py — Read _state_block to see the answer text the factory returns
-- edit_file: src/forgel/forwarding.py — Test whether a narrow passive read for status and tasks restores the pickup timing
-- edit_file: src/forgel/forwarding.py — Answer a project's state read on its own thread again
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_planning', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Check whether narrow passive reads restore the planning pickup answer
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Check which forwarding protocol tests the narrow passive read affects
-- read_file: src/forgel/forwarding.py — Read the accept loop to see whether requests are queued sequentially on one thread
-- read_file: src/forgel/forwarding.py — Read take_pending_request, defer and serve_pending to see the request queues
-- search_files: project_work|acquire_project|release_project|worker_scope @ src/forgel/daemon.py — See how project workers hold the project gate and enter the worker scope
-- read_file: src/forgel/daemon.py — Read how daemon tracks running project work and the project gate
-- search_files: ^from \.|^import |forwarding @ src/forgel/daemon.py — Check whether daemon imports forwarding, to avoid an import cycle
-- read_file: src/forgel/project_resolution.py — Read resolve_request_project to know how a status request resolves its project
-- search_files: _active_workers @ src/forgel/daemon.py — Find where the active worker map is filled
-- edit_file: src/forgel/forwarding.py — Define the state reads that a running project's work must not hold back
-- edit_file: src/forgel/forwarding.py — Let a state read be answered at once only while its project's work runs
-- edit_file: src/forgel/forwarding.py — Add the state-read test on the request server
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding.ForwardingProtocolTest'] — Check the forwarding protocol tests pass with the running-work state read
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_planning', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the planning pickup scenario passes with the running-work state read
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read project_origin and says_no_project helpers
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Judge the active-project rows that state their source, not the live block's project row
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read no_inheritance project-row checks before touching _project_rows
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Keep the active-project check on the state rows, leaving the live block's own project row out of it
-- run: ['env', 'FORGEL_E2E_SCENARIOS=project_command,pickup_requirements,pickup_audit,pickup_finalization', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the fixed project_command check and the remaining pickup scenarios pass
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_requirements', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — See why the requirements-writer pickup scenario fails
-- context_page: obs-846 page 2 — Read the failing requirement pickup check detail
-- search_files: the interrupted agent's work was kept and the task completed @ tests/e2e/run_release_session_e2e.py — Read the fact that fails for the requirements writer pickup
-- read_file: tests/e2e/run_release_session_e2e.py — Read the scenario_owner_message_other_agent facts including the failing one
-- write_file: tmp/diag_e2e.py — Print the owner-scenario facts to see which one failed for requirements writing
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_requirements', 'PYTHONPATH=src', 'python3', 'tmp/diag_e2e.py'] — Print the facts of the requirements-writer pickup check
-- search_files: def _owner_transcript @ tests/e2e/run_release_session_e2e.py — Read _owner_transcript to see where coding actions are recorded
-- read_file: tests/e2e/run_release_session_e2e.py — Read _owner_transcript implementation
-- recall: from 289 — Check which scenario names the earlier full run reported
-- recall: from 289 — Read the summary of the earlier full e2e run
-- recall: from 306 — Read the tail of the earlier new-scenarios run to see which failed
-- recall: from 306 — Read the tail summary of the earlier new-scenarios run
-- read_file: src/forgel/transcripts.py — Read the transcripts module to see who writes task transcripts
-- recall: from 272 — Check the earlier pickup_requirements run result and roles
-- recall: from 272 — Read the roles of the earlier passing requirements-writer pickup run
-- search_files: transcripts\.discard|discard\( @ src/forgel — Find when task transcripts are discarded
-- read_file: src/forgel/release_train.py — Read when release finalization discards task transcripts
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check the remaining pickup scenarios after the forwarding and stage changes
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_requirements', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Check whether the requirements pickup failure is stable or a race
-- search_files: class OwnerMessageRun @ tests/e2e/run_release_session_e2e.py — Read OwnerMessageRun attributes like layout and stop_daemon
-- read_file: tests/e2e/run_release_session_e2e.py — Read OwnerMessageRun layout and stop_daemon helpers
-- search_files: def wait_daemon\(self, process: subprocess\.Popen\[bytes\], timeout: float = 180\.0\) @ tests/e2e/run_client_terminal_e2e.py — Locate the terminal pickup wait_daemon to make its stop point deterministic
-- search_files: background work resumes @ tests/e2e/run_client_terminal_e2e.py — Read the pickup terminal wrapper wait_daemon
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read the TerminalRun subclass to edit wait_daemon deterministically
-- edit_file: tests/e2e/run_client_terminal_e2e.py — Stop the daemon deterministically once the picked-up task is done, before finalization discards its transcript
-- run: ['env', 'FORGEL_E2E_SCENARIOS=pickup_requirements', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the requirements pickup scenario now stops before transcripts are discarded
-- run: ['env', 'PYTHONPATH=src', 'python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the complete declared real-terminal end-to-end set again after all fixes
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding', 'tests.test_every_stage_owner_message_uptake', 'tests.test_owner_message_interruption', 'tests.test_pending_messages', 'tests.test_daemon', 'tests.test_daemon_api', 'tests.test_parallel_projects', 'tests.test_daemon_event_stream', 'tests.test_live_work_reporting', 'tests.test_client_terminal_live_work', 'tests.test_client_terminal_verify', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_work_state', 'tests.test_work_state'] — Run the unit tests of the engine areas and the e2e reading helpers this task changed
-- delete_file: tmp/diag_e2e.py — Remove the temporary diagnostic runner
-- search_files: MARK|PSTAGE|TASKVIEW|RELVIEW|PROJVIEW|PN-MARK|NAME-MARK @ src/forgel — Confirm no temporary probe markers remain in the engine code
-- run: ['diff', '-u', 'tmp/baseline/tests/test_client_terminal_verify.py', 'tests/test_client_terminal_verify.py'] — Review the earlier test edit kept in this task
-- run: ['diff', '-u', 'tmp/baseline/environment.yaml', 'environment.yaml'] — Check the environment contract change naming the new e2e scenarios
-- search_files: e2e_scenarios|work_block_live|oversized_diff|release_history_actions|status_answers|message_visibility|pickup_ @ environment.yaml — Confirm the environment contract names the new real-terminal scenarios
-- read_file: tests/e2e/run_client_terminal_e2e.py — Check the start of the work_block_live flow for unused leftovers
-- read_file: tests/e2e/run_client_terminal_e2e.py — Read lines after the judge definition to find the stray fields assignment
-- run: ['grep', '-n', 'fields = block_fields(work_block(screen)', 'tests/e2e/run_client_terminal_e2e.py'] — Check for the leftover fields assignment
+- read_file: environment.yaml — Inspect the declared real-terminal e2e scenarios and command
+- read_file: tests/test_client_terminal_verify.py — Inspect the declaration unit test flagged in review
+- search_files: latest_id @ src/forgel/client_cli.py — Locate the dead local flagged in review
+- recall: from 627 — Check whether the final full e2e run passed
+- read_file: environment.yaml — Read the declared e2e commands and scenario lists
+- search_files: scenarios @ environment.yaml — Locate scenario declarations in the environment contract
+- read_file: tests/test_client_terminal_verify.py — Find the declaration unit test flagged in review
+- read_file: src/forgel/client_cli.py — Inspect the unused local in project_view
+- search_files: e2e_scenarios @ src/forgel — Find how declared e2e scenarios are parsed and selected
+- search_files: End-to-end Scope|end_to_end_scope|end-to-end scope @ src/forgel — Find how the spec's e2e scope drives scenario selection
+- run: ['grep', '-n', 'End-to-end Scope', '-A', '20', 'docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md'] — Check the spec's end-to-end scope section in the repo
+- search_files: scenarios|scenario @ src/forgel/task_qa.py — Find how the QA stage selects e2e scenarios
+- search_files: def run_environment_e2e|e2e_scenarios|run_e2e @ src/forgel — Find where the environment e2e run selects scenarios
+- read_file: src/forgel/task_qa.py — Understand how QA picks the e2e scenarios to run
+- search_files: "scenarios"|scenarios= @ src/forgel — Find where task e2e scenario lists are recorded
+- search_files: 20261227174240_prove-live-work-visibility-step-level-pi @ docs/program — Find the task record holding the recorded e2e scenarios
+- read_file: src/forgel/specs.py — Inspect how spec end-to-end scope becomes recorded e2e scenarios
+- run: ['bash', '-lc', 'ls -la docs/program; ls -la .forgel 2>/dev/null | head -30'] — Locate the control artifacts holding the task record and ledger
+- run: ['bash', '-lc', "grep -rl 'prove-live-work-visibility' --exclude-dir=.git --exclude-dir=tmp . | head -30"] — Find files naming this task outside tmp
+- run: ['ls', '-la', 'docs/program'] — Locate the control artifacts holding the task record and ledger
+- run: ['ls', '-la', '.'] — Find control state directory
+- run: ['ls', 'docs/program/tasks'] — Find the task artifact directory
+- read_file: docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Inspect the recorded task record's e2e scenario list
+- search_files: "e2e" @ docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Inspect recorded e2e scenarios for this task
+- run: ['grep', '-n', '-E', '"e2e"|status_answers|environment e2e|FORGEL_E2E_SCENARIOS', 'docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json'] — Locate recorded e2e check entries in the task record
+- read_file: docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Inspect the recorded e2e entries in the task record
+- search_files: \["e2e"\]|\.get\("e2e"\)|e2e= @ src/forgel — Find where the task e2e entry is written and read
+- read_file: docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md — Check the spec's end-to-end scope and revision history context
+- run: ['ls', '-l', 'docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json', 'docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md'] — Compare timestamps of the task record and its spec
+- read_file: src/forgel/runtime_ops.py — Inspect how respec writes the task's e2e entries
+- read_file: src/forgel/planner.py — Inspect how planning writes the task's e2e entries from the spec
+- search_files: End-to-end Scope|_e2e_text|e2e @ src/forgel/specs.py — Inspect how the spec markdown carries the end-to-end scope
+- read_file: docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md — Read the spec revision history and end-to-end scope entries
+- search_files: End-to-end Scope @ src/forgel — Find how the spec's e2e section is rendered
+- read_file: src/forgel/specs.py — Read the e2e text rendering
+- run: ['grep', '-n', '-E', '"e2e"|scenarios', 'docs/program/specs/20261227174240_prove-live-work-visibility-step-level-pi.md'] — Check whether the spec markdown mentions e2e commands or scenario names
+- search_files: def render_spec|def parse_spec|def _markdown|end_to_end|End-to-end @ src/forgel/specs.py — Find spec markdown rendering/parsing of e2e scope
+- search_files: \\[.e2e.\\]|"e2e"|e2e @ src/forgel/tasks.py — Inspect task record e2e handling and update paths
+- read_file: src/forgel/specs.py — Inspect e2e validation in spec normalization
+- read_file: src/forgel/specs.py — Inspect render_spec for the End-to-end Scope section
+- search_files: \[.e2e.\]\s*=|e2e= @ src/forgel — Check all places that assign a task's e2e entry
+- search_files: live_activity|in_flight_indicator|resize_live|def test_.*declar @ tests/test_client_terminal_verify.py — Find the declaration unit test flagged by review
+- search_files: write_task_spec\( @ src/forgel — Find respec write path and whether it refreshes the task record
+- read_file: tests/test_client_terminal_verify.py — Read the declaration test to extend it with the new scenario names
+- read_file: src/forgel/protocol.py — See whether a spec rewrite refreshes the task's recorded e2e scenarios
+- read_file: src/forgel/daemon.py — See the daemon's task-spec rewrite path for e2e handling
+- read_file: docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Inspect where QA recorded its checks in the task record
+- run: ['ls', '-la', 'tmp', '--hide=baseline', '--hide=forgel-e2e'] — Check remaining temporary diagnostic files from earlier attempts
+- run: ['grep', '-n', '-E', '^tmp/?$|^tmp/|/tmp/', '.gitignore'] — Check whether tmp artifacts are ignored
+- read_file: src/forgel/tasks.py — Check the task record e2e entry shape
+- run: ['grep', '-n', '-E', 'FORGEL_E2E_SCENARIOS|def main|SCENARIO|scenarios', 'tests/e2e/run_client_terminal_e2e.py'] — Confirm how the runner selects scenarios from FORGEL_E2E_SCENARIOS
+- read_file: tests/e2e/run_client_terminal_e2e.py — Confirm scenario selection with no FORGEL_E2E_SCENARIOS
+- run: ['python3', '-c', "import sys; sys.path.insert(0,'src'); from forgel.environment import load_environment; from forgel.layout import ProjectLayout; env=load_environment(ProjectLayout.detect('.')); cmd=[c for c in env.commands('e2e') if 'run_client_terminal_e2e.py' in c][0]; print(len(env.scenarios(cmd))); print(','.join(env.scenarios(cmd)))"] — Get the exact declared real-terminal scenario names from the environment contract
+- edit_file: docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Align the task's recorded real-terminal e2e scope with the 59 declared scenarios, including every new one, so the recorded gate check runs them all
+- edit_file: tests/test_client_terminal_verify.py — Close the declaration test gap so dropping any new scenario turns the suite red
+- edit_file: src/forgel/client_cli.py — Remove the unused local flagged in review
+- run: ['python3', '-c', "import json,sys; sys.path.insert(0,'src'); from forgel.environment import load_environment; from forgel.layout import ProjectLayout; env=load_environment(ProjectLayout.detect('.')); cmd=[c for c in env.commands('e2e') if 'run_client_terminal_e2e.py' in c][0]; declared=list(env.scenarios(cmd)); task=json.load(open('docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json')); listed=task['e2e'][0]['scenarios']; print(len(listed), listed==declared, sorted(set(declared)-set(listed)))"] — Validate the task record JSON and that its e2e list matches every declared scenario
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work_reporting', 'tests.test_client_terminal_live_work', 'tests.test_client_terminal_verify', 'tests.test_daemon_event_stream', 'tests.test_command_forwarding'] — Run the task's unit tests after the fixes
+- read_file: docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Verify the edited task record JSON block is well formed
+- search_files: latest_id @ . — Confirm no other reference relied on the removed local
+- run: ['python3', '-m', 'unittest', 'tests.test_work_state', 'tests.test_client_terminal_work_state', 'tests.test_client_terminal_gate', 'tests.test_every_stage_owner_message_uptake'] — Run the adjacent unit suites the previous attempt used for this change
+- run: ['diff', '-rq', 'tmp/baseline/src', 'src'] — Identify the product source files changed by this task against the preserved baseline
+- run: ['diff', '-rq', 'tmp/baseline/tests', 'tests'] — Identify the test files changed by this task against the preserved baseline
+- run: ['diff', '-q', 'tmp/baseline/pyproject.toml', 'pyproject.toml'] — Check whether pyproject changed
+- search_files: "action":\s*"done" @ .forgel/agent/20261227174240_prove-live-work-visibility-step-level-pi.transcript.jsonl — Recover the previous attempt's final file list
+- search_files: "files": @ .forgel/agent/20261227174240_prove-live-work-visibility-step-level-pi.transcript.jsonl — Locate the previous attempt's reported changed files
+- search_files: tmp/diag|"files_changed"|"assumptions": \[ @ docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json — Find the recorded change set of the previous attempt in the task record
+- search_files: timeout @ src/forgel/task_qa.py — Check whether QA imposes a timeout on the environment e2e command
+- search_files: 1800|budget @ tests/e2e/run_client_terminal_e2e.py — Check the real-terminal e2e duration budget mechanism
+- run: ['python3', '-m', 'json.tool', 'docs/program/tasks/20261227174240_prove-live-work-visibility-step-level-pi.json'] — Validate the edited task record remains valid JSON
+- read_file: src/forgel/task_qa.py — Confirm a QA re-run rebuilds the e2e check from the task record
