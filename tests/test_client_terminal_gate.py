@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import io
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -29,11 +31,13 @@ from forgel.tasks import list_tasks  # noqa: E402
 from run_client_terminal_e2e import (  # noqa: E402
     ACTION_ANSWER,
     ACTION_TEXT,
+    DISPLAY_SPAN,
     ENTER_ANSWER,
     ENTER_MESSAGE,
     EXIT_PHRASE,
     EXIT_PHRASE_ANSWER,
     SCENARIOS,
+    display_number,
     TASK_ID_ANSWER,
     TASK_ID_TEXT,
     GateError,
@@ -335,6 +339,223 @@ class DeadDisplayTest(unittest.TestCase):
         self.assertIn("display", message)
         self.assertIn("no longer running", message)
         self.assertIn("the display server exited", message)
+
+
+class DisplayReadinessTest(unittest.TestCase):
+    """The display probe is bounded and Xvfb's output never fills a pipe."""
+
+    def _server(
+        self, tmp: str, reply: bytes | None
+    ) -> tuple[str, list[bytes]]:
+        path = str(Path(tmp) / "xdisplay")
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(path)
+        server.listen(1)
+        self.addCleanup(server.close)
+        stop = threading.Event()
+        handled: list[bytes] = []
+
+        def serve() -> None:
+            try:
+                connection, _ = server.accept()
+            except OSError:
+                return
+            try:
+                connection.settimeout(2.0)
+                try:
+                    request = b""
+                    while len(request) < 12:
+                        piece = connection.recv(12 - len(request))
+                        if not piece:
+                            break
+                        request += piece
+                    handled.append(request)
+                except OSError:
+                    pass
+                if reply is None:
+                    stop.wait(2.0)
+                else:
+                    connection.sendall(reply)
+            except OSError:
+                pass
+            finally:
+                connection.close()
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 3.0)
+        self.addCleanup(stop.set)
+        return path, handled
+
+    def test_a_display_that_never_answers_ends_the_probe_within_budget(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path, handled = self._server(tmp, reply=None)
+            with patch.object(
+                terminal_driver,
+                "_display_endpoints",
+                return_value=[(socket.AF_UNIX, path)],
+            ):
+                started = time.monotonic()
+                answered = terminal_driver._x11_answers(":4242", timeout=0.4)
+                elapsed = time.monotonic() - started
+        self.assertFalse(answered)
+        self.assertLess(elapsed, 1.5)
+        self.assertTrue(handled)
+        self.assertEqual(len(handled[0]), 12)
+        self.assertIn(handled[0][:1], (b"l", b"B"))
+
+    def test_a_display_answering_the_handshake_is_ready(self) -> None:
+        header = b"\x01\x00\x0b\x00\x00\x00\x00\x00"
+        with tempfile.TemporaryDirectory() as tmp:
+            path, handled = self._server(tmp, reply=header)
+            with patch.object(
+                terminal_driver,
+                "_display_endpoints",
+                return_value=[(socket.AF_UNIX, path)],
+            ):
+                started = time.monotonic()
+                answered = terminal_driver._x11_answers(":4242", timeout=2.0)
+                elapsed = time.monotonic() - started
+        self.assertTrue(answered)
+        self.assertLess(elapsed, 2.0)
+        self.assertTrue(handled)
+
+    def test_a_local_display_names_its_unix_socket(self) -> None:
+        endpoints = terminal_driver._display_endpoints(":11600")
+        self.assertEqual(
+            endpoints[0], (socket.AF_UNIX, "/tmp/.X11-unix/X11600")
+        )
+
+    def test_a_run_display_stays_out_of_the_ephemeral_port_range(self) -> None:
+        for _ in range(50):
+            number = int(display_number().lstrip(":"))
+            self.assertGreaterEqual(number, 1000)
+            self.assertLess(6000 + number + DISPLAY_SPAN, 32768)
+
+    def test_a_display_wait_returns_within_its_limit(self) -> None:
+        class RunningProcess:
+            def poll(self) -> None:
+                return None
+
+        terminal = object.__new__(terminal_driver.Terminal)
+        terminal.display_name = ":4242"
+        terminal.xvfb = RunningProcess()
+        with patch.object(
+            terminal_driver, "_x11_answers", return_value=False
+        ):
+            started = time.monotonic()
+            ready = terminal._wait_for_display(timeout=0.3)
+            elapsed = time.monotonic() - started
+        self.assertFalse(ready)
+        self.assertLess(elapsed, 2.0)
+
+    def test_a_display_that_does_not_start_names_it_and_what_xvfb_said(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "xvfb.log"
+            log.write_text("Xvfb: display :4242 is busy", encoding="utf-8")
+
+            class ReportedProcess:
+                output_log = log
+                stdin = stdout = stderr = None
+
+                def poll(self) -> None:
+                    return None
+
+            with patch.object(
+                terminal_driver,
+                "x_libraries",
+                return_value=(object(), object()),
+            ), patch.object(
+                terminal_driver.shutil, "which", return_value="/usr/bin/true"
+            ), patch.object(
+                terminal_driver,
+                "_start_logged",
+                return_value=ReportedProcess(),
+            ), patch.object(
+                terminal_driver.Terminal,
+                "_wait_for_display",
+                return_value=False,
+            ), patch.object(
+                terminal_driver.Terminal, "close", return_value=None
+            ):
+                with self.assertRaises(GateError) as caught:
+                    terminal_driver.Terminal(["true"], Path(tmp), {}, ":4242")
+        message = str(caught.exception)
+        self.assertIn(":4242", message)
+        self.assertIn("is busy", message)
+
+    def test_a_display_that_never_answers_is_stopped_and_cleaned(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            started = terminal_driver._start_logged(
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys, time; "
+                    "sys.stderr.write('Xvfb: display is busy'); "
+                    "sys.stderr.flush(); time.sleep(30)",
+                ],
+                text=True,
+                start_new_session=True,
+            )
+            log_path = Path(started.output_log)  # type: ignore[attr-defined]
+
+            def cleanup() -> None:
+                if started.poll() is None:
+                    terminal_driver.terminate_process_tree(
+                        started.pid, grace=1.0
+                    )
+                    started.wait(timeout=5)
+                terminal_driver._remove_output_log(started)
+
+            self.addCleanup(cleanup)
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                if "busy" in log_path.read_text(
+                    encoding="utf-8", errors="replace"
+                ):
+                    break
+                time.sleep(0.05)
+            with patch.object(
+                terminal_driver,
+                "x_libraries",
+                return_value=(object(), object()),
+            ), patch.object(
+                terminal_driver.shutil, "which", return_value="/usr/bin/true"
+            ), patch.object(
+                terminal_driver,
+                "_start_logged",
+                return_value=started,
+            ), patch.object(
+                terminal_driver.Terminal,
+                "_wait_for_display",
+                return_value=False,
+            ):
+                with self.assertRaises(GateError) as caught:
+                    terminal_driver.Terminal(["true"], Path(tmp), {}, ":4242")
+            self.assertIsNotNone(started.poll())
+            self.assertFalse(log_path.exists())
+            message = str(caught.exception)
+            self.assertIn(":4242", message)
+            self.assertIn("is busy", message)
+
+    def test_a_started_process_output_never_fills_a_pipe(self) -> None:
+        process = terminal_driver._start_logged(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.stderr.write('x' * 300000); sys.stderr.flush()",
+            ],
+            text=True,
+            start_new_session=True,
+        )
+        self.addCleanup(terminal_driver._remove_output_log, process)
+        self.addCleanup(process.wait, 10)
+        self.assertEqual(process.wait(timeout=10), 0)
+        self.assertIn("x" * 100, terminal_driver.Terminal._errors(process))
 
 
 class ProcessCleanupTest(unittest.TestCase):

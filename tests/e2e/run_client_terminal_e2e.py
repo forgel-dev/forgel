@@ -610,6 +610,20 @@ def _text(screen: str) -> str:
     return "\n".join(screen_lines(screen)).rstrip("\n")
 
 
+def _changed_rows(before: str, after: str) -> list[str]:
+    """The rows that differ between two screens, for the evidence."""
+
+    first = screen_lines(_text(before))
+    second = screen_lines(_text(after))
+    changed: list[str] = []
+    for index in range(max(len(first), len(second))):
+        old = first[index] if index < len(first) else ""
+        new = second[index] if index < len(second) else ""
+        if old != new:
+            changed.append("%d: %r -> %r" % (index, old, new))
+    return changed
+
+
 def says_no_project(row: str) -> bool:
     """Whether one rendered row plainly states that no project is selected."""
 
@@ -2384,10 +2398,20 @@ def hold_engine_daemon(home: Path, engine: Path, values: dict[str, str]) -> None
     set_paused(home, True)
 
 
+# The run opens one display per terminal it drives; the range leaves room for
+# that span and keeps each display's transport port below the ephemeral port
+# range, where a port may already be held by an outgoing connection and the
+# display could not start.
+DISPLAY_SPAN = 128
+DISPLAY_RANGE = 24000
+
+
 def display_number() -> str:
-    # A display of its own, in a high range so two runs and earlier runs never
-    # share a server or a selection.
-    base = 1000 + (os.getpid() * 7919 + time.time_ns()) % 50000
+    # A display of its own, away from the default ones, so two runs and
+    # earlier runs never share a server or a selection.
+    base = 1000 + (os.getpid() * 7919 + time.time_ns()) % (
+        DISPLAY_RANGE - DISPLAY_SPAN
+    )
     return ":%d" % base
 
 
@@ -5143,17 +5167,15 @@ class Steps:
             self._still(terminal)
 
             def fast_screen() -> str:
-                """The whole visible screen through the terminal's row reads.
+                """The whole visible screen read as one terminal selection.
 
                 The actions the indicator names pass quickly between the
-                model calls, so every row is read through the terminal's own
-                selection actions instead of one slow whole-window drag.
+                model calls, so the screen is read through the terminal's own
+                selection actions in one trip instead of a slow whole-window
+                pointer drag.
                 """
 
-                return "\n".join(
-                    terminal.observe_row(row)[0]
-                    for row in range(terminal.rows)
-                )
+                return terminal.observe_screen()
 
             terminal.type(INDICATOR_MESSAGE, delay=0.005)
             terminal.press("Return")
@@ -5227,16 +5249,20 @@ class Steps:
                 and len(texts) >= 3
                 and all(count <= 1 for count in row_counts),
                 "expected one persistent indicator naming the changing action "
-                "over the wait; it was seen from %.2fs to %.2fs, showed the "
-                "texts %s, named the concrete actions %s, and was drawn in %s "
-                "row(s) per sample; the screens are: %s"
+                "over the wait; the screen rested as: %s; seen from %.2fs to "
+                "%.2fs with %d text(s), named the concrete actions %s, drawn "
+                "in %s row(s); texts shown: %s"
                 % (
+                    tail(settle_screen, 120),
                     first_at if first_at is not None else -1.0,
                     last_seen,
-                    " | ".join(repr(text) for text in texts) or "nothing",
+                    len(texts),
                     ", ".join(sorted(concrete)) or "none",
                     sorted(set(row_counts)),
-                    tail(settle_screen, 600),
+                    " | ".join(
+                        repr(text[:60]) for text in texts[:8]
+                    )
+                    or "nothing",
                 ),
             )
             self._add(
@@ -6917,15 +6943,31 @@ class Steps:
 
     # -- 14. idling -----------------------------------------------------
     def idle(self) -> None:
-        before = self._settled()
+        # The session fills its first screen from the engine's answers and its
+        # live stream; it is allowed to finish drawing before the idle period
+        # starts, so only what it writes without being asked is judged.
+        previous = _text(self._settled())
+        deadline = time.monotonic() + 15.0
+        while time.monotonic() < deadline:
+            time.sleep(2.0)
+            current = _text(self._read())
+            if current == previous:
+                break
+            previous = current
+        before = previous
         time.sleep(5.0)
         after = self._read()
+        same = _text(before) == _text(after)
         self._add(
             "idle: an idle session writes nothing",
-            _text(before) == _text(after) and PROMPT in after,
+            same and PROMPT in after,
             "the terminal read the same before and after five idle seconds: "
-            "%s; it shows: %s"
-            % (_text(before) == _text(after), tail(after, 300)),
+            "%s; the screen it rests on is: %s; changed rows: %s"
+            % (
+                same,
+                tail(after, 200),
+                "; ".join(_changed_rows(before, after))[:160] or "none",
+            ),
         )
 
     # -- 15. resizing the window ---------------------------------------

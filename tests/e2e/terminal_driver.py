@@ -20,7 +20,11 @@ import json
 import os
 import shutil
 import signal
+import socket
+import struct
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -433,6 +437,104 @@ def tail(text: str, limit: int = 400) -> str:
     return " ".join(str(text).split())[-limit:]
 
 
+def _start_logged(
+    command: Sequence[str], **options: Any
+) -> subprocess.Popen[str]:
+    """Start a process whose own output goes to a file that never fills.
+
+    A pipe nobody drains fills and blocks the process writing to it, and a
+    display or terminal that stops answering stalls every client of it. The
+    program's output is collected in a file that is read when the run needs
+    to say what the program reported.
+    """
+
+    handle, name = tempfile.mkstemp(prefix="forgel-terminal-", suffix=".log")
+    os.close(handle)
+    stream = open(name, "w", encoding="utf-8")
+    try:
+        process = subprocess.Popen(
+            command,
+            stdout=stream,
+            stderr=subprocess.STDOUT,
+            **options,
+        )
+    except BaseException:
+        stream.close()
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+        raise
+    stream.close()
+    process.output_log = Path(name)  # type: ignore[attr-defined]
+    return process
+
+
+def _remove_output_log(process: subprocess.Popen[str] | None) -> None:
+    """Remove the output file of a process that has been stopped."""
+
+    path = getattr(process, "output_log", None)
+    if path is None:
+        return
+    try:
+        Path(path).unlink()
+    except OSError:
+        pass
+
+
+def _display_endpoints(name: str) -> list[tuple[int, Any]]:
+    """Where a local display listens: its unix socket or its TCP address."""
+
+    host, separator, rest = name.rpartition(":")
+    if not separator:
+        return []
+    number_text = rest.split(".", 1)[0]
+    if not number_text.isdigit():
+        return []
+    number = int(number_text)
+    if host in ("", "unix"):
+        return [
+            (socket.AF_UNIX, f"/tmp/.X11-unix/X{number}"),
+            (socket.AF_INET, ("127.0.0.1", 6000 + number)),
+        ]
+    return [(socket.AF_INET, (host, 6000 + number))]
+
+
+def _x11_answers(name: str, timeout: float = 1.0) -> bool:
+    """Whether the display answers the X handshake within a bounded budget.
+
+    The probe uses a socket of its own with a deadline instead of the X
+    library's open call, which has no bound and would hold the whole run on a
+    display that accepts a connection and never answers.
+    """
+
+    little = sys.byteorder == "little"
+    order = "<" if little else ">"
+    byte_order = b"l" if little else b"B"
+    setup = struct.pack(order + "cxHHHHxx", byte_order, 11, 0, 0, 0)
+    for family, address in _display_endpoints(name):
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        try:
+            sock.settimeout(timeout)
+            try:
+                sock.connect(address)
+            except OSError:
+                continue
+            sock.sendall(setup)
+            header = b""
+            while len(header) < 8:
+                piece = sock.recv(8 - len(header))
+                if not piece:
+                    return False
+                header += piece
+            return header[0] in (0, 1, 2)
+        except OSError:
+            return False
+        finally:
+            sock.close()
+    return False
+
+
 def lines(screen: str) -> list[str]:
     return [line.rstrip() for line in screen.splitlines()]
 
@@ -817,20 +919,18 @@ class Terminal:
         self.last = ""
         self._closed = False
         try:
-            self.xvfb = subprocess.Popen(
+            self.xvfb = _start_logged(
                 ["Xvfb", display, "-screen", "0", "1280x960x24"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
                 text=True,
                 start_new_session=True,
             )
             if not self._wait_for_display():
                 raise GateError(
-                    f"the display {display} did not start: "
-                    f"{self._errors(self.xvfb)}"
+                    f"the display {display} did not start within its "
+                    f"starting time: {self._errors(self.xvfb)}"
                 )
             self.env = dict(env, DISPLAY=display, TERM="xterm")
-            self.terminal = subprocess.Popen(
+            self.terminal = _start_logged(
                 [
                     "xterm",
                     "-display",
@@ -849,28 +949,29 @@ class Terminal:
                 ],
                 cwd=str(cwd),
                 env=self.env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
                 text=True,
                 start_new_session=True,
             )
             self._x = _X11(display)
             self.window = self._terminal_window()
             self.focus()
-        except Exception:
+        except Exception as exc:
             try:
                 self.close()
-            except Exception:  # noqa: BLE001 - the start failure leads
-                pass
+            except Exception as inner:  # noqa: BLE001 - the start failure leads
+                raise GateError(f"{exc}; {inner}") from exc
             raise
 
     # -- lifecycle ------------------------------------------------------
     def _wait_for_display(self, timeout: float = 20.0) -> bool:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if self.xvfb.poll() is not None:
+            if self.xvfb is not None and self.xvfb.poll() is not None:
                 return False
-            if _X11.connectable(self.display_name):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            if _x11_answers(self.display_name, timeout=min(1.0, remaining)):
                 return True
             time.sleep(0.1)
         return False
@@ -879,7 +980,20 @@ class Terminal:
     def _errors(process: subprocess.Popen[str] | None) -> str:
         if process is None:
             return "it was never started"
-        if process.poll() is None:
+        running = process.poll() is None
+        log = getattr(process, "output_log", None)
+        if log is not None:
+            try:
+                reported = tail(Path(log).read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                reported = ""
+            if running:
+                return (
+                    "it is still running and reported: "
+                    + (reported or "nothing")
+                )
+            return reported or "it exited without reporting anything"
+        if running:
             return "it is still running"
         stream = process.stderr
         return tail(stream.read() if stream is not None else "")
@@ -976,6 +1090,7 @@ class Terminal:
                         pipe.close()
                     except OSError:
                         pass
+            _remove_output_log(process)
         self.terminal = None
         self.xvfb = None
         if failures:
@@ -1046,6 +1161,24 @@ class Terminal:
         text = self._x.select_row(self.window, y, geometry.width)
         finished = time.monotonic()
         return text, started, finished
+
+    def observe_screen(self) -> str:
+        """The whole visible screen, read as one selection of its rows.
+
+        The terminal selects from its first rendered row to its last through
+        the same selection actions it gives the owner, so the whole screen is
+        read in one trip to the terminal rather than one trip per row.
+        """
+
+        self._check_display()
+        geometry = self.window.get_geometry()
+        self.last = self._x.select_rows(
+            self.window,
+            self.row_y(0),
+            self.row_y(self.rows - 1),
+            geometry.width,
+        )
+        return self.last
 
     def type(self, text: str, delay: float = 0.02) -> None:
         for character in text:
@@ -1614,6 +1747,11 @@ class _X11:
         self.lib, self.xtst = x_libraries()
         self.name = name
         self.probe = "FORGEL_PROBE"
+        if not _x11_answers(name, timeout=5.0):
+            raise GateError(
+                f"the display {name} cannot be opened: it did not answer "
+                "within its starting time"
+            )
         self.display = self.lib.XOpenDisplay(name.encode())
         if not self.display:
             raise GateError(f"the display {name} cannot be opened")
@@ -1621,18 +1759,6 @@ class _X11:
         self.root = self.lib.XRootWindow(self.display, self.screen_number)
         self.selection_window: int | None = None
         self.requestor: int | None = None
-
-    @staticmethod
-    def connectable(name: str) -> bool:
-        try:
-            lib, _xtst = x_libraries()
-        except GateError:
-            return False
-        connection = lib.XOpenDisplay(name.encode())
-        if not connection:
-            return False
-        lib.XCloseDisplay(connection)
-        return True
 
     def close(self) -> None:
         if not self.display:
@@ -1986,9 +2112,16 @@ class _X11:
         actions, so only the row the terminal draws is read back.
         """
 
-        self._motion(self._absolute(window, (2, y)))
+        return self.select_rows(window, y, y, width)
+
+    def select_rows(
+        self, window: Any, first_y: int, last_y: int, width: int
+    ) -> str:
+        """Select a band of rendered rows through the terminal's own selection."""
+
+        self._motion(self._absolute(window, (2, first_y)))
         self.press("F5", ctrl=True, shift=True)
-        self._motion(self._absolute(window, (width - 3, y)))
+        self._motion(self._absolute(window, (width - 3, last_y)))
         self.press("F6", ctrl=True, shift=True)
         return self._fast_selection("PRIMARY")
 
