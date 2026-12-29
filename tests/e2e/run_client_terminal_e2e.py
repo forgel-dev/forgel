@@ -263,6 +263,12 @@ CLEANUP_TIMEOUT = 10.0
 # section follows the work while the session stays open, so a longer wait means
 # it does not.
 MOVEMENT_TIMEOUT = 90.0
+# How long one transition of the live work block may take to appear, and how
+# long the whole block scenario may take before its remaining waits stop and
+# its checks are recorded. The block follows the engine's records through the
+# live stream, so a longer wait means one update never reaches the screen.
+WORK_BLOCK_SETTLE = 15.0
+WORK_BLOCK_DEADLINE = 75.0
 # How long the model service holds the answer of the request the running work
 # is judged during, so the work can move while that request runs.
 LIVE_HOLD = 16.0
@@ -5135,6 +5141,20 @@ class Steps:
         terminal = self._session(values, self.repo)
         try:
             self._still(terminal)
+
+            def fast_screen() -> str:
+                """The whole visible screen through the terminal's row reads.
+
+                The actions the indicator names pass quickly between the
+                model calls, so every row is read through the terminal's own
+                selection actions instead of one slow whole-window drag.
+                """
+
+                return "\n".join(
+                    terminal.observe_row(row)[0]
+                    for row in range(terminal.rows)
+                )
+
             terminal.type(INDICATOR_MESSAGE, delay=0.005)
             terminal.press("Return")
             started = time.monotonic()
@@ -5148,7 +5168,7 @@ class Steps:
             answer_at: float | None = None
             deadline = started + SEND_TIMEOUT + 15
             while time.monotonic() < deadline:
-                screen = terminal.screen()
+                screen = fast_screen()
                 now = time.monotonic() - started
                 text = indicator_text(screen)
                 if text:
@@ -5177,7 +5197,7 @@ class Steps:
                 ):
                     answer_at = now
                     break
-                time.sleep(0.05)
+                time.sleep(0.01)
             settle_screen = self._still(terminal, timeout=30)
             self._add(
                 "in-flight indicator: a visible indicator appears after the "
@@ -8457,6 +8477,8 @@ class Steps:
             def start_daemon(self, once: bool = True):  # type: ignore[override]
                 self.ledger.set_session(0, self.project_id)
                 set_paused(self.home, True)
+                self.bridge.hold_after_answer()
+                state["bridge"] = self.bridge
                 process = super().start_daemon(once=False)
                 open_terminal(self.home, self.repo)
                 set_paused(self.home, False)
@@ -8572,17 +8594,84 @@ class Steps:
         ) -> dict[str, Any]:
             terminal = client["terminal"]
             previous = list(state.get("answers") or [])
-            screen = terminal.wait_for(
-                lambda value: bool(answer_block(value))
-                and answer_block(value) not in previous
-                and (
-                    "Live work state (" in answer_block(value)
-                    or bool(previous)
-                ),
-                timeout=min(float(timeout), 90.0),
-            )
+
+            def matched(value: str) -> bool:
+                block = answer_block(value)
+                return (
+                    bool(block)
+                    and block not in previous
+                    and "Live work state (" in block
+                    and "Next stage:" in block
+                )
+
+            def body_present(value: str) -> bool:
+                return any(
+                    marker in value
+                    for marker in (
+                        "Live work state (",
+                        "Control flow, in order:",
+                        "Current stage:",
+                        "Next stage:",
+                    )
+                )
+
+            def scroll_for_answer() -> str:
+                """The complete answer found in the terminal's own history."""
+
+                turns = 0
+                while turns < SCROLL_LIMIT:
+                    if time.monotonic() >= deadline:
+                        return ""
+                    terminal.scrolling(up=True, turns=4)
+                    turns += 4
+                    candidate = terminal.screen()
+                    if matched(candidate):
+                        return candidate
+                return ""
+
+            def scroll_home() -> None:
+                restore_deadline = time.monotonic() + 30.0
+                down = 0
+                while down < SCROLL_LIMIT:
+                    live = terminal.screen()
+                    if PROMPT in live or time.monotonic() >= restore_deadline:
+                        return
+                    terminal.scrolling(up=False, turns=8)
+                    down += 8
+
+            deadline = time.monotonic() + min(float(timeout), 60.0)
+            screen = ""
+            answer = ""
+            scanned = False
+            try:
+                while time.monotonic() < deadline and not answer:
+                    # The answer is drawn in the live view first. Its header
+                    # can sit just above the visible rows when the session
+                    # already carries earlier output, so the body being on
+                    # screen starts a read of the terminal's own scrollback.
+                    screen = terminal.wait_for(
+                        lambda value: matched(value)
+                        or (not scanned and body_present(value)),
+                        timeout=max(
+                            0.0, min(2.0, deadline - time.monotonic())
+                        ),
+                    )
+                    if matched(screen):
+                        answer = answer_block(screen)
+                        break
+                    if not scanned and body_present(screen):
+                        scanned = True
+                        found = scroll_for_answer()
+                        scroll_home()
+                        if found:
+                            screen = found
+                            answer = answer_block(found)
+                            break
+            finally:
+                bridge = state.get("bridge")
+                if bridge is not None:
+                    bridge.release_answer()
             state["answer_screen"] = screen
-            answer = answer_block(screen)
             state.setdefault("answers", []).append(answer)
             state["answer"] = answer
             state["taken_at"] = time.monotonic()
@@ -8853,6 +8942,20 @@ class Steps:
             self._locate_prompt()
             samples: list[str] = []
             failures: list[str] = []
+            # The delivered block names the release by its readable title, so
+            # that is the value the scenario compares against.
+            expected_release = str(
+                release.get("title") or release.get("id") or ""
+            )
+            deadline = time.monotonic() + WORK_BLOCK_DEADLINE
+
+            def remaining() -> float:
+                """How long the next transition may wait inside the deadline."""
+
+                return max(
+                    0.0,
+                    min(WORK_BLOCK_SETTLE, deadline - time.monotonic()),
+                )
 
             def block_matches(value: str, expected: dict[str, Any]) -> bool:
                 current, _why = work_block(value)
@@ -8861,7 +8964,7 @@ class Steps:
                 now = block_fields(current)
                 expected_task = expected.get("task") or {}
                 return (
-                    now["release"] == str(release["id"])
+                    now["release"] == expected_release
                     and now["release_stage"]
                     == str(expected["release_stage_words"])
                     and now["tasks_finished"]
@@ -8871,6 +8974,27 @@ class Steps:
                     and now["task_stage"]
                     == str(expected["task_stage_words"])
                 )
+
+            def wait_block(expected: dict[str, Any]) -> str:
+                """The settled screen whose block matches the expected state."""
+
+                value = terminal.wait_for(
+                    lambda screen_text: block_matches(
+                        screen_text, expected
+                    ),
+                    timeout=remaining(),
+                )
+                if not block_matches(value, expected):
+                    return value
+                settle_deadline = time.monotonic() + 3.0
+                last = value
+                while time.monotonic() < settle_deadline:
+                    time.sleep(0.15)
+                    now = terminal.screen()
+                    if now == last and block_matches(now, expected):
+                        return now
+                    last = now
+                return last
 
             def judge(label: str, value: str, moved: bool | None) -> None:
                 current, current_why = work_block(value)
@@ -8892,7 +9016,7 @@ class Steps:
                     self.fixture.empty,
                     project_name,
                 )
-                release_ok = now["release"] == str(release["id"])
+                release_ok = now["release"] == expected_release
                 stage_ok = now["release_stage"] == str(
                     expected["release_stage_words"]
                 )
@@ -8935,7 +9059,7 @@ class Steps:
                         project_name,
                         project_ok,
                         now["release"],
-                        release["id"],
+                        expected_release,
                         release_ok,
                         now["release_stage"],
                         expected["release_stage_words"],
@@ -8959,6 +9083,9 @@ class Steps:
                 if not ok:
                     failures.append(sample)
 
+            screen = wait_block(work_state.state(layout))
+            self.screen = screen
+            self._locate_prompt()
             judge("planning", screen, moved=None)
             previous = work_block(screen)[0]
             moment = "2026-01-02T02:01:00+00:00"
@@ -8977,10 +9104,7 @@ class Steps:
             )
             release["status"] = "running"
             save_release(layout, release)
-            screen = terminal.wait_for(
-                lambda value: block_matches(value, work_state.state(layout)),
-                timeout=MOVEMENT_TIMEOUT,
-            )
+            screen = wait_block(work_state.state(layout))
             self.screen = screen
             self._locate_prompt()
             lines, why = work_block(screen)
@@ -8999,7 +9123,7 @@ class Steps:
             state = work_state.state(layout)
             task = state.get("task") or {}
             project_ok = fields["project"] in (self.fixture.empty, project_name)
-            release_ok = fields["release"] == str(release["id"])
+            release_ok = fields["release"] == expected_release
             stage_ok = bool(fields["release_stage"]) and (
                 fields["release_stage"] == str(state["release_stage_words"])
             )
@@ -9034,7 +9158,7 @@ class Steps:
                     project_name,
                     project_ok,
                     fields["release"],
-                    release["id"],
+                    expected_release,
                     release_ok,
                     fields["release_stage"],
                     state["release_stage_words"],
@@ -9060,12 +9184,7 @@ class Steps:
 
             def moved_to(label: str) -> str:
                 nonlocal previous
-                updated = terminal.wait_for(
-                    lambda value: block_matches(
-                        value, work_state.state(layout)
-                    ),
-                    timeout=MOVEMENT_TIMEOUT,
-                )
+                updated = wait_block(work_state.state(layout))
                 current, _why = work_block(updated)
                 judge(label, updated, moved=current != previous)
                 previous = current
@@ -9133,12 +9252,17 @@ class Steps:
                 "audit and finalization and keeps its two lines directly below "
                 "the input window with no artefacts elsewhere",
                 bool(samples) and not failures,
-                "observed %d state(s), %d failing; %s; final screen: %s"
+                "observed %d state(s), %d failing; %s; final screen: %s; "
+                "failed: %s"
                 % (
                     len(samples),
                     len(failures),
                     " || ".join(samples),
                     tail(screen, 600),
+                    ", ".join(
+                        sample.split(":", 1)[0] for sample in failures
+                    )
+                    or "none",
                 ),
             )
         finally:

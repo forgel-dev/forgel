@@ -4538,11 +4538,30 @@ class OwnerMessageBridge(threading.Thread):
         self._stop = threading.Event()
         self._answered: set[str] = set()
         self._held = False
+        self._answer_hold = False
+        self._answer_pending = False
+        self._answer_held = False
+        self.answer_release = threading.Event()
         self._lock = threading.Lock()
 
     def stop(self) -> None:
         self._stop.set()
         self.release.set()
+        self.answer_release.set()
+
+    def hold_after_answer(self) -> None:
+        """Hold the next model call after the chat agent's answer until read."""
+
+        with self._lock:
+            self._answer_hold = True
+            self._answer_pending = False
+            self._answer_held = False
+        self.answer_release.clear()
+
+    def release_answer(self) -> None:
+        """Let the work continue once the owner's answer has been read."""
+
+        self.answer_release.set()
 
     def run(self) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -4617,8 +4636,21 @@ class OwnerMessageBridge(threading.Thread):
 
     def _answer(self, system: str, prompt: str) -> str | None:
         role = self._role(system)
+        hold_answer = False
         with self._lock:
             self.roles.append(role)
+            if self._answer_hold and role == "agent":
+                self._answer_pending = True
+                self._answer_held = False
+            elif (
+                self._answer_hold
+                and self._answer_pending
+                and not self._answer_held
+            ):
+                self._answer_held = True
+                hold_answer = True
+        if hold_answer:
+            self.answer_release.wait(timeout=180)
         if self.hold_role and role == self.hold_role:
             hold = False
             with self._lock:
