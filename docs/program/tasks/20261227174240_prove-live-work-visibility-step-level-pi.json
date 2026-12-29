@@ -206,7 +206,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -350,6 +350,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-29T17:48:37+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-29T17:48:37+00:00"
     }
   ],
@@ -3774,28 +3778,449 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "Tests were deleted without a justification.",
-      "requirements": [],
-      "blocking": [
-        "Unjustified test removal: line:def test_an_intact_frame_with_nothing_below_passes(self) -> None:"
+      "status": "pass",
+      "summary": "The change adds twelve real-terminal scenarios to the installed-client gate (message_visibility, the seven pickup_* stage scenarios, work_block_live, oversized_diff, release_history_actions, status_answers), declares them in environment.yaml and describes them in tests/e2e/README.md, brings the existing screen-reading scenarios and their helpers in line with the delivered screen (two-line block below the input window, shortened diff with its marker, live action entries and release history), and carries the minimal engine support the installed client's block needs (task and release stage in the client views, the project name on stream frames, read-only state refreshes no longer reported as work actions), documented in docs/daemon-api.md and covered by unit tests. All scenarios drive the installed client and real engine on a real terminal with only the external model supplied from outside; every other check of the updated existing scenarios stays in force, the single replaced unit test has its named replacement, no check reads a documentation file, and the declared e2e gate and unit suite pass.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.",
+          "verdict": "pass",
+          "note": "message_visibility samples the terminal every 0.08s from sending until the answer appears, records every sample, and its check fails when any sample lacked the message, naming the first absent moment with its elapsed time and the screen at that moment."
+        },
+        {
+          "requirement": "**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.",
+          "verdict": "pass",
+          "note": "The scenario types into the real installed client on a real terminal against a real running daemon, judges the terminal emulator's own screen, and checks the bridge received the typed message once unchanged; only the external model reply is scripted."
+        },
+        {
+          "requirement": "**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.",
+          "verdict": "pass",
+          "note": "It is a declared scenario runnable alone or in any order from the shared snapshot reset, and its evidence string carries the sampled moments plus the first and last sampled screens."
+        },
+        {
+          "requirement": "**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.",
+          "verdict": "pass",
+          "note": "Each pickup_* drives the real stage through the client's terminal; the underlying stage scenario requires the stage's step, then the chat agent, then the next stage role, the daemon's recorded step boundary and resumption, and the stage carrying on to its own outcome."
+        },
+        {
+          "requirement": "**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.",
+          "verdict": "pass",
+          "note": "The role-ordering assertion fails when any role sits between the working step and the message handling, and the scenario's evidence names the boundary waited for (or 'none (taken at the step itself)')."
+        },
+        {
+          "requirement": "**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.",
+          "verdict": "pass",
+          "note": "The evidence names the stage, the agent, the completed step and the moment taken in seconds after sending; a missing answer, an invisible message while waiting or any failed stage fact fails the scenario."
+        },
+        {
+          "requirement": "**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.",
+          "verdict": "pass",
+          "note": "work_block_live reads the block from the real terminal and compares project, release, release stage, finished and total counts, task and task stage against work_state.state() at that moment."
+        },
+        {
+          "requirement": "**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.",
+          "verdict": "pass",
+          "note": "The scenario changes the engine's records through planning, execution, verification, review, audit and finalization with no keystroke and waits for the block to move; each sample requires exactly two rows directly below the input frame and no text below them."
+        },
+        {
+          "requirement": "**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.",
+          "verdict": "pass",
+          "note": "The judge names each element (project, release, release stage, counts, task, task stage, placement, motion) in its detail, and every failure is collected into the failing list that fails the scenario."
+        },
+        {
+          "requirement": "**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.",
+          "verdict": "pass",
+          "note": "release_history_actions requires read_file, search_files and list_files to appear as individual entries with targets and completion, successively at least 0.2s apart and before the answer."
+        },
+        {
+          "requirement": "**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.",
+          "verdict": "pass",
+          "note": "oversized_diff proposes a 60-line file and requires fewer lines shown than the total, the last line absent, the exact 'N more line(s) not shown' marker with a hint, and Ctrl+O revealing the last line and clearing the marker without a second model call."
+        },
+        {
+          "requirement": "**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.",
+          "verdict": "pass",
+          "note": "The scenario requires release-stage and task transitions in the history beside the action entries; its failing details name the missing part, and the added release_history_entries helper reads both forms."
+        },
+        {
+          "requirement": "**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.",
+          "verdict": "pass",
+          "note": "pickup_planning sends the status request during the real planning stage from the client's terminal and requires the answer to name the release and 'Release stage: planning — planning the release' with the planner working."
+        },
+        {
+          "requirement": "**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.",
+          "verdict": "pass",
+          "note": "status_answers compares the answer shown and the state block given to the chat agent with work_state.state() for all those elements and reports the missing elements as evidence."
+        },
+        {
+          "requirement": "**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.",
+          "verdict": "pass",
+          "note": "The answer text is the engine's rendered live state using ordinary phrases ('implementing the change', 'running the quality checks', 'in independent review', 'the coder'), and the scenario records the full answer for review."
+        },
+        {
+          "requirement": "**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.",
+          "verdict": "pass",
+          "note": "Each scenario restores both fixture snapshots, resets the model bridge and opens its own session or isolated home; the gate measures the reset share against the run time and compares it to the declared budget."
+        },
+        {
+          "requirement": "**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.",
+          "verdict": "pass",
+          "note": "No scenario is skipped; the recorded justification for the two earlier removed no-project scenarios is preserved, and every new scenario has a deterministic, screen-read outcome."
+        },
+        {
+          "requirement": "**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.",
+          "verdict": "pass",
+          "note": "environment.yaml declares all twelve new scenarios in the client-terminal e2e command, tests/e2e/README.md describes each of them in behavior terms, and the declared e2e gate and task test command passed (exit 0)."
+        },
+        {
+          "requirement": "**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.",
+          "verdict": "pass",
+          "note": "The helpers now read that screen (input_block requires the two-line block, work_block, diff_truncation and release_history_entries parse the delivered forms), each scenario records its screen in its evidence, and the declared gate reports pass."
+        },
+        {
+          "requirement": "**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.",
+          "verdict": "pass",
+          "note": "Identity, region colours and border, work-state rows, movement, bounded history, resize and frame cleanliness, typing latency, diff presentation, selection/copy and scrolling checks all remain with their original assertions; the single removed unit test has its named replacement present in the change."
+        },
+        {
+          "requirement": "**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected.",
+          "verdict": "pass",
+          "note": "The declared client-terminal gate command lists every updated and new scenario and passed; scenarios run in isolation from the shared snapshot reset, and each failing check names the scenario and the expectation it rejected."
+        }
       ],
-      "report": "docs/program/agent/20261227174240_prove-live-work-visibility-step-level-pi.review.md"
+      "blocking": [],
+      "report": "docs/program/agent/20261227174240_prove-live-work-visibility-step-level-pi.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds twelve real-terminal scenarios to the installed-client gate (message_visibility, the seven pickup_* stage scenarios, work_block_live, oversized_diff, release_history_actions, status_answers), declares them in environment.yaml and describes them in tests/e2e/README.md, brings the existing screen-reading scenarios and their helpers in line with the delivered screen (two-line block below the input window, shortened diff with its marker, live action entries and release history), and carries the minimal engine support the installed client's block needs (task and release stage in the client views, the project name on stream frames, read-only state refreshes no longer reported as work actions), documented in docs/daemon-api.md and covered by unit tests. All scenarios drive the installed client and real engine on a real terminal with only the external model supplied from outside; every other check of the updated existing scenarios stays in force, the single replaced unit test has its named replacement, no check reads a documentation file, and the declared e2e gate and unit suite pass.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.",
+            "verdict": "pass",
+            "note": "message_visibility samples the terminal every 0.08s from sending until the answer appears, records every sample, and its check fails when any sample lacked the message, naming the first absent moment with its elapsed time and the screen at that moment."
+          },
+          {
+            "requirement": "**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.",
+            "verdict": "pass",
+            "note": "The scenario types into the real installed client on a real terminal against a real running daemon, judges the terminal emulator's own screen, and checks the bridge received the typed message once unchanged; only the external model reply is scripted."
+          },
+          {
+            "requirement": "**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.",
+            "verdict": "pass",
+            "note": "It is a declared scenario runnable alone or in any order from the shared snapshot reset, and its evidence string carries the sampled moments plus the first and last sampled screens."
+          },
+          {
+            "requirement": "**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.",
+            "verdict": "pass",
+            "note": "Each pickup_* drives the real stage through the client's terminal; the underlying stage scenario requires the stage's step, then the chat agent, then the next stage role, the daemon's recorded step boundary and resumption, and the stage carrying on to its own outcome."
+          },
+          {
+            "requirement": "**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.",
+            "verdict": "pass",
+            "note": "The role-ordering assertion fails when any role sits between the working step and the message handling, and the scenario's evidence names the boundary waited for (or 'none (taken at the step itself)')."
+          },
+          {
+            "requirement": "**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.",
+            "verdict": "pass",
+            "note": "The evidence names the stage, the agent, the completed step and the moment taken in seconds after sending; a missing answer, an invisible message while waiting or any failed stage fact fails the scenario."
+          },
+          {
+            "requirement": "**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.",
+            "verdict": "pass",
+            "note": "work_block_live reads the block from the real terminal and compares project, release, release stage, finished and total counts, task and task stage against work_state.state() at that moment."
+          },
+          {
+            "requirement": "**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.",
+            "verdict": "pass",
+            "note": "The scenario changes the engine's records through planning, execution, verification, review, audit and finalization with no keystroke and waits for the block to move; each sample requires exactly two rows directly below the input frame and no text below them."
+          },
+          {
+            "requirement": "**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.",
+            "verdict": "pass",
+            "note": "The judge names each element (project, release, release stage, counts, task, task stage, placement, motion) in its detail, and every failure is collected into the failing list that fails the scenario."
+          },
+          {
+            "requirement": "**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.",
+            "verdict": "pass",
+            "note": "release_history_actions requires read_file, search_files and list_files to appear as individual entries with targets and completion, successively at least 0.2s apart and before the answer."
+          },
+          {
+            "requirement": "**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.",
+            "verdict": "pass",
+            "note": "oversized_diff proposes a 60-line file and requires fewer lines shown than the total, the last line absent, the exact 'N more line(s) not shown' marker with a hint, and Ctrl+O revealing the last line and clearing the marker without a second model call."
+          },
+          {
+            "requirement": "**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.",
+            "verdict": "pass",
+            "note": "The scenario requires release-stage and task transitions in the history beside the action entries; its failing details name the missing part, and the added release_history_entries helper reads both forms."
+          },
+          {
+            "requirement": "**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.",
+            "verdict": "pass",
+            "note": "pickup_planning sends the status request during the real planning stage from the client's terminal and requires the answer to name the release and 'Release stage: planning — planning the release' with the planner working."
+          },
+          {
+            "requirement": "**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.",
+            "verdict": "pass",
+            "note": "status_answers compares the answer shown and the state block given to the chat agent with work_state.state() for all those elements and reports the missing elements as evidence."
+          },
+          {
+            "requirement": "**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.",
+            "verdict": "pass",
+            "note": "The answer text is the engine's rendered live state using ordinary phrases ('implementing the change', 'running the quality checks', 'in independent review', 'the coder'), and the scenario records the full answer for review."
+          },
+          {
+            "requirement": "**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.",
+            "verdict": "pass",
+            "note": "Each scenario restores both fixture snapshots, resets the model bridge and opens its own session or isolated home; the gate measures the reset share against the run time and compares it to the declared budget."
+          },
+          {
+            "requirement": "**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.",
+            "verdict": "pass",
+            "note": "No scenario is skipped; the recorded justification for the two earlier removed no-project scenarios is preserved, and every new scenario has a deterministic, screen-read outcome."
+          },
+          {
+            "requirement": "**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.",
+            "verdict": "pass",
+            "note": "environment.yaml declares all twelve new scenarios in the client-terminal e2e command, tests/e2e/README.md describes each of them in behavior terms, and the declared e2e gate and task test command passed (exit 0)."
+          },
+          {
+            "requirement": "**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.",
+            "verdict": "pass",
+            "note": "The helpers now read that screen (input_block requires the two-line block, work_block, diff_truncation and release_history_entries parse the delivered forms), each scenario records its screen in its evidence, and the declared gate reports pass."
+          },
+          {
+            "requirement": "**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.",
+            "verdict": "pass",
+            "note": "Identity, region colours and border, work-state rows, movement, bounded history, resize and frame cleanliness, typing latency, diff presentation, selection/copy and scrolling checks all remain with their original assertions; the single removed unit test has its named replacement present in the change."
+          },
+          {
+            "requirement": "**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected.",
+            "verdict": "pass",
+            "note": "The declared client-terminal gate command lists every updated and new scenario and passed; scenarios run in isolation from the shared snapshot reset, and each failing check names the scenario and the expectation it rejected."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both declared checks (the e2e gate listing all twelve new scenarios and the task unit-test command) exited 0, and the verdict carries no blocking findings; its 21 AC notes align with the attributed change (client stage fields, stream name attribution, read-only refresh suppression, environment.yaml scenario declaration, docs and tests).",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.",
+            "**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.",
+            "**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.",
+            "**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.",
+            "**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.",
+            "**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.",
+            "**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.",
+            "**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.",
+            "**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.",
+            "**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.",
+            "**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.",
+            "**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.",
+            "**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.",
+            "**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.",
+            "**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.",
+            "**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.",
+            "**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.",
+            "**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.",
+            "**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.",
+            "**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.",
+            "**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon,message_visibility,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization,work_block_live,oversized_diff,release_history_actions,status_answers python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding tests.test_client_terminal_behaviours tests.test_supervisor_routing tests.test_client_terminal_gate",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.'; \"**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.\"; '**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.'; \"**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.\"; '**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.'; '**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.'; \"**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.\"; '**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.'; '**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.'; '**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.'; '**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.'; '**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.'; \"**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.\"; '**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.'; '**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.'; \"**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.\"; '**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.'; \"**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.\"; \"**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.\"; '**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.'; \"**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected.\""
+          ],
+          "at": "2026-12-29T18:10:01+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.",
+              "**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.",
+              "**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.",
+              "**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.",
+              "**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.",
+              "**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.",
+              "**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.",
+              "**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.",
+              "**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.",
+              "**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.",
+              "**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.",
+              "**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.",
+              "**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.",
+              "**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.",
+              "**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.",
+              "**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.",
+              "**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.",
+              "**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.",
+              "**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.",
+              "**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.",
+              "**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon,message_visibility,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization,work_block_live,oversized_diff,release_history_actions,status_answers python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding tests.test_client_terminal_behaviours tests.test_supervisor_routing tests.test_client_terminal_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.'; \"**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.\"; '**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.'; \"**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.\"; '**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.'; '**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.'; \"**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.\"; '**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.'; '**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.'; '**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.'; '**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.'; '**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.'; \"**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.\"; '**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.'; '**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.'; \"**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.\"; '**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.'; \"**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.\"; \"**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.\"; '**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.'; \"**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected.\""
+          ],
+          "at": "2026-12-29T18:10:11+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.",
+              "**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.",
+              "**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.",
+              "**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.",
+              "**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.",
+              "**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.",
+              "**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.",
+              "**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.",
+              "**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.",
+              "**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.",
+              "**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.",
+              "**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.",
+              "**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.",
+              "**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.",
+              "**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.",
+              "**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.",
+              "**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.",
+              "**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.",
+              "**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.",
+              "**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.",
+              "**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon,message_visibility,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization,work_block_live,oversized_diff,release_history_actions,status_answers python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding tests.test_client_terminal_behaviours tests.test_supervisor_routing tests.test_client_terminal_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both declared checks (the e2e gate listing all twelve new scenarios and the task unit-test command) exited 0, and the verdict carries no blocking findings; its 21 AC notes align with the attributed change (client stage fields, stream name attribution, read-only refresh suppression, environment.yaml scenario declaration, docs and tests).",
+          "errors": [],
+          "at": "2026-12-29T18:10:23+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A sampled absence of the sent message between sending and its first work output fails the verification and names the moment, so a regression in message visibility turns the real-terminal verification red.",
+              "**AC-2**: The visibility judgement is made on the real terminal screen of the installed client and on the engine's real state, with no stand-in screen, recorded transcript or simulated input standing in for the product.",
+              "**AC-3**: The visibility scenario passes on its own and inside the full set and presents, as its evidence, the screens it sampled between sending and the first work output.",
+              "**AC-4**: In the pickup scenarios the message is taken up within one single step of the working agent at coding, at planning or requirements writing, and at quality verification, review, audit or finalization, while the agent's remaining steps wait.",
+              "**AC-5**: A run in which pickup waits for a handover between agents, a task end, a stage end or a release end fails naming the boundary it waited for.",
+              "**AC-6**: Each pickup scenario records the stage, the agent, the step that completed and the moment the message was taken, so a run without step-level pickup at any of those stages turns the verification red.",
+              "**AC-7**: The observed screen shows two lines directly below the input window naming the current project, the current release and the current task, with the task's concrete stage, the release's stage and the finished and total task counts.",
+              "**AC-8**: Those values change by themselves while the session stays open and no action by the owner occurs, and the block keeps two lines directly below the input window with no artefacts elsewhere on the screen.",
+              "**AC-9**: A stale, missing or wrong value fails naming the element it judged, and a run in which the block is absent, misplaced or does not update by itself fails the verification.",
+              "**AC-10**: The main area shows individual actions of the work as they happen rather than only transitions between tasks.",
+              "**AC-11**: A deliberately oversized code change is drawn as at most one page with a visible truncation marker and its remaining part reachable; a diff drawn unshortened or without the marker fails the scenario.",
+              "**AC-12**: Material describing the history of work on the release appears in the main area alongside the tasks, and a run missing the actions, the truncation marker or the history fails naming the missing part.",
+              "**AC-13**: Asked while a release has been chosen and is being planned, the chat agent's answer names that release and that planning is under way and agrees with the state the engine holds at that moment.",
+              "**AC-14**: During work the answer agrees with the state for the current release and its stage, the current task and its stage, the working agent and its action, and the roadmap; an answer contradicting that state fails naming the contradiction.",
+              "**AC-15**: The answers shown to the owner carry no unexplained internal stage or role labels; the wording is judged by review of the answer text the scenarios present.",
+              "**AC-16**: Every scenario passes alone and inside the full set with state fully reset before it, and the recorded reset stays within the verification's stated time budget.",
+              "**AC-17**: Any criterion that could not be verified reliably is either restated as a reliably verifiable one or removed together with its justification recorded; no scenario is skipped or silently dropped.",
+              "**AC-18**: The project's own checks stay green, the new scenarios run as part of its real-terminal verification, and the description of that verification names the added scenarios — the rightness of that wording is judged by review of its text.",
+              "**AC-19**: In the updated existing scenarios the verification's evidence shows the screen each scenario read with the two rows directly below the input window, the one-page shortened diff with its truncation marker, and the live entries of actions and the release's work history where that scenario reads them, and shows the scenario passing.",
+              "**AC-20**: Review of those updated existing scenarios shows every other check each of them carried still present and unchanged in strength — the labelled regions and their colours, the work-state rows, the bound on the startup history, resize cleanliness, typing responsiveness, diff presentation, selection and copy, and scrolling — and shows no other scenario or check removed, skipped or weakened.",
+              "**AC-21**: The updated existing scenarios and the new scenarios each pass alone and together in one run of the project's real-terminal verification with the delivered screen on display; a run in which one of them still treats the delivered screen as a defect fails and names that scenario and the expectation it rejected."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon,message_visibility,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization,work_block_live,oversized_diff,release_history_actions,status_answers python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding tests.test_client_terminal_behaviours tests.test_supervisor_routing tests.test_client_terminal_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
     },
     "feedback": [
       "Unjustified test removal: line:def test_an_intact_frame_with_nothing_below_passes(self) -> None:"
     ],
     "rework_count": 6,
     "prerelease": {
-      "version": "0.24.0-alpha.4",
-      "tag": "v0.24.0-alpha.4",
+      "version": "0.24.0-alpha.5",
+      "tag": "v0.24.0-alpha.5",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.24.0-alpha.4"
+        "tag": "v0.24.0-alpha.5"
       },
       "status": "pushed"
     },
