@@ -51,7 +51,13 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_remote_target",
+    "tests.test_release_audit_session"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
@@ -62,7 +68,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -71,11 +77,270 @@
     {
       "status": "running",
       "at": "2026-12-29T20:52:49+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T22:20:24+00:00"
     }
   ],
   "created_at": "2026-12-29T19:34:13+00:00",
   "started_at": "2026-12-29T20:52:49+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-29T22:20:24+00:00",
+  "result": {
+    "summary": "Completed the remote-daemon session checks in the client repository and made the repository gate fully green. Fixed the remote-target tests to use the explicit loopback address 127.0.0.1 so they can reach the TLS stand-in daemon under the test network guard (the certificate already trusts IP 127.0.0.1), and added remote-session checks on a real terminal screen covering: an in-flight request with the sent message visible and answer text appearing before the request ends, the indicator clearing after completion, failure and interruption, a multiple-choice remote question answered with ticks plus typed text during a request, and prompt-time single-choice, several-choice and typed-answer questions displayed, delivered to the remote daemon and removed from the screen. Also corrected timing-dependent premises in the release-audit session fixtures (stopping the reported running task when its request is interrupted or fails, honouring an empty live task list, not fabricating a local project snapshot for the delivery fixture while it lists no projects, and waiting for the no-project session to settle) without weakening any assertion. The product code needed no change: the remote-session behaviour was already implemented in the client, and the full repository gate now passes with 1351 tests, 0 failures, 0 errors and 0 skipped.",
+    "files_changed": [
+      "tests/delivery_engine.py",
+      "tests/fake_daemon.py",
+      "tests/test_release_audit_session.py",
+      "tests/test_remote_target.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import socket; print(socket.getaddrinfo('localhost', 80, type=socket.SOCK_STREAM))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os, sys; print('PYTHONPATH=', os.environ.get('PYTHONPATH')); import importlib.util; s=importlib.util.find_spec('sitecustomize'); print(s); import sitecustomize; print(sitecustomize.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect; print(sdk.__file__); print(getattr(sdk,'__version__',None)); print([n for n in dir(sdk) if not n.startswith('_')]); print([n for n in dir(sdk.Client) if not n.startswith('_')])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import inspect, sdk; import sdk.client as cl; print(inspect.getsource(cl.Client.stream)); print(inspect.getsource(cl.OperationStream))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import inspect, sdk.client as cl; print(inspect.getsource(cl._stream))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import inspect, sdk.connection as c; print(inspect.getsource(c._establish_remote)); print(inspect.getsource(c._open_tcp)); print(inspect.getsource(c._open_tls))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import inspect, sdk.client as cl; print(inspect.getsource(cl._prepare_invocation)); import sdk.connection as c; print(inspect.getsource(c.Connection._post_stream)); print(inspect.getsource(c.Connection._open))"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_remote_target",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_remote_target.RemoteInteractiveTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_remote_target",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again (0.105s)\nFORGEL_TEST_EVENT {\"duration\": 0.105344, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins\npassed tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.103278, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation (0.154s)\nFORGEL_TEST_EVENT {\"duration\": 0.154176, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.103404, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token (0.155s)\nFORGEL_TEST_EVENT {\"duration\": 0.154514, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly (0.155s)\nFORGEL_TEST_EVENT {\"duration\": 0.155183, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token (0.275s)\nFORGEL_TEST_EVENT {\"duration\": 0.27474, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged\npassed tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged (2.386s)\nFORGEL_TEST_EVENT {\"duration\": 2.386173, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named (0.205s)\nFORGEL_TEST_EVENT {\"duration\": 0.205253, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.103403, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent\npassed tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.102904, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement\npassed tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement (0.410s)\nFORGEL_TEST_EVENT {\"duration\": 0.41012, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target (0.461s)\nFORGEL_TEST_EVENT {\"duration\": 0.460868, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target\npassed tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target (0.408s)\nFORGEL_TEST_EVENT {\"duration\": 0.408199, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message (0.763s)\nFORGEL_TEST_EVENT {\"duration\": 0.762933, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message (0.155s)\nFORGEL_TEST_EVENT {\"duration\": 0.154946, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks (0.206s)\nFORGEL_TEST_EVENT {\"duration\": 0.205517, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind (0.156s)\nFORGEL_TEST_EVENT {\"duration\": 0.156065, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form (0.205s)\nFORGEL_TEST_EVENT {\"duration\": 0.205449, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives (0.967s)\nFORGEL_TEST_EVENT {\"duration\": 0.967042, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost (0.256s)\nFORGEL_TEST_EVENT {\"duration\": 0.255572, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers (0.156s)\nFORGEL_TEST_EVENT {\"duration\": 0.156069, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer (0.157s)\nFORGEL_TEST_EVENT {\"duration\": 0.156612, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable (0.458s)\nFORGEL_TEST_EVENT {\"duration\": 0.457813, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable\", \"type\": \"test_finish\"}\nrunning tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused (0.000s)\nrunning tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request\nFORGEL_TEST_EVENT {\"duration\": 0.000482, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request\", \"type\": \"test_start\"}\npassed tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.01568, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action\npassed tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action (0.004s)\nFORGEL_TEST_EVENT {\"duration\": 0.003888, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback\", \"type\": \"test_start\"}\nrunning tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback\npassed tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000168, \"status\": \"passed\", \"test\": \"tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words (5.040s)\nFORGEL_TEST_EVENT {\"duration\": 5.040183, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown (4.885s)\nFORGEL_TEST_EVENT {\"duration\": 4.885017, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent (5.001s)\nFORGEL_TEST_EVENT {\"duration\": 5.001318, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting\", \"type\": \"test_start\"}\nforgel answer: no question with id q-next-release\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting (4.890s)\nFORGEL_TEST_EVENT {\"duration\": 4.890011, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once (5.745s)\nFORGEL_TEST_EVENT {\"duration\": 5.744765, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered (4.994s)\nFORGEL_TEST_EVENT {\"duration\": 4.993651, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered (4.881s)\nFORGEL_TEST_EVENT {\"duration\": 4.881195, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 10.039178, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project\", \"type\": \"test_finish\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project (10.039s)\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (11.741s)\nFORGEL_TEST_EVENT {\"duration\": 11.741336, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in (5.347s)\nFORGEL_TEST_EVENT {\"duration\": 5.347025, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words (4.967s)\nFORGEL_TEST_EVENT {\"duration\": 4.967403, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message (9.713s)\nFORGEL_TEST_EVENT {\"duration\": 9.713217, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live (34.304s)\nFORGEL_TEST_EVENT {\"duration\": 34.304382, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live\", \"type\": \"test_finish\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn\", \"type\": \"test_start\"}\npassed tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn (5.804s)\nFORGEL_TEST_EVENT {\"duration\": 5.803901, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 42 tests in 126.144s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 42, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The remote-session client behaviour (streamed answers, in-flight indicator, question display and delivery over the remote connection) was already implemented in the client; the checks only needed reachable loopback addressing and coverage of the requirements.",
+      "Using 127.0.0.1 in the remote tests keeps the same real TLS peer verification because the test certificate carries the 127.0.0.1 subject alternative name; localhost resolves to a link-local IPv6 address that the test guard forbids.",
+      "Corrections to the release-audit session fixtures and one wait predicate keep the same assertions but remove timing races so the gate result is deterministic."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 113,
+      "estimated_input_tokens": 18580360,
+      "provider_input_tokens": 24527752,
+      "provider_output_tokens": 117550,
+      "cache_hit_tokens": 24276224,
+      "cache_miss_tokens": 251528,
+      "estimated_tokens": 254820,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "c3ef8d8cff8d30e0b1514ab347d3511c82951c02",
+      "head": "9202ee78cdcecb47878e737c6af6aecd9d45997e",
+      "commit": "9202ee78cdcecb47878e737c6af6aecd9d45997e",
+      "commits": [
+        "9202ee78cdcecb47878e737c6af6aecd9d45997e"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261229193413_complete-a-remote-daemon-session-in-forg.md"
+  },
   "request": ""
 }
