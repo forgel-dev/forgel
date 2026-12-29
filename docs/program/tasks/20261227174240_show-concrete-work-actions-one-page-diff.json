@@ -138,7 +138,8 @@
     "python3",
     "-m",
     "unittest",
-    "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once"
+    "tests.test_work_history_and_diffs.DiffPageTest",
+    "tests.test_work_history_and_diffs.ReportedChangeTest"
   ],
   "assumptions": [],
   "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
@@ -182,16 +183,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
-    {
-      "status": "failed",
-      "at": "2026-12-28T22:57:53+00:00"
-    },
-    {
-      "status": "pending",
-      "at": "2026-12-28T23:05:13+00:00"
-    },
     {
       "status": "running",
       "at": "2026-12-28T23:05:23+00:00"
@@ -383,13 +376,21 @@
     {
       "status": "pending",
       "at": "2026-12-29T13:04:53+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-29T13:04:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T13:06:59+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "",
-  "finished_at": "",
+  "started_at": "2026-12-29T13:04:59+00:00",
+  "finished_at": "2026-12-29T13:06:59+00:00",
   "result": {
-    "summary": "Fixed the remaining live-feed retry defect in Forgel Code. In forgel_code/interactive.py, add_feed_action no longer opens a second entry whenever a report carries retry_of: it matches a report's identifier to the retry entry already shown and settles that entry in place, keeping the human-readable \"retry of <action> <target>\" reference (never the opaque identifier) on merge. A retry report whose identifier equals the repeated action's identifier but which matches that earlier action (no retry_of of its own) still opens its own retry entry, so a retry never rewrites the action it repeats. Added a drawn-terminal regression test in tests/test_work_history_and_diffs.py proving that a retried action whose finish report repeats retry_of yields exactly two settled action entries in order (failed original, done retry with result), one entry for the retry, the retry naming \"edit src/app.py\" rather than its identifier, and no row left reading running or not completed. Ran the task test command (153 tests) and the related screen/live/conversation/whole-session suites (151 tests); all pass.; task review failed",
+    "summary": "Fixed the whole-diff details notice so it states only what the delivered append-only details behaviour performs. In forgel_code/interactive.py the proposal_all_shown wording no longer promises that Ctrl+O hides the diff again: it now reads \"… all %d line(s) shown\" in every locale. In forgel_code/screen.py the notice now counts diff lines (len(rows)) instead of wrapped display rows. Added assertions to tests/test_work_history_and_diffs.py: the compact reported-change test checks the notice wording, the absence of any hide promise and that a repeated Ctrl+O adds nothing; a new DiffPageTest checks that a wrapped multi-line diff reports the diff-line count in the whole-diff notice. Ran the changed tests, the whole test_work_history_and_diffs module and the localization, proposal, screen and actions suites — all pass.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -18087,33 +18088,77 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs.DiffPageTest",
+          "tests.test_work_history_and_diffs.DrawnScreenTest",
+          "tests.test_work_history_and_diffs.DrawnShortDiffTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs",
+          "tests.test_localization",
+          "tests.test_proposal",
+          "tests.test_screen",
+          "tests.test_actions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs.DiffPageTest",
+          "tests.test_work_history_and_diffs.ReportedChangeTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs.DiffPageTest",
+          "tests.test_work_history_and_diffs.ReportedChangeTest"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once (0.160s)\nFORGEL_TEST_EVENT {\"duration\": 0.159768, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 1 test in 0.160s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 1, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
-    "assumptions": [
-      "A retry report is matched to its own entry by its identifier; a report whose identifier belongs to the repeated action itself (and not to a retry entry) opens the retry's own entry."
-    ],
+    "test_output": "running tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice (0.003s)\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\nFORGEL_TEST_EVENT {\"duration\": 0.002511, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff (0.003s)\nFORGEL_TEST_EVENT {\"duration\": 0.002743, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001425, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work\", \"type\": \"test_finish\"}\nrunning tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more\", \"type\": \"test_start\"}\npassed tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000329, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\", \"type\": \"test_start\"}\nrunning tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\npassed tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052906, \"status\": \"passed\", \"test\": \"tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 5 tests in 0.060s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 5, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 3095,
-      "estimated_input_tokens": 593976914,
-      "provider_input_tokens": 795091743,
-      "provider_output_tokens": 2985547,
-      "cache_hit_tokens": 788797182,
-      "cache_miss_tokens": 6294561,
-      "estimated_tokens": 73018,
+      "model_calls": 3116,
+      "estimated_input_tokens": 595031679,
+      "provider_input_tokens": 796246036,
+      "provider_output_tokens": 2991585,
+      "cache_hit_tokens": 789906686,
+      "cache_miss_tokens": 6339350,
+      "estimated_tokens": 62117,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "c1bb7fffa6133362790f0e1065db74b96de9425a",
-      "head": "55bb42f3fd22bf40dc430c3afd8cb7a12f6e9474",
-      "commit": "55bb42f3fd22bf40dc430c3afd8cb7a12f6e9474",
+      "base": "55bb42f3fd22bf40dc430c3afd8cb7a12f6e9474",
+      "head": "8d6671daef0ef831d3406189dbbc78ee7fa7826b",
+      "commit": "8d6671daef0ef831d3406189dbbc78ee7fa7826b",
       "commits": [
         "c7c79cb319e47cf852646745d6247c7c6b9a82a7",
         "92fa6dcb3304870d35d03abf27d5a52bb1e5d969",
@@ -18139,7 +18184,8 @@
         "70c91930a299317f12e416d5a0d8779dc292b679",
         "10f7c93fd2e5b13935032c204caccede1c16695f",
         "c1bb7fffa6133362790f0e1065db74b96de9425a",
-        "55bb42f3fd22bf40dc430c3afd8cb7a12f6e9474"
+        "55bb42f3fd22bf40dc430c3afd8cb7a12f6e9474",
+        "8d6671daef0ef831d3406189dbbc78ee7fa7826b"
       ]
     },
     "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.md",
@@ -18739,6 +18785,7 @@
       ],
       "reverted": [],
       "ignored": []
-    }
+    },
+    "failure": {}
   }
 }

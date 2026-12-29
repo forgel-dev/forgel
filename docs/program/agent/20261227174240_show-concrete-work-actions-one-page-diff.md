@@ -3,8 +3,8 @@
 - Task: `20261227174240_show-concrete-work-actions-one-page-diff`
 - Status: `done`
 - Repository: `code`
-- Steps: 3095
-- Finished: 2026-12-29T12:47:44+00:00
+- Steps: 3116
+- Finished: 2026-12-29T13:06:59+00:00
 
 ## Requirements
 
@@ -20,7 +20,7 @@
 
 ## Assumptions
 
-- A retry report is matched to its own entry by its identifier; a report whose identifier belongs to the repeated action itself (and not to a retry entry) opens the retry's own entry.
+- none
 
 ## Test Removals
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 3095
-- Estimated input tokens (all calls): 593976914
-- Provider input/output tokens: 795091743 / 2985547
-- Provider cache hit/miss tokens: 788797182 / 6294561
-- Estimated prompt at the end: 73018 tokens
+- Model calls: 3116
+- Estimated input tokens (all calls): 595031679
+- Provider input/output tokens: 796246036 / 2991585
+- Provider cache hit/miss tokens: 789906686 / 6339350
+- Estimated prompt at the end: 62117 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261227174240_show-concrete-work-actions-one-page-diff.md`)
@@ -272,7 +272,7 @@ The owner watches the main area of the Forgel Code window while work is under wa
 
 ## Summary
 
-Fixed the remaining live-feed retry defect in Forgel Code. In forgel_code/interactive.py, add_feed_action no longer opens a second entry whenever a report carries retry_of: it matches a report's identifier to the retry entry already shown and settles that entry in place, keeping the human-readable "retry of <action> <target>" reference (never the opaque identifier) on merge. A retry report whose identifier equals the repeated action's identifier but which matches that earlier action (no retry_of of its own) still opens its own retry entry, so a retry never rewrites the action it repeats. Added a drawn-terminal regression test in tests/test_work_history_and_diffs.py proving that a retried action whose finish report repeats retry_of yields exactly two settled action entries in order (failed original, done retry with result), one entry for the retry, the retry naming "edit src/app.py" rather than its identifier, and no row left reading running or not completed. Ran the task test command (153 tests) and the related screen/live/conversation/whole-session suites (151 tests); all pass.
+Fixed the whole-diff details notice so it states only what the delivered append-only details behaviour performs. In forgel_code/interactive.py the proposal_all_shown wording no longer promises that Ctrl+O hides the diff again: it now reads "… all %d line(s) shown" in every locale. In forgel_code/screen.py the notice now counts diff lines (len(rows)) instead of wrapped display rows. Added assertions to tests/test_work_history_and_diffs.py: the compact reported-change test checks the notice wording, the absence of any hide promise and that a repeated Ctrl+O adds nothing; a new DiffPageTest checks that a wrapped multi-line diff reports the diff-line count in the whole-diff notice. Ran the changed tests, the whole test_work_history_and_diffs module and the localization, proposal, screen and actions suites — all pass.
 
 ## Files Changed
 
@@ -2037,57 +2037,69 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_actions", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_minimum_engine", "tests.test_screen", "tests.test_conversation", "tests.test_retained_text", "tests.test_in_flight_indicator", "tests.test_work_as_it_moves", "tests.test_resize_redraw", "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs.DiffPageTest", "tests.test_work_history_and_diffs.DrawnScreenTest", "tests.test_work_history_and_diffs.DrawnShortDiffTest", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_localization", "tests.test_proposal", "tests.test_screen", "tests.test_actions"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs.DiffPageTest", "tests.test_work_history_and_diffs.ReportedChangeTest"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs.DiffPageTest", "tests.test_work_history_and_diffs.ReportedChangeTest"]` → exit 0
 
 ## Final Test Output
 
 ```
-running tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once (0.160s)
-FORGEL_TEST_EVENT {"duration": 0.159768, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once", "type": "test_finish"}
+running tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice", "type": "test_start"}
+passed tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice (0.003s)
+running tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff
+FORGEL_TEST_EVENT {"duration": 0.002511, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_a_grown_turn_never_shows_the_same_change_twice", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff", "type": "test_start"}
+passed tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002743, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work", "type": "test_start"}
+running tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work
+passed tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001425, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work", "type": "test_finish"}
+running tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more", "type": "test_start"}
+passed tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000329, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request", "type": "test_start"}
+running tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request
+passed tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052906, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 1 test in 0.160s
+Ran 5 tests in 0.060s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 1, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 5, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: retry_of @ forgel_code/interactive.py — locate the retry branch in the live-feed action path
-- search_files: def add_feed_action|def feed_activity_action @ forgel_code/interactive.py — find the two functions named by the reviewer
-- read_file: forgel_code/interactive.py — read add_feed_action and its merge helper
-- read_file: forgel_code/interactive.py — read feed_activity_action to see how retry_of is attached
-- read_file: forgel_code/interactive.py — compare the request-stream retry path that the reviewer says works
-- search_files: retry_of|retry @ tests/test_work_history_and_diffs.py — find existing retry tests
-- read_file: tests/test_work_history_and_diffs.py — read the live-feed action/retry test
-- read_file: tests/test_work_history_and_diffs.py — read the stream retry test
-- search_files: def retry_reference|def earlier_action|def pair_action|def running_match|def same_action|def names_action|def action_reference|def action_key|def remember_action|def _add_new_feed_action_item @ forgel_code/interactive.py — locate the matching helpers used by add_feed_action
-- read_file: forgel_code/interactive.py — read the action matching helpers
-- search_files: add_feed_action|retry_of @ forgel_code — see all callers and retry handling in the package
-- search_files: retry_of|retry @ tests/test_live_activity.py — check existing live activity retry coverage
-- read_file: forgel_code/interactive.py — read the rest of add_feed_action and its feed caller
-- read_file: forgel_code/interactive.py — read the drain_work_feed caller path
-- search_files: activity_progress|"activity"|push_event\(|emit_work|work_feed @ tests/fake_daemon.py — see what live-feed activity payloads look like in tests
-- search_files: retry @ tests — find all tests touching retry in the client
-- search_files: activity_progress @ tests — find live feed activity_progress payload examples
-- read_file: tests/fake_daemon.py — read push_event implementation
-- search_files: retry_of|activity_progress|"activity"|activity event @ docs/engine-contract.md — check documented live activity event contract
-- search_files: FEED_ACTION_ID_FIELDS|FEED_RETRY_FIELDS|FEED_STATE_FIELDS @ forgel_code/interactive.py — see which fields a feed activity uses for its identifier and retry
-- read_file: forgel_code/interactive.py — read feed field lists and mask_action_data
-- read_file: forgel_code/interactive.py — read mask_action_data body
-- read_file: tests/test_work_history_and_diffs.py — read the test harness helpers before adding a test
-- read_file: tests/test_work_history_and_diffs.py — read the remainder of the concrete action test
-- search_files: drawn=True @ tests/test_work_history_and_diffs.py — find a drawn live-feed test pattern to mirror
-- read_file: tests/test_work_history_and_diffs.py — read a drawn live-feed action test to mirror style
-- edit_file: forgel_code/interactive.py — a report naming the repeated action's own identifier must not rewrite it
-- edit_file: forgel_code/interactive.py — a later report of an already-shown retry settles that entry instead of opening a second one
-- read_file: forgel_code/interactive.py — verify the edited add_feed_action
-- read_file: forgel_code/interactive.py — read the creation tail of add_feed_action
-- edit_file: forgel_code/interactive.py — keep the retry's own later reports matching its retry entry even when identifiers are reused
-- edit_file: tests/test_work_history_and_diffs.py — add a regression test for a retried action whose finish report repeats retry_of
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once', '-v'] — run the new regression test
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_actions', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — run the task's declared test command
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_minimum_engine', 'tests.test_screen', 'tests.test_conversation', 'tests.test_retained_text', 'tests.test_in_flight_indicator', 'tests.test_work_as_it_moves', 'tests.test_resize_redraw', 'tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour'] — verify related suites and the whole-session proof still pass
+- search_files: proposal_all_shown|hides them again|all .* line @ . — locate the message and its count
+- search_files: def proposal_file_lines @ . — inspect how the rendered whole diff counts lines
+- read_file: forgel_code/screen.py — inspect the whole-diff rendering and count
+- read_file: forgel_code/interactive.py — read the message definitions
+- search_files: proposal_all_shown|hides them again|показаны все строки|toutes les|se muestran las|pliega|снова свернёт|replie @ . — find every use of the message
+- read_file: forgel_code/interactive.py — see where the key is listed
+- search_files: prop|differ|diff @ . tests/test_work_history_and_diffs.py — check tests for the details message
+- search_files: line\(s\) shown|all_shown|all \d+ line|Ctrl\+O @ tests — find tests asserting the details notice
+- read_file: tests/test_work_history_and_diffs.py — read the details/whole-diff test
+- edit_file: forgel_code/interactive.py — remove the promise to hide the diff that the append-only details never perform
+- edit_file: forgel_code/screen.py — count diff lines rather than wrapped display rows
+- search_files: action-details @ tests/test_work_history_and_diffs.py — find existing details tests to extend
+- read_file: tests/test_work_history_and_diffs.py — read the drawn code change test
+- search_files: def details_item|details_item\(|action-details|proposal.*whole|whole=True @ forgel_code — understand append-only details behaviour before asserting it
+- read_file: forgel_code/screen.py — read details_item to know what repeated requests do
+- edit_file: tests/test_work_history_and_diffs.py — cover the truthful wording, diff-line count and single showing
+- read_file: tests/test_work_history_and_diffs.py — find the test class for proposal diff rendering
+- read_file: tests/test_work_history_and_diffs.py — see rest of the details reachability test
+- search_files: def diff_page_rows @ forgel_code/screen.py — know the page size formula for the test
+- read_file: forgel_code/screen.py — read page size formula
+- edit_file: tests/test_work_history_and_diffs.py — pin the wording and the diff-line count of the whole-diff notice
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs.DiffPageTest', 'tests.test_work_history_and_diffs.DrawnScreenTest', 'tests.test_work_history_and_diffs.DrawnShortDiffTest', '-v'] — run the diff tests that cover the changed notice
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_localization', 'tests.test_proposal', 'tests.test_screen', 'tests.test_actions'] — verify the module and related suites after the wording fix
+- search_files: hide them|hides them|свернёт|replie|pliega|Ctrl\+O @ . — confirm no other place promises hiding a shown diff
+- run: ['git', '-C', '.', 'diff', '--stat'] — confirm the change touches only the intended files
+- search_files: ^class |test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request @ tests/test_work_history_and_diffs.py — name the class of the changed drawn test
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs.DiffPageTest', 'tests.test_work_history_and_diffs.ReportedChangeTest'] — run exactly the tests I changed
