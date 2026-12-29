@@ -183,12 +183,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
-    {
-      "status": "done",
-      "at": "2026-12-28T23:25:07+00:00"
-    },
     {
       "status": "running",
       "at": "2026-12-28T23:25:08+00:00"
@@ -384,11 +380,15 @@
     {
       "status": "running",
       "at": "2026-12-29T13:06:59+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T13:20:15+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-29T13:04:59+00:00",
-  "finished_at": "2026-12-29T13:06:59+00:00",
+  "finished_at": "2026-12-29T13:20:15+00:00",
   "result": {
     "summary": "Fixed the whole-diff details notice so it states only what the delivered append-only details behaviour performs. In forgel_code/interactive.py the proposal_all_shown wording no longer promises that Ctrl+O hides the diff again: it now reads \"… all %d line(s) shown\" in every locale. In forgel_code/screen.py the notice now counts diff lines (len(rows)) instead of wrapped display rows. Added assertions to tests/test_work_history_and_diffs.py: the compact reported-change test checks the notice wording, the absence of any hide promise and that a repeated Ctrl+O adds nothing; a new DiffPageTest checks that a wrapped multi-line diff reports the diff-line count in the whole-diff notice. Ran the changed tests, the whole test_work_history_and_diffs module and the localization, proposal, screen and actions suites — all pass.",
     "files_changed": [
