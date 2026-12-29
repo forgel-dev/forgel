@@ -19,19 +19,22 @@ Make Forgel Code and the engine report work truthfully and pick up owner message
 
 - `main` — pending, preset python, base 0.23.0, releases 0.24.0
 - `code` — pending, preset python, base 0.15.0, releases 0.16.0
+- `sdk` — pending
 
 ## Tasks
 
 - `20261227174240_answer-any-question-about-the-current-wo` — Answer any question about the current work state accurately and in plain language (main, done)
-- `20261227174240_keep-a-sent-message-visible-until-the-wo` — Keep a sent message visible until the work output for it appears (code, done)
+- `20261227174240_keep-a-sent-message-visible-until-the-wo` — Keep a sent message visible until the work output for it appears (code, pending)
 - `20261227174240_prove-live-work-visibility-step-level-pi` — Prove live work visibility, step-level pickup and status answers in a real-terminal end-to-end run (main, pending)
 - `20261227174240_report-the-concrete-task-stage-release-s` — Report the concrete task stage, release stage with counts, work actions and release history on the live work stream (main, done)
 - `20261227174240_show-a-two-line-live-project-release-and` — Show a two-line live project, release and task block below the input window (code, done)
-- `20261227174240_show-concrete-work-actions-one-page-diff` — Show concrete work actions, one-page diffs with a truncation marker and release history in the main area (code, pending)
+- `20261227174240_show-concrete-work-actions-one-page-diff` — Show concrete work actions, one-page diffs with a truncation marker and release history in the main area (code, done)
 - `20261227174240_take-a-queued-owner-message-at-every-sin` — Take a queued owner message at every single step of every agent at every stage (main, done)
+- `20261229193413_complete-a-remote-daemon-session-in-forg` — Complete a remote daemon session in Forgel Code and keep the client repository's checks green (code, pending)
+- `20261229193413_reach-a-local-daemon-addressed-by-a-loca` — Reach a local daemon addressed by a local name without leaving the machine (sdk, pending)
 
 ## Audit
 
-- Rounds: 1
+- Rounds: 2
 - Verdict: fail
 - Report: `docs/program/releases/20261227170300647839_make-forgel-code-and-the-engine-report-work-trut/audit.md`

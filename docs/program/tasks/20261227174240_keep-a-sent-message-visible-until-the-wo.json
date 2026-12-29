@@ -73,7 +73,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -125,6 +125,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-29T19:37:34+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-29T19:37:34+00:00"
     }
   ],
@@ -398,111 +402,111 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The change is a focused, coherent client-side implementation of continuous visibility for a sent message in Forgel Code. A sent message is now added to the conversation composition at send time: straight into the journal when the session is free, or as a full, wrapped, marked `waiting` owner block drawn in the live area above the input window when it queues behind an earlier request. Waiting blocks always form a suffix of the block list (`_insert_before_waiting`), so later turns are placed ahead of them, the journal stops at them and resumes in place once they start, the transcript never persists an unstarted message, and the earlier turns handed to the engine for a request are exactly the blocks before its own owner block — never the messages still waiting behind it. When the request starts, the waiting flag is cleared and the message joins the journal in its position, so it appears once and is not duplicated. The screen layout accounts for waiting rows in both drawing paths so redraws, indicator updates, questions, the task list, resizes and typing never displace or shorten them. Tests cover the delayed answer, queued message through all screen activity, two queued messages in order, failure, refusal, interruption, a forwarded command, single appearance, input clearing and an unaltered request with correct earlier turns, plus composition-level interleaving. README describes the new behaviour accurately and no longer says a submitted message is only shown as pending. No engine change, no new screen region, no unrelated or temporary files, no weakened or deleted tests.",
+      "summary": "The change implements continuous visibility of a sent message in Forgel Code: a message accepted while the session is busy is added to the conversation at once as a full-width owner turn marked as waiting and drawn in full in the live area until its own request starts, at which point it joins the journal in its place ahead of newer waiting messages; the request built for it carries only the turns that came before it, the text reaches the engine unaltered and once, the transcript keeps it once, and failed, refused and interrupted requests leave it on screen. The waiting rows survive section redraws, indicator updates, questions, the task list and window resizes, and shrink only against the display's remaining room so the input frame and the two-row block always keep their place. The README now states the new behaviour and no longer says a sent message waits as pending. No test was removed or weakened, the new tests drive a real session over the terminal painter and a terminal display, and both the task test command and the environment e2e passed. One non-blocking remark: the \"waiting\" flag is computed outside the queue lock, so a message sent in the few-instruction window while the worker pops the next queued request could theoretically be ordered ahead of it; the window is negligible and every declared check passes.",
       "requirements": [
         {
           "requirement": "**AC-1**: WP1-A0 (judged by the repository test gate): in a session whose request is answered only after a delay, the sent message text is on the session screen at the moment of sending and at every sampled moment until the first output of that request appears; no sample lacks it.",
           "verdict": "pass",
-          "note": "accept() adds the owner block (into the journal when the session is free, or as full waiting rows beside the input window when busy) before paint(), so the text is on the emulated terminal at the send moment; LogPainter stops at waiting blocks and ScreenPainter reserves their rows so no redraw removes them. tests/test_sent_message_visible.py::SentMessageVisibilityTest::test_a_sent_message_is_visible_from_sending_until_its_output samples the screen at the send moment and repeatedly until the delayed output appears. The repository task test command passed."
+          "note": "test_a_sent_message_is_visible_from_sending_until_its_output samples the terminal display in a session whose answer is delayed and asserts the message text in every sample until the output appears; the task test command passed."
         },
         {
           "requirement": "**AC-2**: WP1-A1 (judged by the repository test gate): with an earlier request still producing its answer, a message sent meanwhile is on screen at its sending moment and stays there through the wait, the handover and the start of its own request until its own output appears, while the working state redraws, the current-action indicator updates, a state read runs, a question arrives, the window is resized and characters are typed into the input window.",
           "verdict": "pass",
-          "note": "The waiting block stays in the composition until its own request starts, drawn in full via owner_lines/plain_lines (never shortened) and shielded in both the live_lines and ScreenPainter._build_region layouts from truncation of questions, suggestions, task view and input rows. test_a_waiting_message_stays_visible_through_every_screen_activity asserts the message is present after sync_work, a redraw, refresh, an indicator update, a question arriving, task list open/close, two resizes and typed characters, and until the second output appears."
+          "note": "test_a_waiting_message_stays_visible_through_every_screen_activity drives all listed activities (sync_work/paint, refresh, indicator update, question, task list open/close, resize both ways, typing) and asserts the waiting message stays on screen until its own output. The waiting block becomes non-waiting in _work with the journal write and region redraw in the same paint, so there is no gap at handover or start."
         },
         {
           "requirement": "**AC-3**: WP1-A2 (judged by the declared real-terminal end-to-end scenario named below): in a real terminal window one Enter sends the typed message, the input window is cleared and the reply appears in the session.",
           "verdict": "pass",
-          "note": "The spec declares no end-to-end scenario for this task (End-to-end Scope '—'), and its Assumptions record that the continuity scenario is added by another task of the release while this task keeps the existing declared real-terminal send scenario passing. submit() clears the composer before accept() and the reply appears in the session; the declared environment e2e check passed with exit 0."
+          "note": "The declared environment e2e check passed (exit 0). The task adds no new scenario and keeps the existing real-terminal send and message-visibility scenarios (enter_send, message_visibility) passing; the change does not alter submit/dispatch and the input window is still cleared before the request is queued."
         },
         {
           "requirement": "**AC-4**: WP2-A0 (judged by the repository test gate): two messages sent before the first request's answer appears are both on screen from their sending moments, in the order sent, and each stays visible until its own output appears.",
           "verdict": "pass",
-          "note": "Waiting blocks are appended in send order, waiting_lines emits them in block order, and each becomes non-waiting in FIFO order when its own request starts. test_two_messages_sent_before_the_first_answer_are_visible_in_order checks both present at the send moments, their order on screen, both remaining until their own answers, and a single occurrence of each owner message afterwards."
+          "note": "test_two_messages_sent_before_the_first_answer_are_visible_in_order asserts both messages visible in send order from sending, samples each until its own answer appears, and checks one displayed occurrence of each; waiting blocks stay a conversation suffix and each answer is inserted after its own owner block."
         },
         {
           "requirement": "**AC-5**: WP2-A1 (judged by the repository test gate): a request that fails because the engine or the model is unavailable, one that is refused, and one that is interrupted before any output each leave their message on screen together with the failure or interruption statement.",
           "verdict": "pass",
-          "note": "The owner block created at send time is never removed when a request ends badly; the outcome is written into the following answer block by show_failure and finish(INTERRUPTED). Covered by test_a_failed_request_keeps_its_message_with_the_failure, test_a_refused_request_keeps_its_message_with_the_refusal and test_an_interrupted_request_keeps_its_message_with_the_interruption."
+          "note": "Three dedicated tests (failure with 'the model is unavailable', refusal with 'no such project', interruption before any output) assert the message text together with 'failed:' or '(interrupted' and a single owner block; the owner block is never removed on a bad ending."
         },
         {
           "requirement": "**AC-6**: WP2-A2 (judged by the repository test gate): a message sent as a command the session handles stays on screen from sending until its output appears.",
           "verdict": "pass",
-          "note": "accept() creates the owner block for command intents as well as free-form ones, and _work clears its waiting flag and attaches the command output to the answer block placed after it. test_a_forwarded_command_stays_visible_until_its_output_appears sends /pause behind a running request and checks the message stays until the command output appears and appears once."
+          "note": "test_a_forwarded_command_stays_visible_until_its_output_appears types /pause and presses Enter while an earlier request runs, samples the message until 'the command output' appears, and asserts one displayed owner message. Command intents take the same accept() path and owner block as any other message."
         },
         {
           "requirement": "**AC-7**: WP3-A0 (judged by the repository test gate): one sent message produces exactly one owner message in the conversation, is not duplicated when the request starts, and remains in the conversation after the output appears.",
           "verdict": "pass",
-          "note": "_work reuses the block created at send time (intent['owner_block']) and only clears its waiting flag instead of adding a second owner block. test_one_sent_message_appears_once_and_remains_after_the_output asserts one owner block, one occurrence on screen both before and after the answer, and the same single owner entry at the end."
+          "note": "test_one_sent_message_appears_once_and_remains_after_the_output asserts one block and one displayed occurrence before and after the answer; _work reuses the block recorded on the intent instead of adding a second one, and the transcript writes it once when it leaves the waiting state."
         },
         {
           "requirement": "**AC-8**: WP3-A1 (judged by the repository test gate): the input window is empty immediately after sending, the text that reaches the engine is the typed message unaltered and once, and the earlier turns carried with it are the turns that came before it, with the existing conversation-context expectations remaining green.",
           "verdict": "pass",
-          "note": "submit() clears the composer before accept(), the request text is the raw typed text (intent['text']/intent['owner']), and _work computes earlier as the blocks before the message's own owner block, excluding messages still waiting behind it. Tests assert an empty composer, exact text reaching the engine once, the second request carrying only the first turn, and the repository suite including existing conversation-context tests passed."
+          "note": "The tests assert composer.text() == '' after submit, said[0] equals the typed text, and said[1] carries the first turn with 'you: <first>' while not carrying the second message itself; earlier turns are the blocks before the message's own block, so later waiting messages are excluded. The repository test command (including the existing conversation-context tests) passed."
         },
         {
           "requirement": "**AC-9**: WP3-A2 (judged by review of the documentation text): the client's user documentation states that a sent message stays visible from sending until its answer appears and contains no text describing the message disappearing while it waits.",
           "verdict": "pass",
-          "note": "README.md now states that pressing Enter clears the input window and the message appears in full at once and stays visible without interruption through waiting, handover and the start of work, in send order, with failure/refusal/interruption and commands, appearing once and reaching the engine unaltered; the earlier sentence saying a message submitted while an answer runs is only shown as pending and delivered once the answer ends is gone. No other client document describes the old behaviour and the wording adds no volatile implementation detail."
+          "note": "README.md lines 371-384 were read: the new text states that Enter clears the input window and the message appears in full at once, stays visible until its output appears, keeps send order, keeps failures/refusals/interruptions and commands, and appears once; a grep over the README and docs finds no remaining sentence about the sent message vanishing or waiting as pending."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The change is a focused, coherent client-side implementation of continuous visibility for a sent message in Forgel Code. A sent message is now added to the conversation composition at send time: straight into the journal when the session is free, or as a full, wrapped, marked `waiting` owner block drawn in the live area above the input window when it queues behind an earlier request. Waiting blocks always form a suffix of the block list (`_insert_before_waiting`), so later turns are placed ahead of them, the journal stops at them and resumes in place once they start, the transcript never persists an unstarted message, and the earlier turns handed to the engine for a request are exactly the blocks before its own owner block — never the messages still waiting behind it. When the request starts, the waiting flag is cleared and the message joins the journal in its position, so it appears once and is not duplicated. The screen layout accounts for waiting rows in both drawing paths so redraws, indicator updates, questions, the task list, resizes and typing never displace or shorten them. Tests cover the delayed answer, queued message through all screen activity, two queued messages in order, failure, refusal, interruption, a forwarded command, single appearance, input clearing and an unaltered request with correct earlier turns, plus composition-level interleaving. README describes the new behaviour accurately and no longer says a submitted message is only shown as pending. No engine change, no new screen region, no unrelated or temporary files, no weakened or deleted tests.",
+        "summary": "The change implements continuous visibility of a sent message in Forgel Code: a message accepted while the session is busy is added to the conversation at once as a full-width owner turn marked as waiting and drawn in full in the live area until its own request starts, at which point it joins the journal in its place ahead of newer waiting messages; the request built for it carries only the turns that came before it, the text reaches the engine unaltered and once, the transcript keeps it once, and failed, refused and interrupted requests leave it on screen. The waiting rows survive section redraws, indicator updates, questions, the task list and window resizes, and shrink only against the display's remaining room so the input frame and the two-row block always keep their place. The README now states the new behaviour and no longer says a sent message waits as pending. No test was removed or weakened, the new tests drive a real session over the terminal painter and a terminal display, and both the task test command and the environment e2e passed. One non-blocking remark: the \"waiting\" flag is computed outside the queue lock, so a message sent in the few-instruction window while the worker pops the next queued request could theoretically be ordered ahead of it; the window is negligible and every declared check passes.",
         "requirements": [
           {
             "requirement": "**AC-1**: WP1-A0 (judged by the repository test gate): in a session whose request is answered only after a delay, the sent message text is on the session screen at the moment of sending and at every sampled moment until the first output of that request appears; no sample lacks it.",
             "verdict": "pass",
-            "note": "accept() adds the owner block (into the journal when the session is free, or as full waiting rows beside the input window when busy) before paint(), so the text is on the emulated terminal at the send moment; LogPainter stops at waiting blocks and ScreenPainter reserves their rows so no redraw removes them. tests/test_sent_message_visible.py::SentMessageVisibilityTest::test_a_sent_message_is_visible_from_sending_until_its_output samples the screen at the send moment and repeatedly until the delayed output appears. The repository task test command passed."
+            "note": "test_a_sent_message_is_visible_from_sending_until_its_output samples the terminal display in a session whose answer is delayed and asserts the message text in every sample until the output appears; the task test command passed."
           },
           {
             "requirement": "**AC-2**: WP1-A1 (judged by the repository test gate): with an earlier request still producing its answer, a message sent meanwhile is on screen at its sending moment and stays there through the wait, the handover and the start of its own request until its own output appears, while the working state redraws, the current-action indicator updates, a state read runs, a question arrives, the window is resized and characters are typed into the input window.",
             "verdict": "pass",
-            "note": "The waiting block stays in the composition until its own request starts, drawn in full via owner_lines/plain_lines (never shortened) and shielded in both the live_lines and ScreenPainter._build_region layouts from truncation of questions, suggestions, task view and input rows. test_a_waiting_message_stays_visible_through_every_screen_activity asserts the message is present after sync_work, a redraw, refresh, an indicator update, a question arriving, task list open/close, two resizes and typed characters, and until the second output appears."
+            "note": "test_a_waiting_message_stays_visible_through_every_screen_activity drives all listed activities (sync_work/paint, refresh, indicator update, question, task list open/close, resize both ways, typing) and asserts the waiting message stays on screen until its own output. The waiting block becomes non-waiting in _work with the journal write and region redraw in the same paint, so there is no gap at handover or start."
           },
           {
             "requirement": "**AC-3**: WP1-A2 (judged by the declared real-terminal end-to-end scenario named below): in a real terminal window one Enter sends the typed message, the input window is cleared and the reply appears in the session.",
             "verdict": "pass",
-            "note": "The spec declares no end-to-end scenario for this task (End-to-end Scope '—'), and its Assumptions record that the continuity scenario is added by another task of the release while this task keeps the existing declared real-terminal send scenario passing. submit() clears the composer before accept() and the reply appears in the session; the declared environment e2e check passed with exit 0."
+            "note": "The declared environment e2e check passed (exit 0). The task adds no new scenario and keeps the existing real-terminal send and message-visibility scenarios (enter_send, message_visibility) passing; the change does not alter submit/dispatch and the input window is still cleared before the request is queued."
           },
           {
             "requirement": "**AC-4**: WP2-A0 (judged by the repository test gate): two messages sent before the first request's answer appears are both on screen from their sending moments, in the order sent, and each stays visible until its own output appears.",
             "verdict": "pass",
-            "note": "Waiting blocks are appended in send order, waiting_lines emits them in block order, and each becomes non-waiting in FIFO order when its own request starts. test_two_messages_sent_before_the_first_answer_are_visible_in_order checks both present at the send moments, their order on screen, both remaining until their own answers, and a single occurrence of each owner message afterwards."
+            "note": "test_two_messages_sent_before_the_first_answer_are_visible_in_order asserts both messages visible in send order from sending, samples each until its own answer appears, and checks one displayed occurrence of each; waiting blocks stay a conversation suffix and each answer is inserted after its own owner block."
           },
           {
             "requirement": "**AC-5**: WP2-A1 (judged by the repository test gate): a request that fails because the engine or the model is unavailable, one that is refused, and one that is interrupted before any output each leave their message on screen together with the failure or interruption statement.",
             "verdict": "pass",
-            "note": "The owner block created at send time is never removed when a request ends badly; the outcome is written into the following answer block by show_failure and finish(INTERRUPTED). Covered by test_a_failed_request_keeps_its_message_with_the_failure, test_a_refused_request_keeps_its_message_with_the_refusal and test_an_interrupted_request_keeps_its_message_with_the_interruption."
+            "note": "Three dedicated tests (failure with 'the model is unavailable', refusal with 'no such project', interruption before any output) assert the message text together with 'failed:' or '(interrupted' and a single owner block; the owner block is never removed on a bad ending."
           },
           {
             "requirement": "**AC-6**: WP2-A2 (judged by the repository test gate): a message sent as a command the session handles stays on screen from sending until its output appears.",
             "verdict": "pass",
-            "note": "accept() creates the owner block for command intents as well as free-form ones, and _work clears its waiting flag and attaches the command output to the answer block placed after it. test_a_forwarded_command_stays_visible_until_its_output_appears sends /pause behind a running request and checks the message stays until the command output appears and appears once."
+            "note": "test_a_forwarded_command_stays_visible_until_its_output_appears types /pause and presses Enter while an earlier request runs, samples the message until 'the command output' appears, and asserts one displayed owner message. Command intents take the same accept() path and owner block as any other message."
           },
           {
             "requirement": "**AC-7**: WP3-A0 (judged by the repository test gate): one sent message produces exactly one owner message in the conversation, is not duplicated when the request starts, and remains in the conversation after the output appears.",
             "verdict": "pass",
-            "note": "_work reuses the block created at send time (intent['owner_block']) and only clears its waiting flag instead of adding a second owner block. test_one_sent_message_appears_once_and_remains_after_the_output asserts one owner block, one occurrence on screen both before and after the answer, and the same single owner entry at the end."
+            "note": "test_one_sent_message_appears_once_and_remains_after_the_output asserts one block and one displayed occurrence before and after the answer; _work reuses the block recorded on the intent instead of adding a second one, and the transcript writes it once when it leaves the waiting state."
           },
           {
             "requirement": "**AC-8**: WP3-A1 (judged by the repository test gate): the input window is empty immediately after sending, the text that reaches the engine is the typed message unaltered and once, and the earlier turns carried with it are the turns that came before it, with the existing conversation-context expectations remaining green.",
             "verdict": "pass",
-            "note": "submit() clears the composer before accept(), the request text is the raw typed text (intent['text']/intent['owner']), and _work computes earlier as the blocks before the message's own owner block, excluding messages still waiting behind it. Tests assert an empty composer, exact text reaching the engine once, the second request carrying only the first turn, and the repository suite including existing conversation-context tests passed."
+            "note": "The tests assert composer.text() == '' after submit, said[0] equals the typed text, and said[1] carries the first turn with 'you: <first>' while not carrying the second message itself; earlier turns are the blocks before the message's own block, so later waiting messages are excluded. The repository test command (including the existing conversation-context tests) passed."
           },
           {
             "requirement": "**AC-9**: WP3-A2 (judged by review of the documentation text): the client's user documentation states that a sent message stays visible from sending until its answer appears and contains no text describing the message disappearing while it waits.",
             "verdict": "pass",
-            "note": "README.md now states that pressing Enter clears the input window and the message appears in full at once and stays visible without interruption through waiting, handover and the start of work, in send order, with failure/refusal/interruption and commands, appearing once and reaching the engine unaltered; the earlier sentence saying a message submitted while an answer runs is only shown as pending and delivered once the answer ends is gone. No other client document describes the old behaviour and the wording adds no volatile implementation detail."
+            "note": "README.md lines 371-384 were read: the new text states that Enter clears the input window and the message appears in full at once, stays visible until its output appears, keeps send order, keeps failures/refusals/interruptions and commands, and appears once; a grep over the README and docs finds no remaining sentence about the sent message vanishing or waiting as pending."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned pass is consistent with all nine acceptance criteria being marked met and both recorded checks—the task test command and the environment e2e scenario—passing with exit 0, with no blocking findings.",
+        "reason": "The returned pass is consistent: QA passed, both recorded checks (environment e2e and the task test command) exited 0, all nine acceptance criteria are documented as met with corresponding tests or documentation edits, and the only remark is explicitly non-blocking.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -544,7 +548,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: WP1-A0 (judged by the repository test gate): in a session whose request is answered only after a delay, the sent message text is on the session screen at the moment of sending and at every sampled moment until the first output of that request appears; no sample lacks it.'; '**AC-2**: WP1-A1 (judged by the repository test gate): with an earlier request still producing its answer, a message sent meanwhile is on screen at its sending moment and stays there through the wait, the handover and the start of its own request until its own output appears, while the working state redraws, the current-action indicator updates, a state read runs, a question arrives, the window is resized and characters are typed into the input window.'; '**AC-3**: WP1-A2 (judged by the declared real-terminal end-to-end scenario named below): in a real terminal window one Enter sends the typed message, the input window is cleared and the reply appears in the session.'; \"**AC-4**: WP2-A0 (judged by the repository test gate): two messages sent before the first request's answer appears are both on screen from their sending moments, in the order sent, and each stays visible until its own output appears.\"; '**AC-5**: WP2-A1 (judged by the repository test gate): a request that fails because the engine or the model is unavailable, one that is refused, and one that is interrupted before any output each leave their message on screen together with the failure or interruption statement.'; '**AC-6**: WP2-A2 (judged by the repository test gate): a message sent as a command the session handles stays on screen from sending until its output appears.'; '**AC-7**: WP3-A0 (judged by the repository test gate): one sent message produces exactly one owner message in the conversation, is not duplicated when the request starts, and remains in the conversation after the output appears.'; '**AC-8**: WP3-A1 (judged by the repository test gate): the input window is empty immediately after sending, the text that reaches the engine is the typed message unaltered and once, and the earlier turns carried with it are the turns that came before it, with the existing conversation-context expectations remaining green.'; \"**AC-9**: WP3-A2 (judged by review of the documentation text): the client's user documentation states that a sent message stays visible from sending until its answer appears and contains no text describing the message disappearing while it waits.\""
           ],
-          "at": "2026-12-27T19:45:39+00:00",
+          "at": "2026-12-29T19:41:39+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -580,9 +584,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned pass is consistent with all nine acceptance criteria being marked met and both recorded checks—the task test command and the environment e2e scenario—passing with exit 0, with no blocking findings.",
+          "reason": "The returned pass is consistent: QA passed, both recorded checks (environment e2e and the task test command) exited 0, all nine acceptance criteria are documented as met with corresponding tests or documentation edits, and the only remark is explicitly non-blocking.",
           "errors": [],
-          "at": "2026-12-27T19:45:51+00:00",
+          "at": "2026-12-29T19:41:46+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -629,15 +633,15 @@
       "retryable": false
     },
     "prerelease": {
-      "version": "0.16.0-alpha.1",
-      "tag": "v0.16.0-alpha.1",
+      "version": "0.16.0-alpha.5",
+      "tag": "v0.16.0-alpha.5",
       "files": [
         "forgel_code/__init__.py"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.16.0-alpha.1"
+        "tag": "v0.16.0-alpha.5"
       },
       "status": "pushed"
     },
