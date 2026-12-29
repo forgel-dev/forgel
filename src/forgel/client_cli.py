@@ -370,6 +370,19 @@ def target(ledger: Ledger, args: Any) -> dict[str, Any]:
     return resolve_project(ledger, token)
 
 
+def _live_state(
+    layout: ProjectLayout,
+    task_list: list[dict[str, Any]],
+    releases: list[dict[str, Any]],
+) -> progress.LiveState:
+    """The concrete stage and task counts of every task and release."""
+
+    hints = progress.JournalHints()
+    for record in progress.read_journal(layout):
+        hints.observe(record)
+    return progress.LiveState(task_list, releases, hints)
+
+
 def _concrete_stages(
     layout: ProjectLayout,
     task_list: list[dict[str, Any]],
@@ -377,10 +390,7 @@ def _concrete_stages(
 ) -> tuple[dict[str, str], dict[str, str]]:
     """The concrete stage of every task and every release the records hold."""
 
-    hints = progress.JournalHints()
-    for record in progress.read_journal(layout):
-        hints.observe(record)
-    state = progress.LiveState(task_list, releases, hints)
+    state = _live_state(layout, task_list, releases)
     release_stages = {
         release_id: str(info.get("stage") or "")
         for release_id, info in state.release_info.items()
@@ -1443,14 +1453,13 @@ def release_view(layout: ProjectLayout) -> dict[str, Any] | None:
     """
 
     releases = release_train.list_releases(layout)
-    _, release_stages = _concrete_stages(
-        layout, task_store.list_tasks(layout), releases
-    )
+    state = _live_state(layout, task_store.list_tasks(layout), releases)
     for release in releases:
         status = str(release.get("status") or "")
         if status in progress.RELEASE_WORKING_STATES or status == "planned":
             release_id = str(release.get("id") or "")
-            stage = release_stages.get(release_id, status) or status
+            info = state.release_info.get(release_id) or {}
+            stage = str(info.get("stage") or "") or status
             return {
                 "id": release_id,
                 "title": str(release.get("title") or ""),
@@ -1459,6 +1468,8 @@ def release_view(layout: ProjectLayout) -> dict[str, Any] | None:
                     progress.RELEASE, stage, status
                 )
                 or stage,
+                "finished": info.get("finished"),
+                "total": info.get("total"),
             }
     return None
 

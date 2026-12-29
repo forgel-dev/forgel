@@ -528,7 +528,7 @@
   "live_progress_release": "Релиз {title}: {activity}.",
   "live_history": "История релиза {title}: {count} записей.",
   "live_activity_task_running": "выполняется работа над изменением",
-  "live_activity_task_review": "идёт проверка качества и приёмка",
+  "live_activity_task_review": "в независимой проверке",
   "live_activity_task_planning": "пишутся требования к задаче",
   "live_activity_task_execution": "выполняется работа над изменением",
   "live_activity_task_verification": "выполняются проверки качества",

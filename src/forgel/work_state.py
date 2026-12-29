@@ -67,11 +67,6 @@ _ACTOR_WORDS = {
     activity.ACTOR_RUNTIME: "the engine",
 }
 _LANG = "en"
-# A concrete stage whose shared client wording still names a stage the process
-# no longer has (review is the last stage of a task).
-_STAGE_WORDS = {
-    (progress.TASK, "review"): "in independent review",
-}
 
 
 def pipeline() -> tuple[tuple[str, str], ...]:
@@ -384,8 +379,6 @@ def _working(
 def _stage_words(work: str, concrete: str, status: str = "") -> str:
     """What the work is doing at a concrete stage, in the project's words."""
 
-    if (work, concrete) in _STAGE_WORDS:
-        return _STAGE_WORDS[(work, concrete)]
     keys: list[str] = []
     if concrete:
         keys.append(f"live_activity_{work}_{concrete}")

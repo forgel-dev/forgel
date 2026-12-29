@@ -648,8 +648,9 @@ Result: `project`, an object with `id`, `name`, `layout`, `recipe`,
 `approvals` (for `staging` and `production`: `decision`, `actor` and `at`, or
 `null`), `reconciliation`, `proposals` (the number of proposals) and `events`
 (the recent stage events, each with `stage` and `status`); and `release` — the
-current release as an object with `id`, `title`, `status` and `stage`, or
-`null` when the project has none. The task objects and the current release
+current release as an object with `id`, `title`, `status`, `stage`, `finished`
+and `total` (the finished and total task counts of that release), or `null`
+when the project has none. The task objects and the current release
 carry the concrete stage the work has reached in the project's ordinary words:
 the stage a task is at while it is being worked (empty when it is not) and the
 stage the release has reached across its life from planning through the work

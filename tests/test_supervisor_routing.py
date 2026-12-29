@@ -625,6 +625,79 @@ class SupervisorRoutingTest(unittest.TestCase):
             get_task(layout_b, str(task_b["id"]))["status"], "done"
         )
 
+    def test_state_queries_answer_from_live_state_while_the_projects_work_is_held(
+        self,
+    ) -> None:
+        alpha, layout_a, task_a = self._project("State Read Alpha")
+        alpha_id = str(alpha["id"])
+        server = forwarding.DaemonRequestServer(
+            self.home, lambda _message: None
+        )
+        self.addCleanup(server.close)
+        started = threading.Event()
+        release = threading.Event()
+
+        def hook(project, task, layout):
+            started.set()
+            if not release.wait(10):
+                raise RuntimeError("the held step was never released")
+            return {"summary": "done"}
+
+        with (
+            patch(
+                "forgel.daemon.CodingAgent",
+                agent_factory({alpha_id: hook}),
+            ),
+            patch("forgel.daemon.handle_failure"),
+        ):
+            runner, errors = self._start_cycle(server, GateClient())
+            try:
+                self.assertTrue(started.wait(10))
+                began = time.monotonic()
+                tasks_result, _output, _frames = self._request(
+                    "tasks", {"project": alpha_id}
+                )
+                self.assertLess(time.monotonic() - began, 5.0)
+                assert tasks_result is not None
+                self.assertTrue(tasks_result["ok"], tasks_result)
+                listed = tasks_result["result"]["tasks"]
+                self.assertTrue(
+                    any(
+                        str(item.get("id")) == str(task_a["id"])
+                        and str(item.get("status")) == "running"
+                        and str(item.get("stage")) == "implementing the change"
+                        for item in listed
+                    ),
+                    listed,
+                )
+                began = time.monotonic()
+                status_result, _output, _frames = self._request(
+                    "status", {"project": alpha_id}
+                )
+                self.assertLess(time.monotonic() - began, 5.0)
+                assert status_result is not None
+                self.assertTrue(status_result["ok"], status_result)
+                self.assertEqual(
+                    str(status_result["result"]["project"]["state"]),
+                    "task running",
+                )
+                self.assertTrue(
+                    any(
+                        str(item.get("id")) == str(task_a["id"])
+                        and str(item.get("stage")) == "implementing the change"
+                        for item in status_result["result"]["project"]["tasks"]
+                    )
+                )
+                self.assertFalse(release.is_set())
+            finally:
+                release.set()
+                runner.join(20)
+        self.assertFalse(runner.is_alive())
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            get_task(layout_a, str(task_a["id"]))["status"], "done"
+        )
+
     def test_operations_of_one_project_are_serial_and_another_proceeds(
         self,
     ) -> None:

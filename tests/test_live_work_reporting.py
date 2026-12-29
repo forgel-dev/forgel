@@ -7,7 +7,15 @@ import unittest
 from pathlib import Path
 from typing import Any, Callable
 
-from forgel import activity, client_cli, event_stream, release_train, tasks
+from forgel import (
+    activity,
+    client_cli,
+    event_stream,
+    progress,
+    release_train,
+    tasks,
+    work_state,
+)
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
@@ -333,6 +341,13 @@ class ReleaseStageAndCountsTest(_Base):
                 for item in self._progress(seen, "task")
             )
         )
+        review_event = [
+            item
+            for item in self._progress(events, "task")
+            if item.get("id") == one
+            and item.get("task_stage") == "review"
+        ][-1]
+        self.assertEqual(review_event["activity"], "in independent review")
         self.assertEqual(
             self._records_task(one)["status"], "running"
         )
@@ -1176,6 +1191,28 @@ class ClientStatusStagesTest(_Base):
         )
 
 
+    def test_the_release_reports_its_own_finished_and_total_task_counts(
+        self,
+    ) -> None:
+        release_id = "20261227000004_counts"
+        release = self._release("running", release_id=release_id)
+        first = self._task("First change", release_id, 1)
+        self._task("Second change", release_id, 2)
+        self._save_release(release)
+        view = client_cli.release_view(self.layout)
+        assert view is not None
+        self.assertEqual((view["finished"], view["total"]), (0, 2))
+        self._move(
+            first,
+            "done",
+            finished_at="2026-12-27T02:00:00+00:00",
+            result={"summary": "done", "review": {"status": "pass"}},
+        )
+        view = client_cli.release_view(self.layout)
+        assert view is not None
+        self.assertEqual((view["finished"], view["total"]), (1, 2))
+
+
 class StreamProjectNameTest(_Base):
     """Every stream frame names the project so the block shows its name."""
 
@@ -1200,6 +1237,153 @@ class StreamProjectNameTest(_Base):
         )
         self.assertEqual(snapshot["project"], self.project_id)
         self.assertEqual(snapshot["name"], "Live reporting")
+
+
+class SharedOrdinaryWordingTest(_Base):
+    """One ordinary wording per stage and role is shared by the screen and the answers."""
+
+    def _screen_task_stage(self) -> str:
+        project = self.ledger.get_project(self.project_id)
+        assert project is not None
+        view = client_cli.project_view(self.ledger, project)
+        task = view.get("task") or {}
+        return str(task.get("stage") or "")
+
+    def _assert_task_stage(self, stage: str, expected: str) -> None:
+        state = work_state.state(self.layout)
+        self.assertEqual(state["task_stage"], stage)
+        self.assertEqual(state["task_stage_words"], expected)
+        self.assertEqual(self._screen_task_stage(), expected)
+        self.assertIn(
+            f"Task stage: {stage} — {expected}",
+            work_state.render(self.layout),
+        )
+        self.assertNotEqual(expected, stage)
+        self.assertNotIn("_", expected)
+        self.assertNotIn("acceptance", expected.casefold())
+        self.assertNotIn("quality review", expected.casefold())
+
+    def test_every_concrete_task_stage_reads_one_shared_ordinary_word(
+        self,
+    ) -> None:
+        release_id = "20261227000005_task_words"
+        release = self._release("running", release_id=release_id)
+        task_title = "First change"
+        task = self._task(task_title, release_id, 1)
+        self._save_release(release)
+        self._move(task, "running", result={})
+        self._assert_task_stage("execution", "implementing the change")
+        self._move(task, "running", result={"resume_stage": "qa"})
+        self._assert_task_stage("verification", "running the quality checks")
+        self._move(task, "review", result={})
+        self._assert_task_stage("review", "in independent review")
+        self._move(task, "running", result={})
+        activity.step(
+            self.layout,
+            actor="requirements writer",
+            stage="planning",
+            action="write the task requirements",
+            target=task_title,
+            work="task",
+            work_id=task,
+            title=task_title,
+        )
+        self._assert_task_stage("planning", "writing the task requirements")
+
+    def _assert_release_stage(self, stage: str, expected: str) -> None:
+        state = work_state.state(self.layout)
+        self.assertEqual(state["release_stage"], stage)
+        self.assertEqual(state["release_stage_words"], expected)
+        view = client_cli.release_view(self.layout)
+        assert view is not None
+        self.assertEqual(view["stage"], expected)
+        self.assertIn(
+            f"Release stage: {stage} — {expected}",
+            work_state.render(self.layout),
+        )
+        self.assertNotEqual(expected, stage)
+        self.assertNotIn("_", expected)
+
+    def test_every_concrete_release_stage_reads_one_shared_ordinary_word(
+        self,
+    ) -> None:
+        release_id = "20261227000006_release_words"
+        release = self._release("planned", release_id=release_id)
+        task = self._task("First change", release_id, 1)
+        self._save_release(release)
+        self._assert_release_stage("planning", "planning the release")
+        release["status"] = "running"
+        self._save_release(release)
+        self._move(task, "running", result={})
+        self._assert_release_stage("execution", "working on the release tasks")
+        self._move(task, "running", result={"resume_stage": "qa"})
+        self._assert_release_stage(
+            "verification", "verifying the release tasks"
+        )
+        self._move(
+            task,
+            "done",
+            finished_at="2026-12-27T02:00:00+00:00",
+            result={"summary": "done", "review": {"status": "pass"}},
+        )
+        activity.step(
+            self.layout,
+            actor="release auditor",
+            stage="release",
+            action="audit the change set",
+            target=release_id,
+            work="release",
+            work_id=release_id,
+            title=release["title"],
+        )
+        self._assert_release_stage("audit", "auditing the change set")
+        release["status"] = "finalizing"
+        self._save_release(release)
+        self._assert_release_stage(
+            "finalization", "finalizing and publishing the release"
+        )
+
+    def test_every_working_role_reads_in_ordinary_words(self) -> None:
+        self._save_release(self._release("running"))
+        roles = {
+            "coding agent": ("execution", "the coder"),
+            "reviewer": ("review", "the reviewer"),
+            "planner": ("planning", "the planner"),
+            "requirements writer": ("planning", "the requirements writer"),
+            "release auditor": ("release", "the release auditor"),
+            "release finalizer": ("release", "the release finalizer"),
+            "product agent": ("product", "the product planner"),
+            activity.ACTOR_RUNTIME: ("verification", "the engine"),
+        }
+        for actor, (stage, ordinary) in roles.items():
+            with self.subTest(actor=actor):
+                with activity.action(
+                    self.layout,
+                    actor=actor,
+                    stage=stage,
+                    action="check the app.py change",
+                    target="app.py",
+                    work="task",
+                    work_id="t1",
+                    title="The task",
+                ):
+                    state = work_state.state(self.layout)
+                    working = state["working"]
+                    assert working is not None
+                    self.assertEqual(working["actor_words"], ordinary)
+                    line = next(
+                        row
+                        for row in work_state.render(self.layout).splitlines()
+                        if row.startswith("Working now:")
+                    )
+                    self.assertEqual(
+                        line,
+                        f"Working now: {ordinary} — check the app.py change",
+                    )
+                    self.assertNotEqual(ordinary.casefold(), actor.casefold())
+                    self.assertNotIn("_", ordinary)
+                    if actor not in ordinary:
+                        self.assertNotIn(actor, line)
 
 
 if __name__ == "__main__":
