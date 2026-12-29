@@ -1,0 +1,81 @@
+{
+  "id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+  "title": "Complete a remote daemon session in Forgel Code and keep the client repository's checks green",
+  "spec": "docs/program/specs/20261229193413_complete-a-remote-daemon-session-in-forg.md",
+  "summary": "A Forgel Code session opened against a remote daemon completes the owner's request exactly as it does against a local daemon: the answer arrives as it is written, a question the remote engine raises is shown to the owner and can be answered, and the request stays visible as in flight while it runs. The client repository's own checks run to green with no failing, erroring or skipped test.",
+  "requirements": [
+    "R0 Remote answer: in a session opened against a remote daemon, a message the owner types and sends is carried to that remote daemon, and the answer the remote daemon produces for it is shown as it is written — the answer text becomes visible on the screen while the request is still running, and the screen ends with the complete answer when the request completes.",
+    "R1 Remote in-flight visibility: from the moment the owner sends the message until the request ends, the session shows the request as in flight with the same running indication a same-machine session shows, and the sent message stays visible on the screen for that whole time; the running indication disappears when the request ends, whether it completed, failed or was interrupted.",
+    "R2 Remote question: when the work of the remote daemon needs a decision from the owner — either while the owner's own request is running or while the session is waiting at the prompt with nothing sent — the session displays that question with its own words, every ready-made answer it offers and the form for the owner's own text, with the same single-choice, several-choice and typed-answer behaviour as a question of a same-machine session; the answer or choice the owner gives is delivered to the remote daemon for exactly that question, the asking work continues with that decision, and the question leaves the screen.",
+    "R3 No local service for a remote target: a session opened against a remote daemon starts no local daemon, uses no local access record and records no local work or local state for the session.",
+    "R4 Fully green checks: every check that the client repository's own set of checks collects runs in the repository's gate and ends with a passing outcome; no check ends as failing, erroring, skipped or an expected failure.",
+    "R5 Nothing removed or weakened: no existing check of the client repository is deleted, disabled, skipped, marked as an expected failure or rewritten to prove less than it proved before.",
+    "R6 Remote-session coverage in the checks: the client repository's own checks cover the behaviour this task delivers — the answer written as it arrives in a remote session, the request shown as in flight with the sent message staying visible, and the display of a question raised by the remote daemon with delivery of the owner's answer to that daemon — so the checks fail when any of that behaviour is absent or regresses."
+  ],
+  "acceptance": [
+    "A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.",
+    "A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.",
+    "A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.",
+    "A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.",
+    "A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.",
+    "A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered."
+  ],
+  "work_packages": [
+    {
+      "title": "A remote-daemon session completes the owner's request exactly as a same-machine session does",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "The client repository's own checks run fully green with nothing skipped, removed or weakened",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-29T19:34:13+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-29T20:52:49+00:00"
+    }
+  ],
+  "created_at": "2026-12-29T19:34:13+00:00",
+  "started_at": "2026-12-29T20:52:49+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
