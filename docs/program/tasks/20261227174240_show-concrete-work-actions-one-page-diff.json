@@ -187,20 +187,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-28T21:24:10+00:00"
-    },
-    {
-      "status": "done",
-      "at": "2026-12-28T21:59:35+00:00"
-    },
-    {
-      "status": "running",
-      "at": "2026-12-28T21:59:35+00:00"
-    },
     {
       "status": "failed",
       "at": "2026-12-28T22:06:00+00:00"
@@ -388,13 +376,25 @@
     {
       "status": "done",
       "at": "2026-12-29T12:27:08+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-29T12:27:09+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-29T12:40:53+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-29T12:41:12+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-29T12:15:13+00:00",
-  "finished_at": "2026-12-29T12:27:08+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Fixed the remaining review defect (AC-4) for the settled action entry in Forgel Code.\n\n- `forgel_code/screen.py`: the row naming an action and its target now carries only the action, the target and the state word last, with nothing after it. The failure reason, or the reason an action ended without a final state, is no longer squeezed into that row at one third of the width; it is carried in the attribution row beneath the naming row beside the reporting role and stage (result for finished actions, reason or result for failed and not-completed ones). A new `action_attribution_parts`/`action_attribution_text` helper builds that attribution once; `action_shortened` now reports shortening of the target or the attribution row, so the whole entry stays one request away through the details entry, and the details entry carries the whole result as well as the whole failure reason.\n- `tests/test_work_history_and_diffs.py`: updated the assertions that encoded the old premise (reason on the naming row) to the outcome-last row with the reason and stage beneath it, and added `FailedActionReasonTest` proving on the drawn terminal that a failed action shows its reason and stage beneath the naming row, that an action ending without a final state shows the reason the work gave, and that a long failure reason is marked shortened in the attribution row and shown whole on request without running the work again.\n- `tests/test_actions.py`: updated two assertions in the same direction (reason beneath the naming row, state word last on it).\n- `README.md`: corrected the wording that described the failure reason as \"short\" on the entry, keeping the documented behaviour accurate.\n\nThe work already completed in the previous attempt (streaming renderer withholding unstable rows, live action entries, release and task transition entries, bounded page diffs with Ctrl+O reachability, project scoping, bounded joined history) is unchanged. Tests run: the task test command plus `tests.test_actions`, `tests.test_screen`, `tests.test_resize_redraw`, `tests.test_in_flight_indicator`, `tests.test_work_as_it_moves`, `tests.test_minimum_engine`, `tests.test_live_work`, `tests.test_conversation`, `tests.test_retained_text`, `tests.test_display` and the whole-session proof test — all pass.",
+    "summary": "Fixed the remaining review defect (AC-4) for the settled action entry in Forgel Code.\n\n- `forgel_code/screen.py`: the row naming an action and its target now carries only the action, the target and the state word last, with nothing after it. The failure reason, or the reason an action ended without a final state, is no longer squeezed into that row at one third of the width; it is carried in the attribution row beneath the naming row beside the reporting role and stage (result for finished actions, reason or result for failed and not-completed ones). A new `action_attribution_parts`/`action_attribution_text` helper builds that attribution once; `action_shortened` now reports shortening of the target or the attribution row, so the whole entry stays one request away through the details entry, and the details entry carries the whole result as well as the whole failure reason.\n- `tests/test_work_history_and_diffs.py`: updated the assertions that encoded the old premise (reason on the naming row) to the outcome-last row with the reason and stage beneath it, and added `FailedActionReasonTest` proving on the drawn terminal that a failed action shows its reason and stage beneath the naming row, that an action ending without a final state shows the reason the work gave, and that a long failure reason is marked shortened in the attribution row and shown whole on request without running the work again.\n- `tests/test_actions.py`: updated two assertions in the same direction (reason beneath the naming row, state word last on it).\n- `README.md`: corrected the wording that described the failure reason as \"short\" on the entry, keeping the documented behaviour accurate.\n\nThe work already completed in the previous attempt (streaming renderer withholding unstable rows, live action entries, release and task transition entries, bounded page diffs with Ctrl+O reachability, project scoping, bounded joined history) is unchanged. Tests run: the task test command plus `tests.test_actions`, `tests.test_screen`, `tests.test_resize_redraw`, `tests.test_in_flight_indicator`, `tests.test_work_as_it_moves`, `tests.test_minimum_engine`, `tests.test_live_work`, `tests.test_conversation`, `tests.test_retained_text`, `tests.test_display` and the whole-session proof test — all pass.; task review failed",
     "files_changed": [
       "README.md",
       "forgel_code/markup.py",
@@ -18109,7 +18109,7 @@
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         },
         {
-          "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
+          "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_actions tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
           "exit_code": 0,
           "scope": "task",
           "repo": "code",
@@ -18130,7 +18130,7 @@
         },
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
+          "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_actions tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -18143,233 +18143,443 @@
       "review_required": false,
       "failure_kind": ""
     },
-    "rework_count": 24,
+    "rework_count": 25,
     "feedback": [
-      "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave."
+      "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested."
     ],
     "last_failure": {
       "kind": "review",
-      "message": "The change delivers the concrete-action feed, the pinned live area for running actions, release and task transition entries, page-sized diffs with a shortened marker and Ctrl+O reachability, project scoping, bounded joined history and the preserved screen behaviour, with a large new unit-test suite (no test removed, weakened, skipped or reading documentation) and passing real-terminal end-to-end evidence (environment e2e and the task test command both exit 0). Every acceptance criterion is met except AC-4: the settled action entry for a failed or not-completed action prints a shortened copy of the failure reason on the row that names the action and its target and never places the failure reason on a row beneath that row, which AC-4 explicitly requires.",
+      "message": "The change delivers the requested main-area behaviour in Forgel Code: concrete action entries (model steps, tool/command calls, runtime operations) with a live area above the input, progress updating the same entry, one settled entry on finish/fail, one-page diffs with a truncation marker and Ctrl+O reachability, release and task transition history, project scoping and an untouched journal, backed by extensive new tests and the passing real-terminal environment e2e. One concrete logical error remains in the live work feed: the client decides a report is a retry purely from the presence of the retry field, so a later report of the same retried action (its own completion or failure, which the engine emits with the same identifier and with the retry field still on it) spawns a second entry instead of settling the running one. That leaves the retry's first entry reading as running (later marked not completed, or never settled when the work is outside the owner's own request) and duplicates the retried action as two entries, violating the criterion that a settled entry appears exactly once. All other criteria are met; no test is weakened and documentation is text without volatile implementation detail.",
       "retryable": false
     },
     "review": {
       "status": "fail",
-      "summary": "The change delivers the concrete-action feed, the pinned live area for running actions, release and task transition entries, page-sized diffs with a shortened marker and Ctrl+O reachability, project scoping, bounded joined history and the preserved screen behaviour, with a large new unit-test suite (no test removed, weakened, skipped or reading documentation) and passing real-terminal end-to-end evidence (environment e2e and the task test command both exit 0). Every acceptance criterion is met except AC-4: the settled action entry for a failed or not-completed action prints a shortened copy of the failure reason on the row that names the action and its target and never places the failure reason on a row beneath that row, which AC-4 explicitly requires.",
+      "summary": "The change delivers the requested main-area behaviour in Forgel Code: concrete action entries (model steps, tool/command calls, runtime operations) with a live area above the input, progress updating the same entry, one settled entry on finish/fail, one-page diffs with a truncation marker and Ctrl+O reachability, release and task transition history, project scoping and an untouched journal, backed by extensive new tests and the passing real-terminal environment e2e. One concrete logical error remains in the live work feed: the client decides a report is a retry purely from the presence of the retry field, so a later report of the same retried action (its own completion or failure, which the engine emits with the same identifier and with the retry field still on it) spawns a second entry instead of settling the running one. That leaves the retry's first entry reading as running (later marked not completed, or never settled when the work is outside the owner's own request) and duplicates the retried action as two entries, violating the criterion that a settled entry appears exactly once. All other criteria are met; no test is weakened and documentation is text without volatile implementation detail.",
       "requirements": [
+        {
+          "requirement": "FR-1: R1: The main area shows the concrete actions the work reports as they happen — each model step, each tool or command call the model makes, and each runtime operation — and not only the change from one task to the next.",
+          "verdict": "pass",
+          "note": "feed_activity_action and apply_feed_activity render every reported action kind (step, tool, call, runtime operation) into the main area."
+        },
+        {
+          "requirement": "FR-2: R2: Each reported action appears as an entry naming the action and what it acted on, together with what the work reported about it: who or at which stage reported it, the release or task it belongs to, its progress while it runs, a retry naming the action it repeats, and the result it gave.",
+          "verdict": "pass",
+          "note": "screen.action_lines and action_attribution_parts show name, target, actor, stage, release, task, progress, retry reference and result."
+        },
+        {
+          "requirement": "FR-3: R3: A running action is shown in a live area at the bottom of the main area, directly above the input window and below the settled history; that live area is not part of the settled history.",
+          "verdict": "pass",
+          "note": "screen.running_action_lines is drawn inside the live region above the framed input and below the journal; started actions are skipped by the journal writer."
+        },
+        {
+          "requirement": "FR-4: R4: A progress report for a running action updates that same live entry and adds no other entry anywhere on the screen.",
+          "verdict": "pass",
+          "note": "activity_progress events merge into the item matched by identifier; the live entry is redrawn in place."
+        },
+        {
+          "requirement": "FR-5: R5: When an action settles, exactly one settled row for it is appended to the settled history once, and its live entry disappears from the live area; no entry is shown twice.",
+          "verdict": "fail",
+          "note": "For a retried action the finish report still carries the retry field, so add_feed_action (forgel_code/interactive.py:7803-7818) opens a second entry with a generated id and re-points the identifier mapping, while the first retry entry stays at outcome 'started' and is later marked not completed (or left running). Two entries for one action, one of which keeps reading as running."
+        },
+        {
+          "requirement": "FR-6: R6: A long-running action stays visible in the live area for as long as the work reports it running and is never shown as already ended while it still runs.",
+          "verdict": "pass",
+          "note": "running_pin holds the area steady and started items stay in the live area until their outcome arrives."
+        },
+        {
+          "requirement": "FR-7: R7: Settled entries appear in the order the work reported the actions, and a settled row is appended only at a point where it can be appended in that order without altering the entries already shown.",
+          "verdict": "pass",
+          "note": "Settling writes the entry at the moment the outcome arrives (ScreenPainter._settle_running/_write_action); no earlier row is rewritten."
+        },
+        {
+          "requirement": "FR-8: R8: An action entry reported after a running action is not held back by that running action: it is shown as soon as it can be appended in the reported order.",
+          "verdict": "pass",
+          "note": "screen._block advances past started actions so later entries are written immediately."
+        },
+        {
+          "requirement": "FR-9: R9: The settled history above the live area keeps its exact text and is never rewritten, inserted into or re-ordered by later entries, by the owner typing, or by a window resize.",
+          "verdict": "pass",
+          "note": "The journal is written once into the terminal's own scrollback; only the live region is redrawn on typing or resize."
+        },
+        {
+          "requirement": "FR-10: R10: The row of a settled action entry that names the action and its target ends with the state word for the action's outcome, with nothing else on that row after it.",
+          "verdict": "pass",
+          "note": "action_lines builds '• <name> <target>  <state word>' with the state word last; covered by an explicit regex assertion in the tests."
+        },
+        {
+          "requirement": "FR-11: R11: The state words are the ones the window already uses for an action's outcome: running while the action runs, done when it finishes, failed when it fails, and not completed for an action whose work ended without a final state.",
+          "verdict": "pass",
+          "note": "MESSAGES action_outcome_started/done/failed/not_completed give running, done, failed, not completed."
+        },
+        {
+          "requirement": "FR-12: R12: The result, or the failure reason, and who or at which stage reported the action appear on rows of that same entry beneath the row that names the action.",
+          "verdict": "pass",
+          "note": "action_attribution_lines renders the indented row under the entry's own row carrying actor, stage, result or reason."
+        },
+        {
+          "requirement": "FR-13: R13: An action whose work ended without a final state carries the reason the work gave, when the work gave one.",
+          "verdict": "pass",
+          "note": "feed_activity_action keeps reason for failed and not-completed outcomes, and abandon_actions/abandon_feed_actions preserve the recorded data."
+        },
+        {
+          "requirement": "FR-14: R14: The main area shows the history of work on the release, so the owner follows the release and not only its tasks.",
+          "verdict": "pass",
+          "note": "observe_stage and reported history entries emit release-stage entries alongside task entries."
+        },
+        {
+          "requirement": "FR-15: R15: A transition entry names the task by the identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words for them with an arrow between them.",
+          "verdict": "pass",
+          "note": "activity_task_change emits 'task <name>: <old> → <new>'; observe_stage appends '· release <name>'."
+        },
+        {
+          "requirement": "FR-16: R16: A task's state change is shown the same way as its stage change, and a change the work reports is not omitted because a task listing still shows the earlier state.",
+          "verdict": "pass",
+          "note": "observe_tasks records event_from/event_from_stage and suppresses the reverse entry when a listing still reports the old state."
+        },
+        {
+          "requirement": "FR-17: R17: When the work changes code, the main area shows the change as a diff that states per file what is added and what is removed.",
+          "verdict": "pass",
+          "note": "Proposal diffs name each file with per-file added/removed counts and '+'/'-' rows; reported work-feed changes are converted by feed_change_data."
+        },
+        {
+          "requirement": "FR-18: R18: A diff larger than one visible page of the main area is shown as at most one page together with a clear marker that it has been shortened and how much of it is not shown.",
+          "verdict": "pass",
+          "note": "limit_diff_units cuts to diff_page_rows(height) and appends the '… N more line(s) not shown' marker."
+        },
+        {
+          "requirement": "FR-19: R19: The rest of a shortened diff, and the whole target and the whole result of a shortened action entry, are reachable on request without the work being run again.",
+          "verdict": "pass",
+          "note": "details_item/action_detail_lines/proposal_file_lines(whole=True) produce one detail entry per shortened entry on Ctrl+O, and asking again adds nothing."
+        },
+        {
+          "requirement": "FR-20: R20: While work content is on screen, repeated window resizes redraw the screen cleanly with no leftover frame or border artefacts.",
+          "verdict": "pass",
+          "note": "Live region is rebuilt for the new size and the journal is never rewritten; covered by existing resize tests and the passing e2e."
+        },
+        {
+          "requirement": "FR-21: R21: The startup screen keeps the identity block with the engine version and the client version, and the restored history does not fill the window.",
+          "verdict": "pass",
+          "note": "Identity block and the bounded restored-history logic are unchanged by this diff and their tests still pass."
+        },
+        {
+          "requirement": "FR-22: R22: The screen keeps its four visually distinct coloured regions and the single bordered input window, and the settled history can be selected and copied.",
+          "verdict": "pass",
+          "note": "REGION_CODES, region_styled and the framed input window are untouched; settled history lives in the terminal's own scrollback."
+        },
         {
           "requirement": "**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.",
           "verdict": "pass",
-          "note": "forgel_code/interactive.py (feed_activity_action, add_feed_action) turns each reported activity/step event into an action entry carrying name, target, actor, stage, release, task and project, and forgel_code/screen.py action_lines/action_attribution_lines draw it; the real-terminal e2e check 'release history: the concrete actions of the work are shown individually and appear successively rather than only as transitions between tasks' passes, asserting read_file, search_files and list_files entries with targets and attribution rows."
+          "note": "All reported action kinds are shown as entries; covered by tests/test_work_history_and_diffs.py, tests/test_live_order.py and the passing environment e2e."
         },
         {
           "requirement": "**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.",
           "verdict": "pass",
-          "note": "Composition.running_action_lines draws started actions in the pinned live part above the input window (screen.py live_lines/_build_region), a progress report merges into the same item by identifier (feed_activity_action + merge_action_item), and LogPainter holds a started action out of the journal until it settles, then writes it once and drops it from the live list. Covered by tests at 946, 2069 and 2741 in tests/test_work_history_and_diffs.py."
+          "note": "Live area sits above the framed input and below the journal; progress merges into the same item; settling is written once and the live entry is removed. The retry-specific break is reported under AC-5."
         },
         {
           "requirement": "**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.",
           "verdict": "pass",
-          "note": "LogPainter._block registers a started action in the live list and continues to the following items, so later entries are written at once while the running entry stays in the pinned live area. Tests 1174 and 1291 assert the later stage and action entries appear while the long-running entry still reads as running."
+          "note": "Started items stay in the live area while the journal continues past them; later entries appear immediately."
         },
         {
           "requirement": "**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.",
-          "verdict": "fail",
-          "note": "The state word is last on the row and the reporting stage appears beneath it, but the failure reason does not: screen.py action_lines places a shortened reason on the naming row itself (`reason_part = \"  \" + shorten(reason, max(8, width // 3))`, `row = head + shown + reason_part + tail`), and action_attribution_lines emits only `result`, and only when the outcome is not failed/not completed. A failed or not-completed entry therefore reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath, so the failure reason appears nowhere on a row beneath the naming row and is cut to a third of the display width. The whole reason is reachable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution."
+          "verdict": "pass",
+          "note": "action_lines puts the state word last on the entry row and action_attribution_lines carries actor, stage, result or reason beneath; reasons are kept for failed and not-completed outcomes."
         },
         {
           "requirement": "**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.",
-          "verdict": "pass",
-          "note": "The journal is append-only: a settled action is written at the end at the moment its outcome leaves the started state, and merge_action_item ignores a stale running repeat of a settled entry, so each action is written once and earlier rows are never rewritten. Tests 3216, 3272, 3389, 3493 and the drawn-terminal test at 946 cover this."
+          "verdict": "fail",
+          "note": "Order and immutability hold, but a retried action is shown twice: add_feed_action re-enters the retry branch when an existing entry matches and retry_of is present (forgel_code/interactive.py:7803-7818), creating a second entry while the first stays 'started'. The engine re-emits retry_of on the finish record of the same action (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136), so this happens for every retried action that settles."
         },
         {
           "requirement": "**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.",
           "verdict": "pass",
-          "note": "ScreenPainter writes settled history once into the terminal's own scrollback and repaints only the live part; a resize lays out only the live part from its first row down. Verified by the resize and redraw-scope suites, the e2e resize scenario, and tests 2202 and 3324 for typing and arriving live entries."
+          "note": "Only the live region is redrawn; settled rows are written once into the terminal's scrollback and never rewritten."
         },
         {
           "requirement": "**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.",
           "verdict": "pass",
-          "note": "A late-settling action is appended at its end when its outcome arrives and never inserted into rows already written, so the reported order of settled entries matches the reporting order without altering earlier rows. Covering tests at 1407 and 1484 in tests/test_work_history_and_diffs.py."
+          "note": "Running actions are held in the live area until their outcome arrives, so later entries are appended in reported order without altering earlier rows."
         },
         {
           "requirement": "**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.",
           "verdict": "pass",
-          "note": "MESSAGES['activity_task'] / 'activity_task_stage' / 'activity_release' render `task <id> <title>: <previous> → <next>`, `task <id>: stage <a> → <b>` and `release stage: <stage> · release <name>`; the e2e release-history scenario checks the task and release transition rows, and unit tests 2155, 2856, 2932, 3128 and 3768 cover them."
+          "note": "task_name (the task-list identity) is used for task entries and observe_stage names the release; both use the '→' arrow."
         },
         {
           "requirement": "**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.",
           "verdict": "pass",
-          "note": "observe_tasks/observe_stage write the transition straight from the reported event payload rather than from a re-queried task list, so a stale listing cannot suppress it; tested at 2255, 2291 and 2902."
+          "note": "observe_tasks suppresses the reverse transition when a listing still reports the old state; covered by tests."
         },
         {
           "requirement": "**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.",
           "verdict": "pass",
-          "note": "Release-stage and task transitions are written as their own activity entries in reported order; the e2e check 'release history: the main area keeps the history of work on the release — its stages and its tasks' passes, and tests 436 and 548 exercise the release-stage entry and its scope."
+          "note": "Release-stage, task-transition and action entries share the main area; the release-history scenario of the client terminal e2e passed."
         },
         {
           "requirement": "**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.",
           "verdict": "pass",
-          "note": "screen.py proposal_file_units/proposal_file_lines draw each changed file with its name, per-file added/removed counts and `+`/`-`/context marks that read where no colour is shown at all; tests test_proposal.py 175 and 190 and tests/test_work_history_and_diffs.py 908 cover the drawing and the no-colour reading."
+          "note": "Proposals and reported changes are drawn per file with added/removed counts and '+'/'-' rows."
         },
         {
           "requirement": "**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.",
           "verdict": "pass",
-          "note": "limit_diff_units fits a file's diff into diff_page_rows(height) (window height minus the fixed live chrome) and appends the `… N more line(s) not shown (Ctrl+O shows them)` marker, the page follows the window height, and show_details/details_item make the rest one key away without re-running the work. The e2e oversized-diff scenario and tests 818 and test_proposal.py 200 pass."
+          "note": "diff_page_rows(height) sets the page from the window height, limit_diff_units adds the shortened marker, and Ctrl+O writes the whole diff from the stored entry without re-running the work; the real-terminal oversized-diff check passed."
         },
         {
           "requirement": "**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.",
           "verdict": "pass",
-          "note": "show_details/details_item offer the newest not-yet-shown shortened block as one DETAIL entry whose detail_lines/action_detail_lines print the whole target, progress, reason and result, and Composition.detailed records a content signature so asking again writes nothing twice. Tests 847, 863, 1092 and test_proposal.py 502 cover it."
+          "note": "details_item selects shortened action entries and action_detail_lines renders the full target, result and attribution; repeat requests add nothing."
         },
         {
           "requirement": "**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.",
           "verdict": "pass",
-          "note": "The live part is laid out again for the new size from its first row down so no row of the previous layout remains; the e2e repeated-resize scenario (7955) and the repository's resize/redraw suites all pass."
+          "note": "Live region rebuilt per size and the journal is not rewritten; existing resize tests and the passing e2e cover it."
         },
         {
           "requirement": "**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.",
           "verdict": "pass",
-          "note": "The identity block and the bounded restored-history layout in ScreenPainter._begin are preserved unchanged in behaviour; the e2e identity and bounded-startup-history checks pass."
+          "note": "Identity block and bounded restored history are unchanged by this diff and their tests still pass."
         },
         {
           "requirement": "**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.",
           "verdict": "pass",
-          "note": "region_styled keeps the four region colours and input_border/input_row keep the framed input window; the e2e check for one clean input frame and the colour regions passes."
+          "note": "REGION_CODES, region_styled and the framed input window are untouched and remain covered by the region tests."
         },
         {
           "requirement": "**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.",
           "verdict": "pass",
-          "note": "Settled history is written once into the terminal's own scrollback and is never rewritten, so the terminal's pointer selection and clipboard copy stay intact; the e2e selection/copy check passes."
-        },
-        {
-          "requirement": "The change is coherent, contains every file the task needs, adds no unrelated, temporary, debug or generated file, removes or weakens no test, and adds no test that reads documentation.",
-          "verdict": "pass",
-          "note": "The attributed files are the client implementation (forgel_code/interactive.py, screen.py, stream.py, transcript.py), its tests and the two documentation files README.md and CHANGELOG.md; the new suites contain no skips, no weakened assertions and no documentation reads, and no test removal was detected."
+          "note": "Settled entries are written once into the terminal's own scrollback; only the rows above the input are redrawn."
         }
       ],
       "blocking": [
-        "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave."
+        "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested."
       ],
       "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.review.md",
       "returned": {
         "status": "fail",
-        "summary": "The change delivers the concrete-action feed, the pinned live area for running actions, release and task transition entries, page-sized diffs with a shortened marker and Ctrl+O reachability, project scoping, bounded joined history and the preserved screen behaviour, with a large new unit-test suite (no test removed, weakened, skipped or reading documentation) and passing real-terminal end-to-end evidence (environment e2e and the task test command both exit 0). Every acceptance criterion is met except AC-4: the settled action entry for a failed or not-completed action prints a shortened copy of the failure reason on the row that names the action and its target and never places the failure reason on a row beneath that row, which AC-4 explicitly requires.",
+        "summary": "The change delivers the requested main-area behaviour in Forgel Code: concrete action entries (model steps, tool/command calls, runtime operations) with a live area above the input, progress updating the same entry, one settled entry on finish/fail, one-page diffs with a truncation marker and Ctrl+O reachability, release and task transition history, project scoping and an untouched journal, backed by extensive new tests and the passing real-terminal environment e2e. One concrete logical error remains in the live work feed: the client decides a report is a retry purely from the presence of the retry field, so a later report of the same retried action (its own completion or failure, which the engine emits with the same identifier and with the retry field still on it) spawns a second entry instead of settling the running one. That leaves the retry's first entry reading as running (later marked not completed, or never settled when the work is outside the owner's own request) and duplicates the retried action as two entries, violating the criterion that a settled entry appears exactly once. All other criteria are met; no test is weakened and documentation is text without volatile implementation detail.",
         "requirements": [
+          {
+            "requirement": "FR-1: R1: The main area shows the concrete actions the work reports as they happen — each model step, each tool or command call the model makes, and each runtime operation — and not only the change from one task to the next.",
+            "verdict": "pass",
+            "note": "feed_activity_action and apply_feed_activity render every reported action kind (step, tool, call, runtime operation) into the main area."
+          },
+          {
+            "requirement": "FR-2: R2: Each reported action appears as an entry naming the action and what it acted on, together with what the work reported about it: who or at which stage reported it, the release or task it belongs to, its progress while it runs, a retry naming the action it repeats, and the result it gave.",
+            "verdict": "pass",
+            "note": "screen.action_lines and action_attribution_parts show name, target, actor, stage, release, task, progress, retry reference and result."
+          },
+          {
+            "requirement": "FR-3: R3: A running action is shown in a live area at the bottom of the main area, directly above the input window and below the settled history; that live area is not part of the settled history.",
+            "verdict": "pass",
+            "note": "screen.running_action_lines is drawn inside the live region above the framed input and below the journal; started actions are skipped by the journal writer."
+          },
+          {
+            "requirement": "FR-4: R4: A progress report for a running action updates that same live entry and adds no other entry anywhere on the screen.",
+            "verdict": "pass",
+            "note": "activity_progress events merge into the item matched by identifier; the live entry is redrawn in place."
+          },
+          {
+            "requirement": "FR-5: R5: When an action settles, exactly one settled row for it is appended to the settled history once, and its live entry disappears from the live area; no entry is shown twice.",
+            "verdict": "fail",
+            "note": "For a retried action the finish report still carries the retry field, so add_feed_action (forgel_code/interactive.py:7803-7818) opens a second entry with a generated id and re-points the identifier mapping, while the first retry entry stays at outcome 'started' and is later marked not completed (or left running). Two entries for one action, one of which keeps reading as running."
+          },
+          {
+            "requirement": "FR-6: R6: A long-running action stays visible in the live area for as long as the work reports it running and is never shown as already ended while it still runs.",
+            "verdict": "pass",
+            "note": "running_pin holds the area steady and started items stay in the live area until their outcome arrives."
+          },
+          {
+            "requirement": "FR-7: R7: Settled entries appear in the order the work reported the actions, and a settled row is appended only at a point where it can be appended in that order without altering the entries already shown.",
+            "verdict": "pass",
+            "note": "Settling writes the entry at the moment the outcome arrives (ScreenPainter._settle_running/_write_action); no earlier row is rewritten."
+          },
+          {
+            "requirement": "FR-8: R8: An action entry reported after a running action is not held back by that running action: it is shown as soon as it can be appended in the reported order.",
+            "verdict": "pass",
+            "note": "screen._block advances past started actions so later entries are written immediately."
+          },
+          {
+            "requirement": "FR-9: R9: The settled history above the live area keeps its exact text and is never rewritten, inserted into or re-ordered by later entries, by the owner typing, or by a window resize.",
+            "verdict": "pass",
+            "note": "The journal is written once into the terminal's own scrollback; only the live region is redrawn on typing or resize."
+          },
+          {
+            "requirement": "FR-10: R10: The row of a settled action entry that names the action and its target ends with the state word for the action's outcome, with nothing else on that row after it.",
+            "verdict": "pass",
+            "note": "action_lines builds '• <name> <target>  <state word>' with the state word last; covered by an explicit regex assertion in the tests."
+          },
+          {
+            "requirement": "FR-11: R11: The state words are the ones the window already uses for an action's outcome: running while the action runs, done when it finishes, failed when it fails, and not completed for an action whose work ended without a final state.",
+            "verdict": "pass",
+            "note": "MESSAGES action_outcome_started/done/failed/not_completed give running, done, failed, not completed."
+          },
+          {
+            "requirement": "FR-12: R12: The result, or the failure reason, and who or at which stage reported the action appear on rows of that same entry beneath the row that names the action.",
+            "verdict": "pass",
+            "note": "action_attribution_lines renders the indented row under the entry's own row carrying actor, stage, result or reason."
+          },
+          {
+            "requirement": "FR-13: R13: An action whose work ended without a final state carries the reason the work gave, when the work gave one.",
+            "verdict": "pass",
+            "note": "feed_activity_action keeps reason for failed and not-completed outcomes, and abandon_actions/abandon_feed_actions preserve the recorded data."
+          },
+          {
+            "requirement": "FR-14: R14: The main area shows the history of work on the release, so the owner follows the release and not only its tasks.",
+            "verdict": "pass",
+            "note": "observe_stage and reported history entries emit release-stage entries alongside task entries."
+          },
+          {
+            "requirement": "FR-15: R15: A transition entry names the task by the identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words for them with an arrow between them.",
+            "verdict": "pass",
+            "note": "activity_task_change emits 'task <name>: <old> → <new>'; observe_stage appends '· release <name>'."
+          },
+          {
+            "requirement": "FR-16: R16: A task's state change is shown the same way as its stage change, and a change the work reports is not omitted because a task listing still shows the earlier state.",
+            "verdict": "pass",
+            "note": "observe_tasks records event_from/event_from_stage and suppresses the reverse entry when a listing still reports the old state."
+          },
+          {
+            "requirement": "FR-17: R17: When the work changes code, the main area shows the change as a diff that states per file what is added and what is removed.",
+            "verdict": "pass",
+            "note": "Proposal diffs name each file with per-file added/removed counts and '+'/'-' rows; reported work-feed changes are converted by feed_change_data."
+          },
+          {
+            "requirement": "FR-18: R18: A diff larger than one visible page of the main area is shown as at most one page together with a clear marker that it has been shortened and how much of it is not shown.",
+            "verdict": "pass",
+            "note": "limit_diff_units cuts to diff_page_rows(height) and appends the '… N more line(s) not shown' marker."
+          },
+          {
+            "requirement": "FR-19: R19: The rest of a shortened diff, and the whole target and the whole result of a shortened action entry, are reachable on request without the work being run again.",
+            "verdict": "pass",
+            "note": "details_item/action_detail_lines/proposal_file_lines(whole=True) produce one detail entry per shortened entry on Ctrl+O, and asking again adds nothing."
+          },
+          {
+            "requirement": "FR-20: R20: While work content is on screen, repeated window resizes redraw the screen cleanly with no leftover frame or border artefacts.",
+            "verdict": "pass",
+            "note": "Live region is rebuilt for the new size and the journal is never rewritten; covered by existing resize tests and the passing e2e."
+          },
+          {
+            "requirement": "FR-21: R21: The startup screen keeps the identity block with the engine version and the client version, and the restored history does not fill the window.",
+            "verdict": "pass",
+            "note": "Identity block and the bounded restored-history logic are unchanged by this diff and their tests still pass."
+          },
+          {
+            "requirement": "FR-22: R22: The screen keeps its four visually distinct coloured regions and the single bordered input window, and the settled history can be selected and copied.",
+            "verdict": "pass",
+            "note": "REGION_CODES, region_styled and the framed input window are untouched; settled history lives in the terminal's own scrollback."
+          },
           {
             "requirement": "**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.",
             "verdict": "pass",
-            "note": "forgel_code/interactive.py (feed_activity_action, add_feed_action) turns each reported activity/step event into an action entry carrying name, target, actor, stage, release, task and project, and forgel_code/screen.py action_lines/action_attribution_lines draw it; the real-terminal e2e check 'release history: the concrete actions of the work are shown individually and appear successively rather than only as transitions between tasks' passes, asserting read_file, search_files and list_files entries with targets and attribution rows."
+            "note": "All reported action kinds are shown as entries; covered by tests/test_work_history_and_diffs.py, tests/test_live_order.py and the passing environment e2e."
           },
           {
             "requirement": "**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.",
             "verdict": "pass",
-            "note": "Composition.running_action_lines draws started actions in the pinned live part above the input window (screen.py live_lines/_build_region), a progress report merges into the same item by identifier (feed_activity_action + merge_action_item), and LogPainter holds a started action out of the journal until it settles, then writes it once and drops it from the live list. Covered by tests at 946, 2069 and 2741 in tests/test_work_history_and_diffs.py."
+            "note": "Live area sits above the framed input and below the journal; progress merges into the same item; settling is written once and the live entry is removed. The retry-specific break is reported under AC-5."
           },
           {
             "requirement": "**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.",
             "verdict": "pass",
-            "note": "LogPainter._block registers a started action in the live list and continues to the following items, so later entries are written at once while the running entry stays in the pinned live area. Tests 1174 and 1291 assert the later stage and action entries appear while the long-running entry still reads as running."
+            "note": "Started items stay in the live area while the journal continues past them; later entries appear immediately."
           },
           {
             "requirement": "**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.",
-            "verdict": "fail",
-            "note": "The state word is last on the row and the reporting stage appears beneath it, but the failure reason does not: screen.py action_lines places a shortened reason on the naming row itself (`reason_part = \"  \" + shorten(reason, max(8, width // 3))`, `row = head + shown + reason_part + tail`), and action_attribution_lines emits only `result`, and only when the outcome is not failed/not completed. A failed or not-completed entry therefore reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath, so the failure reason appears nowhere on a row beneath the naming row and is cut to a third of the display width. The whole reason is reachable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution."
+            "verdict": "pass",
+            "note": "action_lines puts the state word last on the entry row and action_attribution_lines carries actor, stage, result or reason beneath; reasons are kept for failed and not-completed outcomes."
           },
           {
             "requirement": "**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.",
-            "verdict": "pass",
-            "note": "The journal is append-only: a settled action is written at the end at the moment its outcome leaves the started state, and merge_action_item ignores a stale running repeat of a settled entry, so each action is written once and earlier rows are never rewritten. Tests 3216, 3272, 3389, 3493 and the drawn-terminal test at 946 cover this."
+            "verdict": "fail",
+            "note": "Order and immutability hold, but a retried action is shown twice: add_feed_action re-enters the retry branch when an existing entry matches and retry_of is present (forgel_code/interactive.py:7803-7818), creating a second entry while the first stays 'started'. The engine re-emits retry_of on the finish record of the same action (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136), so this happens for every retried action that settles."
           },
           {
             "requirement": "**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.",
             "verdict": "pass",
-            "note": "ScreenPainter writes settled history once into the terminal's own scrollback and repaints only the live part; a resize lays out only the live part from its first row down. Verified by the resize and redraw-scope suites, the e2e resize scenario, and tests 2202 and 3324 for typing and arriving live entries."
+            "note": "Only the live region is redrawn; settled rows are written once into the terminal's scrollback and never rewritten."
           },
           {
             "requirement": "**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.",
             "verdict": "pass",
-            "note": "A late-settling action is appended at its end when its outcome arrives and never inserted into rows already written, so the reported order of settled entries matches the reporting order without altering earlier rows. Covering tests at 1407 and 1484 in tests/test_work_history_and_diffs.py."
+            "note": "Running actions are held in the live area until their outcome arrives, so later entries are appended in reported order without altering earlier rows."
           },
           {
             "requirement": "**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.",
             "verdict": "pass",
-            "note": "MESSAGES['activity_task'] / 'activity_task_stage' / 'activity_release' render `task <id> <title>: <previous> → <next>`, `task <id>: stage <a> → <b>` and `release stage: <stage> · release <name>`; the e2e release-history scenario checks the task and release transition rows, and unit tests 2155, 2856, 2932, 3128 and 3768 cover them."
+            "note": "task_name (the task-list identity) is used for task entries and observe_stage names the release; both use the '→' arrow."
           },
           {
             "requirement": "**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.",
             "verdict": "pass",
-            "note": "observe_tasks/observe_stage write the transition straight from the reported event payload rather than from a re-queried task list, so a stale listing cannot suppress it; tested at 2255, 2291 and 2902."
+            "note": "observe_tasks suppresses the reverse transition when a listing still reports the old state; covered by tests."
           },
           {
             "requirement": "**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.",
             "verdict": "pass",
-            "note": "Release-stage and task transitions are written as their own activity entries in reported order; the e2e check 'release history: the main area keeps the history of work on the release — its stages and its tasks' passes, and tests 436 and 548 exercise the release-stage entry and its scope."
+            "note": "Release-stage, task-transition and action entries share the main area; the release-history scenario of the client terminal e2e passed."
           },
           {
             "requirement": "**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.",
             "verdict": "pass",
-            "note": "screen.py proposal_file_units/proposal_file_lines draw each changed file with its name, per-file added/removed counts and `+`/`-`/context marks that read where no colour is shown at all; tests test_proposal.py 175 and 190 and tests/test_work_history_and_diffs.py 908 cover the drawing and the no-colour reading."
+            "note": "Proposals and reported changes are drawn per file with added/removed counts and '+'/'-' rows."
           },
           {
             "requirement": "**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.",
             "verdict": "pass",
-            "note": "limit_diff_units fits a file's diff into diff_page_rows(height) (window height minus the fixed live chrome) and appends the `… N more line(s) not shown (Ctrl+O shows them)` marker, the page follows the window height, and show_details/details_item make the rest one key away without re-running the work. The e2e oversized-diff scenario and tests 818 and test_proposal.py 200 pass."
+            "note": "diff_page_rows(height) sets the page from the window height, limit_diff_units adds the shortened marker, and Ctrl+O writes the whole diff from the stored entry without re-running the work; the real-terminal oversized-diff check passed."
           },
           {
             "requirement": "**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.",
             "verdict": "pass",
-            "note": "show_details/details_item offer the newest not-yet-shown shortened block as one DETAIL entry whose detail_lines/action_detail_lines print the whole target, progress, reason and result, and Composition.detailed records a content signature so asking again writes nothing twice. Tests 847, 863, 1092 and test_proposal.py 502 cover it."
+            "note": "details_item selects shortened action entries and action_detail_lines renders the full target, result and attribution; repeat requests add nothing."
           },
           {
             "requirement": "**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.",
             "verdict": "pass",
-            "note": "The live part is laid out again for the new size from its first row down so no row of the previous layout remains; the e2e repeated-resize scenario (7955) and the repository's resize/redraw suites all pass."
+            "note": "Live region rebuilt per size and the journal is not rewritten; existing resize tests and the passing e2e cover it."
           },
           {
             "requirement": "**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.",
             "verdict": "pass",
-            "note": "The identity block and the bounded restored-history layout in ScreenPainter._begin are preserved unchanged in behaviour; the e2e identity and bounded-startup-history checks pass."
+            "note": "Identity block and bounded restored history are unchanged by this diff and their tests still pass."
           },
           {
             "requirement": "**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.",
             "verdict": "pass",
-            "note": "region_styled keeps the four region colours and input_border/input_row keep the framed input window; the e2e check for one clean input frame and the colour regions passes."
+            "note": "REGION_CODES, region_styled and the framed input window are untouched and remain covered by the region tests."
           },
           {
             "requirement": "**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.",
             "verdict": "pass",
-            "note": "Settled history is written once into the terminal's own scrollback and is never rewritten, so the terminal's pointer selection and clipboard copy stay intact; the e2e selection/copy check passes."
-          },
-          {
-            "requirement": "The change is coherent, contains every file the task needs, adds no unrelated, temporary, debug or generated file, removes or weakens no test, and adds no test that reads documentation.",
-            "verdict": "pass",
-            "note": "The attributed files are the client implementation (forgel_code/interactive.py, screen.py, stream.py, transcript.py), its tests and the two documentation files README.md and CHANGELOG.md; the new suites contain no skips, no weakened assertions and no documentation reads, and no test removal was detected."
+            "note": "Settled entries are written once into the terminal's own scrollback; only the rows above the input are redrawn."
           }
         ],
         "blocking": [
-          "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave."
+          "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested."
         ]
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned fail verdict is consistent with the recorded evidence: AC-4 requires the failure reason on a row beneath the action row, and the change places a shortened reason on the naming row while omitting it from the attribution rows.",
+        "reason": "The fail verdict is supported by a concrete blocking defect: the live-feed retry path creates a second entry for a retried action when its finish record still carries retry_of, violating AC-5 and FR-5.",
         "errors": [],
         "findings": [
           {
             "index": 1,
             "supported": true,
-            "reason": "AC-4 explicitly requires the result or failure reason to appear on rows beneath the row naming the action and target; the described implementation puts a shortened reason on the naming row itself and emits no failure reason in the attribution lines beneath it, so the criterion is not met.",
-            "evidence": "AC-4 text: 'the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.' Reviewer's code evidence: screen.py action_lines sets `reason_part = \"  \" + shorten(reason, max(8, width // 3))` and `row = head + shown + reason_part + tail`, while action_attribution_lines appends only `result` and only when the outcome is not failed/not completed; the passing checks and QA status do not assert this layout requirement."
+            "reason": "The finding is supported by the cited retry-branch logic in add_feed_action, which treats any matching report carrying retry_of as a new retry entry rather than settling the existing entry, while the engine emits retry_of on both the start and finish records of the same retried action. That leaves the first entry at 'started' and creates a duplicate settled entry, contradicting AC-5's 'each entry exactly once' and FR-5's 'exactly one settled row'. Passing tests do not refute the defect because, as the finding notes, the live-feed retry path is untested.",
+            "evidence": "Blocking finding cites forgel_code/interactive.py:7803-7818 (add_feed_action) and 4172-4182 (feed_activity_action), and engine records src/forgel/activity.py:156-164 and src/forgel/progress.py:1134-1136 retaining the same identifier and retry_of on the finish record. This directly contradicts AC-5 / FR-5, while the QA checks only show existing tests and e2e passed without covering this path."
           }
         ],
         "retained_findings": [
           {
             "index": 1,
-            "finding": "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave.",
-            "text": "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave.",
+            "finding": "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested.",
+            "text": "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested.",
             "supported": true,
-            "reason": "AC-4 explicitly requires the result or failure reason to appear on rows beneath the row naming the action and target; the described implementation puts a shortened reason on the naming row itself and emits no failure reason in the attribution lines beneath it, so the criterion is not met.",
-            "evidence": "AC-4 text: 'the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.' Reviewer's code evidence: screen.py action_lines sets `reason_part = \"  \" + shorten(reason, max(8, width // 3))` and `row = head + shown + reason_part + tail`, while action_attribution_lines appends only `result` and only when the outcome is not failed/not completed; the passing checks and QA status do not assert this layout requirement."
+            "reason": "The finding is supported by the cited retry-branch logic in add_feed_action, which treats any matching report carrying retry_of as a new retry entry rather than settling the existing entry, while the engine emits retry_of on both the start and finish records of the same retried action. That leaves the first entry at 'started' and creates a duplicate settled entry, contradicting AC-5's 'each entry exactly once' and FR-5's 'exactly one settled row'. Passing tests do not refute the defect because, as the finding notes, the live-feed retry path is untested.",
+            "evidence": "Blocking finding cites forgel_code/interactive.py:7803-7818 (add_feed_action) and 4172-4182 (feed_activity_action), and engine records src/forgel/activity.py:156-164 and src/forgel/progress.py:1134-1136 retaining the same identifier and retry_of on the finish record. This directly contradicts AC-5 / FR-5, while the QA checks only show existing tests and e2e passed without covering this path."
           }
         ],
         "rejected_findings": [],
@@ -18403,7 +18613,7 @@
             },
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
+              "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_actions tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -18418,7 +18628,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.'; '**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.'; '**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.'; '**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.'; '**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.'; '**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.'; '**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.'; \"**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.\"; \"**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.\"; '**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.'; '**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.'; '**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.'; '**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.'; '**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.'; '**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.'; '**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.'; '**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.'"
           ],
-          "at": "2026-12-29T12:13:37+00:00",
+          "at": "2026-12-29T12:40:08+00:00",
           "verdict": "fail",
           "findings": 1,
           "retained_findings": [],
@@ -18453,7 +18663,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
+                "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_actions tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -18466,7 +18676,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.'; '**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.'; '**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.'; '**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.'; '**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.'; '**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.'; '**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.'; \"**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.\"; \"**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.\"; '**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.'; '**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.'; '**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.'; '**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.'; '**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.'; '**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.'; '**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.'; '**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.'"
           ],
-          "at": "2026-12-29T12:13:49+00:00",
+          "at": "2026-12-29T12:40:23+00:00",
           "verdict": "fail",
           "findings": 1,
           "retained_findings": [],
@@ -18501,7 +18711,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
+                "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_actions tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -18510,19 +18720,19 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned fail verdict is consistent with the recorded evidence: AC-4 requires the failure reason on a row beneath the action row, and the change places a shortened reason on the naming row while omitting it from the attribution rows.",
+          "reason": "The fail verdict is supported by a concrete blocking defect: the live-feed retry path creates a second entry for a retried action when its finish record still carries retry_of, violating AC-5 and FR-5.",
           "errors": [],
-          "at": "2026-12-29T12:14:36+00:00",
+          "at": "2026-12-29T12:40:47+00:00",
           "verdict": "fail",
           "findings": 1,
           "retained_findings": [
             {
               "index": 1,
-              "finding": "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave.",
-              "text": "forgel_code/screen.py: a settled action entry for a failed or not-completed action does not carry the failure reason beneath the row that names the action and its target. action_lines writes `reason_part = \"  \" + shorten(reason, max(8, width // 3))` into the naming row (`row = head + shown + reason_part + tail`), and action_attribution_lines appends only `result`, and only when the outcome is not failed/not completed. So a failed entry reads `• write_file src/gone.py  the file is lock…  failed` with only `[project] actor · stage … · release … · task …` beneath it, the reason is truncated to a third of the display width, and the whole reason is obtainable only through the Ctrl+O details entry, which is the shortening escape hatch rather than the entry's own attribution. AC-4 requires the result or the failure reason and the reporting stage to appear on rows beneath the naming row, and that an action ending without a final state carries the reason the work gave.",
+              "finding": "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested.",
+              "text": "forgel_code/interactive.py (add_feed_action, lines 7803-7818, with feed_activity_action lines 4172-4182): a report of a retried action that matches an already-shown entry is always turned into a brand new retry entry, because the retry branch is keyed on retry_of being present rather than on the report being the first report of that action. The engine emits the retry's start and its finish with the same identifier and keeps retry_of on the finish record (src/forgel/activity.py:156-164, src/forgel/progress.py:1134-1136; the live contract documents retry_of on the activity event). A retried action that finishes therefore yields two entries: the first retry entry stays at outcome 'started' (drawn in the live area reading as running, then either marked not completed by abandon_actions/finish_actions or left running when the work is not part of the owner's own request) and a second entry carries the outcome. This breaks AC-5 (each settled entry appears exactly once) and FR-5 (exactly one settled row, no entry shown twice). The existing tests only cover a retry whose finish report omits retry_of, and the request-stream retry test exercises a different path (on_event/report_action), so the live-feed retry path is untested.",
               "supported": true,
-              "reason": "AC-4 explicitly requires the result or failure reason to appear on rows beneath the row naming the action and target; the described implementation puts a shortened reason on the naming row itself and emits no failure reason in the attribution lines beneath it, so the criterion is not met.",
-              "evidence": "AC-4 text: 'the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.' Reviewer's code evidence: screen.py action_lines sets `reason_part = \"  \" + shorten(reason, max(8, width // 3))` and `row = head + shown + reason_part + tail`, while action_attribution_lines appends only `result` and only when the outcome is not failed/not completed; the passing checks and QA status do not assert this layout requirement."
+              "reason": "The finding is supported by the cited retry-branch logic in add_feed_action, which treats any matching report carrying retry_of as a new retry entry rather than settling the existing entry, while the engine emits retry_of on both the start and finish records of the same retried action. That leaves the first entry at 'started' and creates a duplicate settled entry, contradicting AC-5's 'each entry exactly once' and FR-5's 'exactly one settled row'. Passing tests do not refute the defect because, as the finding notes, the live-feed retry path is untested.",
+              "evidence": "Blocking finding cites forgel_code/interactive.py:7803-7818 (add_feed_action) and 4172-4182 (feed_activity_action), and engine records src/forgel/activity.py:156-164 and src/forgel/progress.py:1134-1136 retaining the same identifier and retry_of on the finish record. This directly contradicts AC-5 / FR-5, while the QA checks only show existing tests and e2e passed without covering this path."
             }
           ],
           "rejected_findings": [],
@@ -18556,7 +18766,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
+                "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_actions tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -18602,7 +18812,6 @@
       ],
       "reverted": [],
       "ignored": []
-    },
-    "failure": {}
+    }
   }
 }
