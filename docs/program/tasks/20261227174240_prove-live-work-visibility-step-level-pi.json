@@ -252,7 +252,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -441,11 +441,15 @@
     {
       "status": "running",
       "at": "2026-12-29T20:24:44+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T20:52:38+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-29T20:13:58+00:00",
-  "finished_at": "2026-12-29T20:24:44+00:00",
+  "finished_at": "2026-12-29T20:52:38+00:00",
   "result": {
     "summary": "Completed the engine-side support and its checks for the rewritten specification, and kept every previously delivered real-terminal proof scenario.\n\nWhat this attempt changed (the repository already carried the proof scenarios and the engine support from earlier attempts; the remaining gap against the rewritten requirements R12–R16/A14–A16 was closed here):\n\n- src/forgel/locales/en.json and src/forgel/locales/ru.json: the review stage wording `live_activity_task_review` now reads \"in independent review\" (ru: \"в независимой проверке\") instead of a label naming the acceptance stage the process no longer has. This makes the live progress reports (progress.py) and the state block/daemon API stage wording agree on one ordinary word for review in every surface (R14/A16).\n- src/forgel/work_state.py: removed the now-redundant review-wording override so the wording lives in the one shared locale source used by both the screen-facing stage helper and the answers (R14/A16).\n- src/forgel/client_cli.py: added `_live_state` and made the status result's release object carry its own `finished` and `total` task counts next to the concrete stage, so the state report the client reads carries the concrete release stage with its finished/total counts (R12/A14).\n- docs/daemon-api.md: documented `finished` and `total` on the release object of the status result (documentation only, judged by review).\n- tests/test_live_work_reporting.py: added SharedOrdinaryWordingTest (every concrete task stage and every concrete release stage has one ordinary wording shared by the screen's status result and the answers' state report; the review stage reads its own ordinary word; every working role reads in ordinary words and not as an internal identifier), ClientStatusStagesTest.test_the_release_reports_its_own_finished_and_total_task_counts, and the live review progress event's activity wording check (A14, A16).\n- tests/test_supervisor_routing.py: added test_state_queries_answer_from_live_state_while_the_projects_work_is_held, proving `tasks` and `status` queries of a project whose work is still held answer from the live state (running task with its concrete stage) without waiting behind the running work (A15).\n\nRecord of engine-side changes required by the proofs (R20/A21), across this task's attempts:\n- src/forgel/client_cli.py (concrete ordinary-word task/release stage in the state reports and the release's finished/total counts) — required by the `work_block_live` and `status_answers` real-terminal proofs (A5–A7, A11, A14).\n- src/forgel/event_stream.py (project id and displayed name on every live frame; concrete task/release stages and task counts in snapshots and progress reports; read-only state queries `status`, `tasks`, `session`, `project-for` suppressed from work reports) — required by `work_block_live`, `status_answers`, `release_history_actions` (A5–A8, A10, A14, A15).\n- src/forgel/forwarding.py (state reads of a project whose work runs are answered from live state without queueing behind that work) — required by `status_answers` (A11, A15).\n- src/forgel/work_state.py + src/forgel/locales/en.json + ru.json (one ordinary wording per stage and role shared by screen and answers; review reads its own ordinary word) — required by `status_answers` and `work_block_live` (A11–A13, A16).\n\nScenario removals (A22): none. All 45 pre-existing real-terminal scenarios remain declared in environment.yaml/SCENARIOS; twelve were added (message_visibility, pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit, pickup_finalization, work_block_live, oversized_diff, release_history_actions, status_answers) and documented in tests/e2e/README.md. The one detected unit-test removal earlier was a justified replacement of `test_an_intact_frame_with_the_two_line_block_below_passes` by a stronger check.\n\nVerification: the task unit test command passed (215 tests, 0 failures, including the new checks) and the affected real-terminal scenarios (live_progress, live_activity, work_state, work_block_live, status_answers, pickup_review, diff, release_history_actions, oversized_diff) passed against the installed client and real engine; other modules reading the status result (test_daemon_api, test_daemon, test_client_terminal_work_state/decisions/identity/project_modes/remote) also passed.",
     "files_changed": [
@@ -4635,7 +4639,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "spec_rework_count": 1,
