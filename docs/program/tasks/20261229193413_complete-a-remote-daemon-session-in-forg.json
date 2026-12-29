@@ -69,7 +69,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -126,11 +126,15 @@
     {
       "status": "running",
       "at": "2026-12-29T23:49:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T23:55:16+00:00"
     }
   ],
   "created_at": "2026-12-29T19:34:13+00:00",
   "started_at": "2026-12-29T23:15:34+00:00",
-  "finished_at": "2026-12-29T23:49:31+00:00",
+  "finished_at": "2026-12-29T23:55:16+00:00",
   "result": {
     "summary": "Made the settled section outcome deterministic against late live reports, closing the QA failure of tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live.\n\nRoot cause: after settle_section() recorded `interrupted: <task>` or `failed: <task>`, a live-state report read before the interruption or failure still named the just-ended task as running and arrived afterwards. The three live-state paths (the project work read, the request-follow read, and the live feed display) unconditionally set the running task and cleared `work_outcome`, turning the settled row back into `in progress: <task>`; when the feed then went quiet, the settled wording never reappeared.\n\nChange in forgel_code/interactive.py: added `note_work_in_progress(name)` and routed the three live-state paths through it. Once the section has settled on failure or interruption, a report naming that same ended task as running while no request is active is ignored, and a report of no work in progress leaves the settled outcome standing; work naming another task, or a new request, still replaces the settled outcome as before.\n\nTests added in tests/test_live_work.py (SettledOutcomeTest): a stale snapshot naming the ended task running keeps `interrupted: <task>` (and its queued row); a stale project-work read keeps `failed: <task>`; a report of another task's work still replaces settled `failed`. No existing check was deleted, skipped, disabled or weakened.\n\nVerification: the affected scenario passed three consecutive times (34.4 s, 37.0 s, 35.1 s); the declared command `python3 -m unittest tests.test_live_work tests.test_remote_target tests.test_release_audit_session` passed (70 tests); a consecutive second run of `python3 -m unittest tests.test_remote_target tests.test_release_audit_session` passed (42 tests); the repository gate `python3 -m unittest discover -s tests` passed (1355 tests, 0 failures, 0 errors, 0 skipped).",
     "files_changed": [
