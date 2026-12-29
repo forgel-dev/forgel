@@ -24,7 +24,7 @@ Make Forgel Code and the engine report work truthfully and pick up owner message
 ## Tasks
 
 - `20261227174240_answer-any-question-about-the-current-wo` — Answer any question about the current work state accurately and in plain language (main, done)
-- `20261227174240_keep-a-sent-message-visible-until-the-wo` — Keep a sent message visible until the work output for it appears (code, pending)
+- `20261227174240_keep-a-sent-message-visible-until-the-wo` — Keep a sent message visible until the work output for it appears (code, done)
 - `20261227174240_prove-live-work-visibility-step-level-pi` — Prove live work visibility, step-level pickup and status answers in a real-terminal end-to-end run (main, pending)
 - `20261227174240_report-the-concrete-task-stage-release-s` — Report the concrete task stage, release stage with counts, work actions and release history on the live work stream (main, done)
 - `20261227174240_show-a-two-line-live-project-release-and` — Show a two-line live project, release and task block below the input window (code, done)
