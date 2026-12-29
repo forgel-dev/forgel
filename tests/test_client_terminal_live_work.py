@@ -26,6 +26,7 @@ from run_client_terminal_e2e import (  # noqa: E402
     diff_truncation,
     input_block,
     input_frame,
+    internal_answer_labels,
     prompt_row_of,
     release_history_entries,
     work_block,
@@ -224,6 +225,73 @@ class StateAnswerTextTest(unittest.TestCase):
         self.assertIn("Release stage: planning", text)
         self.assertIn("Next stage:", text)
         self.assertNotIn("tail", text)
+
+
+class PlainStateAnswerTest(unittest.TestCase):
+    BLOCK = (
+        "Context\n"
+        "Live work state (read from the project's records at the moment of "
+        "this answer; reading it changes nothing):\n"
+        "Current release: R1 — A release\n"
+        "Release stage: verification — verifying the release tasks "
+        "(1 of 3 tasks done)\n"
+        "Current task: T1 — A task\n"
+        "Task status: running\n"
+        "Task stage: verification — running the quality checks\n"
+        "Working now: the coder — check the greeting\n"
+        "Later releases, in recorded order:\n"
+        "- A later help screen — Show what every command does.\n"
+        "Control flow, in order:\n"
+        "- planning: planner\n"
+        "Current stage: verification — owner: runtime\n"
+        "Next stage: release — owner: runtime\n"
+        "tail"
+    )
+
+    def test_the_plain_answer_describes_the_state_in_ordinary_words(
+        self,
+    ) -> None:
+        messages = [{"role": "user", "content": self.BLOCK}]
+        answer = Bridge._plain_state_answer(messages)
+        for phrase in (
+            "The current release is R1 — A release.",
+            "verifying the release tasks (1 of 3 tasks done)",
+            "The current task is T1 — A task.",
+            "The task is running the quality checks.",
+            "Right now the coder is working on: check the greeting.",
+            "A later help screen",
+        ):
+            self.assertIn(phrase, answer)
+        self.assertEqual(internal_answer_labels(answer, ("coding agent",)), [])
+        self.assertNotIn("tail", answer)
+
+    def test_internal_stage_and_role_labels_fail_the_plain_answer_check(
+        self,
+    ) -> None:
+        raw = Bridge._state_text([{"role": "user", "content": self.BLOCK}])
+        labels = internal_answer_labels(raw)
+        for label in (
+            "Task stage:",
+            "Release stage:",
+            "Task status:",
+            "Current stage:",
+            "Next stage:",
+            "Working now:",
+            "Control flow",
+            "Live work state",
+            "owner:",
+        ):
+            self.assertIn(label, labels)
+        self.assertIn(
+            "Task stage:",
+            internal_answer_labels("The task is at Task stage: verification."),
+        )
+        self.assertIn(
+            "coding agent",
+            internal_answer_labels(
+                "The coding agent is doing the work.", ("coding agent",)
+            ),
+        )
 
 
 class PassiveRefreshReadTest(unittest.TestCase):

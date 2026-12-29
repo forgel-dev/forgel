@@ -586,6 +586,7 @@ class Bridge(threading.Thread):
         self.contains: dict[str, dict[str, Any]] = {}
         self.state_replies: set[str] = set()
         self.state_prompts: list[str] = []
+        self.state_answers: list[str] = []
         self.held_count = 0
         self.delays: dict[str, float] = {}
         self.progressive: dict[str, ProgressiveAnswer] = {}
@@ -634,6 +635,7 @@ class Bridge(threading.Thread):
         self.contains = {}
         self.state_replies = set()
         self.state_prompts = []
+        self.state_answers = []
         self.held_count = 0
         self.delays = {}
         for state in self._streams.values():
@@ -730,6 +732,98 @@ class Bridge(threading.Thread):
                 break
         return "\n".join(lines).strip()
 
+    @staticmethod
+    def _plain_stage(value: str) -> tuple[str, str]:
+        """The ordinary wording of one stage line and its task-count suffix."""
+
+        head, bracket, suffix = value.partition(" (")
+        concrete, _dash, rest = head.partition(" \u2014 ")
+        words = rest.strip() or concrete.strip()
+        counts = f"({suffix}" if bracket else ""
+        return words, counts
+
+    @staticmethod
+    def _plain_state_answer(messages: list[dict[str, Any]]) -> str:
+        """An answer about the live state in ordinary product words.
+
+        The answer is built only from the live work state block the engine
+        gave the model at that moment, and describes that state without the
+        block's field labels, internal stage names or role identifiers.
+        """
+
+        block = Bridge._state_text(messages)
+        release = ""
+        release_stage = ""
+        counts = ""
+        task = ""
+        task_stage = ""
+        working = ""
+        queued: list[str] = []
+        later: list[str] = []
+        section = ""
+        for raw in block.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("Live work state ("):
+                continue
+            if line.startswith("Current release: "):
+                release = line.removeprefix("Current release: ")
+            elif line.startswith("Release stage: "):
+                release_stage, counts = Bridge._plain_stage(
+                    line.removeprefix("Release stage: ")
+                )
+            elif line.startswith("Current task: "):
+                task = line.removeprefix("Current task: ")
+            elif line.startswith("Task stage: "):
+                task_stage, _ignored = Bridge._plain_stage(
+                    line.removeprefix("Task stage: ")
+                )
+            elif line.startswith("Working now: "):
+                working = line.removeprefix("Working now: ")
+            elif line.startswith("Queued tasks"):
+                section = "queued"
+            elif line.startswith("Later releases"):
+                section = "later"
+            elif line.startswith("Control flow"):
+                section = ""
+            elif line.startswith("- "):
+                item = line[2:].strip()
+                if section == "queued":
+                    queued.append(item)
+                elif section == "later":
+                    later.append(item)
+        sentences: list[str] = []
+        if release:
+            sentences.append(f"The current release is {release}.")
+        if release_stage:
+            suffix = f" {counts}" if counts else ""
+            sentences.append(f"The release is {release_stage}{suffix}.")
+        if task:
+            sentences.append(f"The current task is {task}.")
+        if task_stage:
+            sentences.append(f"The task is {task_stage}.")
+        if working:
+            actor, _dash, action = working.partition(" \u2014 ")
+            if action:
+                sentences.append(
+                    f"Right now {actor.strip()} is working on: "
+                    f"{action.strip()}."
+                )
+            else:
+                sentences.append(f"Right now {actor.strip()}.")
+        if queued:
+            sentences.append(
+                "Waiting in the queue: "
+                + "; ".join(item.rstrip(".") for item in queued)
+                + "."
+            )
+        if later:
+            sentences.append(
+                "Planned for later: "
+                + "; ".join(item.rstrip(".") for item in later)
+                + "."
+            )
+        return "\n".join(sentences)
+
     def _remember_reply(self, carried: str) -> None:
         self.reply_times.setdefault(carried, []).append(time.monotonic())
 
@@ -802,9 +896,11 @@ class Bridge(threading.Thread):
                 str(item.get("content", "")) for item in messages
             )
             self.state_prompts.append(whole)
+            text = self._plain_state_answer(messages)
+            self.state_answers.append(text)
             reply = {
                 "kind": "answer",
-                "reply": self._state_text(messages),
+                "reply": text,
             }
         else:
             reply = self.answers[carried]

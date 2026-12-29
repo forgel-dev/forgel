@@ -1788,6 +1788,33 @@ def answer_block(screen: str) -> str:
     return "\n".join(col).strip()
 
 
+# The field labels and internal stage names of the raw live state record. An
+# answer phrased in ordinary product words names the work without them.
+INTERNAL_ANSWER_LABELS = (
+    "Task stage:",
+    "Release stage:",
+    "Task status:",
+    "Current stage:",
+    "Next stage:",
+    "Working now:",
+    "Control flow",
+    "Live work state",
+    "owner:",
+)
+
+
+def internal_answer_labels(
+    answer: str, raw_roles: Sequence[str] = ()
+) -> list[str]:
+    """The internal stage or role labels an owner-facing answer carries."""
+
+    found = [label for label in INTERNAL_ANSWER_LABELS if label in answer]
+    for role in raw_roles:
+        if role and role in answer and role not in found:
+            found.append(role)
+    return found
+
+
 DIFF_MARKER = re.compile(
     r"(?:\u2026|\.\.\.)\s*(?P<more>\d+)\s+more line\(s\) not shown",
     re.IGNORECASE,
@@ -9580,7 +9607,8 @@ class Steps:
             terminal.type(STATUS_QUESTION, delay=0.002)
             terminal.press("Return")
             screen = terminal.wait_for(
-                lambda value: "Live work state (" in answer_block(value),
+                lambda value: "The later help screen" in answer_block(value)
+                and "Right now " in answer_block(value),
                 timeout=SEND_TIMEOUT,
             )
             self.screen = screen
@@ -9589,7 +9617,8 @@ class Steps:
             engine_state = work_state.state(self.fixture.selected_layout)
             engine_render = work_state.render(self.fixture.selected_layout)
             current_task = engine_state.get("task") or {}
-            expected_lines = [
+            working = engine_state.get("working") or {}
+            block_lines = [
                 "Current release: %s — %s"
                 % (release["id"], release["title"]),
                 "Release stage: %s" % engine_state["release_stage"],
@@ -9600,7 +9629,22 @@ class Steps:
                 "check the greeting",
                 "The later help screen",
             ]
-            missing = [line for line in expected_lines if line not in answer]
+            answer_lines = [
+                "The current release is %s — %s"
+                % (release["id"], release["title"]),
+                str(engine_state.get("release_stage_words") or ""),
+                "The current task is %s — %s"
+                % (current_task.get("id", ""), current_task.get("title", "")),
+                str(engine_state.get("task_stage_words") or ""),
+                str(working.get("actor_words") or ""),
+                str(working.get("action") or ""),
+                "The later help screen",
+            ]
+            total = engine_state.get("release_total")
+            finished = engine_state.get("release_finished")
+            if isinstance(total, int) and total > 0:
+                answer_lines.append("%s of %s tasks done" % (finished, total))
+            missing = [line for line in answer_lines if line not in answer]
             self._add(
                 "status answers: during work the chat agent's answer names the "
                 "current release and its stage, the current task and its "
@@ -9623,7 +9667,7 @@ class Steps:
                 ),
             )
             prompts = self.bridge.state_prompts[-1] if self.bridge.state_prompts else ""
-            prompt_missing = [line for line in expected_lines if line not in prompts]
+            prompt_missing = [line for line in block_lines if line not in prompts]
             self._add(
                 "status answers: the state the chat agent was given at that "
                 "moment agreed with the engine's live state",
@@ -9632,11 +9676,43 @@ class Steps:
                 "the prompt state is %r"
                 % (prompt_missing or "nothing", tail(prompts, 900)),
             )
+            raw_roles = [
+                role
+                for role in (str(working.get("actor") or ""),)
+                if role and role not in str(working.get("actor_words") or "")
+            ]
+            delivered = (
+                self.bridge.state_answers[-1]
+                if self.bridge.state_answers
+                else ""
+            )
+            shown_answer = bool(delivered) and drawn_text(delivered) in drawn_text(
+                answer
+            )
+            labels = internal_answer_labels(delivered, tuple(raw_roles))
+            ordinary_words = [
+                str(engine_state.get("release_stage_words") or ""),
+                str(engine_state.get("task_stage_words") or ""),
+                str(working.get("actor_words") or ""),
+            ]
+            missing_words = [
+                word
+                for word in ordinary_words
+                if not word or word not in delivered
+            ]
             self._add(
                 "status answers: the answer is written in ordinary words "
                 "without unexplained internal stage labels",
-                bool(answer) and "Task stage:" in answer,
-                "the answer shown to the owner is %r" % tail(answer, 900),
+                shown_answer and not labels and not missing_words,
+                "the answer shown to the owner is %r; it is shown on the "
+                "terminal: %s; the internal labels it carries are %s; the "
+                "ordinary wording it is missing is %s"
+                % (
+                    tail(delivered, 400),
+                    shown_answer,
+                    ", ".join(labels) or "none",
+                    ", ".join(missing_words) or "nothing",
+                ),
             )
         finally:
             self.bridge.state_replies.discard(STATUS_QUESTION)
