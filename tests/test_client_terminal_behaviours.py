@@ -177,18 +177,57 @@ class WindowLinesTest(unittest.TestCase):
 
 
 class FrameCleanTest(unittest.TestCase):
-    """A resized screen keeps the input frame in its place and nothing below it."""
+    """A resized screen keeps the input frame in its place and the live block below it."""
 
-    def test_an_intact_frame_with_nothing_below_passes(self) -> None:
+    BLOCK = [
+        "project: acme · release: R1 · stage: coding · tasks: 1 of 2 finished",
+        "task: T1 the task · stage: coding",
+    ]
+
+    def test_an_intact_frame_with_the_two_line_block_below_passes(self) -> None:
         rows = [
             "project: acme",
             "state: ready for the next message",
             "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
             "\u2502 forgel>       \u2502",
             "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            *self.BLOCK,
         ]
         ok, why = clean_frame(rows, 3)
         self.assertTrue(ok, why)
+
+    def test_a_frame_with_no_row_for_the_block_is_refused(self) -> None:
+        rows = [
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+        ]
+        ok, why = clean_frame(rows, 1)
+        self.assertFalse(ok)
+        self.assertIn("block", why)
+
+    def test_a_frame_missing_the_second_block_row_is_refused(self) -> None:
+        rows = [
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            self.BLOCK[0],
+        ]
+        ok, why = clean_frame(rows, 1)
+        self.assertFalse(ok)
+        self.assertIn("block", why)
+
+    def test_an_extra_row_below_the_block_is_refused(self) -> None:
+        rows = [
+            "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+            "\u2502 forgel>       \u2502",
+            "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            *self.BLOCK,
+            "a stray row below the block",
+        ]
+        ok, why = clean_frame(rows, 1)
+        self.assertFalse(ok)
+        self.assertIn("below the two-line block", why)
 
     def test_a_side_character_below_the_frame_is_stray(self) -> None:
         rows = [
@@ -216,6 +255,7 @@ class FrameCleanTest(unittest.TestCase):
             "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
             "\u2502 forgel>       \u2502",
             "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            *self.BLOCK,
         ]
         ok, why = clean_frame(rows, 2)
         self.assertTrue(ok, why)
@@ -232,6 +272,7 @@ class FrameCleanTest(unittest.TestCase):
             "\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
             "\u2502 forgel>       \u2502",
             "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+            *self.BLOCK,
         ]
         ok, why = clean_frame(rows, 8)
         self.assertTrue(ok, why)
