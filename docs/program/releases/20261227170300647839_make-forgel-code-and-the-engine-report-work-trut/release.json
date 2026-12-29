@@ -46,16 +46,729 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
-    "task_ids": []
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "The release delivers the five requested behaviours in code and tests (engine live stage/count/action reporting, step-level owner-message pickup at every stage, a live two-line project/release/task block under the input window, concrete actions with one-page diffs and release history in the main area, and plain-language state answers), and the owner's request, decisions D-156..D-162 and the recorded questions show no unresolved ambiguity. It cannot pass: two of the three unit suites the audit ran exit non-zero and the release's own real-terminal gate is red and hung. The `main` unit suite fails four tests (three FrameCleanTest checks of the frame-clean helper that now requires the two-row block, and a supervisor-routing check broken by the new `forgel-state-read` thread); the `code` unit suite fails the whole-session proof because an answer's fenced code block is drawn without its content; and `run_client_terminal_e2e.py` exits 137 — `work_block_live` records a FAIL (its comparison expects the release id in the block while the delivered client names the release by title) and then loops until the watchdog kills the run, so `oversized_diff`, `release_history_actions` and `status_answers` never run. The real-terminal proof of items 3, 4 and 5 and of AC-7 is therefore unverified. All four defects are in existing release tasks and are routed back to them.",
+    "report": "docs/program/releases/20261227170300647839_make-forgel-code-and-the-engine-report-work-trut/audit.md",
+    "task_ids": [
+      "20261227174240_answer-any-question-about-the-current-wo",
+      "20261227174240_keep-a-sent-message-visible-until-the-wo",
+      "20261227174240_prove-live-work-visibility-step-level-pi",
+      "20261227174240_report-the-concrete-task-stage-release-s",
+      "20261227174240_show-a-two-line-live-project-release-and",
+      "20261227174240_show-concrete-work-actions-one-page-diff",
+      "20261227174240_take-a-queued-owner-message-at-every-sin"
+    ],
+    "revisions": {
+      "20261227174240_answer-any-question-about-the-current-wo": "done|8c644d9db658990469e2ceddfb4c4a1405a58389|0",
+      "20261227174240_keep-a-sent-message-visible-until-the-wo": "done|ed93ce2a1ad06544111d8b1e940f6704e97c2aa7|0",
+      "20261227174240_prove-live-work-visibility-step-level-pi": "done|d1bff75bb9c2ed16fe6f65c6afb2fa2efd41f26c|1",
+      "20261227174240_report-the-concrete-task-stage-release-s": "done|f6eeefaa4e627d588c1627ba61a0c00e282914f3|0",
+      "20261227174240_show-a-two-line-live-project-release-and": "done|63465c864d49cd2b05e572126790093497b44dc6|2",
+      "20261227174240_show-concrete-work-actions-one-page-diff": "done|10f7c93fd2e5b13935032c204caccede1c16695f|1",
+      "20261227174240_take-a-queued-owner-message-at-every-sin": "done|8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb|0"
+    },
+    "at": "2026-12-29T11:24:38+00:00",
+    "phase": "done",
+    "calls": 43,
+    "verdict_gate_history": [
+      {
+        "decision": "agree",
+        "reason": "A fail verdict is consistent with the recorded checks (two unit suites exit 1, the declared real-terminal gate exits 137), every blocking finding is supported by the recorded output and diff, and each carries a usable rework action within an existing release task.",
+        "errors": [],
+        "at": "2026-12-29T11:24:37+00:00",
+        "verdict": "fail",
+        "findings": 5,
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "critical",
+              "repo_id": "main",
+              "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+              "issue": "The release's declared real-terminal gate fails and hangs: the work_block_live scenario records a FAIL and never ends, and the watchdog kills the whole command (exit 137).",
+              "behavior": "The real-terminal proof of the live two-line project/release/task block is red, the run aborts before oversized_diff, release_history_actions and status_answers, so items 3, 4 and 5 and AC-7 have no passing real-terminal evidence.",
+              "evidence": "run_results e2e:6 exit_code 137: 'FAIL work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts [project: terminal e2e empty · release: the verification release · stage: working on the release tasks · tasks: 1 of 3 finished ...]', then 'SCENARIO run_client_terminal_e2e.py::work_block_live ... terminated' and the watchdog diagnostic 'work_block_live has run ~254 s with output frozen for 90+ s ... repeating sleep-plus-X11-screen-poll loop'; summary failed 1, terminated 1, passed 54. In tests/e2e/run_client_terminal_e2e.py the work_block_live judge compares work_block(...)/block_fields(...)['release'] against str(release['id']), while the delivered client block names the release by its title ('release: the verification release'), so the comparison can never hold and the scenario keeps polling.",
+              "suggestion": "Judge the block by the wording the delivered client actually uses for the release and bound every wait so the scenario always reaches its own outcome.",
+              "action": "rework",
+              "feedback": [
+                "work_block_live fails because it compares the block's release value with the release id, while the delivered client names the release by its title; bring the scenario's reading and comparison in line with the delivered block and with what task 4 requires the block to name, and do not change the client's block back to an id.",
+                "The scenario does not terminate: after the failed check it keeps polling the terminal in a busy loop until the watchdog kills the whole gate. Bound every wait so the scenario records its checks and ends by itself.",
+                "Re-run the declared real-terminal gate to green, including the scenarios after work_block_live (oversized_diff, release_history_actions, status_answers), and keep every existing check at full strength."
+              ]
+            },
+            "text": "The release's declared real-terminal gate fails and hangs: the work_block_live scenario records a FAIL and never ends, and the watchdog kills the whole command (exit 137).",
+            "supported": true,
+            "reason": "The real-terminal gate did fail work_block_live and then busy-loop until the watchdog killed the run, so the remaining scenarios never ran; the comparison of the block's release against the release id is exactly what the changed scenario does.",
+            "evidence": "run_results e2e:6 exit_code 137: 'FAIL work block: two lines directly below the input window name the current project, release and task ... [project: terminal e2e empty · release: the verification release ...]', 'SCENARIO run_client_terminal_e2e.py::work_block_live ... terminated', watchdog diagnostic 'work_block_live has run ~254 s with output frozen for 90+ s ... repeating sleep-plus-X11-screen-poll loop', summary failed 1, terminated 1, passed 54; diff:main page 14 shows work_block_live's judge comparing now['release'] == str(release['id']) and now['task'] == task id, while the delivered screen names the release by title; work_block_live is the last scenario started before the kill (output:e2e:6 page 30)."
+          },
+          {
+            "index": 2,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+              "issue": "Three existing unit tests of the frame-clean helper fail because clean_frame/input_block in tests/e2e/run_client_terminal_e2e.py now require the two-line block below the input frame while tests/test_client_terminal_behaviours.py::FrameCleanTest was left unchanged.",
+              "behavior": "The main repository unit suite exits 1; a clean frame with nothing below the input window is now reported as leaving no room for the block, so the existing frame-clean contract and its tests disagree with the delivered layout.",
+              "evidence": "output:unit:1 exit 1: FAIL test_client_terminal_behaviours.FrameCleanTest.test_an_intact_frame_with_nothing_below_passes (line 191), test_a_labelled_state_rule_is_not_a_frame_fragment (line 221), test_a_finished_code_block_is_not_a_frame_fragment (line 237), each with 'the frame is intact; frame characters stand on row(s) none outside it; the row(s) none below its bottom edge carry text: none; the block: the input window's bottom edge leaves no room for the block'. The message string comes from the new input_block/clean_frame in tests/e2e/run_client_terminal_e2e.py (diff:main pages 9-10), which now requires two block rows below the frame; tests/test_client_terminal_behaviours.py is not in the change set.",
+              "suggestion": "Bring the existing frame-clean checks in line with the delivered two-row block below the input window, keeping their strength, so the main unit suite is green.",
+              "action": "rework",
+              "feedback": [
+                "tests/test_client_terminal_behaviours.py::FrameCleanTest still asserts that a frame with nothing below it is clean, while the changed clean_frame/input_block now require the two-row live work block below the input frame; update these existing checks to the delivered screen (and keep the negative cases: a missing or extra row below the frame must still be refused).",
+                "Do not weaken or delete the checks; after the change `python3 -m unittest discover -s tests` in the main repository must exit 0."
+              ]
+            },
+            "text": "Three existing unit tests of the frame-clean helper fail because clean_frame/input_block in tests/e2e/run_client_terminal_e2e.py now require the two-line block below the input frame while tests/test_client_terminal_behaviours.py::FrameCleanTest was left unchanged.",
+            "supported": true,
+            "reason": "The three FrameCleanTest failures are recorded with the new message produced by the changed input_block/clean_frame helper, which now demands two block rows below the input frame.",
+            "evidence": "output:unit:1 tail: three FAILs in test_client_terminal_behaviours.FrameCleanTest (lines 191, 221, 237) each ending 'the block: the input window's bottom edge leaves no room for the block'; diff:main page 9 shows clean_frame now calls input_block and returns 'the input window's bottom edge leaves no room for the block'; task 2's files_changed (observation page 119) includes tests/e2e/run_client_terminal_e2e.py but not tests/test_client_terminal_behaviours.py."
+          },
+          {
+            "index": 3,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+              "issue": "A read-only state read addressed to a project is now served on a thread of its own ('forgel-state-read'), breaking the existing supervisor-routing contract asserted by tests/test_supervisor_routing.py.",
+              "behavior": "The main repository unit suite exits 1 and the delivered engine no longer routes a project-addressed operation through that project's own supervisor work.",
+              "evidence": "output:unit:1 exit 1: FAIL test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (line 502): AssertionError: 'supervisor-beta-c8f7c086' not found in 'forgel-state-read'. Caused by the new _is_state_read path in src/forgel/forwarding.py (diff:main pages 4-5), which starts a daemon thread named 'forgel-state-read' for status/tasks requests of a project whose work is running instead of handing them to the project's work. tests/test_supervisor_routing.py is not in the change set.",
+              "suggestion": "Keep the delivered read-without-waiting behaviour while restoring a routing contract the existing test can hold, or update the routing test consistently with the delivered behaviour; the main unit suite must be green.",
+              "action": "rework",
+              "feedback": [
+                "src/forgel/forwarding.py serves status/tasks state reads of a running project on a thread named 'forgel-state-read', so tests/test_supervisor_routing.py::test_an_operation_addressed_to_a_project_is_its_own_work now fails ('supervisor-beta-...' not found in 'forgel-state-read').",
+                "Resolve the contradiction between the delivered state-read path and the existing routing contract without losing the delivered behaviour that a state read reports the state as it stands and is not queued behind running work; the main repository unit suite must exit 0."
+              ]
+            },
+            "text": "A read-only state read addressed to a project is now served on a thread of its own ('forgel-state-read'), breaking the existing supervisor-routing contract asserted by tests/test_supervisor_routing.py.",
+            "supported": true,
+            "reason": "The routing test fails exactly as described and the new state-read thread is present in the change set.",
+            "evidence": "output:unit:1 tail: FAIL test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (line 502): \"'supervisor-beta-c8f7c086' not found in 'forgel-state-read'\"; diff:main page 5 adds _is_state_read and starts a daemon thread named 'forgel-state-read' in DaemonRequestServer, on a path (src/forgel/forwarding.py) listed in task 2's files_changed; tests/test_supervisor_routing.py is not in the change set."
+          },
+          {
+            "index": 4,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "code",
+              "task_id": "20261227174240_show-concrete-work-actions-one-page-diff",
+              "issue": "The client's whole-session proof fails because the drawn screen no longer contains the content lines of an answer's fenced code block.",
+              "behavior": "In Forgel Code an agent answer that contains a fenced code block is drawn with the block's border rows where its code lines belong, so the answer text the owner reads is incomplete.",
+              "evidence": "output:unit:2 exit 1: FAIL test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (line 1064): AssertionError: '  def greet(name):' not found in the drawn screen; the screen shows '┌ python ───…' followed by three border rows ('└───…──┐', '└───…──┐', '└───…──┘') and no code lines, while the rest of the answer (heading, bullets, table, quote), the proposal diff and the two-line block are drawn. tests/test_release_audit_session.py is not in the change set; the answer drawing was rewritten by this release in forgel_code/screen.py (journal paint, close_text, running/settled entries) and forgel_code/interactive.py.",
+              "suggestion": "Restore the drawing of an answer's fenced code block so its lines appear in the journal as before, and keep the whole-session proof green.",
+              "action": "rework",
+              "feedback": [
+                "The code repository unit suite fails on tests/test_release_audit_session.py::WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour: the answer's fenced python block is drawn as a top border plus three border rows instead of its code lines, so '  def greet(name):' is missing from the screen.",
+                "Fix the client's drawing of an answer's fenced code block (forgel_code/screen.py / interactive.py as touched by this task) so the whole code block is rendered inside its fence again; if the cause lies in the two-row block layout work, the fix must still land so this proof passes.",
+                "After the fix `python3 -m unittest discover -s tests` in the code repository must exit 0 without changing or weakening the existing test."
+              ]
+            },
+            "text": "The client's whole-session proof fails because the drawn screen no longer contains the content lines of an answer's fenced code block.",
+            "supported": true,
+            "reason": "The code repository unit suite fails exactly on the missing fenced code block content, and the drawn screen shows border rows where the code lines belong.",
+            "evidence": "output:unit:2 pages 96-97: FAIL test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (line 1064): \"AssertionError: '  def greet(name):' not found in\" the drawn screen, which shows '┌ python ───…' followed by three border rows and no code lines; SUMMARY 'Ran 1338 tests ... FAILED (failures=1)' with exit 1; forgel_code/screen.py and interactive.py are in task 5's files_changed (observation page 154)."
+          },
+          {
+            "index": 5,
+            "finding": {
+              "kind": "process_defect",
+              "severity": "minor",
+              "repo_id": "main",
+              "issue": "Two tasks recorded temporary diagnostic scripts in their change sets (tmp/diag_*.py in task 2, tests/_repro_*.py and tests/_probe_bounded.py in task 5); the final diff no longer carries them.",
+              "behavior": "Temporary debug files entered task change sets before being dropped; nothing of them ships, so no behaviour is affected.",
+              "evidence": "observation: task index 2 files_changed lists tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py; task index 5 files_changed lists tests/_probe_bounded.py, tests/_repro_feed.py, tests/_repro_feed2.py, tests/_repro_history.py, tests/_repro_live.py, tests/_repro_pty.py, tests/_repro_tmp.py. None of these paths appears in diff:main or diff:code.",
+              "suggestion": "Keep diagnostic scripts out of the task change set at completion so the reviewer never has to reject them.",
+              "action": "none"
+            },
+            "text": "Two tasks recorded temporary diagnostic scripts in their change sets (tmp/diag_*.py in task 2, tests/_repro_*.py and tests/_probe_bounded.py in task 5); the final diff no longer carries them.",
+            "supported": true,
+            "reason": "The task records do list temporary diagnostic files in the change sets of tasks 2 and 5, and those paths are absent from the delivered diff; the finding is correctly recorded as non-blocking.",
+            "evidence": "observation page 119 (task index 2 files_changed) lists tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py; observation page 154 (task index 5 files_changed) lists tests/_probe_bounded.py and tests/_repro_feed.py, _repro_feed2.py, _repro_history.py, _repro_live.py, _repro_pty.py, _repro_tmp.py; neither set appears in diff:main or diff:code."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "required_checks": [
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 1
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 1
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests -t . -v",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "exit_code": 137
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+              "exit_code": 0
+            }
+          ],
+          "tasks": [
+            {
+              "id": "20261227174240_answer-any-question-about-the-current-wo",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261227174240_keep-a-sent-message-visible-until-the-wo",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261227174240_prove-live-work-visibility-step-level-pi",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261227174240_report-the-concrete-task-stage-release-s",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261227174240_show-a-two-line-live-project-release-and",
+              "status": "done",
+              "acceptance": [
+                "A0 — With a project selected and a release under way, exactly two lines directly below the input window name the project, the release and the stage it has reached with the finished and total task counts, and the current task with the concrete stage it is at; a release, task or stage no longer under way is never shown as current. Judged by the client repository's own checks.",
+                "A1 — When the reported work moves — the release and its stage, the current task, the task's stage, or a task becoming finished — the block changes by itself with no action by the owner, and after a window resize the block is still exactly two lines directly below the input window with no leftover or duplicated rows and the delivered clean redraw of the input window still holds. Judged by the client repository's own checks.",
+                "A2 — With no project selected both lines state plainly that no project is set and name no release, task, stage or count of any project; with a project selected, another project's release, task, stage or counts never appear. Judged by the client repository's own checks.",
+                "A3 — The stage named for the release and the stage named for the task read as ordinary words describing what the work is doing now, not as internal identifiers or codes. Judged by review of the change.",
+                "A4 — The real-terminal scenarios named in this task's declared end-to-end entry pass in a real terminal session of the real client over the real engine with the two-line block present directly below the input window. Judged by the declared real-terminal end-to-end run.",
+                "A5 — The real-terminal scenarios whose current expectations require that nothing be drawn below the input frame are excluded from this task's declared end-to-end set with their justification recorded in this specification, and the release's own real-terminal verification task brings those expectations into line with the block and runs them, so nothing is dropped silently. Judged by review of the declared end-to-end set and of the release plan."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261227174240_show-concrete-work-actions-one-page-diff",
+              "status": "done",
+              "acceptance": [
+                "In a real terminal, while an action runs the main area shows an entry for it naming the action and its target and reading as running with the latest progress reported for it; a new progress report changes that same entry and no second entry for that action appears.",
+                "When that action finishes or fails, the window shows one settled entry for it reading finished with its result or failed with its reason, and no row on the screen reads as running for that action any more.",
+                "While a long-running action is still running, entries reported after it appear in the main area in the order they happened, and the running action stays visible throughout.",
+                "A retried action appears as its own entry naming the earlier action by the action and target the owner already saw, and an action whose work ended without a final state appears as not completed rather than running.",
+                "After further work entries arrive, after the owner types and after the window is resized, the entries already shown above keep exactly the text and the order they had.",
+                "A settled action entry appears once, and no second entry for it appears when the same state is reported again.",
+                "Text selected from the history already shown above copies as the text that stands there, and that history does not change after the owner has scrolled past it.",
+                "A release stage change reported while the session runs appears in the main area as an entry naming the release and the stage the release passed through, in the order it happened.",
+                "A task state or stage change appears as an entry naming the task as the owner saw it and showing the previous stage or state and the new one.",
+                "When the session joins work already under way, the reported recent history appears in order, takes no more than one visible page and keeps the most recent entries, and the current stage appears once as the current stage rather than as a history entry.",
+                "In a session with no project set a stage entry of another project names that project, and in a session with a project set another project's stage entries do not appear.",
+                "In a real terminal, a reported code change appears in the main area naming the changed file and showing its added, removed and context lines with marks that read where no colour is shown at all.",
+                "A change much larger than the window takes no more than one visible page in the main area, carries a clear marker that part of it is not shown, and the size of that page follows the height of the window.",
+                "Asking for the whole of a shortened change shows the rest of it in the main area without the work being run again, and a second request for the same change adds nothing.",
+                "A shortened change reported by the work is still reachable when asked for after later entries have appeared and after the answer that reported it has ended."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261227174240_take-a-queued-owner-message-at-every-sin",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            }
+          ],
+          "known_repos": [
+            "main",
+            "code",
+            "sdk"
+          ]
+        }
+      }
+    ],
+    "scope": {},
+    "verdict_gate": {
+      "decision": "agree",
+      "reason": "A fail verdict is consistent with the recorded checks (two unit suites exit 1, the declared real-terminal gate exits 137), every blocking finding is supported by the recorded output and diff, and each carries a usable rework action within an existing release task.",
+      "errors": [],
+      "at": "2026-12-29T11:24:37+00:00",
+      "calls": 13,
+      "retained_findings": [
+        {
+          "index": 1,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "critical",
+            "repo_id": "main",
+            "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+            "issue": "The release's declared real-terminal gate fails and hangs: the work_block_live scenario records a FAIL and never ends, and the watchdog kills the whole command (exit 137).",
+            "behavior": "The real-terminal proof of the live two-line project/release/task block is red, the run aborts before oversized_diff, release_history_actions and status_answers, so items 3, 4 and 5 and AC-7 have no passing real-terminal evidence.",
+            "evidence": "run_results e2e:6 exit_code 137: 'FAIL work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts [project: terminal e2e empty · release: the verification release · stage: working on the release tasks · tasks: 1 of 3 finished ...]', then 'SCENARIO run_client_terminal_e2e.py::work_block_live ... terminated' and the watchdog diagnostic 'work_block_live has run ~254 s with output frozen for 90+ s ... repeating sleep-plus-X11-screen-poll loop'; summary failed 1, terminated 1, passed 54. In tests/e2e/run_client_terminal_e2e.py the work_block_live judge compares work_block(...)/block_fields(...)['release'] against str(release['id']), while the delivered client block names the release by its title ('release: the verification release'), so the comparison can never hold and the scenario keeps polling.",
+            "suggestion": "Judge the block by the wording the delivered client actually uses for the release and bound every wait so the scenario always reaches its own outcome.",
+            "action": "rework",
+            "feedback": [
+              "work_block_live fails because it compares the block's release value with the release id, while the delivered client names the release by its title; bring the scenario's reading and comparison in line with the delivered block and with what task 4 requires the block to name, and do not change the client's block back to an id.",
+              "The scenario does not terminate: after the failed check it keeps polling the terminal in a busy loop until the watchdog kills the whole gate. Bound every wait so the scenario records its checks and ends by itself.",
+              "Re-run the declared real-terminal gate to green, including the scenarios after work_block_live (oversized_diff, release_history_actions, status_answers), and keep every existing check at full strength."
+            ]
+          },
+          "text": "The release's declared real-terminal gate fails and hangs: the work_block_live scenario records a FAIL and never ends, and the watchdog kills the whole command (exit 137).",
+          "supported": true,
+          "reason": "The real-terminal gate did fail work_block_live and then busy-loop until the watchdog killed the run, so the remaining scenarios never ran; the comparison of the block's release against the release id is exactly what the changed scenario does.",
+          "evidence": "run_results e2e:6 exit_code 137: 'FAIL work block: two lines directly below the input window name the current project, release and task ... [project: terminal e2e empty · release: the verification release ...]', 'SCENARIO run_client_terminal_e2e.py::work_block_live ... terminated', watchdog diagnostic 'work_block_live has run ~254 s with output frozen for 90+ s ... repeating sleep-plus-X11-screen-poll loop', summary failed 1, terminated 1, passed 54; diff:main page 14 shows work_block_live's judge comparing now['release'] == str(release['id']) and now['task'] == task id, while the delivered screen names the release by title; work_block_live is the last scenario started before the kill (output:e2e:6 page 30)."
+        },
+        {
+          "index": 2,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+            "issue": "Three existing unit tests of the frame-clean helper fail because clean_frame/input_block in tests/e2e/run_client_terminal_e2e.py now require the two-line block below the input frame while tests/test_client_terminal_behaviours.py::FrameCleanTest was left unchanged.",
+            "behavior": "The main repository unit suite exits 1; a clean frame with nothing below the input window is now reported as leaving no room for the block, so the existing frame-clean contract and its tests disagree with the delivered layout.",
+            "evidence": "output:unit:1 exit 1: FAIL test_client_terminal_behaviours.FrameCleanTest.test_an_intact_frame_with_nothing_below_passes (line 191), test_a_labelled_state_rule_is_not_a_frame_fragment (line 221), test_a_finished_code_block_is_not_a_frame_fragment (line 237), each with 'the frame is intact; frame characters stand on row(s) none outside it; the row(s) none below its bottom edge carry text: none; the block: the input window's bottom edge leaves no room for the block'. The message string comes from the new input_block/clean_frame in tests/e2e/run_client_terminal_e2e.py (diff:main pages 9-10), which now requires two block rows below the frame; tests/test_client_terminal_behaviours.py is not in the change set.",
+            "suggestion": "Bring the existing frame-clean checks in line with the delivered two-row block below the input window, keeping their strength, so the main unit suite is green.",
+            "action": "rework",
+            "feedback": [
+              "tests/test_client_terminal_behaviours.py::FrameCleanTest still asserts that a frame with nothing below it is clean, while the changed clean_frame/input_block now require the two-row live work block below the input frame; update these existing checks to the delivered screen (and keep the negative cases: a missing or extra row below the frame must still be refused).",
+              "Do not weaken or delete the checks; after the change `python3 -m unittest discover -s tests` in the main repository must exit 0."
+            ]
+          },
+          "text": "Three existing unit tests of the frame-clean helper fail because clean_frame/input_block in tests/e2e/run_client_terminal_e2e.py now require the two-line block below the input frame while tests/test_client_terminal_behaviours.py::FrameCleanTest was left unchanged.",
+          "supported": true,
+          "reason": "The three FrameCleanTest failures are recorded with the new message produced by the changed input_block/clean_frame helper, which now demands two block rows below the input frame.",
+          "evidence": "output:unit:1 tail: three FAILs in test_client_terminal_behaviours.FrameCleanTest (lines 191, 221, 237) each ending 'the block: the input window's bottom edge leaves no room for the block'; diff:main page 9 shows clean_frame now calls input_block and returns 'the input window's bottom edge leaves no room for the block'; task 2's files_changed (observation page 119) includes tests/e2e/run_client_terminal_e2e.py but not tests/test_client_terminal_behaviours.py."
+        },
+        {
+          "index": 3,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+            "issue": "A read-only state read addressed to a project is now served on a thread of its own ('forgel-state-read'), breaking the existing supervisor-routing contract asserted by tests/test_supervisor_routing.py.",
+            "behavior": "The main repository unit suite exits 1 and the delivered engine no longer routes a project-addressed operation through that project's own supervisor work.",
+            "evidence": "output:unit:1 exit 1: FAIL test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (line 502): AssertionError: 'supervisor-beta-c8f7c086' not found in 'forgel-state-read'. Caused by the new _is_state_read path in src/forgel/forwarding.py (diff:main pages 4-5), which starts a daemon thread named 'forgel-state-read' for status/tasks requests of a project whose work is running instead of handing them to the project's work. tests/test_supervisor_routing.py is not in the change set.",
+            "suggestion": "Keep the delivered read-without-waiting behaviour while restoring a routing contract the existing test can hold, or update the routing test consistently with the delivered behaviour; the main unit suite must be green.",
+            "action": "rework",
+            "feedback": [
+              "src/forgel/forwarding.py serves status/tasks state reads of a running project on a thread named 'forgel-state-read', so tests/test_supervisor_routing.py::test_an_operation_addressed_to_a_project_is_its_own_work now fails ('supervisor-beta-...' not found in 'forgel-state-read').",
+              "Resolve the contradiction between the delivered state-read path and the existing routing contract without losing the delivered behaviour that a state read reports the state as it stands and is not queued behind running work; the main repository unit suite must exit 0."
+            ]
+          },
+          "text": "A read-only state read addressed to a project is now served on a thread of its own ('forgel-state-read'), breaking the existing supervisor-routing contract asserted by tests/test_supervisor_routing.py.",
+          "supported": true,
+          "reason": "The routing test fails exactly as described and the new state-read thread is present in the change set.",
+          "evidence": "output:unit:1 tail: FAIL test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (line 502): \"'supervisor-beta-c8f7c086' not found in 'forgel-state-read'\"; diff:main page 5 adds _is_state_read and starts a daemon thread named 'forgel-state-read' in DaemonRequestServer, on a path (src/forgel/forwarding.py) listed in task 2's files_changed; tests/test_supervisor_routing.py is not in the change set."
+        },
+        {
+          "index": 4,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "code",
+            "task_id": "20261227174240_show-concrete-work-actions-one-page-diff",
+            "issue": "The client's whole-session proof fails because the drawn screen no longer contains the content lines of an answer's fenced code block.",
+            "behavior": "In Forgel Code an agent answer that contains a fenced code block is drawn with the block's border rows where its code lines belong, so the answer text the owner reads is incomplete.",
+            "evidence": "output:unit:2 exit 1: FAIL test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (line 1064): AssertionError: '  def greet(name):' not found in the drawn screen; the screen shows '┌ python ───…' followed by three border rows ('└───…──┐', '└───…──┐', '└───…──┘') and no code lines, while the rest of the answer (heading, bullets, table, quote), the proposal diff and the two-line block are drawn. tests/test_release_audit_session.py is not in the change set; the answer drawing was rewritten by this release in forgel_code/screen.py (journal paint, close_text, running/settled entries) and forgel_code/interactive.py.",
+            "suggestion": "Restore the drawing of an answer's fenced code block so its lines appear in the journal as before, and keep the whole-session proof green.",
+            "action": "rework",
+            "feedback": [
+              "The code repository unit suite fails on tests/test_release_audit_session.py::WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour: the answer's fenced python block is drawn as a top border plus three border rows instead of its code lines, so '  def greet(name):' is missing from the screen.",
+              "Fix the client's drawing of an answer's fenced code block (forgel_code/screen.py / interactive.py as touched by this task) so the whole code block is rendered inside its fence again; if the cause lies in the two-row block layout work, the fix must still land so this proof passes.",
+              "After the fix `python3 -m unittest discover -s tests` in the code repository must exit 0 without changing or weakening the existing test."
+            ]
+          },
+          "text": "The client's whole-session proof fails because the drawn screen no longer contains the content lines of an answer's fenced code block.",
+          "supported": true,
+          "reason": "The code repository unit suite fails exactly on the missing fenced code block content, and the drawn screen shows border rows where the code lines belong.",
+          "evidence": "output:unit:2 pages 96-97: FAIL test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (line 1064): \"AssertionError: '  def greet(name):' not found in\" the drawn screen, which shows '┌ python ───…' followed by three border rows and no code lines; SUMMARY 'Ran 1338 tests ... FAILED (failures=1)' with exit 1; forgel_code/screen.py and interactive.py are in task 5's files_changed (observation page 154)."
+        },
+        {
+          "index": 5,
+          "finding": {
+            "kind": "process_defect",
+            "severity": "minor",
+            "repo_id": "main",
+            "issue": "Two tasks recorded temporary diagnostic scripts in their change sets (tmp/diag_*.py in task 2, tests/_repro_*.py and tests/_probe_bounded.py in task 5); the final diff no longer carries them.",
+            "behavior": "Temporary debug files entered task change sets before being dropped; nothing of them ships, so no behaviour is affected.",
+            "evidence": "observation: task index 2 files_changed lists tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py; task index 5 files_changed lists tests/_probe_bounded.py, tests/_repro_feed.py, tests/_repro_feed2.py, tests/_repro_history.py, tests/_repro_live.py, tests/_repro_pty.py, tests/_repro_tmp.py. None of these paths appears in diff:main or diff:code.",
+            "suggestion": "Keep diagnostic scripts out of the task change set at completion so the reviewer never has to reject them.",
+            "action": "none"
+          },
+          "text": "Two tasks recorded temporary diagnostic scripts in their change sets (tmp/diag_*.py in task 2, tests/_repro_*.py and tests/_probe_bounded.py in task 5); the final diff no longer carries them.",
+          "supported": true,
+          "reason": "The task records do list temporary diagnostic files in the change sets of tasks 2 and 5, and those paths are absent from the delivered diff; the finding is correctly recorded as non-blocking.",
+          "evidence": "observation page 119 (task index 2 files_changed) lists tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py; observation page 154 (task index 5 files_changed) lists tests/_probe_bounded.py and tests/_repro_feed.py, _repro_feed2.py, _repro_history.py, _repro_live.py, _repro_pty.py, _repro_tmp.py; neither set appears in diff:main or diff:code."
+        }
+      ],
+      "rejected_findings": [],
+      "evidence": {
+        "required_checks": [
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests",
+            "exit_code": 1
+          },
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests",
+            "exit_code": 1
+          },
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests -t . -v",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+            "exit_code": 137
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+            "exit_code": 0
+          }
+        ],
+        "tasks": [
+          {
+            "id": "20261227174240_answer-any-question-about-the-current-wo",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261227174240_keep-a-sent-message-visible-until-the-wo",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261227174240_prove-live-work-visibility-step-level-pi",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261227174240_report-the-concrete-task-stage-release-s",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261227174240_show-a-two-line-live-project-release-and",
+            "status": "done",
+            "acceptance": [
+              "A0 — With a project selected and a release under way, exactly two lines directly below the input window name the project, the release and the stage it has reached with the finished and total task counts, and the current task with the concrete stage it is at; a release, task or stage no longer under way is never shown as current. Judged by the client repository's own checks.",
+              "A1 — When the reported work moves — the release and its stage, the current task, the task's stage, or a task becoming finished — the block changes by itself with no action by the owner, and after a window resize the block is still exactly two lines directly below the input window with no leftover or duplicated rows and the delivered clean redraw of the input window still holds. Judged by the client repository's own checks.",
+              "A2 — With no project selected both lines state plainly that no project is set and name no release, task, stage or count of any project; with a project selected, another project's release, task, stage or counts never appear. Judged by the client repository's own checks.",
+              "A3 — The stage named for the release and the stage named for the task read as ordinary words describing what the work is doing now, not as internal identifiers or codes. Judged by review of the change.",
+              "A4 — The real-terminal scenarios named in this task's declared end-to-end entry pass in a real terminal session of the real client over the real engine with the two-line block present directly below the input window. Judged by the declared real-terminal end-to-end run.",
+              "A5 — The real-terminal scenarios whose current expectations require that nothing be drawn below the input frame are excluded from this task's declared end-to-end set with their justification recorded in this specification, and the release's own real-terminal verification task brings those expectations into line with the block and runs them, so nothing is dropped silently. Judged by review of the declared end-to-end set and of the release plan."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261227174240_show-concrete-work-actions-one-page-diff",
+            "status": "done",
+            "acceptance": [
+              "In a real terminal, while an action runs the main area shows an entry for it naming the action and its target and reading as running with the latest progress reported for it; a new progress report changes that same entry and no second entry for that action appears.",
+              "When that action finishes or fails, the window shows one settled entry for it reading finished with its result or failed with its reason, and no row on the screen reads as running for that action any more.",
+              "While a long-running action is still running, entries reported after it appear in the main area in the order they happened, and the running action stays visible throughout.",
+              "A retried action appears as its own entry naming the earlier action by the action and target the owner already saw, and an action whose work ended without a final state appears as not completed rather than running.",
+              "After further work entries arrive, after the owner types and after the window is resized, the entries already shown above keep exactly the text and the order they had.",
+              "A settled action entry appears once, and no second entry for it appears when the same state is reported again.",
+              "Text selected from the history already shown above copies as the text that stands there, and that history does not change after the owner has scrolled past it.",
+              "A release stage change reported while the session runs appears in the main area as an entry naming the release and the stage the release passed through, in the order it happened.",
+              "A task state or stage change appears as an entry naming the task as the owner saw it and showing the previous stage or state and the new one.",
+              "When the session joins work already under way, the reported recent history appears in order, takes no more than one visible page and keeps the most recent entries, and the current stage appears once as the current stage rather than as a history entry.",
+              "In a session with no project set a stage entry of another project names that project, and in a session with a project set another project's stage entries do not appear.",
+              "In a real terminal, a reported code change appears in the main area naming the changed file and showing its added, removed and context lines with marks that read where no colour is shown at all.",
+              "A change much larger than the window takes no more than one visible page in the main area, carries a clear marker that part of it is not shown, and the size of that page follows the height of the window.",
+              "Asking for the whole of a shortened change shows the rest of it in the main area without the work being run again, and a second request for the same change adds nothing.",
+              "A shortened change reported by the work is still reachable when asked for after later entries have appeared and after the answer that reported it has ended."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261227174240_take-a-queued-owner-message-at-every-sin",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          }
+        ],
+        "known_repos": [
+          "main",
+          "code",
+          "sdk"
+        ]
+      }
+    },
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "critical",
+        "repo_id": "main",
+        "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+        "issue": "The release's declared real-terminal gate fails and hangs: the work_block_live scenario records a FAIL and never ends, and the watchdog kills the whole command (exit 137).",
+        "behavior": "The real-terminal proof of the live two-line project/release/task block is red, the run aborts before oversized_diff, release_history_actions and status_answers, so items 3, 4 and 5 and AC-7 have no passing real-terminal evidence.",
+        "evidence": "run_results e2e:6 exit_code 137: 'FAIL work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts [project: terminal e2e empty · release: the verification release · stage: working on the release tasks · tasks: 1 of 3 finished ...]', then 'SCENARIO run_client_terminal_e2e.py::work_block_live ... terminated' and the watchdog diagnostic 'work_block_live has run ~254 s with output frozen for 90+ s ... repeating sleep-plus-X11-screen-poll loop'; summary failed 1, terminated 1, passed 54. In tests/e2e/run_client_terminal_e2e.py the work_block_live judge compares work_block(...)/block_fields(...)['release'] against str(release['id']), while the delivered client block names the release by its title ('release: the verification release'), so the comparison can never hold and the scenario keeps polling.",
+        "suggestion": "Judge the block by the wording the delivered client actually uses for the release and bound every wait so the scenario always reaches its own outcome.",
+        "action": "rework",
+        "feedback": [
+          "work_block_live fails because it compares the block's release value with the release id, while the delivered client names the release by its title; bring the scenario's reading and comparison in line with the delivered block and with what task 4 requires the block to name, and do not change the client's block back to an id.",
+          "The scenario does not terminate: after the failed check it keeps polling the terminal in a busy loop until the watchdog kills the whole gate. Bound every wait so the scenario records its checks and ends by itself.",
+          "Re-run the declared real-terminal gate to green, including the scenarios after work_block_live (oversized_diff, release_history_actions, status_answers), and keep every existing check at full strength."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+        "issue": "Three existing unit tests of the frame-clean helper fail because clean_frame/input_block in tests/e2e/run_client_terminal_e2e.py now require the two-line block below the input frame while tests/test_client_terminal_behaviours.py::FrameCleanTest was left unchanged.",
+        "behavior": "The main repository unit suite exits 1; a clean frame with nothing below the input window is now reported as leaving no room for the block, so the existing frame-clean contract and its tests disagree with the delivered layout.",
+        "evidence": "output:unit:1 exit 1: FAIL test_client_terminal_behaviours.FrameCleanTest.test_an_intact_frame_with_nothing_below_passes (line 191), test_a_labelled_state_rule_is_not_a_frame_fragment (line 221), test_a_finished_code_block_is_not_a_frame_fragment (line 237), each with 'the frame is intact; frame characters stand on row(s) none outside it; the row(s) none below its bottom edge carry text: none; the block: the input window's bottom edge leaves no room for the block'. The message string comes from the new input_block/clean_frame in tests/e2e/run_client_terminal_e2e.py (diff:main pages 9-10), which now requires two block rows below the frame; tests/test_client_terminal_behaviours.py is not in the change set.",
+        "suggestion": "Bring the existing frame-clean checks in line with the delivered two-row block below the input window, keeping their strength, so the main unit suite is green.",
+        "action": "rework",
+        "feedback": [
+          "tests/test_client_terminal_behaviours.py::FrameCleanTest still asserts that a frame with nothing below it is clean, while the changed clean_frame/input_block now require the two-row live work block below the input frame; update these existing checks to the delivered screen (and keep the negative cases: a missing or extra row below the frame must still be refused).",
+          "Do not weaken or delete the checks; after the change `python3 -m unittest discover -s tests` in the main repository must exit 0."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
+        "issue": "A read-only state read addressed to a project is now served on a thread of its own ('forgel-state-read'), breaking the existing supervisor-routing contract asserted by tests/test_supervisor_routing.py.",
+        "behavior": "The main repository unit suite exits 1 and the delivered engine no longer routes a project-addressed operation through that project's own supervisor work.",
+        "evidence": "output:unit:1 exit 1: FAIL test_supervisor_routing.SupervisorRoutingTest.test_an_operation_addressed_to_a_project_is_its_own_work (line 502): AssertionError: 'supervisor-beta-c8f7c086' not found in 'forgel-state-read'. Caused by the new _is_state_read path in src/forgel/forwarding.py (diff:main pages 4-5), which starts a daemon thread named 'forgel-state-read' for status/tasks requests of a project whose work is running instead of handing them to the project's work. tests/test_supervisor_routing.py is not in the change set.",
+        "suggestion": "Keep the delivered read-without-waiting behaviour while restoring a routing contract the existing test can hold, or update the routing test consistently with the delivered behaviour; the main unit suite must be green.",
+        "action": "rework",
+        "feedback": [
+          "src/forgel/forwarding.py serves status/tasks state reads of a running project on a thread named 'forgel-state-read', so tests/test_supervisor_routing.py::test_an_operation_addressed_to_a_project_is_its_own_work now fails ('supervisor-beta-...' not found in 'forgel-state-read').",
+          "Resolve the contradiction between the delivered state-read path and the existing routing contract without losing the delivered behaviour that a state read reports the state as it stands and is not queued behind running work; the main repository unit suite must exit 0."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "code",
+        "task_id": "20261227174240_show-concrete-work-actions-one-page-diff",
+        "issue": "The client's whole-session proof fails because the drawn screen no longer contains the content lines of an answer's fenced code block.",
+        "behavior": "In Forgel Code an agent answer that contains a fenced code block is drawn with the block's border rows where its code lines belong, so the answer text the owner reads is incomplete.",
+        "evidence": "output:unit:2 exit 1: FAIL test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (line 1064): AssertionError: '  def greet(name):' not found in the drawn screen; the screen shows '┌ python ───…' followed by three border rows ('└───…──┐', '└───…──┐', '└───…──┘') and no code lines, while the rest of the answer (heading, bullets, table, quote), the proposal diff and the two-line block are drawn. tests/test_release_audit_session.py is not in the change set; the answer drawing was rewritten by this release in forgel_code/screen.py (journal paint, close_text, running/settled entries) and forgel_code/interactive.py.",
+        "suggestion": "Restore the drawing of an answer's fenced code block so its lines appear in the journal as before, and keep the whole-session proof green.",
+        "action": "rework",
+        "feedback": [
+          "The code repository unit suite fails on tests/test_release_audit_session.py::WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour: the answer's fenced python block is drawn as a top border plus three border rows instead of its code lines, so '  def greet(name):' is missing from the screen.",
+          "Fix the client's drawing of an answer's fenced code block (forgel_code/screen.py / interactive.py as touched by this task) so the whole code block is rendered inside its fence again; if the cause lies in the two-row block layout work, the fix must still land so this proof passes.",
+          "After the fix `python3 -m unittest discover -s tests` in the code repository must exit 0 without changing or weakening the existing test."
+        ]
+      },
+      {
+        "kind": "process_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "Two tasks recorded temporary diagnostic scripts in their change sets (tmp/diag_*.py in task 2, tests/_repro_*.py and tests/_probe_bounded.py in task 5); the final diff no longer carries them.",
+        "behavior": "Temporary debug files entered task change sets before being dropped; nothing of them ships, so no behaviour is affected.",
+        "evidence": "observation: task index 2 files_changed lists tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py; task index 5 files_changed lists tests/_probe_bounded.py, tests/_repro_feed.py, tests/_repro_feed2.py, tests/_repro_history.py, tests/_repro_live.py, tests/_repro_pty.py, tests/_repro_tmp.py. None of these paths appears in diff:main or diff:code.",
+        "suggestion": "Keep diagnostic scripts out of the task change set at completion so the reviewer never has to reject them.",
+        "action": "none"
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "A message sent in Forgel Code stays continuously visible from the moment it is sent until the work output for it appears (item 1)",
+        "tasks": [
+          1,
+          2
+        ],
+        "acceptance": [
+          "Task 1: the sent message is on screen at sending and at every moment until the first output, including while queued, and the request reaches the engine unchanged",
+          "Task 2: the real-terminal message_visibility scenario samples the screen between sending and the first work output and fails naming the first moment the message is absent"
+        ],
+        "evidence": "Task 1 recorded run: tests.test_sent_message_visible 11 tests OK, review pass. Audit e2e run (output:e2e:6, page 27): 'PASS message visibility: the sent message stays continuously visible from the moment of sending until its work output appears' and 'PASS message visibility: the message reached the engine once with the text the owner typed' (scenario message_visibility passed)."
+      },
+      {
+        "requirement": "A queued owner message is taken between individual steps (one model call, one tool call, one command) of every agent at every stage — planning, requirements writing, coding, quality verification, review, release audit, release finalization (item 2)",
+        "tasks": [
+          6,
+          2
+        ],
+        "acceptance": [
+          "Task 6: the message is taken after the single step in progress and before the stage's next step at every stage, the resumed work repeats no step, two projects do not steal each other's message",
+          "Task 2: a message that waits for a handover, task end, stage end or release end fails naming that boundary"
+        ],
+        "evidence": "Task 6 recorded run OK (tests.test_every_stage_owner_message_uptake, tests.test_owner_message_interruption), review pass. Audit runs: run_release_session_e2e.py 61 checks green; run_daemon_api_e2e.py parallel_invariants green ('owner message preempts background work ... after one completed step and the task resumes from the step it reached'); output:e2e:6 pages 28-29: PASS pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit, pickup_finalization."
+      },
+      {
+        "requirement": "A separate two-line block directly below the input window shows the current project, the release with its stage and finished/total task counts and the current task with its concrete stage, updating live (item 3)",
+        "tasks": [
+          3,
+          4,
+          2
+        ],
+        "acceptance": [
+          "Task 3: the daemon stream and live session carry the concrete release stage from planning through audit and finalization with counts and the concrete task stage",
+          "Task 4: the client draws exactly two rows directly below the input frame with those values, plain wording when nothing is under way, and no other project's values",
+          "Task 2: the real-terminal work_block_live scenario proves the block agrees with the engine's recorded state while the session stays open"
+        ],
+        "evidence": "Delivered and visible: task 3 unit tests OK and daemon_api live_delivery green; task 4 recorded run OK (tests.test_work_block); existing real-terminal scenarios show the live block with real stages (e.g. 'project: terminal e2e · release: the live work of the selected project · stage: finalizing and publ… task: 20260101000105_kite-task kite · stage: implementing the change'). NOT MET end to end: output:e2e:6 'FAIL work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts' and the scenario then hung until the watchdog killed the run (exit 137)."
+      },
+      {
+        "requirement": "The main area shows the concrete actions of the work, code diffs shortened to at most one page with a truncation marker and the history of work on the release (item 4)",
+        "tasks": [
+          3,
+          5,
+          2
+        ],
+        "acceptance": [
+          "Task 3: actions begin and end live at every stage and the release's stages, tasks and actions arrive as an ordered history",
+          "Task 5: one entry per action with target, state and result; a diff at most one page with a visible 'N more line(s) not shown' marker and the rest reachable on request; release stage and task-stage history kept in the main area",
+          "Task 2: the real-terminal oversized_diff and release_history_actions scenarios prove a one-page marked diff with its remainder reachable and the release work history"
+        ],
+        "evidence": "Task 3 and task 5 recorded runs OK (tests.test_live_work_reporting, tests.test_work_history_and_diffs, tests.test_proposal) and reviews pass; existing real-terminal scenarios live_activity and live_progress passed in the audit run ('concrete work actions and their results are shown', 'release stage transition is shown'). NOT MET end to end: oversized_diff and release_history_actions never ran because the gate was terminated during work_block_live (output:e2e:6 exit 137)."
+      },
+      {
+        "requirement": "The chat agent answers any question about the current state of the work accurately and in plain language, including during planning (item 5)",
+        "tasks": [
+          0,
+          2
+        ],
+        "acceptance": [
+          "Task 0: the answer names the current release (also while it is only chosen and being planned) with its stage and counts, the current task and its concrete stage, the working agent and what it is doing, and the roadmap, in ordinary words and contradicting nothing in the state",
+          "Task 2: status_answers and the planning scenario compare the answer with the engine's records in the real terminal"
+        ],
+        "evidence": "Task 0 recorded run OK (tests.test_work_state, tests.test_owner_message_interruption) and review pass; run_release_session_e2e.py green with 'a status question with no work in progress says so plainly' and 'the owner message ... answered while the task is still running'; daemon_api questions_and_answers green. NOT MET end to end: status_answers did not run (gate terminated), only the planning-time question was covered through pickup_planning."
+      },
+      {
+        "requirement": "A real-terminal end-to-end verification proves all five behaviours on the real product stack, with deterministic outcomes, full state reset and failure on regression (AC-7, D-122, D-019, D-020)",
+        "tasks": [
+          2
+        ],
+        "acceptance": [
+          "Every declared real-terminal scenario passes alone and in the full set, resets state fully and ends deterministically",
+          "A regression in any of the five behaviours makes the run fail naming the behaviour"
+        ],
+        "evidence": "NOT MET: the declared command `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` exited 137 with 54 checks passed, 1 failed and 1 terminated (output:e2e:6): work_block_live failed and then looped ('has run ~254 s with output frozen for 90+ s, burning CPU in a repeating sleep-plus-X11-screen-poll loop'), so the scenario is neither deterministic nor self-terminating and the run aborted before the last three new scenarios."
+      },
+      {
+        "requirement": "Previously delivered terminal requirements stay in force (regions and colours, bounded startup history, typing latency, clean resize, selection and copying, scrolling) with existing scenarios kept at full strength",
+        "tasks": [
+          4,
+          5,
+          2
+        ],
+        "acceptance": [
+          "Every invalidated existing real-terminal scenario expects the delivered screen while every other check stays present and unchanged in strength",
+          "The previously delivered client unit checks stay green"
+        ],
+        "evidence": "Partly met: code unit suites for the preserved behaviours are green (tests.test_regions, tests.test_resize_redraw, tests.test_startup_history, tests.test_work_as_it_moves, tests.test_prompt_echo, tests.test_slash in the recorded runs); existing real-terminal scenarios startup_identity, screen_regions, work_state, work_movement, live_progress, live_activity, bounded_history, resize*, typing, diff, select_and_copy, scrolling passed in the audit run (output:e2e:6 pages 3-26). But the main repository frame-clean checks are red: output:unit:1 exit 1, tests/test_client_terminal_behaviours.py::FrameCleanTest three failures."
+      },
+      {
+        "requirement": "Existing behaviour of the engine, client and SDK is preserved and every repository unit suite stays green (no weakened tests, product fixed rather than test)",
+        "tasks": [
+          1,
+          2,
+          4,
+          5
+        ],
+        "acceptance": [
+          "python3 -m unittest discover -s tests exits 0 in each repository",
+          "No existing test is deleted, skipped or weakened to pass"
+        ],
+        "evidence": "NOT MET: output:unit:1 (main) exit 1 — 4 failures (3 in test_client_terminal_behaviours.FrameCleanTest, 1 in test_supervisor_routing.SupervisorRoutingTest), 2740 passed; output:unit:2 (code) exit 1 — 1 failure (test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour), 1337 passed; output:unit:3 (sdk) exit 0 — 136 passed."
+      }
+    ]
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 4,
+  "revision": 9,
   "state_history": [
     {
       "status": "planned",

@@ -183,12 +183,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-28T23:05:23+00:00"
-    },
     {
       "status": "done",
       "at": "2026-12-28T23:25:07+00:00"
@@ -383,6 +379,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-29T13:06:59+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-29T13:06:59+00:00"
     }
   ],
@@ -18202,7 +18202,7 @@
           "workdir": "/Users/okalistratov/Documents/sites/metaharness"
         },
         {
-          "command": "python3 -m unittest tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once",
+          "command": "python3 -m unittest tests.test_work_history_and_diffs.DiffPageTest tests.test_work_history_and_diffs.ReportedChangeTest",
           "exit_code": 0,
           "scope": "task",
           "repo": "code",
@@ -18223,7 +18223,7 @@
         },
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once",
+          "command": "python3 -m unittest tests.test_work_history_and_diffs.DiffPageTest tests.test_work_history_and_diffs.ReportedChangeTest",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -18246,315 +18246,195 @@
       "retryable": false
     },
     "review": {
-      "status": "fail",
-      "summary": "The attributed change in the `code` repository implements concrete work-action entries, the live area for running actions directly above the input window, release- and task-stage transition entries, page-bounded diffs with a reachable remainder, and matching README/CHANGELOG updates. The QA gate passes, the task test command passes and the real-terminal environment e2e (including the oversized_diff and release_history_actions scenarios on the installed client against a real daemon) exits 0; no test was removed or weakened and no unrelated, temporary or generated file is committed. One concrete truthfulness defect remains in this task's own change: after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with \"… all N line(s) shown (Ctrl+O hides them again)\". The details behaviour delivered here is append-only — a further Ctrl+O adds nothing and never hides the change again — and the README updated in the same change promises only that Ctrl+O shows the rest in full, so the screen states an action the product does not perform; the number it prints also counts wrapped display rows rather than diff lines.",
+      "status": "pass",
+      "summary": "The change delivers the requested main-area behaviour in the Forgel Code client, and every acceptance criterion is met. Concrete actions reported by the work (model steps, tool/command calls, runtime operations) are drawn as compact entries naming the action, its target and an outcome word last on the first row, with the result or failure reason and reporting stage on the row beneath; a running action sits in a reserved live area directly above the input window and below the settled history, changes in place on each progress report without a second entry, and is written exactly once into the append-only journal when it settles, so rows already shown are never altered by later entries, typing or resize. Entries appear in the order the work reported them (a still-running action is not written before its outcome, and later entries are never held back behind it), a retry names the repeated action by its action and target rather than an identifier, and an action whose work ends without a final state is shown as not completed with the reason the work gave. Release-stage transitions are history entries naming the release and the stage it passed through; task transitions name the task by the same identifier and title the task list shows with a previous → new arrow, and a stale listing read neither reverses nor suppresses a change the work reported. Reported code changes are drawn per file with '+'/'-' marks and bounded to one page derived from the window height, with a marker counting the hidden lines; the remainder (and the whole target/result of a shortened action) is one request away without re-running the work, stays reachable after later entries and after its turn ended, and a second request adds nothing. Joining work already under way shows the reported recent history in order, bounded to one page with the newest entries kept, and the current stage stated once. Documentation (README, CHANGELOG) was updated as prose with no test reading it, no tests were removed or skipped, and the attributed set contains only client source, its tests and the two documents. QA's unit run and the real-terminal end-to-end gate both passed.",
       "requirements": [
         {
           "requirement": "**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.",
           "verdict": "pass",
-          "note": "The real-terminal environment e2e passes and its release_history_actions scenario proves read_file/search_files/list_files appear as individual action entries in the main area, distinct from task transitions; feed_activity_action and stream action handling build those entries for any reported step, tool or runtime action."
+          "note": "feed_activity_action/feed_activity_event turn activity, activity_progress and step/tool/call reports into action entries (action, target, actor, stage, state, result) that add_feed_action draws in the main area, and the request's own stream reports them through on_event. Covered by the attributed tests (test_engine_step_actions_show_while_running_and_settle_once, test_a_step_report_on_the_feed_is_shown_as_an_action, test_a_step_report_without_a_kind_field_is_still_an_action) and the passing real-terminal e2e scenarios (release_history_actions, live-activity steps)."
         },
         {
           "requirement": "**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.",
           "verdict": "pass",
-          "note": "running_action_lines is drawn in the live region immediately above the input block and below the journal; add_feed_action merges progress into the same entry; _settle_running writes one row into the journal when the action settles and drops the live entry. Drawn tests and the terminal scenario assert this."
+          "note": "Composition.running_actions/running_action_lines draw still-started items as the rows the live part places immediately above the input window, after the journal; merge_action_item updates the same Item in place on each progress report, and LogPainter._settle_running writes the item once when its outcome is no longer started and removes it from the running list. Tests: test_a_running_action_updates_in_place_with_progress_and_a_retry, test_reports_without_an_id_update_one_entry_without_new_output, test_a_started_entry_settles_in_place; e2e passed."
         },
         {
           "requirement": "**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.",
           "verdict": "pass",
-          "note": "LogPainter._block skips started actions and never blocks later items behind them; running_action_lines redraws the pinned live area in place. DrawnLiveOrderTest and test_a_feed_action_that_stays_running_keeps_later_entries_moving cover both halves."
+          "note": "LogPainter._block records a started action in self.running and keeps writing later items at once, so nothing reported after waits behind it, while the item keeps being drawn in the live area with a reserved height (RUNNING_AREA_ROWS, running_pin) so the input window does not move. Covered by test_a_running_feed_action_never_holds_back_later_entries, test_a_feed_action_that_stays_running_keeps_later_entries_moving, test_a_running_action_holds_later_entries_in_order_until_its_block_ends and the passing e2e long-running-action step."
         },
         {
           "requirement": "**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.",
           "verdict": "pass",
-          "note": "action_lines shortens the target to keep the state word last on the entry row, action_attribution_lines puts actor, stage and result/reason on the row beneath, and feed_action_outcome plus the reason mapping carry the reason for failed and not-completed entries; asserted by the drawn tests."
+          "note": "screen.action_lines builds '• <name> <shortened target>  <outcome>' with the outcome word last and puts everything else on the attribution row beneath (action_attribution_parts emits result/reason, actor and 'stage <stage>'); the state words come from action_outcome_started/done/failed/not_completed; feed_activity_action carries the reason for failed and not-completed outcomes from reason/error and from the detail field of the daemon contract. Tests: test_a_long_target_keeps_one_row_and_the_state_word_last, test_a_failed_action_carries_its_reason_and_stage_beneath_its_row, test_an_action_without_a_final_state_carries_its_reason_beneath, test_the_reported_detail_is_the_result_or_the_failure_cause."
         },
         {
           "requirement": "**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.",
           "verdict": "pass",
-          "note": "The journal is write-once and settles entries in reported order; repeated reports return False from merge_action_item; tests assert single occurrence and unchanged prior rows."
+          "note": "The journal is written once and never rewritten: ScreenPainter/LogPainter append rows and never re-compose a written row, so nothing already shown is altered; entries are added in the order the feed delivers them, and add_feed_action resolves a repeat to the existing item so each entry appears once. Tests: test_a_request_of_many_actions_shows_all_of_them_in_order, test_an_action_reported_once_appears_once_as_its_outcome, test_shown_entries_keep_their_place_as_later_entries_arrive."
         },
         {
           "requirement": "**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.",
           "verdict": "pass",
-          "note": "ScreenPainter writes the journal once and never rewrites finished rows; test_typing_keeps_its_row_while_live_actions_arrive, the resize tests and test_redraw_scope cover these conditions."
+          "note": "Already-written journal rows are terminal scrollback the session never writes again; typing goes through _paint_echo, which redraws only changed rows of the live part, and a resize re-lays out the live part only. Preserved text is asserted by test_typed_text_is_preserved_and_not_submitted_by_activity, test_typing_keeps_its_row_while_live_actions_arrive, the resize tests (test_resize_redraw, test_resize_while_activity_is_shown_leaves_the_screen_clean) and the passing e2e resize steps."
         },
         {
           "requirement": "**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.",
           "verdict": "pass",
-          "note": "A settled action enters the journal at the moment it settles, at the end, so no earlier row shifts; the feed keeps later entries moving while an earlier action still runs."
+          "note": "The append-only journal cannot insert above rows already written, so a still-running action stays in the live area and is written at its settlement point, while everything else keeps the reported order; a repeat of an already settled action is resolved to the existing entry instead of a new one. Asserted by test_a_running_feed_action_never_holds_back_later_entries (the task entry is written first and is not moved when the late action settles) and the ordering tests in the attributed file."
         },
         {
           "requirement": "**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.",
           "verdict": "pass",
-          "note": "observe_tasks formats 'task <id> <title>: <old> → <new>' using task_name (id + title) and observe_stage appends 'release <name>'; the real-terminal release_history_actions scenario reads the '▸' entries and the unit tests assert id+title and the arrow."
+          "note": "observe_tasks emits activity_task_change 'task <id> <title>: <previous> → <new>' using task_name() (id + title, the identity the task list uses), and observe_stage appends ' · release <name>' to the release stage entry; stage_wording supplies the session's own wording for a stage. Tests: test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area, test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row, test_task_progress_counts_and_stage_show_the_task_transition, test_a_task_status_letter_names_the_task_and_both_states; the passing e2e release-history scenario asserts the '▸' arrow rows for release and tasks."
         },
         {
           "requirement": "**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.",
           "verdict": "pass",
-          "note": "observe_tasks(..., from_event=True) records the reported change and suppresses a later listing read that still returns the previous state; test_a_task_status_letter_names_the_task_and_both_states and the stale-listing tests cover this."
+          "note": "observe_tasks reports both state and stage changes as activity_task_change with the arrow, and records event_from/event_from_stage when the change came from a work event, so a later listing still returning the state the change left neither writes a reverse entry nor suppresses the change already shown. Covered by the from_event tests and the stale-listing assertions in the attributed test file, plus the passing real-terminal stream and feed progress tests."
         },
         {
           "requirement": "**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.",
           "verdict": "pass",
-          "note": "The release_history_actions scenario requires both a release-stage entry and task entries in the main area; observe_stage emits the concrete stage for every reported change."
+          "note": "observe_stage writes one '▸ release stage: <stage> · release <name>' activity entry per distinct stage transition while the session runs, alongside the task activity entries, and the reported snapshot history (release stages, task transitions, actions) is written in order on joining. Verified by test_reported_history_shows_the_stage_passed_through, test_recent_history_and_current_stage_are_shown_once_in_order and the passing e2e release_history_actions scenario, which asserts both release and task rows are present."
         },
         {
           "requirement": "**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.",
           "verdict": "pass",
-          "note": "stream._proposal_file builds '+/-' rows rendered per file with the DIFF_* markers; the real-terminal diff and oversized_diff scenarios show the per-file diff with '+'- and '-'-marked lines."
+          "note": "A reported change (a proposal event, a change carrying files, or a diff field) is parsed by stream.classify into a PROPOSAL item and drawn per file by proposal_lines/proposal_file_lines: the file name with '+N / -M' counts, '+' before every added line and '-' before every removed line, with no escape sequences so the marks read without colour, and a total for the proposal. Tests: test_each_file_is_one_named_diff, test_added_and_removed_content_is_marked_without_colour, test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request, plus the passing real-terminal diff scenario."
         },
         {
           "requirement": "**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.",
           "verdict": "pass",
-          "note": "limit_diff_units clamps to diff_page_rows(height) and appends the 'N more line(s) not shown' marker; the oversized_diff scenario proves the one-page bound, the marker and that Ctrl+O reveals the last line with no second model request."
+          "note": "screen.diff_page_rows(height) subtracts the live chrome rows from the window height and limit_diff_units fits a file's diff into that page followed by a marker naming the exact number of lines not shown; detail_lines/proposal_file_lines(whole=True) shows the rest from content already held, with no daemon request (the attributed test asserts no 'say' request is made). Tests: test_a_taller_diff_states_the_lines_it_does_not_show, test_the_page_follows_window_height_and_marks_a_shortened_diff, test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more; the e2e oversized-diff steps pass with the marker count matching the hidden lines and Ctrl+O revealing the last line."
         },
         {
           "requirement": "**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.",
           "verdict": "pass",
-          "note": "details_item offers each shortened action once with its whole target, result, reason and attribution, and show_details appends it with no engine call; test_the_whole_target_is_one_key_away and test_a_long_failure_reason_is_marked_shortened_and_whole_on_request assert this."
+          "note": "action_shortened detects a shortened target or attribution and details_item builds a DETAIL entry whose action_detail_lines show the whole target, progress, reason and result; the entry is marked by its content signature so the same content is not offered twice and no engine call is made. Tests: test_a_long_target_is_shortened_and_stays_reachable, test_the_whole_target_is_one_key_away, test_a_long_failure_reason_is_marked_shortened_and_whole_on_request, test_a_shortened_feed_diff_stays_reachable_after_later_entries."
         },
         {
           "requirement": "**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.",
           "verdict": "pass",
-          "note": "The QA gate and the environment e2e (which resizes with live work content on screen) pass; test_live_activity.test_resize_while_activity_is_shown_leaves_the_screen_clean covers the same surface."
+          "note": "A window that changed size re-lays the whole live part from its own first row and clears below it (ScreenPainter.draw, _build_region), so no row of the previous layout survives, and the newly added live running area keeps a fixed height (RUNNING_AREA_ROWS) so resizes leave no frame behind. Covered by the resize tests (test_resize_redraw, test_resize_while_activity_is_shown_leaves_the_screen_clean) and the passing e2e repeated-resize steps."
         },
         {
           "requirement": "**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.",
           "verdict": "pass",
-          "note": "The identity block and the bounded restored history are unchanged by this change; test_identity_block, test_startup_history and the real-terminal identity checks remain green."
+          "note": "identity_lines and the startup history bound were not altered by this change; ScreenPainter._begin still writes the identity first and bounds the restored history to the free rows, and the reported history written on joining is itself bounded to one page by reported_history_room. Tests: test_identity_block, test_startup_history, test_the_identity_stands_at_the_top_and_the_state_lands_below_it, test_the_long_opening_history_stands_below_the_identity_on_50_rows; the passing e2e identity and startup-history steps."
         },
         {
           "requirement": "**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.",
           "verdict": "pass",
-          "note": "The coloured regions and the framed input window are untouched; the environment e2e reads the four region colours back and checks the border."
+          "note": "Region colours (PROJECT_REGION, TASKS_REGION, WORK_REGION, INPUT_REGION, BLOCK_REGION via REGION_CODES) and the framed input window (INPUT_TOP_LEFT…INPUT_BOTTOM_RIGHT) are unchanged and still applied in _build_region. Covered by test_regions/test_screen and the passing real-terminal scenario that reads the terminal's own colours per region and the border."
         },
         {
           "requirement": "**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.",
           "verdict": "pass",
-          "note": "Settled history is written once into the terminal's own scrollback and never redrawn, so selections persist; the environment e2e copies a selection and reads it back from the clipboard."
-        },
-        {
-          "requirement": "R1/R2: Each reported action appears as an entry naming the action and its target, with the actor or stage, release or task, progress while running, a retry naming the action it repeats, and its result.",
-          "verdict": "pass",
-          "note": "feed_activity_action and screen.action_attribution_parts carry name, target, actor, stage, release, task, progress, retry_of and result; retry_reference resolves the repeated action to its name and target."
-        },
-        {
-          "requirement": "R3-R5: A running action sits in a live area above the input window outside the settled history; progress updates it in place; on settling exactly one settled row is appended and the live entry disappears.",
-          "verdict": "pass",
-          "note": "running_action_lines draws only entries whose outcome is still started; _settle_running appends one journal row and removes the live entry; tests assert one occurrence."
-        },
-        {
-          "requirement": "R6-R8: A long-running action stays visible as running, is never shown as ended, and never holds back entries reported after it, which appear in reported order.",
-          "verdict": "pass",
-          "note": "Started actions are excluded from the journal until settled and are redrawn in the pinned live area; later items are appended immediately; DrawnLiveOrderTest verifies the order."
-        },
-        {
-          "requirement": "R9: The settled history above the live area keeps its exact text and is never rewritten, inserted into or re-ordered by later entries, by the owner typing or by a window resize.",
-          "verdict": "pass",
-          "note": "The journal is append-only and finished rows are never redrawn; tests cover later entries, typing and resize."
-        },
-        {
-          "requirement": "R11/R13: The state words are running, done, failed and not completed, and an action whose work ended without a final state carries the reason the work gave.",
-          "verdict": "pass",
-          "note": "screen.action_outcome maps the four outcomes to the session's own words; feed_action_outcome maps cancelled/stopped/skipped to not completed and keeps the reason; abandon_feed_actions and transcript._block convert stranded running entries."
-        },
-        {
-          "requirement": "R15/R16: A transition entry names the task by the identifier and title the task list shows or names the release, and shows the previous and new state or stage with an arrow; a state change is shown like a stage change and is not omitted because a listing still returns the earlier state.",
-          "verdict": "pass",
-          "note": "observe_tasks and observe_stage format the arrow entry and record the reported baseline so a stale listing does not reverse it."
-        },
-        {
-          "requirement": "R17-R19: Code changes are shown as diffs per file with added and removed lines, cut to one visible page with a clear marker when shortened, and the rest is reachable on request without the work being run again, once.",
-          "verdict": "pass",
-          "note": "limit_diff_units, proposal_file_lines and details_item implement the bound, the marker and the one-time details entry; the rest stays reachable after later entries and after the turn ended."
-        },
-        {
-          "requirement": "R20-R22: Repeated resizes with work content on screen leave no artefacts; the startup identity block with both versions and the bounded restored history stay; the four coloured regions, the bordered input window and selection/copy stay.",
-          "verdict": "pass",
-          "note": "Pre-existing screen behaviours are preserved and remain covered by their own tests and the real-terminal gate, which passes."
-        },
-        {
-          "requirement": "No test weakened, removed or replaced without justification; documentation is text and is not read by any test; no unrelated, temporary, debug or generated file is committed.",
-          "verdict": "pass",
-          "note": "No test removals were detected; no test in the attributed files reads documentation; the attributed set is CHANGELOG.md, README.md, forgel_code/{interactive,screen,stream,transcript}.py and the six new/updated test modules, all within this change's scope."
-        },
-        {
-          "requirement": "Documentation and the product's own user-visible wording describe the delivered behaviour accurately.",
-          "verdict": "fail",
-          "note": "README and CHANGELOG match the delivered behaviour, but the details entry printed for a whole diff still says '… all N line(s) shown (Ctrl+O hides them again)': the delivered details behaviour is append-only, so a further Ctrl+O adds nothing and never hides the change again, and the README updated in the same change promises only that Ctrl+O shows the rest in full. The printed count also counts wrapped display rows rather than diff lines."
+          "note": "Settled entries are written once into the terminal's own scrollback and the session writes nothing while the screen is unchanged (ScreenPainter returns early when nothing arrived, the size is unchanged and the live part holds what it held); only changed rows of the live part are redrawn in place. Covered by the preserved selection/copy tests and the passing real-terminal selection-and-copy steps."
         }
       ],
-      "blocking": [
-        "forgel_code/interactive.py (MESSAGES['proposal_all_shown'], rendered by forgel_code/screen.py in proposal_file_lines(whole=True)): after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with '… all N line(s) shown (Ctrl+O hides them again)'. The details behaviour delivered by this change is append-only — details_item marks the entry as shown and a further Ctrl+O adds nothing, so the change is never hidden again — and the README updated in the same change promises only that Ctrl+O shows the rest in full. The screen therefore promises an action the product does not perform and contradicts the delivered behaviour and documentation; the number it prints also counts wrapped display rows rather than diff lines. Correct or remove the message and count diff lines so the entry states only what the owner can actually do."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The attributed change in the `code` repository implements concrete work-action entries, the live area for running actions directly above the input window, release- and task-stage transition entries, page-bounded diffs with a reachable remainder, and matching README/CHANGELOG updates. The QA gate passes, the task test command passes and the real-terminal environment e2e (including the oversized_diff and release_history_actions scenarios on the installed client against a real daemon) exits 0; no test was removed or weakened and no unrelated, temporary or generated file is committed. One concrete truthfulness defect remains in this task's own change: after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with \"… all N line(s) shown (Ctrl+O hides them again)\". The details behaviour delivered here is append-only — a further Ctrl+O adds nothing and never hides the change again — and the README updated in the same change promises only that Ctrl+O shows the rest in full, so the screen states an action the product does not perform; the number it prints also counts wrapped display rows rather than diff lines.",
+        "status": "pass",
+        "summary": "The change delivers the requested main-area behaviour in the Forgel Code client, and every acceptance criterion is met. Concrete actions reported by the work (model steps, tool/command calls, runtime operations) are drawn as compact entries naming the action, its target and an outcome word last on the first row, with the result or failure reason and reporting stage on the row beneath; a running action sits in a reserved live area directly above the input window and below the settled history, changes in place on each progress report without a second entry, and is written exactly once into the append-only journal when it settles, so rows already shown are never altered by later entries, typing or resize. Entries appear in the order the work reported them (a still-running action is not written before its outcome, and later entries are never held back behind it), a retry names the repeated action by its action and target rather than an identifier, and an action whose work ends without a final state is shown as not completed with the reason the work gave. Release-stage transitions are history entries naming the release and the stage it passed through; task transitions name the task by the same identifier and title the task list shows with a previous → new arrow, and a stale listing read neither reverses nor suppresses a change the work reported. Reported code changes are drawn per file with '+'/'-' marks and bounded to one page derived from the window height, with a marker counting the hidden lines; the remainder (and the whole target/result of a shortened action) is one request away without re-running the work, stays reachable after later entries and after its turn ended, and a second request adds nothing. Joining work already under way shows the reported recent history in order, bounded to one page with the newest entries kept, and the current stage stated once. Documentation (README, CHANGELOG) was updated as prose with no test reading it, no tests were removed or skipped, and the attributed set contains only client source, its tests and the two documents. QA's unit run and the real-terminal end-to-end gate both passed.",
         "requirements": [
           {
             "requirement": "**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.",
             "verdict": "pass",
-            "note": "The real-terminal environment e2e passes and its release_history_actions scenario proves read_file/search_files/list_files appear as individual action entries in the main area, distinct from task transitions; feed_activity_action and stream action handling build those entries for any reported step, tool or runtime action."
+            "note": "feed_activity_action/feed_activity_event turn activity, activity_progress and step/tool/call reports into action entries (action, target, actor, stage, state, result) that add_feed_action draws in the main area, and the request's own stream reports them through on_event. Covered by the attributed tests (test_engine_step_actions_show_while_running_and_settle_once, test_a_step_report_on_the_feed_is_shown_as_an_action, test_a_step_report_without_a_kind_field_is_still_an_action) and the passing real-terminal e2e scenarios (release_history_actions, live-activity steps)."
           },
           {
             "requirement": "**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.",
             "verdict": "pass",
-            "note": "running_action_lines is drawn in the live region immediately above the input block and below the journal; add_feed_action merges progress into the same entry; _settle_running writes one row into the journal when the action settles and drops the live entry. Drawn tests and the terminal scenario assert this."
+            "note": "Composition.running_actions/running_action_lines draw still-started items as the rows the live part places immediately above the input window, after the journal; merge_action_item updates the same Item in place on each progress report, and LogPainter._settle_running writes the item once when its outcome is no longer started and removes it from the running list. Tests: test_a_running_action_updates_in_place_with_progress_and_a_retry, test_reports_without_an_id_update_one_entry_without_new_output, test_a_started_entry_settles_in_place; e2e passed."
           },
           {
             "requirement": "**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.",
             "verdict": "pass",
-            "note": "LogPainter._block skips started actions and never blocks later items behind them; running_action_lines redraws the pinned live area in place. DrawnLiveOrderTest and test_a_feed_action_that_stays_running_keeps_later_entries_moving cover both halves."
+            "note": "LogPainter._block records a started action in self.running and keeps writing later items at once, so nothing reported after waits behind it, while the item keeps being drawn in the live area with a reserved height (RUNNING_AREA_ROWS, running_pin) so the input window does not move. Covered by test_a_running_feed_action_never_holds_back_later_entries, test_a_feed_action_that_stays_running_keeps_later_entries_moving, test_a_running_action_holds_later_entries_in_order_until_its_block_ends and the passing e2e long-running-action step."
           },
           {
             "requirement": "**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.",
             "verdict": "pass",
-            "note": "action_lines shortens the target to keep the state word last on the entry row, action_attribution_lines puts actor, stage and result/reason on the row beneath, and feed_action_outcome plus the reason mapping carry the reason for failed and not-completed entries; asserted by the drawn tests."
+            "note": "screen.action_lines builds '• <name> <shortened target>  <outcome>' with the outcome word last and puts everything else on the attribution row beneath (action_attribution_parts emits result/reason, actor and 'stage <stage>'); the state words come from action_outcome_started/done/failed/not_completed; feed_activity_action carries the reason for failed and not-completed outcomes from reason/error and from the detail field of the daemon contract. Tests: test_a_long_target_keeps_one_row_and_the_state_word_last, test_a_failed_action_carries_its_reason_and_stage_beneath_its_row, test_an_action_without_a_final_state_carries_its_reason_beneath, test_the_reported_detail_is_the_result_or_the_failure_cause."
           },
           {
             "requirement": "**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.",
             "verdict": "pass",
-            "note": "The journal is write-once and settles entries in reported order; repeated reports return False from merge_action_item; tests assert single occurrence and unchanged prior rows."
+            "note": "The journal is written once and never rewritten: ScreenPainter/LogPainter append rows and never re-compose a written row, so nothing already shown is altered; entries are added in the order the feed delivers them, and add_feed_action resolves a repeat to the existing item so each entry appears once. Tests: test_a_request_of_many_actions_shows_all_of_them_in_order, test_an_action_reported_once_appears_once_as_its_outcome, test_shown_entries_keep_their_place_as_later_entries_arrive."
           },
           {
             "requirement": "**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.",
             "verdict": "pass",
-            "note": "ScreenPainter writes the journal once and never rewrites finished rows; test_typing_keeps_its_row_while_live_actions_arrive, the resize tests and test_redraw_scope cover these conditions."
+            "note": "Already-written journal rows are terminal scrollback the session never writes again; typing goes through _paint_echo, which redraws only changed rows of the live part, and a resize re-lays out the live part only. Preserved text is asserted by test_typed_text_is_preserved_and_not_submitted_by_activity, test_typing_keeps_its_row_while_live_actions_arrive, the resize tests (test_resize_redraw, test_resize_while_activity_is_shown_leaves_the_screen_clean) and the passing e2e resize steps."
           },
           {
             "requirement": "**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.",
             "verdict": "pass",
-            "note": "A settled action enters the journal at the moment it settles, at the end, so no earlier row shifts; the feed keeps later entries moving while an earlier action still runs."
+            "note": "The append-only journal cannot insert above rows already written, so a still-running action stays in the live area and is written at its settlement point, while everything else keeps the reported order; a repeat of an already settled action is resolved to the existing entry instead of a new one. Asserted by test_a_running_feed_action_never_holds_back_later_entries (the task entry is written first and is not moved when the late action settles) and the ordering tests in the attributed file."
           },
           {
             "requirement": "**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.",
             "verdict": "pass",
-            "note": "observe_tasks formats 'task <id> <title>: <old> → <new>' using task_name (id + title) and observe_stage appends 'release <name>'; the real-terminal release_history_actions scenario reads the '▸' entries and the unit tests assert id+title and the arrow."
+            "note": "observe_tasks emits activity_task_change 'task <id> <title>: <previous> → <new>' using task_name() (id + title, the identity the task list uses), and observe_stage appends ' · release <name>' to the release stage entry; stage_wording supplies the session's own wording for a stage. Tests: test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area, test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row, test_task_progress_counts_and_stage_show_the_task_transition, test_a_task_status_letter_names_the_task_and_both_states; the passing e2e release-history scenario asserts the '▸' arrow rows for release and tasks."
           },
           {
             "requirement": "**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.",
             "verdict": "pass",
-            "note": "observe_tasks(..., from_event=True) records the reported change and suppresses a later listing read that still returns the previous state; test_a_task_status_letter_names_the_task_and_both_states and the stale-listing tests cover this."
+            "note": "observe_tasks reports both state and stage changes as activity_task_change with the arrow, and records event_from/event_from_stage when the change came from a work event, so a later listing still returning the state the change left neither writes a reverse entry nor suppresses the change already shown. Covered by the from_event tests and the stale-listing assertions in the attributed test file, plus the passing real-terminal stream and feed progress tests."
           },
           {
             "requirement": "**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.",
             "verdict": "pass",
-            "note": "The release_history_actions scenario requires both a release-stage entry and task entries in the main area; observe_stage emits the concrete stage for every reported change."
+            "note": "observe_stage writes one '▸ release stage: <stage> · release <name>' activity entry per distinct stage transition while the session runs, alongside the task activity entries, and the reported snapshot history (release stages, task transitions, actions) is written in order on joining. Verified by test_reported_history_shows_the_stage_passed_through, test_recent_history_and_current_stage_are_shown_once_in_order and the passing e2e release_history_actions scenario, which asserts both release and task rows are present."
           },
           {
             "requirement": "**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.",
             "verdict": "pass",
-            "note": "stream._proposal_file builds '+/-' rows rendered per file with the DIFF_* markers; the real-terminal diff and oversized_diff scenarios show the per-file diff with '+'- and '-'-marked lines."
+            "note": "A reported change (a proposal event, a change carrying files, or a diff field) is parsed by stream.classify into a PROPOSAL item and drawn per file by proposal_lines/proposal_file_lines: the file name with '+N / -M' counts, '+' before every added line and '-' before every removed line, with no escape sequences so the marks read without colour, and a total for the proposal. Tests: test_each_file_is_one_named_diff, test_added_and_removed_content_is_marked_without_colour, test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request, plus the passing real-terminal diff scenario."
           },
           {
             "requirement": "**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.",
             "verdict": "pass",
-            "note": "limit_diff_units clamps to diff_page_rows(height) and appends the 'N more line(s) not shown' marker; the oversized_diff scenario proves the one-page bound, the marker and that Ctrl+O reveals the last line with no second model request."
+            "note": "screen.diff_page_rows(height) subtracts the live chrome rows from the window height and limit_diff_units fits a file's diff into that page followed by a marker naming the exact number of lines not shown; detail_lines/proposal_file_lines(whole=True) shows the rest from content already held, with no daemon request (the attributed test asserts no 'say' request is made). Tests: test_a_taller_diff_states_the_lines_it_does_not_show, test_the_page_follows_window_height_and_marks_a_shortened_diff, test_the_whole_diff_notice_counts_diff_lines_and_promises_nothing_more; the e2e oversized-diff steps pass with the marker count matching the hidden lines and Ctrl+O revealing the last line."
           },
           {
             "requirement": "**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.",
             "verdict": "pass",
-            "note": "details_item offers each shortened action once with its whole target, result, reason and attribution, and show_details appends it with no engine call; test_the_whole_target_is_one_key_away and test_a_long_failure_reason_is_marked_shortened_and_whole_on_request assert this."
+            "note": "action_shortened detects a shortened target or attribution and details_item builds a DETAIL entry whose action_detail_lines show the whole target, progress, reason and result; the entry is marked by its content signature so the same content is not offered twice and no engine call is made. Tests: test_a_long_target_is_shortened_and_stays_reachable, test_the_whole_target_is_one_key_away, test_a_long_failure_reason_is_marked_shortened_and_whole_on_request, test_a_shortened_feed_diff_stays_reachable_after_later_entries."
           },
           {
             "requirement": "**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.",
             "verdict": "pass",
-            "note": "The QA gate and the environment e2e (which resizes with live work content on screen) pass; test_live_activity.test_resize_while_activity_is_shown_leaves_the_screen_clean covers the same surface."
+            "note": "A window that changed size re-lays the whole live part from its own first row and clears below it (ScreenPainter.draw, _build_region), so no row of the previous layout survives, and the newly added live running area keeps a fixed height (RUNNING_AREA_ROWS) so resizes leave no frame behind. Covered by the resize tests (test_resize_redraw, test_resize_while_activity_is_shown_leaves_the_screen_clean) and the passing e2e repeated-resize steps."
           },
           {
             "requirement": "**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.",
             "verdict": "pass",
-            "note": "The identity block and the bounded restored history are unchanged by this change; test_identity_block, test_startup_history and the real-terminal identity checks remain green."
+            "note": "identity_lines and the startup history bound were not altered by this change; ScreenPainter._begin still writes the identity first and bounds the restored history to the free rows, and the reported history written on joining is itself bounded to one page by reported_history_room. Tests: test_identity_block, test_startup_history, test_the_identity_stands_at_the_top_and_the_state_lands_below_it, test_the_long_opening_history_stands_below_the_identity_on_50_rows; the passing e2e identity and startup-history steps."
           },
           {
             "requirement": "**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.",
             "verdict": "pass",
-            "note": "The coloured regions and the framed input window are untouched; the environment e2e reads the four region colours back and checks the border."
+            "note": "Region colours (PROJECT_REGION, TASKS_REGION, WORK_REGION, INPUT_REGION, BLOCK_REGION via REGION_CODES) and the framed input window (INPUT_TOP_LEFT…INPUT_BOTTOM_RIGHT) are unchanged and still applied in _build_region. Covered by test_regions/test_screen and the passing real-terminal scenario that reads the terminal's own colours per region and the border."
           },
           {
             "requirement": "**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.",
             "verdict": "pass",
-            "note": "Settled history is written once into the terminal's own scrollback and never redrawn, so selections persist; the environment e2e copies a selection and reads it back from the clipboard."
-          },
-          {
-            "requirement": "R1/R2: Each reported action appears as an entry naming the action and its target, with the actor or stage, release or task, progress while running, a retry naming the action it repeats, and its result.",
-            "verdict": "pass",
-            "note": "feed_activity_action and screen.action_attribution_parts carry name, target, actor, stage, release, task, progress, retry_of and result; retry_reference resolves the repeated action to its name and target."
-          },
-          {
-            "requirement": "R3-R5: A running action sits in a live area above the input window outside the settled history; progress updates it in place; on settling exactly one settled row is appended and the live entry disappears.",
-            "verdict": "pass",
-            "note": "running_action_lines draws only entries whose outcome is still started; _settle_running appends one journal row and removes the live entry; tests assert one occurrence."
-          },
-          {
-            "requirement": "R6-R8: A long-running action stays visible as running, is never shown as ended, and never holds back entries reported after it, which appear in reported order.",
-            "verdict": "pass",
-            "note": "Started actions are excluded from the journal until settled and are redrawn in the pinned live area; later items are appended immediately; DrawnLiveOrderTest verifies the order."
-          },
-          {
-            "requirement": "R9: The settled history above the live area keeps its exact text and is never rewritten, inserted into or re-ordered by later entries, by the owner typing or by a window resize.",
-            "verdict": "pass",
-            "note": "The journal is append-only and finished rows are never redrawn; tests cover later entries, typing and resize."
-          },
-          {
-            "requirement": "R11/R13: The state words are running, done, failed and not completed, and an action whose work ended without a final state carries the reason the work gave.",
-            "verdict": "pass",
-            "note": "screen.action_outcome maps the four outcomes to the session's own words; feed_action_outcome maps cancelled/stopped/skipped to not completed and keeps the reason; abandon_feed_actions and transcript._block convert stranded running entries."
-          },
-          {
-            "requirement": "R15/R16: A transition entry names the task by the identifier and title the task list shows or names the release, and shows the previous and new state or stage with an arrow; a state change is shown like a stage change and is not omitted because a listing still returns the earlier state.",
-            "verdict": "pass",
-            "note": "observe_tasks and observe_stage format the arrow entry and record the reported baseline so a stale listing does not reverse it."
-          },
-          {
-            "requirement": "R17-R19: Code changes are shown as diffs per file with added and removed lines, cut to one visible page with a clear marker when shortened, and the rest is reachable on request without the work being run again, once.",
-            "verdict": "pass",
-            "note": "limit_diff_units, proposal_file_lines and details_item implement the bound, the marker and the one-time details entry; the rest stays reachable after later entries and after the turn ended."
-          },
-          {
-            "requirement": "R20-R22: Repeated resizes with work content on screen leave no artefacts; the startup identity block with both versions and the bounded restored history stay; the four coloured regions, the bordered input window and selection/copy stay.",
-            "verdict": "pass",
-            "note": "Pre-existing screen behaviours are preserved and remain covered by their own tests and the real-terminal gate, which passes."
-          },
-          {
-            "requirement": "No test weakened, removed or replaced without justification; documentation is text and is not read by any test; no unrelated, temporary, debug or generated file is committed.",
-            "verdict": "pass",
-            "note": "No test removals were detected; no test in the attributed files reads documentation; the attributed set is CHANGELOG.md, README.md, forgel_code/{interactive,screen,stream,transcript}.py and the six new/updated test modules, all within this change's scope."
-          },
-          {
-            "requirement": "Documentation and the product's own user-visible wording describe the delivered behaviour accurately.",
-            "verdict": "fail",
-            "note": "README and CHANGELOG match the delivered behaviour, but the details entry printed for a whole diff still says '… all N line(s) shown (Ctrl+O hides them again)': the delivered details behaviour is append-only, so a further Ctrl+O adds nothing and never hides the change again, and the README updated in the same change promises only that Ctrl+O shows the rest in full. The printed count also counts wrapped display rows rather than diff lines."
+            "note": "Settled entries are written once into the terminal's own scrollback and the session writes nothing while the screen is unchanged (ScreenPainter returns early when nothing arrived, the size is unchanged and the live part holds what it held); only changed rows of the live part are redrawn in place. Covered by the preserved selection/copy tests and the passing real-terminal selection-and-copy steps."
           }
         ],
-        "blocking": [
-          "forgel_code/interactive.py (MESSAGES['proposal_all_shown'], rendered by forgel_code/screen.py in proposal_file_lines(whole=True)): after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with '… all N line(s) shown (Ctrl+O hides them again)'. The details behaviour delivered by this change is append-only — details_item marks the entry as shown and a further Ctrl+O adds nothing, so the change is never hidden again — and the README updated in the same change promises only that Ctrl+O shows the rest in full. The screen therefore promises an action the product does not perform and contradicts the delivered behaviour and documentation; the number it prints also counts wrapped display rows rather than diff lines. Correct or remove the message and count diff lines so the entry states only what the owner can actually do."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The fail verdict rests on a supported blocking finding: the diff/details message still advertises \"Ctrl+O hides them again\" even though the delivered details behaviour is append-only and the same change's README promises only that Ctrl+O shows the rest in full.",
+        "reason": "The returned pass is consistent with the recorded evidence: QA status is pass with both the real-terminal e2e gate and the unit test command exiting 0, all AC-1 through AC-17 are addressed by the attributed change (interactive.py action/feed handling, screen diff paging, README and CHANGELOG docs), and the verdict carries no blocking findings to reject.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "The user-visible message in the changed code promises an action the delivered feature does not perform, which contradicts the README updated in the same change; the finding identifies a concrete, in-scope truthfulness defect.",
-            "evidence": "The README diff removes the old toggle statements ('Ctrl+O again returns to the preview' and 'Ctrl+O again returns to the compact form') and now states only that 'Ctrl+O shows the rest in full'; the review attributes the stale text to MESSAGES['proposal_all_shown'] rendered by proposal_file_lines(whole=True), with details_item append-only. Requirements AC-12/AC-13/R17-R19 require the remainder to be reachable on request without a hide toggle, so the 'hides them again' promise is inconsistent with the delivered behaviour."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "forgel_code/interactive.py (MESSAGES['proposal_all_shown'], rendered by forgel_code/screen.py in proposal_file_lines(whole=True)): after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with '… all N line(s) shown (Ctrl+O hides them again)'. The details behaviour delivered by this change is append-only — details_item marks the entry as shown and a further Ctrl+O adds nothing, so the change is never hidden again — and the README updated in the same change promises only that Ctrl+O shows the rest in full. The screen therefore promises an action the product does not perform and contradicts the delivered behaviour and documentation; the number it prints also counts wrapped display rows rather than diff lines. Correct or remove the message and count diff lines so the entry states only what the owner can actually do.",
-            "text": "forgel_code/interactive.py (MESSAGES['proposal_all_shown'], rendered by forgel_code/screen.py in proposal_file_lines(whole=True)): after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with '… all N line(s) shown (Ctrl+O hides them again)'. The details behaviour delivered by this change is append-only — details_item marks the entry as shown and a further Ctrl+O adds nothing, so the change is never hidden again — and the README updated in the same change promises only that Ctrl+O shows the rest in full. The screen therefore promises an action the product does not perform and contradicts the delivered behaviour and documentation; the number it prints also counts wrapped display rows rather than diff lines. Correct or remove the message and count diff lines so the entry states only what the owner can actually do.",
-            "supported": true,
-            "reason": "The user-visible message in the changed code promises an action the delivered feature does not perform, which contradicts the README updated in the same change; the finding identifies a concrete, in-scope truthfulness defect.",
-            "evidence": "The README diff removes the old toggle statements ('Ctrl+O again returns to the preview' and 'Ctrl+O again returns to the compact form') and now states only that 'Ctrl+O shows the rest in full'; the review attributes the stale text to MESSAGES['proposal_all_shown'] rendered by proposal_file_lines(whole=True), with details_item append-only. Requirements AC-12/AC-13/R17-R19 require the remainder to be reachable on request without a hide toggle, so the 'hides them again' promise is inconsistent with the delivered behaviour."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -18586,7 +18466,7 @@
             },
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once",
+              "command": "python3 -m unittest tests.test_work_history_and_diffs.DiffPageTest tests.test_work_history_and_diffs.ReportedChangeTest",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -18601,9 +18481,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.'; '**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.'; '**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.'; '**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.'; '**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.'; '**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.'; '**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.'; \"**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.\"; \"**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.\"; '**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.'; '**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.'; '**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.'; '**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.'; '**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.'; '**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.'; '**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.'; '**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.'"
           ],
-          "at": "2026-12-29T13:03:37+00:00",
-          "verdict": "fail",
-          "findings": 1,
+          "at": "2026-12-29T13:19:25+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -18636,7 +18516,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once",
+                "command": "python3 -m unittest tests.test_work_history_and_diffs.DiffPageTest tests.test_work_history_and_diffs.ReportedChangeTest",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -18649,9 +18529,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: A1: In a real-terminal end-to-end run, while work is under way the main area shows an entry for each action the work reports — model steps, tool or command calls and runtime operations — and not only transitions between tasks.'; '**AC-2**: A2: In that run, an action reported as running appears in a live area directly above the input window and below the settled history; successive progress reports for it change that same entry without adding another; on settling, exactly one settled row appears in the history and the live entry is gone.'; '**AC-3**: A3: In that run, a long-running action stays shown as running for as long as the work reports it running, and an entry reported after it becomes visible without waiting for that action to end.'; '**AC-4**: A4: In that run, the row of a settled action entry that names the action and its target ends with its state word — running, done, failed, or not completed — with nothing after it on that row, and the result or failure reason and the reporting stage appear on rows beneath that row; an action that ended without a final state carries the reason the work gave when there was one.'; '**AC-5**: A5: In that run, settled entries appear in the order the work reported the actions, each entry exactly once, and no entry already shown is altered to make room for a later one.'; '**AC-6**: A6: In that run, entries already shown above the live area keep their exact text when later entries arrive, while the owner types in the input window, and after the window is resized.'; '**AC-7**: A7: A reported action that settles after a later-reported action has already settled is not appended in an order that would alter the rows already shown, and the entries appear in the order the work reported them.'; \"**AC-8**: A8: In a real-terminal run, a transition entry names the task by the same identifier and title the task list shows, or names the release it belongs to, and shows the previous and the new state or stage in the window's own words joined by an arrow.\"; \"**AC-9**: A9: In that run, a task's state change is shown the same way as its stage change, and a state or stage change reported by the work appears on screen even when a task listing queried at the same moment still returns the earlier state.\"; '**AC-10**: A10: In a real-terminal run, the main area shows entries about the history of work on the release — its stage transitions — alongside the entries about tasks, so the release can be followed from planning onward.'; '**AC-11**: A11: In that run, when the work changes code, the main area shows a diff stating per file what is added and what is removed.'; '**AC-12**: A12: In that run, a diff larger than one visible page of the main area is shown as at most one page with a visible marker that it is shortened and how much is not shown, and the remainder is obtained on request without the work being run again.'; '**AC-13**: A13: The whole target and result of a shortened action entry are reachable on request without the work being run again.'; '**AC-14**: A14: In a real-terminal run with work content on screen, repeated window resizes leave no leftover frame or border artefacts and the screen reads cleanly.'; '**AC-15**: A15: In that run, the startup screen shows the identity block with the engine version and the client version, and the restored history stays bounded instead of filling the window.'; '**AC-16**: A16: In that run, the four regions of the screen are visually distinct by colour and the input window is drawn with a border.'; '**AC-17**: A17: In that run, settled history on screen can be selected and copied, and the selection does not disappear on its own.'"
           ],
-          "at": "2026-12-29T13:03:52+00:00",
-          "verdict": "fail",
-          "findings": 1,
+          "at": "2026-12-29T13:19:43+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -18684,7 +18564,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once",
+                "command": "python3 -m unittest tests.test_work_history_and_diffs.DiffPageTest tests.test_work_history_and_diffs.ReportedChangeTest",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -18693,21 +18573,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The fail verdict rests on a supported blocking finding: the diff/details message still advertises \"Ctrl+O hides them again\" even though the delivered details behaviour is append-only and the same change's README promises only that Ctrl+O shows the rest in full.",
+          "reason": "The returned pass is consistent with the recorded evidence: QA status is pass with both the real-terminal e2e gate and the unit test command exiting 0, all AC-1 through AC-17 are addressed by the attributed change (interactive.py action/feed handling, screen diff paging, README and CHANGELOG docs), and the verdict carries no blocking findings to reject.",
           "errors": [],
-          "at": "2026-12-29T13:04:29+00:00",
-          "verdict": "fail",
-          "findings": 1,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "forgel_code/interactive.py (MESSAGES['proposal_all_shown'], rendered by forgel_code/screen.py in proposal_file_lines(whole=True)): after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with '… all N line(s) shown (Ctrl+O hides them again)'. The details behaviour delivered by this change is append-only — details_item marks the entry as shown and a further Ctrl+O adds nothing, so the change is never hidden again — and the README updated in the same change promises only that Ctrl+O shows the rest in full. The screen therefore promises an action the product does not perform and contradicts the delivered behaviour and documentation; the number it prints also counts wrapped display rows rather than diff lines. Correct or remove the message and count diff lines so the entry states only what the owner can actually do.",
-              "text": "forgel_code/interactive.py (MESSAGES['proposal_all_shown'], rendered by forgel_code/screen.py in proposal_file_lines(whole=True)): after the owner asks for the rest of a shortened diff, the details entry printed in the main area ends with '… all N line(s) shown (Ctrl+O hides them again)'. The details behaviour delivered by this change is append-only — details_item marks the entry as shown and a further Ctrl+O adds nothing, so the change is never hidden again — and the README updated in the same change promises only that Ctrl+O shows the rest in full. The screen therefore promises an action the product does not perform and contradicts the delivered behaviour and documentation; the number it prints also counts wrapped display rows rather than diff lines. Correct or remove the message and count diff lines so the entry states only what the owner can actually do.",
-              "supported": true,
-              "reason": "The user-visible message in the changed code promises an action the delivered feature does not perform, which contradicts the README updated in the same change; the finding identifies a concrete, in-scope truthfulness defect.",
-              "evidence": "The README diff removes the old toggle statements ('Ctrl+O again returns to the preview' and 'Ctrl+O again returns to the compact form') and now states only that 'Ctrl+O shows the rest in full'; the review attributes the stale text to MESSAGES['proposal_all_shown'] rendered by proposal_file_lines(whole=True), with details_item append-only. Requirements AC-12/AC-13/R17-R19 require the remainder to be reachable on request without a hide toggle, so the 'hides them again' promise is inconsistent with the delivered behaviour."
-            }
-          ],
+          "at": "2026-12-29T13:20:02+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -18739,7 +18610,7 @@
               },
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_work_history_and_diffs.ConcreteActionTest.test_a_retry_whose_finish_repeats_retry_of_settles_once",
+                "command": "python3 -m unittest tests.test_work_history_and_diffs.DiffPageTest tests.test_work_history_and_diffs.ReportedChangeTest",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -18751,15 +18622,15 @@
     "spec_rework_count": 2,
     "attempts": 0,
     "prerelease": {
-      "version": "0.16.0-alpha.3",
-      "tag": "v0.16.0-alpha.3",
+      "version": "0.16.0-alpha.4",
+      "tag": "v0.16.0-alpha.4",
       "files": [
         "forgel_code/__init__.py"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.16.0-alpha.3"
+        "tag": "v0.16.0-alpha.4"
       },
       "status": "pushed"
     },
