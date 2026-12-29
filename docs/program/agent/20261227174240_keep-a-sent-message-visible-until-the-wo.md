@@ -3,8 +3,8 @@
 - Task: `20261227174240_keep-a-sent-message-visible-until-the-wo`
 - Status: `done`
 - Repository: `code`
-- Steps: 103
-- Finished: 2026-12-27T19:41:18+00:00
+- Steps: 129
+- Finished: 2026-12-29T19:37:34+00:00
 
 ## Requirements
 
@@ -20,7 +20,7 @@
 
 ## Assumptions
 
-- none
+- When waiting messages exceed the room above the input window, the visible rows keep the suffix nearest the input window (the newest waiting lines) in send order, matching how the frame view trims its head.
 
 ## Test Removals
 
@@ -31,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 103
-- Estimated input tokens (all calls): 11601365
-- Provider input/output tokens: 14365832 / 71865
-- Provider cache hit/miss tokens: 14142208 / 223624
-- Estimated prompt at the end: 54723 tokens
+- Model calls: 129
+- Estimated input tokens (all calls): 13048438
+- Provider input/output tokens: 16022967 / 85402
+- Provider cache hit/miss tokens: 15736448 / 286519
+- Estimated prompt at the end: 76327 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261227174240_keep-a-sent-message-visible-until-the-wo.md`)
@@ -219,7 +219,7 @@ The owner works in Forgel Code in a real terminal. The owner types a message and
 
 ## Summary
 
-Fixed the remaining review defect: the live answer block is no longer pinned directly after its owner block via add_answer(LIVE, after=owner_block). The `after` pinning was removed from Composition.add_answer and the call site now uses the same _insert_before_waiting() placement as other entries, so the live answer stays the last non-waiting block even when a notice, daemon message or activity entry is appended between sending the message and starting its request. Added three regression tests in tests/test_sent_message_visible.py covering interleaved entries after a sent message and after a waiting message, and an entry written before a request starts in a live session, verifying the answer completes in one block and no LIVE block is stranded.
+Addressed the remaining review defect in the live-region layout. In `forgel_code/screen.py` `_build_region`, waiting owner-message rows are now bounded to the room left above the input window and the two-row block (`limit - INPUT_MIN_ROWS`, keeping the newest rows nearest the input window). This guarantees a queued message longer than the display or several queued messages never make the region taller than the window, never push the input row count negative, and keep the two-row block as exactly two rows directly below the input frame. Added regression tests in `tests/test_sent_message_visible.py` (`BoundedWaitingRowsTest`) covering a single queued message longer than the window and several queued messages, asserting the region stays within the window height, the input frame is whole with the caret inside it, the two-line block stays directly below the input frame, and the display does not scroll.
 
 ## Files Changed
 
@@ -243,81 +243,108 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_screen", "tests.test_conversation", "tests.test_session_stream", "tests.test_redraw_scope", "tests.test_in_flight_indicator", "tests.test_questions", "tests.test_resize_redraw", "tests.test_live_work", "tests.test_live_order"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_screen", "tests.test_work_block", "tests.test_redraw_scope", "tests.test_resize_redraw", "tests.test_session_stream", "tests.test_conversation", "tests.test_questions", "tests.test_live_work"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sent_message_visible"]` → exit 0
 
 ## Final Test Output
 
 ```
+running tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block", "type": "test_start"}
+passed tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002358, "status": "passed", "test": "tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block", "type": "test_start"}
+running tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block
+passed tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block (0.002s)
 running tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries
+FORGEL_TEST_EVENT {"duration": 0.0018, "status": "passed", "test": "tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries", "type": "test_start"}
-passed tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries (0.062s)
-FORGEL_TEST_EVENT {"duration": 0.06182, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live", "type": "test_start"}
+passed tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries (0.064s)
 running tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live
-passed tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live (0.377s)
-FORGEL_TEST_EVENT {"duration": 0.376889, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.06429, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live", "type": "test_start"}
+passed tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live (0.378s)
+FORGEL_TEST_EVENT {"duration": 0.378073, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message", "type": "test_start"}
 running tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message
-passed tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message (0.059s)
-FORGEL_TEST_EVENT {"duration": 0.059002, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message", "type": "test_finish"}
+passed tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message (0.063s)
 running tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output
+FORGEL_TEST_EVENT {"duration": 0.063383, "status": "passed", "test": "tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output", "type": "test_start"}
-passed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.475s)
-FORGEL_TEST_EVENT {"duration": 0.474639, "status": "passed", "test": "tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output", "type": "test_finish"}
+passed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.477s)
+FORGEL_TEST_EVENT {"duration": 0.477386, "status": "passed", "test": "tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure", "type": "test_start"}
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.072s)
-FORGEL_TEST_EVENT {"duration": 0.071524, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_start"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.068s)
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.081s)
+FORGEL_TEST_EVENT {"duration": 0.067998, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_start"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.077s)
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal
-FORGEL_TEST_EVENT {"duration": 1.080641, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 1.077043, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal", "type": "test_start"}
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.066s)
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.068s)
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption
-FORGEL_TEST_EVENT {"duration": 0.066206, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.068439, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption", "type": "test_start"}
 passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption (0.065s)
-FORGEL_TEST_EVENT {"duration": 0.065024, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.06481, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order", "type": "test_start"}
 running tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order
-passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.486s)
-FORGEL_TEST_EVENT {"duration": 1.486076, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_start"}
+passed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.495s)
 running tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output
-passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.871s)
-running tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity
-FORGEL_TEST_EVENT {"duration": 0.871003, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 1.494914, "status": "passed", "test": "tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_start"}
+passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.875s)
+FORGEL_TEST_EVENT {"duration": 0.874666, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity", "type": "test_start"}
-passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (1.895s)
-FORGEL_TEST_EVENT {"duration": 1.895386, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity", "type": "test_finish"}
+running tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity
+passed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (2.912s)
+FORGEL_TEST_EVENT {"duration": 2.911757, "status": "passed", "test": "tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 11 tests in 6.509s
+Ran 13 tests in 7.548s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 11, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 13, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- search_files: after=|add_answer|_insert_before_waiting @ forgel_code — Find the pinned answer insertion noted by the reviewer
-- read_file: forgel_code/screen.py — Inspect Composition block placement API
-- read_file: forgel_code/screen.py — Read Composition block insertion API
-- read_file: forgel_code/interactive.py — Inspect send-time owner block insertion site
-- read_file: forgel_code/interactive.py — Inspect _work and the pinned answer insertion
-- search_files: def accept\(|add_owner\( @ forgel_code/interactive.py — Find send-time owner insertion
-- read_file: forgel_code/interactive.py — Read accept sending path
-- read_file: forgel_code/screen.py — Read remaining Composition block operations
-- search_files: add_activity|add_notice|\.blocks\.append|\.blocks\.insert @ forgel_code — Check how other blocks are appended during an answer
-- edit_file: forgel_code/screen.py — Remove the pinned insertion so the live answer stays the last non-waiting block
-- edit_file: forgel_code/interactive.py — Place the answer with the waiting suffix rule instead of pinning it after the owner block
-- read_file: tests/test_sent_message_visible.py — Inspect test file to add a regression test for interleaved blocks
-- read_file: tests/test_sent_message_visible.py — Read remaining test file
-- read_file: tests/test_sent_message_visible.py — Read end of the test file
-- search_files: state_lock @ forgel_code/interactive.py — Check whether submit or paint takes the state lock
-- edit_file: tests/test_sent_message_visible.py — Add regression tests for interleaved blocks between send and answer start
-- search_files: from \.screen import|^    LIVE|DONE, @ forgel_code/interactive.py — Confirm LIVE and DONE are exposed on the module
-- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Verify the fix and new regression tests
-- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_conversation', 'tests.test_session_stream', 'tests.test_redraw_scope', 'tests.test_in_flight_indicator', 'tests.test_questions', 'tests.test_resize_redraw', 'tests.test_live_work', 'tests.test_live_order'] — Check composition-related suites after the insertion change
+- search_files: def _build_region|waiting|owner_rows|input_rows|height @ forgel_code/screen.py — Locate the region builder and waiting-row handling
+- read_file: forgel_code/screen.py — Read Composition waiting-lines implementation
+- read_file: forgel_code/screen.py — Read the live lines/region layout helpers
+- read_file: forgel_code/screen.py — Read _build_region and surrounding paint logic
+- read_file: forgel_code/screen.py — Read _build_region in full
+- read_file: tests/test_sent_message_visible.py — Read existing tests for sent message visibility
+- read_file: tests/test_sent_message_visible.py — Read rest of test file
+- read_file: tests/test_sent_message_visible.py — Read rest of test file
+- read_file: tests/test_sent_message_visible.py — Read the tail of the test file
+- search_files: def block_lines|BLOCK_ROWS =|INPUT_MIN_ROWS|MAX_INPUT_ROWS @ forgel_code/screen.py — Check block_lines and constants
+- search_files: def _paint_full|_build_region|_paint_echo @ forgel_code/screen.py — See callers of _build_region
+- read_file: forgel_code/screen.py — Read echo/full paint to see region bounds
+- read_file: forgel_code/screen.py — Read Composition.block_lines
+- read_file: forgel_code/screen.py — Read draw to understand region/height relationship
+- search_files: height=1|height=2|lines=1|lines=2|size=\([^,]+, [12]\)|Screen\([^,]+, [12]\) @ tests — Check tests for very short windows
+- read_file: tests/test_work_block.py — Read existing block placement tests
+- read_file: tests/test_redraw_scope.py — See how tests build composition and painter
+- read_file: tests/test_in_flight_indicator.py — Inspect Screen helper used by tests
+- read_file: tests/test_work_block.py — Inspect composition helper and imports in work block tests
+- search_files: class Screen|def text\( @ tests/test_in_flight_indicator.py — Locate Screen helper methods
+- read_file: tests/test_in_flight_indicator.py — Read Screen helper
+- edit_file: forgel_code/screen.py — Bound waiting rows so the live region fits the display
+- search_files: class ScreenPainter|def __init__\( @ forgel_code/screen.py — Check ScreenPainter constructor signature
+- read_file: forgel_code/screen.py — Read ScreenPainter constructor and start
+- read_file: tests/display.py — Read Display helper API
+- edit_file: tests/test_sent_message_visible.py — Import screen, markup and Display for bounded waiting-row tests
+- edit_file: tests/test_sent_message_visible.py — Add regression tests for bounded waiting rows
+- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Run the sent-message visibility tests including the new bounded-row cases
+- edit_file: tests/test_sent_message_visible.py — Locate the input frame on the display instead of assuming the screen bottom
+- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Rerun visibility tests after test fix
+- edit_file: tests/test_sent_message_visible.py — Check the newest queued message text across wrapped rows
+- run: ['python3', '-m', 'unittest', 'tests.test_sent_message_visible'] — Rerun visibility tests after fixing the assertion
+- run: ['python3', '-m', 'unittest', 'tests.test_screen', 'tests.test_work_block', 'tests.test_redraw_scope', 'tests.test_resize_redraw', 'tests.test_session_stream', 'tests.test_conversation', 'tests.test_questions', 'tests.test_live_work'] — Verify the bounded waiting-row change does not regress screen layout tests

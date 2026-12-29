@@ -114,13 +114,25 @@
     {
       "status": "done",
       "at": "2026-12-27T19:45:57+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-29T19:34:13+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-29T19:34:15+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T19:37:34+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-27T19:38:44+00:00",
-  "finished_at": "2026-12-27T19:45:57+00:00",
+  "started_at": "2026-12-29T19:34:15+00:00",
+  "finished_at": "2026-12-29T19:37:34+00:00",
   "result": {
-    "summary": "Fixed the remaining review defect: the live answer block is no longer pinned directly after its owner block via add_answer(LIVE, after=owner_block). The `after` pinning was removed from Composition.add_answer and the call site now uses the same _insert_before_waiting() placement as other entries, so the live answer stays the last non-waiting block even when a notice, daemon message or activity entry is appended between sending the message and starting its request. Added three regression tests in tests/test_sent_message_visible.py covering interleaved entries after a sent message and after a waiting message, and an entry written before a request starts in a live session, verifying the answer completes in one block and no LIVE block is stranded.",
+    "summary": "Addressed the remaining review defect in the live-region layout. In `forgel_code/screen.py` `_build_region`, waiting owner-message rows are now bounded to the room left above the input window and the two-row block (`limit - INPUT_MIN_ROWS`, keeping the newest rows nearest the input window). This guarantees a queued message longer than the display or several queued messages never make the region taller than the window, never push the input row count negative, and keep the two-row block as exactly two rows directly below the input frame. Added regression tests in `tests/test_sent_message_visible.py` (`BoundedWaitingRowsTest`) covering a single queued message longer than the window and several queued messages, asserting the region stays within the window height, the input frame is whole with the caret inside it, the two-line block stays directly below the input frame, and the display does not scroll.",
     "files_changed": [
       "README.md",
       "forgel_code/interactive.py",
@@ -250,34 +262,90 @@
         ],
         "exit_code": 0,
         "final_test": true
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_screen",
+          "tests.test_work_block",
+          "tests.test_redraw_scope",
+          "tests.test_resize_redraw",
+          "tests.test_session_stream",
+          "tests.test_conversation",
+          "tests.test_questions",
+          "tests.test_live_work"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 0,
+        "final_test": true
       }
     ],
-    "test_output": "running tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries (0.062s)\nFORGEL_TEST_EVENT {\"duration\": 0.06182, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live\npassed tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.376889, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message\npassed tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.059002, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message\", \"type\": \"test_finish\"}\nrunning tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.475s)\nFORGEL_TEST_EVENT {\"duration\": 0.474639, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.072s)\nFORGEL_TEST_EVENT {\"duration\": 0.071524, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.081s)\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\nFORGEL_TEST_EVENT {\"duration\": 1.080641, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.066s)\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\nFORGEL_TEST_EVENT {\"duration\": 0.066206, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.065024, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.486s)\nFORGEL_TEST_EVENT {\"duration\": 1.486076, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\npassed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.871s)\nrunning tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\nFORGEL_TEST_EVENT {\"duration\": 0.871003, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (1.895s)\nFORGEL_TEST_EVENT {\"duration\": 1.895386, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 11 tests in 6.509s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 11, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
-    "assumptions": [],
+    "test_output": "running tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.002358, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.BoundedWaitingRowsTest.test_a_queued_message_longer_than_the_window_keeps_the_frame_and_block\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block\npassed tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block (0.002s)\nrunning tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries\nFORGEL_TEST_EVENT {\"duration\": 0.0018, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.BoundedWaitingRowsTest.test_several_queued_messages_longer_than_the_window_keep_the_frame_and_block\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries (0.064s)\nrunning tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live\nFORGEL_TEST_EVENT {\"duration\": 0.06429, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_a_waiting_message_keeps_its_answer_after_interleaved_entries\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live (0.378s)\nFORGEL_TEST_EVENT {\"duration\": 0.378073, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_an_entry_written_before_the_request_starts_keeps_the_session_live\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message\npassed tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message (0.063s)\nrunning tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\nFORGEL_TEST_EVENT {\"duration\": 0.063383, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.InterleavedEntryTest.test_the_placed_answer_survives_an_entry_written_after_the_message\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output (0.477s)\nFORGEL_TEST_EVENT {\"duration\": 0.477386, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.OneMessagePerSendTest.test_one_sent_message_appears_once_and_remains_after_the_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure (0.068s)\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\nFORGEL_TEST_EVENT {\"duration\": 0.067998, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_failed_request_keeps_its_message_with_the_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears (1.077s)\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\nFORGEL_TEST_EVENT {\"duration\": 1.077043, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_forwarded_command_stays_visible_until_its_output_appears\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal (0.068s)\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\nFORGEL_TEST_EVENT {\"duration\": 0.068439, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_a_refused_request_keeps_its_message_with_the_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.06481, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_an_interrupted_request_keeps_its_message_with_the_interruption\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\npassed tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order (1.495s)\nrunning tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\nFORGEL_TEST_EVENT {\"duration\": 1.494914, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.QueuedFailureAndCommandTest.test_two_messages_sent_before_the_first_answer_are_visible_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\", \"type\": \"test_start\"}\npassed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output (0.875s)\nFORGEL_TEST_EVENT {\"duration\": 0.874666, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_sent_message_is_visible_from_sending_until_its_output\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\", \"type\": \"test_start\"}\nrunning tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\npassed tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity (2.912s)\nFORGEL_TEST_EVENT {\"duration\": 2.911757, \"status\": \"passed\", \"test\": \"tests.test_sent_message_visible.SentMessageVisibilityTest.test_a_waiting_message_stays_visible_through_every_screen_activity\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 13 tests in 7.548s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 13, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "When waiting messages exceed the room above the input window, the visible rows keep the suffix nearest the input window (the newest waiting lines) in send order, matching how the frame view trims its head."
+    ],
     "context": {
       "window": 1000000,
       "usable": 800000,
       "sessions": 1,
       "compactions": 0,
-      "model_calls": 103,
-      "estimated_input_tokens": 11601365,
-      "provider_input_tokens": 14365832,
-      "provider_output_tokens": 71865,
-      "cache_hit_tokens": 14142208,
-      "cache_miss_tokens": 223624,
-      "estimated_tokens": 54723,
+      "model_calls": 129,
+      "estimated_input_tokens": 13048438,
+      "provider_input_tokens": 16022967,
+      "provider_output_tokens": 85402,
+      "cache_hit_tokens": 15736448,
+      "cache_miss_tokens": 286519,
+      "estimated_tokens": 76327,
       "state": ""
     },
     "test_removals": [],
     "spec_issues": [],
     "escalated": [],
     "git": {
-      "base": "1d02267c57e6f2228e88b478d54b4bbbabc70772",
-      "head": "ed93ce2a1ad06544111d8b1e940f6704e97c2aa7",
-      "commit": "ed93ce2a1ad06544111d8b1e940f6704e97c2aa7",
+      "base": "dc19be29ce7830e9d3c4ad832fb9066e57560f46",
+      "head": "1eb81bec680d1903833dcefecae8c25a4038b186",
+      "commit": "1eb81bec680d1903833dcefecae8c25a4038b186",
       "commits": [
         "1d02267c57e6f2228e88b478d54b4bbbabc70772",
-        "ed93ce2a1ad06544111d8b1e940f6704e97c2aa7"
+        "ed93ce2a1ad06544111d8b1e940f6704e97c2aa7",
+        "1eb81bec680d1903833dcefecae8c25a4038b186"
       ]
     },
     "report": "docs/program/agent/20261227174240_keep-a-sent-message-visible-until-the-wo.md",
@@ -551,15 +619,15 @@
       ]
     },
     "feedback": [
-      "forgel_code/interactive.py / forgel_code/screen.py: the owner block is inserted into Composition.blocks in accept() at send time (input thread, waiting=False when the session is idle), while its answer block is inserted later from the worker thread in _work() via add_answer(LIVE, after=owner_block), which places it at index(owner_block)+1. Blocks appended by other threads in that interval — show_daemon_messages()/notice() in read_reported_state (message_shown outside the state lock), report_activity() from the work feed, or a failure notice — therefore end up behind the live answer block, e.g. [owner, answer(LIVE), notice(DONE)]. Composition.last_block()/live()/answer_before() then read the later block, so append_text() creates a second answer block, finish() completes only that second one, and the first answer block stays LIVE permanently; LogPainter.paint() stops at the LIVE block and Transcript.sync() also stops at it, so the journal/scrollback and the saved conversation freeze for the rest of the session. The answer should be placed with the same _insert_before_waiting() placement (no `after=` pinning), which keeps it directly after its owner block whenever waiting messages follow and at the end otherwise."
+      "In forgel_code/screen.py _build_region the rows of waiting owner messages are added in full to the live region, so a queued message (or several) longer than the terminal height makes the region taller than the screen and breaks the fixed place of the input window and the two-line block below it.",
+      "Bound the waiting rows to the room the display actually leaves (never letting the input row count go negative and never letting the composed region exceed the window height), keep the two-line block as exactly two rows directly below the input frame in that case, and prove it with a queued message longer than the window and several queued messages."
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "last_failure": {
       "kind": "review",
       "message": "The change delivers the required behaviour and the documentation is updated: a message sent in Forgel Code is placed in the session at send time, waits in full beside the input window until its request starts, joins the journal once and stays after the outcome, several messages keep their order, earlier turns exclude still-waiting messages, and the deterministic checks (task test command and environment e2e) pass. All nine acceptance criteria are covered and met by the work. One blocking code-quality defect remains in the attributed change: in forgel_code/interactive.py the owner block is inserted into the composition from accept() (input thread) while its live answer block is inserted later from the worker thread with add_answer(after=owner_block) in forgel_code/screen.py, which pins the answer immediately after the owner block. Blocks added by other threads in that window (a notice or daemon-message entry written outside the state lock, activity from the feed) therefore end up after the live answer block, so Composition.last_block()/live() no longer see the live answer: the answer text is created in a second answer block, finish() completes only that second block, and the first answer block stays LIVE forever, stalling LogPainter and Transcript.sync for the rest of the session.",
       "retryable": false
     },
-    "failure": {},
     "prerelease": {
       "version": "0.16.0-alpha.1",
       "tag": "v0.16.0-alpha.1",
@@ -585,6 +653,8 @@
       },
       "attempts": 1,
       "next_at": ""
-    }
+    },
+    "attempts": 0,
+    "failure": {}
   }
 }
