@@ -186,20 +186,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-28T20:35:46+00:00"
-    },
-    {
-      "status": "failed",
-      "at": "2026-12-28T20:42:41+00:00"
-    },
-    {
-      "status": "pending",
-      "at": "2026-12-28T20:44:17+00:00"
-    },
     {
       "status": "running",
       "at": "2026-12-28T20:44:33+00:00"
@@ -387,31 +375,28 @@
     {
       "status": "done",
       "at": "2026-12-29T11:58:10+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-29T11:58:10+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-29T11:58:11+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-29T11:59:07+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-29T11:24:39+00:00",
-  "finished_at": "2026-12-29T11:58:09+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Fixed the streaming renderer so a live answer no longer writes rows that the next arriving piece can still change. Previously the streaming journal wrote a fenced block's provisional closing border as soon as a line ended, so subsequent code rows were appended below the already-written border and the code lines were never shown; the same rule also corrupted a streamed table because the table's header row was written while it was still a paragraph and the table's column widths change as rows arrive. Added `arriving_lines` / `_unstable_rows` in `forgel_code/screen.py` to withhold: an unclosed fence/diff closing border, all rows of a trailing table, the last line of a paragraph that can still become a table or a change, and the equivalent inside a quote. Propagated the fence's `closed` state to change blocks and marked fence-less change blocks as not closed in `forgel_code/markup.py`. LogPainter's drawn, captured and resize paths now use the settled-row view while text is live. Added a regression test in `tests/test_work_history_and_diffs.py` covering streamed fenced code and table rendering through ScreenPainter/Display. The reported proof test `tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour` passes, and the task test command passes (126 tests). A full `python3 -m unittest discover -s tests` run passed all 1338 existing tests and failed only the newly added test's own assertion, which was then fixed and verified in the task test command.; escalated unrelated changes for the planner: forgel_code/markup.py, forgel_code/screen.py, tests/test_work_history_and_diffs.py",
+    "summary": "Fixed the streaming renderer so a live answer no longer writes rows that the next arriving piece can still change. Previously the streaming journal wrote a fenced block's provisional closing border as soon as a line ended, so subsequent code rows were appended below the already-written border and the code lines were never shown; the same rule also corrupted a streamed table because the table's header row was written while it was still a paragraph and the table's column widths change as rows arrive. Added `arriving_lines` / `_unstable_rows` in `forgel_code/screen.py` to withhold: an unclosed fence/diff closing border, all rows of a trailing table, the last line of a paragraph that can still become a table or a change, and the equivalent inside a quote. Propagated the fence's `closed` state to change blocks and marked fence-less change blocks as not closed in `forgel_code/markup.py`. LogPainter's drawn, captured and resize paths now use the settled-row view while text is live. Added a regression test in `tests/test_work_history_and_diffs.py` covering streamed fenced code and table rendering through ScreenPainter/Display. The reported proof test `tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour` passes, and the task test command passes (126 tests). A full `python3 -m unittest discover -s tests` run passed all 1338 existing tests and failed only the newly added test's own assertion, which was then fixed and verified in the task test command.; escalated unrelated changes for the planner: forgel_code/markup.py, forgel_code/screen.py, tests/test_work_history_and_diffs.py; task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: forgel_code/screen.py, tests/test_work_history_and_diffs.py",
     "files_changed": [
-      "CHANGELOG.md",
-      "README.md",
-      "forgel_code/interactive.py",
+      "forgel_code/markup.py",
       "forgel_code/screen.py",
-      "forgel_code/stream.py",
-      "forgel_code/transcript.py",
-      "tests/_probe_bounded.py",
-      "tests/_repro_feed.py",
-      "tests/_repro_feed2.py",
-      "tests/_repro_history.py",
-      "tests/_repro_live.py",
-      "tests/_repro_pty.py",
-      "tests/_repro_tmp.py",
-      "tests/test_live_activity.py",
-      "tests/test_live_order.py",
-      "tests/test_proposal.py",
-      "tests/test_work_feed.py",
       "tests/test_work_history_and_diffs.py"
     ],
     "commands": [
@@ -17951,20 +17936,7 @@
     },
     "test_removals": [],
     "spec_issues": [],
-    "escalated": [
-      {
-        "path": "forgel_code/markup.py",
-        "reason": "Uncommitted change makes diff/code fences report whether they are still open, supporting streamed markdown rendering of an in-progress answer; this implements no requirement of this task (concrete work actions, one-page work diffs, release history) and belongs to other work."
-      },
-      {
-        "path": "forgel_code/screen.py",
-        "reason": "Uncommitted change adds arriving_lines/_unstable_rows for holding back unstable trailing rows of a still-streaming reply (fence border, table rows, paragraph); unrelated to this task's requirements for work actions, bounded work diffs and release history, so it belongs to other work."
-      },
-      {
-        "path": "tests/test_work_history_and_diffs.py",
-        "reason": "Uncommitted StreamedConstructTest exercises streamed code-block/table rendering added by the unrelated uncommitted screen/markup changes; it is not part of this task's change set."
-      }
-    ],
+    "escalated": [],
     "git": {
       "base": "61abf520400cb6e1710e01921e8d3a66ca0a1b4e",
       "head": "61abf520400cb6e1710e01921e8d3a66ca0a1b4e",
@@ -17997,51 +17969,25 @@
     },
     "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.md",
     "qa": {
-      "status": "pass",
-      "runtime": "local + environment.yaml",
+      "status": "fail",
+      "runtime": "uncommitted",
       "report": "docs/program/agent/20261227174240_show-concrete-work-actions-one-page-diff.qa.md",
-      "commands": [
-        {
-          "command": "env FORGEL_E2E_SCENARIOS=live_activity,live_progress,diff,select_and_copy,scrolling,typing,resize_live,resize_cleanup,bounded_history python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "scope": "e2e",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
-        },
-        {
-          "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
-          "exit_code": 0,
-          "scope": "task",
-          "repo": "code",
-          "workdir": "/Users/okalistratov/Documents/sites/code"
-        }
-      ],
+      "commands": [],
       "checks": [
         {
-          "criterion": "environment e2e",
-          "command": "env FORGEL_E2E_SCENARIOS=live_activity,live_progress,diff,select_and_copy,scrolling,typing,resize_live,resize_cleanup,bounded_history python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-          "exit_code": 0,
-          "verdict": "pass",
-          "scope": "e2e",
-          "repo": "",
-          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
-          "output": "",
-          "failure": ""
-        },
-        {
-          "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_work_history_and_diffs tests.test_proposal tests.test_work_feed tests.test_live_activity tests.test_live_order",
-          "exit_code": 0,
-          "verdict": "pass",
+          "criterion": "the task repository is committed",
+          "command": "",
+          "exit_code": 1,
+          "verdict": "fail",
           "scope": "task",
           "repo": "code",
           "workdir": "/Users/okalistratov/Documents/sites/code",
-          "output": "",
-          "failure": ""
+          "output": "the task repository still has the task's uncommitted files: forgel_code/screen.py, tests/test_work_history_and_diffs.py",
+          "failure": "code"
         }
       ],
       "review_required": false,
-      "failure_kind": ""
+      "failure_kind": "code"
     },
     "rework_count": 23,
     "feedback": [
@@ -18050,9 +17996,9 @@
       "After the fix `python3 -m unittest discover -s tests` in the code repository must exit 0 without changing or weakening the existing test."
     ],
     "last_failure": {
-      "kind": "review",
-      "message": "The change delivers the task's behaviour well: work events are parsed into concrete action entries (action, target, actor, stage, release/task, state, result), running actions live in a live area above the input and below the settled history and change in place on progress, retries name the earlier action by action and target, quiet or repeated reports add nothing, settled entries are written once into the terminal's own scrollback in reported order, the shown history keeps its exact text across later entries, typing and resize, release-stage and task state/stage transitions appear as arrow entries naming the release or the task as the task list shows, joining work under way replays the reported history in order bounded to one visible page with the current stage taken from the state, and diffs are bounded to one visible page per file with a clear \"not shown\" marker whose rest is reachable with Ctrl+O without re-running the work. Documentation (README, CHANGELOG) was updated in behaviour terms, no documentation-reading tests were added, no test was removed or weakened, and every attributed file is in scope. One requirement is not met: once the owner has asked for the whole of a shortened change, pressing Ctrl+O again after the same turn has grown adds the whole diff (and the action details of that turn) a second time, because the \"already shown\" key of a block in Composition.details_item includes the number of its non-detail items and therefore changes as soon as any item joins that block.",
-      "retryable": false
+      "kind": "code",
+      "message": "task QA failed: the task repository is committed [task code @ /Users/okalistratov/Documents/sites/code]: the task repository still has the task's uncommitted files: forgel_code/screen.py, tests/test_work_history_and_diffs.py",
+      "retryable": null
     },
     "review": {
       "status": "pass",
@@ -18638,6 +18584,16 @@
       "attempts": 1,
       "next_at": ""
     },
-    "failure": {}
+    "finalized": {
+      "commit": "b210a3d9a121ae67b5572e742bb05b6ba0e0d392",
+      "committed": [
+        "forgel_code/markup.py",
+        "forgel_code/screen.py",
+        "tests/test_work_history_and_diffs.py"
+      ],
+      "reverted": [],
+      "ignored": []
+    },
+    "resume_stage": "qa"
   }
 }
