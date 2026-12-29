@@ -206,7 +206,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -355,11 +355,15 @@
     {
       "status": "running",
       "at": "2026-12-29T17:48:37+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T18:10:34+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-29T17:45:16+00:00",
-  "finished_at": "2026-12-29T17:48:37+00:00",
+  "finished_at": "2026-12-29T18:10:34+00:00",
   "result": {
     "summary": "Resolved the sole review blocking defect (unjustified test removal) and confirmed the task tests stay green.\n\nWhat this retry addresses:\n- The previous attempt renamed `FrameCleanTest.test_an_intact_frame_with_nothing_below_passes` to `test_an_intact_frame_with_the_two_line_block_below_passes` in `tests/test_client_terminal_behaviours.py`, because the delivered screen now requires the two-line live work block directly below the input frame: `clean_frame` accepts a frame only with the block beneath it and refuses a frame with nothing below it. The rename updated an expectation the delivered screen invalidates (spec FR-19/FR-21) and added stronger refusal cases (`test_a_frame_with_no_row_for_the_block_is_refused`, `test_a_frame_missing_the_second_block_row_is_refused`, `test_an_extra_row_below_the_block_is_refused`), but the removal was not recorded in `done.test_removals`, so the review gate failed it.\n- This attempt records that removal as `replaced` with the replacement test named, so the reviewer sees the justification alongside the detected removal. No product or test code changed in this retry; the previous attempt's harness fixes and the task's delivered behaviour and real-terminal scenarios remain as committed.\n\nVerification:\n- Ran the task unit command (`python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding tests.test_client_terminal_behaviours tests.test_supervisor_routing tests.test_client_terminal_gate`): 176 tests passed, 0 failed, 0 skipped.",
     "files_changed": [
@@ -4230,7 +4234,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "failure": {}
