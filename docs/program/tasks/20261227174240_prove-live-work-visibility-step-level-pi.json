@@ -252,7 +252,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "failed",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -425,11 +425,15 @@
     {
       "status": "failed",
       "at": "2026-12-29T20:09:40+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-29T20:13:50+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
-  "started_at": "2026-12-29T19:42:08+00:00",
-  "finished_at": "2026-12-29T19:50:35+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Reworked the `status_answers` real-terminal scenario so its plain-language criterion is a real acceptance instead of a tautology. The terminal bridge now answers a status question with an ordinary-language description composed from the live work state block the engine gives the model (release, release stage in ordinary words and counts, task, task stage in ordinary words, working agent and action in ordinary words, queued tasks and planned later releases), and records the exact answer it returned. The scenario verifies that this answer is the one shown on the terminal, that it agrees with the engine's live state (release id and title, release stage wording, task id and title, task stage wording, working agent wording and action, roadmap item and task counts), and that it carries no internal stage or role labels: `Task stage:`, `Release stage:`, `Task status:`, `Current stage:`, `Next stage:`, `Working now:`, `Control flow`, `Live work state`, `owner:`, and raw role names that differ from their ordinary wording (for example `coding agent` for `the coder`). The plainness check fails when any internal label appears even if the raw state block would otherwise agree with the engine state. Also avoided a doubled period when a roadmap/queue item already ends with a period.\n\nVerified:\n- `tests.test_client_terminal_live_work` (16 tests, including new tests proving the plain answer is ordinary words and the internal-label judgement rejects a raw state block, stage labels and a raw role name).\n- The task unit command: 178 tests passed, 0 failed, 0 skipped.\n- Real-terminal scenario `status_answers` run alone: passed (8.2s), presenting the ordinary-language answer as evidence while all agreement and prompt-state checks pass.; task review failed",
     "files_changed": [
@@ -3955,7 +3959,7 @@
     "attempts": 0,
     "last_failure": {
       "kind": "review",
-      "message": "Tests were deleted without a justification.",
+      "message": "The specification contradicts the work the task must do and cannot be satisfied as written: its Non-Goals forbid \"Delivering again the client and engine behaviours themselves, which other tasks of this release deliver\", and it assumes \"a scenario that finds a behaviour missing fails instead of standing in for it\". The other tasks of this release (report-the-concrete-task-stage-release-s..., answer-any-question-about-the-current-work-state, ...) are recorded as done, but the real-terminal scenarios this task must make green find engine capabilities genuinely missing: a concrete `stage` in the daemon API task and release results (`task_view`, `tasks`, `project_view`, `release_view`), a project `name` on every event-stream frame, suppression of read-only state queries (`status`, `tasks`, `session`, `project-for`) from work reports, the corresponding state-read routing, and the public stage-wording helper with the review-wording override. Because the spec forbids delivering them, every attempt ends the same way after 7 rework rounds: if the coder leaves the gap the required real-terminal scenarios (AC-7..AC-15: two-line block with concrete task stage, release stage and counts, plain-language answers) fail; if the coder fills the gap to make them pass, review fails the change as out-of-scope product behaviour. FR-19 also forbids removing or weakening any check, so the scenarios cannot simply drop those assertions either. Rewrite the specification so the loop is resolved: either scope into this task the minimal engine support the proofs require (permitted by D-162/D-026 with justification in the task report and tests covering it), or restate the affected acceptance criteria so they judge only behaviour the engine actually exposes and record where the missing engine behaviour belongs (for example, failing/blocking rather than silently passing, with the gap named for the planner), so the task can finish without either an unmet criterion or an out-of-scope change.",
       "retryable": false
     },
     "qa": {
@@ -4413,7 +4417,8 @@
       ]
     },
     "feedback": [
-      "Out-of-scope product change delivered by a proof task: the specification lists as a non-goal 'Delivering again the client and engine behaviours themselves, which other tasks of this release deliver; this task proves them in the real terminal' and assumes 'a scenario that finds a behaviour missing fails instead of standing in for it'. The attributed commits nevertheless change engine product behaviour: src/forgel/client_cli.py adds a concrete `stage` to the daemon API task and release results (`task_view`, `tasks`, `project_view`, `release_view` and the new `_concrete_stages`/`_task_stage` helpers); src/forgel/event_stream.py adds a project `name` to every stream event frame and suppresses work-report events for the read-only `status`, `tasks`, `session` and `project-for` operations; src/forgel/forwarding.py changes how state-read requests are routed; src/forgel/work_state.py exposes a new public `stage_words` and overrides the review-stage wording; docs/daemon-api.md documents the new API fields; tests/test_live_work_reporting.py and tests/test_daemon_event_stream.py lock the new engine behaviour in. None of FR-1..FR-22 or AC-1..AC-21 asks for any of this, and the change must be limited to the verification and the existing scenarios' screen expectations."
+      "The specification was rewritten after an invalid check: The specification contradicts the work the task must do and cannot be satisfied as written: its Non-Goals forbid \"Delivering again the client and engine behaviours themselves, which other tasks of this release deliver\", and it assumes \"a scenario that finds a behaviour missing fails instead of standing in for it\". The other tasks of this release (report-the-concrete-task-stage-release-s..., answer-any-question-about-the-current-work-state, ...) are recorded as done, but the real-terminal scenarios this task must make green find engine capabilities genuinely missing: a concrete `stage` in the daemon API task and release results (`task_view`, `tasks`, `project_view`, `release_view`), a project `name` on every event-stream frame, suppression of read-only state queries (`status`, `tasks`, `session`, `project-for`) from work reports, the corresponding state-read routing, and the public stage-wording helper with the review-wording override. Because the spec forbids delivering them, every attempt ends the same way after 7 rework rounds: if the coder leaves the gap the required real-terminal scenarios (AC-7..AC-15: two-line block with concrete task stage, release stage and counts, plain-language answers) fail; if the coder fills the gap to make them pass, review fails the change as out-of-scope product behaviour. FR-19 also forbids removing or weakening any check, so the scenarios cannot simply drop those assertions either. Rewrite the specification so the loop is resolved: either scope into this task the minimal engine support the proofs require (permitted by D-162/D-026 with justification in the task report and tests covering it), or restate the affected acceptance criteria so they judge only behaviour the engine actually exposes and record where the missing engine behaviour belongs (for example, failing/blocking rather than silently passing, with the gap named for the planner), so the task can finish without either an unmet criterion or an out-of-scope change.",
+      "Implement the new specification. Do not change code only to satisfy the old check."
     ],
     "rework_count": 7,
     "prerelease": {
@@ -4438,10 +4443,6 @@
       "attempts": 2,
       "next_at": ""
     },
-    "failure": {
-      "kind": "review",
-      "message": "The real-terminal verification work is substantive and passes its declared gate: twelve new named scenarios (message_visibility, seven pickup_* stage scenarios, work_block_live, oversized_diff, release_history_actions, status_answers) are declared in environment.yaml and in SCENARIOS, documented in tests/e2e/README.md, drive the installed client on a real terminal against a real running daemon, and judge the delivered two-line block, live actions, one-page shortened diff, release history and live-state answers; the single detected test removal is a justified replacement. However, this is a proof task whose specification explicitly records as a non-goal \"Delivering again the client and engine behaviours themselves, which other tasks of this release deliver; this task proves them in the real terminal\" and assumes \"a scenario that finds a behaviour missing fails instead of standing in for it\". The attributed change nevertheless delivers engine product behaviour — concrete `stage` fields in the daemon API task/release results, a project `name` on every event frame, suppression of read-only state queries from work reports, state-read routing, a new public stage-wording helper and a review-wording override — plus the matching contract documentation and unit tests. None of the requirements or acceptance criteria ask for this, and it is exactly the behaviour the specification says belongs to other tasks and must fail the scenario rather than be implemented here. All acceptance criteria AC-1..AC-21 pass on their own terms; the task fails on that out-of-scope product change.",
-      "retryable": false
-    }
+    "spec_rework_count": 1
   }
 }
