@@ -186,12 +186,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
-    {
-      "status": "failed",
-      "at": "2026-12-28T19:53:42+00:00"
-    },
     {
       "status": "pending",
       "at": "2026-12-28T19:54:16+00:00"
@@ -387,11 +383,15 @@
     {
       "status": "running",
       "at": "2026-12-29T05:59:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T10:03:22+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-29T05:54:43+00:00",
-  "finished_at": "2026-12-29T05:59:51+00:00",
+  "finished_at": "2026-12-29T10:03:22+00:00",
   "result": {
     "summary": "Fixed the remaining review defect in detail expansion (Ctrl+O). Composition.details_item keyed the \"already shown\" mark by the block and its count of non-detail items, so any new text or action joining that same turn changed the key and pressing Ctrl+O again wrote the whole diff and the action details a second time. The mark is now keyed per action or code-change entry by the content that entry shows (name, target, reason, outcome, result, progress, attribution for actions; files for proposals), text, later actions or later turns never make an already-shown change eligible again, only unseen shortened entries are offered (newest first), and a further shortened entry of the same turn is shown on its own without repeating the earlier one. Added a regression test covering a turn that grows with answer text and a further action, plus a later shortened entry in the same turn. Task test command passes (125 tests) and the neighbouring client suites (actions, screen, resize, indicator, interactive) pass (156 tests).",
     "files_changed": [
@@ -18319,6 +18319,19 @@
         "tag": "v0.16.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "code",
+      "branch": "main",
+      "detail": "",
+      "control": {
+        "status": "pushed",
+        "detail": "",
+        "branch": "main"
+      },
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
