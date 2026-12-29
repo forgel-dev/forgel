@@ -1,0 +1,92 @@
+{
+  "id": "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
+  "title": "Reach a local daemon addressed by a local name without leaving the machine",
+  "spec": "docs/program/specs/20261229193413_reach-a-local-daemon-addressed-by-a-loca.md",
+  "summary": "A client that connects to a daemon on the same machine addressed by a local name reaches that daemon over the local machine, and no connection attempt is made to an address outside the machine. The client library's own remote-connection and streaming checks pass.",
+  "requirements": [
+    "R1: When a same-machine daemon's recorded local interface is a host name that identifies this machine — a name that resolves only to addresses belonging to this machine, such as the machine's loopback name or the machine's own name — connecting completes against that daemon's local listener on the local machine and the daemon answers.",
+    "R2: A connection made through a local name keeps every safeguard of same-machine access unchanged: the local access material is used only when it is private to the current operating-system user; the listener is confirmed as the daemon of that engine home before the local credential is sent; a listener that is not that daemon, does not answer as one, or stays silent fails as a daemon that is unavailable without the credential being sent; the credential never appears in a failure message or in the textual representation of a connection; the wait for the daemon stays bounded; and the library never starts a daemon.",
+    "R3: The caller gets the same outcome for a local-name record as for a loopback address record: a same-machine connection that is not remote, names the daemon reached and the port it was reached on, reports that daemon's identity and protocol version, and stands ready for the same operations and event streams.",
+    "R4: While connecting to a same-machine daemon, no connection attempt is made to any address that is not on the local machine, whether the recorded interface is a name or an address: only addresses on the local machine are contacted; a recorded address that is not on the local machine, and a recorded name that resolves to any address outside the machine or cannot be established as resolving only to addresses on this machine, is refused before any connection attempt is made.",
+    "R5: A recorded interface that is not on the local machine is refused with the same kind of refusal the library already gives for unusable local access material — a refusal that also reports the daemon as unavailable and states that the recorded address is not local to the machine and that the connection is refused — no listener receives any request and the credential is not disclosed. A local name that resolves to an address on the local machine where nothing answers fails as a daemon that is unavailable within the bounded wait.",
+    "R6: The library's own checks exercise the new behaviour through the real library against a real listener on the local machine: connecting by a local name completes; a local name resolving to several local addresses where only one has a listener still completes; a name resolving outside the machine and an address outside the machine are both refused; and no connection attempt is recorded to an address outside the machine. The existing connection, remote-connection, streaming, operation, owner-conversation, work-event and packaging checks all pass with none skipped, disabled or deleted, and the one existing expectation that a local name is refused is replaced by the new expected behaviour for that case while refusal of non-local addresses stays checked.",
+    "R7: The library's description of same-machine access states the behaviour as it now is — a daemon interface recorded under a local name is reached on the same machine, and a recorded name or address that is not on the local machine is refused before anything is contacted — and no longer states that a recorded name is refused merely for not being a literal loopback address."
+  ],
+  "acceptance": [
+    "A1: Connecting to a local daemon whose recorded interface is a local name completes against the local listener, the daemon answers, and the caller receives the same same-machine connection outcome as for a loopback address record, naming the daemon reached and the port used.",
+    "A2: A local name that resolves to more than one address on the local machine, where only one of them has a listener, still reaches that listener and completes the connection, and the wait for the daemon stays bounded.",
+    "A3: The same-machine safeguards hold for a local name exactly as for an address: material that is not private to the current operating-system user, a listener that is not the daemon of that engine home, an answer that is not a daemon, and a listener that stays silent each produce the existing outcome, the credential is never sent to an unconfirmed listener and never appears in a failure or in a connection's textual form, and no daemon is started.",
+    "A4: While connecting to a same-machine daemon — by a loopback address, by an address not on the machine, by a local name, or by a name resolving outside the machine — no connection attempt is recorded to any address that is not on the local machine.",
+    "A5: A recorded address not on the local machine, or a recorded name that cannot be established as resolving only to addresses on the local machine, is refused with the existing local-access refusal, which also reports the daemon as unavailable, states that the recorded address is not local to the machine and that the connection is refused, leaves every listener untouched and discloses no credential.",
+    "A6: A local name that resolves to an address on the local machine where nothing is listening fails as a daemon that is unavailable within the bounded wait, without the library starting any process or daemon.",
+    "A7: The new behaviour is covered through the real library against a real local listener — success by a local name, success where a name resolves to several local addresses and only one answers, refusal of a name resolving outside the machine, refusal of an address outside the machine, and the absence of any connection attempt outside the machine — and the whole suite of the library completes green with no check skipped, disabled or removed.",
+    "A8: Review of the library's description of same-machine access confirms that it states that a local-name record is reached on the same machine and that a name or address not on the local machine is refused before anything is contacted, and that it no longer claims a local name is refused for not being a literal loopback address."
+  ],
+  "work_packages": [
+    {
+      "title": "Reaching a same-machine daemon recorded under a local name",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Never contacting an address outside the local machine",
+      "requirements": [
+        3,
+        4
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Proven behaviour and truthful description of same-machine access",
+      "requirements": [
+        5,
+        6
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-29T19:34:13+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-29T23:55:28+00:00"
+    }
+  ],
+  "created_at": "2026-12-29T19:34:13+00:00",
+  "started_at": "2026-12-29T23:55:28+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
