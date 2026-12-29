@@ -73,7 +73,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -130,11 +130,15 @@
     {
       "status": "running",
       "at": "2026-12-29T19:37:34+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-29T19:41:55+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-29T19:34:15+00:00",
-  "finished_at": "2026-12-29T19:37:34+00:00",
+  "finished_at": "2026-12-29T19:41:55+00:00",
   "result": {
     "summary": "Addressed the remaining review defect in the live-region layout. In `forgel_code/screen.py` `_build_region`, waiting owner-message rows are now bounded to the room left above the input window and the two-row block (`limit - INPUT_MIN_ROWS`, keeping the newest rows nearest the input window). This guarantees a queued message longer than the display or several queued messages never make the region taller than the window, never push the input row count negative, and keep the two-row block as exactly two rows directly below the input frame. Added regression tests in `tests/test_sent_message_visible.py` (`BoundedWaitingRowsTest`) covering a single queued message longer than the window and several queued messages, asserting the region stays within the window height, the input frame is whole with the caret inside it, the two-line block stays directly below the input frame, and the display does not scroll.",
     "files_changed": [
