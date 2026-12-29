@@ -3,8 +3,8 @@
 - Task: `20261227174240_show-concrete-work-actions-one-page-diff`
 - Status: `done`
 - Repository: `code`
-- Steps: 2481
-- Finished: 2026-12-29T00:51:34+00:00
+- Steps: 2643
+- Finished: 2026-12-29T04:26:32+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The harness treats a terminal row that fills the full display width as a wrapped row, so an action entry leaves one cell free at the end of its row.
-- A release that the engine reports as finished, published or closed is not under way, so its last recorded stage is not reported as a stage the release is passing through.
-- Work progress records with work 'task' or 'release' are applied the same way whether the engine reports them on the live work feed or on the request stream; a repeated report adds nothing.
+- A task listing read that still reports the state a work event moved the task from is treated as stale relative to that event; a later event change or a listing that agrees with the event updates the baseline.
+- Work progress reports on a request's own stream are applied on the request's thread on its next loop turn (bounded by the live-state poll interval) and at the end of the request, so reading the answer is never blocked by the work state.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 2481
-- Estimated input tokens (all calls): 468358686
-- Provider input/output tokens: 622592597 / 2432063
-- Provider cache hit/miss tokens: 617387776 / 5204821
-- Estimated prompt at the end: 330264 tokens
+- Model calls: 2643
+- Estimated input tokens (all calls): 501919172
+- Provider input/output tokens: 667995408 / 2603529
+- Provider cache hit/miss tokens: 662489216 / 5506192
+- Estimated prompt at the end: 322484 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261227174240_show-concrete-work-actions-one-page-diff.md`)
@@ -272,15 +271,15 @@ The owner works in Forgel Code in a real terminal. While the work runs, an actio
 
 ## Summary
 
-Closed the remaining real-terminal defects in the main-area rendering and the event handling:
+Fixed the remaining real-terminal main-area defects found on the previous attempt's build and added regression tests that exercise the actual drawn screen.
 
-- Action entries keep one row with the state word last: the target is shortened leaving one cell free at the end, so the entry row never fills the terminal width (never treated as a wrapped row), and the attribution row stays one row within the display width.
-- An outcome report settles the action already shown and still running even when the run names the outcome under its own identifier, or names only the action without its target, instead of opening a second entry and leaving the first running/not completed; the same applies to feed-reported outcomes.
-- The in-flight indicator names the live work action from the first moment: it is seeded from the running actions when a request starts and follows every action the live work feed reports while the request runs, instead of holding the generic placeholder.
-- Work progress reports (a task's status/stage, a release's stage) carried on the request stream are classified and applied on the same work state as the feed report, so the task and release stage entries appear once whichever channel reports them.
-- The opening screen keeps the logo as its first visible row when the opening state and work reports land after the first paint: the bounded recent history now reserves room for the state the session reads as it opens (and for the section), and the journal's spare rows grew. A release that is no longer under way (finished/published/closed) names no stage, so no spurious release-stage entry lands at startup.
+Code fixes:
+- forgel_code/interactive.py: a work progress report carried on the request stream (a task's status/stage change or a release stage change) is no longer applied on the stream's reader thread while the request thread holds the work state. The reader thread now queues the report and the request's own thread applies and paints it on its next loop turn (and once more when the answer ends), removing the deadlock that stalled a request and kept the task status change off the screen. The report is still applied directly when no other request thread holds the work state.
+- forgel_code/interactive.py: a task state or stage reported by the work itself is no longer reverted by a later task-listing read that still shows the state the task left (the listing can lag the event); the event-reported change stands and adds no reverse entry, while a later event change or a listing that agrees updates the baseline normally.
+- forgel_code/screen.py: a live styled answer text that ends with a newline no longer holds its last complete row out of the journal. All complete rows are written in order before any action that settles after them, so settled actions are written at the moment they settle and never jump ahead of a text row or appear later on a repaint/scrolled view.
+- Added three tests in tests/test_work_history_and_diffs.py: a request-stream task progress does not stall the request and yields one "▸ task <id> <title>: running → done" row that survives a stale listing read; a styled live text ending in a newline is written before the action that settles after it and the final paint writes nothing new; the final visible 40-row screen shows the three say-path tool action rows in the action-entry shape and exactly one task-transition row.
 
-Verified with new tests in tests/test_work_history_and_diffs.py (visible action row shape and width, outcome pairing across identifiers, indicator naming live work, work progress on the request stream, opening screen identity with a late state and a published release) plus the task test command (116 tests) and the related client suites (startup, actions, screen, work block, regions, interactive, in-flight indicator, typing, resize, sent message, conversation and others; all passing). Temporary probe files used to reproduce the visible-screen rendering were removed.
+Verified with the temporary real-rendering probes at 100x40/100x50 (running actions drawn as action-entry rows with progress and indicator naming the action, settled actions in order, one-page diff, bounded startup screen with logo first and clean input frame, stable screens across repeated resizes and streaming text) and with the task test command plus the related client suites (screen, startup history, actions, resize, regions, interactive, typing delay, in-flight indicator, sent message, work block, work feed, live activity, live order, conversation, questions), all passing.
 
 ## Files Changed
 
@@ -1685,725 +1684,825 @@ This task's own work only; work another task recorded is not part of it.
 - `["git", "diff", "--", "forgel_code/screen.py", "forgel_code/interactive.py"]` → exit 0
 - `["git", "status", "--short"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "-5", "--format=%H %ad %s", "--date=iso"]` → exit 0
+- `["grep", "-n", "-E", "^class |^    def |^def ", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-n", "-E", "^class |^def ", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-E", "add_feed_action|feed_action|def apply_feed|def drain_work|def follow|def observe_stage|def history_entries|def indicator|def _indicator|def paint|def refresh|def ensure_painter|set_indicator", "forgel_code/interactive.py"]` → exit 0
+- `["git", "log", "--oneline", "-8", "--stat"]` → exit 0
+- `["grep", "-n", "-E", "def .*stream|stream_action|apply_stream|say_stream|def send|def submit|def run_request|def ask|def handle_event|def consume|finished|action_started|action_finished", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-c", "import sdk, inspect; print(inspect.getsource(sdk.WorkEvent))"]` → exit 0
+- `["grep", "-n", "-E", "ACTION_MARKER|ACTION_STARTED|ACTION_DONE|ACTION_FAILED|ACTION_NOT_COMPLETED|action_outcome_|RUNNING_AREA_ROWS|MAX_STATE_ROWS", "forgel_code/screen.py"]` → exit 0
+- `["grep", "-n", "-E", "action_outcome_|section_stage|action_release|action_task|action_retry|indicator_generic|activity_attribution", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-E", "^class |^    def test_", "tests/test_work_history_and_diffs.py"]` → exit 0
+- `["grep", "-n", "-E", "^def |^class |^    def |WORK|work", "forgel_code/stream.py"]` → exit 0
+- `["python3", "-c", "import sdk, inspect; import sdk.events as ev; print(inspect.getsource(ev))"]` → exit 0
+- `["grep", "-n", "-E", "^(ACTIVITY_EVENT_KINDS|FEED_ACTION_NAME_FIELDS|FEED_ACTION_TARGET_FIELDS|FEED_STATE_FIELDS|FEED_ACTOR_FIELDS|FEED_ACTION_ID_FIELDS|RELEASE_STAGE_FIELD|TASK_STAGE_FIELD|FEED_RETRY_FIELDS|FEED_RESULT_FIELDS|FEED_REASON_FIELDS|FEED_HISTORY_FIELDS|WORK_CHANGE_KINDS|FEED_IDLE_STATES|FEED_DONE_STATES|FEED_NOT_DONE_STATES|RELEASE_STAGE_KEYS)", "-A", "12", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-rn", "-E", "tool_call|tool_result|activity_progress|retry_of|task_stage|release_stage|recent_history|recent_history|history", "README.md", "docs/", "CHANGELOG.md"]` → exit 0
+- `["grep", "-rn", "-E", "task_qa|fixture_notes|checks-task|tern-task|TypingWhileWork|ACTION_ENTRY_ROW|for_the_activity_view", "tests", "forgel_code"]` → exit 0
+- `["grep", "-rn", "-E", "activity_progress|retry_of|recent_history|task_stage|release_stage|added.*removed|\"tool\"|\"step\"", "tests/test_work_feed.py", "tests/test_actions.py", "tests/test_live_work.py"]` → exit 0
+- `["git", "log", "--oneline", "-40"]` → exit 0
+- `["grep", "-n", "-E", "def push_event|def push_snapshot|def start_daemon|work_feed|events|snapshot", "tests/fake_daemon.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-c", "import sdk, os; d=os.path.dirname(sdk.__file__); print(d); import subprocess; print(subprocess.run(['grep','-rn','-E','task_stage|activity_progress|retry_of|release_stage',d],capture_output=True,text=True).stdout[:4000])"]` → exit 0
+- `["grep", "-rn", "-E", "work_progress|observed task|observed_task|progress stream|task_stage|release_stage", "forgel_code", "tests", "docs", "README.md"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-c", "import faulthandler, sys; faulthandler.dump_traceback_later(4, exit=True); import unittest; sys.argv=['x','tests._probe_now','-v']; unittest.main()"]` → exit 1
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 1
+- `["grep", "-n", "-E", "state_lock", "forgel_code/interactive.py"]` → exit 0
+- `["git", "show", "791390e", "--", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-E", "LIVE_STATE_INTERVAL|STATE_READ_INTERVAL|FEED_INTERVAL", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-E", "def submit|def wait_for_idle|def settle_section|def sync_work|def show_section", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "apply_work_report", "forgel_code/interactive.py", "tests/test_work_history_and_diffs.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-c", "import sdk, inspect; print(inspect.getsource(sdk.OutputPiece))"]` → exit 0
+- `["grep", "-n", "-E", "def parse|progress|work|activity|tool|step|stage", "/Users/okalistratov/.local/share/forgel/versions/0.23.0-48569/venv/lib/python3.14/site-packages/sdk/client.py"]` → exit 0
+- `["python3", "-c", "import sdk, inspect; import sdk.client as c; print(inspect.getsource(c._progress_record))"]` → exit 0
+- `["grep", "-n", "-E", "scroll", "forgel_code/interactive.py"]` → exit 0
+- `["grep", "-n", "-E", "PageUp|PageDown|page_up|page-down|scrollback|Key\\(\"page|key_page", "forgel_code", "tests/test_screen.py", "tests/test_redraw_scope.py", "tests/test_retained_text.py"]` → exit 2
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-c", "from forgel_code import screen, markup; t='\\n\\n'.join('Section %03d of the report, written to be read on a terminal that scrolls.' % i for i in range(1,20))+'\\n\\n'; rows=screen.reply_lines(t,100,markup.RAW); print(len(rows)); print(rows[-4:])"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-c", "from forgel_code import screen, markup; t='\\n\\n'.join('S%d'%i for i in range(1,8))+'\\n\\n'; r=screen.reply_lines(t,100,markup.RAW); print(len(r), r); u='abc'; r2=screen.reply_lines(u,100,markup.RAW); print(len(r2), r2); v='abc\\n'; r3=screen.reply_lines(v,100,markup.RAW); print(len(r3), r3)"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["grep", "-n", "-E", "STARTUP_SPARE_ROWS|OPENING_STATE_ROWS|def identity_lines|LOGO", "forgel_code/screen.py", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 1
+- `["grep", "-n", "-A", "40", "def startup_handler", "tests/fake_daemon.py"]` → exit 1
+- `["grep", "-n", "startup_handler", "tests/fake_daemon.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["grep", "-n", "-E", "engine_version|engine_version_for_identity", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
+- `["grep", "-n", "-E", "assertNotIn\\(.*(src/app|drawn\\(\\)|running)|running.*not.*show|not.*shown.*running", "tests/test_work_history_and_diffs.py", "tests/test_live_activity.py", "tests/test_live_order.py", "tests/test_work_feed.py", "tests/test_actions.py"]` → exit 0
+- `["grep", "-n", "retry", "tests/test_work_history_and_diffs.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["grep", "-rn", "-E", "def .*frame|INPUT_TOP_LEFT|side|corner|between them", "tests/test_regions.py", "tests/test_live_activity.py", "tests/test_resize_redraw.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["git", "show", "791390e", "--", "forgel_code/screen.py", "forgel_code/stream.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-c", "from forgel_code import interactive as i; s={'ok':True,'release':{'version':'the live activity release','state':'running','stage':'finalizing'}}; print('stage', i.release_stage(s)); print('name', i.release_name(s)); print('present', i.release_present(s['release'])); f={'project':'p','release':'the live activity release','stage':'running','release_stage':'finalizing','work':'release','id':'the live activity release'}; print('feedstage', i.feed_stage(f)); print('feedname', i.feed_release_name(f))"]` → exit 0
+- `["python3", "-c", "from forgel_code import interactive as i; rec={'id':'the live activity release','title':'','status':'running'}; print('title', i.release_title(rec)); print('present', i.release_present(rec)); print('name', i.feed_release_name({'release':'the live activity release','releases':[rec]}))"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["grep", "-n", "-E", "section_stage|state_journal", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
+- `["python3", "-m", "unittest", "tests._probe_now", "-v"]` → exit 0
+- `["git", "log", "--oneline", "-S", "running_action_lines", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "log", "--oneline", "-S", "running_actions", "--", "forgel_code/screen.py", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_startup_history", "tests.test_screen", "tests.test_actions", "tests.test_work_block", "tests.test_work_as_it_moves", "tests.test_regions", "tests.test_identity_block", "tests.test_resize_redraw", "tests.test_redraw_scope", "tests.test_retained_text"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_interactive", "tests.test_conversation", "tests.test_typing_delay", "tests.test_sent_message_visible", "tests.test_in_flight_indicator", "tests.test_task_list_view", "tests.test_enter_send", "tests.test_prompt_echo", "tests.test_questions", "tests.test_session_stream", "tests.test_display"]` → exit 0
+- `["git", "log", "--oneline", "-3", "--", "tests/test_actions.py"]` → exit 0
+- `["git", "show", "9367ae0:tests/test_actions.py"]` → exit 0
+- `["git", "show", "0f38b66:forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "0f38b66", "HEAD", "--", "forgel_code/screen.py"]` → exit 0
+- `["git", "diff", "0f38b66", "HEAD", "--", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs.RequestStreamWorkProgressRegressionTest", "tests.test_work_history_and_diffs.LiveTextRowOrderTest", "tests.test_work_history_and_diffs.VisibleWorkScreenTest", "-v"]` → exit 0
+- `["grep", "-rn", "-E", "stream\\.WORK|Event\\(.*WORK|on_event\\(", "tests"]` → exit 0
+- `["grep", "-n", "def speak\\|self\\.speak(\\|\\.speak(", "forgel_code/interactive.py", "tests/test_work_history_and_diffs.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
+- `["git", "diff", "--stat"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_actions", "tests.test_typing_delay", "tests.test_resize_redraw", "tests.test_startup_history", "tests.test_interactive"]` → exit 0
+- `["git", "diff", "--", "forgel_code/screen.py", "forgel_code/interactive.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_work_history_and_diffs", "tests.test_proposal", "tests.test_work_feed", "tests.test_live_activity", "tests.test_live_order"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry (0.210s)
-FORGEL_TEST_EVENT {"duration": 0.210121, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry", "type": "test_finish"}
-running tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds
+passed tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry (0.211s)
+FORGEL_TEST_EVENT {"duration": 0.21061, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_a_running_action_updates_in_place_with_progress_and_a_retry", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds (0.619s)
-FORGEL_TEST_EVENT {"duration": 0.618944, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds", "type": "test_finish"}
+running tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds
+passed tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds (0.616s)
+FORGEL_TEST_EVENT {"duration": 0.616122, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_quiet_reports_add_nothing_and_project_scope_holds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_release_stage_entries_name_their_project_and_respect_scope", "type": "test_start"}
 running tests.test_work_history_and_diffs.ConcreteActionTest.test_release_stage_entries_name_their_project_and_respect_scope
-passed tests.test_work_history_and_diffs.ConcreteActionTest.test_release_stage_entries_name_their_project_and_respect_scope (0.103s)
-running tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project
-FORGEL_TEST_EVENT {"duration": 0.103255, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_release_stage_entries_name_their_project_and_respect_scope", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.ConcreteActionTest.test_release_stage_entries_name_their_project_and_respect_scope (0.105s)
+FORGEL_TEST_EVENT {"duration": 0.104738, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_release_stage_entries_name_their_project_and_respect_scope", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.105188, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project", "type": "test_finish"}
+running tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project
+passed tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project (0.107s)
+FORGEL_TEST_EVENT {"duration": 0.10662, "status": "passed", "test": "tests.test_work_history_and_diffs.ConcreteActionTest.test_with_no_project_each_action_names_its_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DecisionWaitTest.test_a_decision_that_waits_writes_nothing_while_work_reports", "type": "test_start"}
 running tests.test_work_history_and_diffs.DecisionWaitTest.test_a_decision_that_waits_writes_nothing_while_work_reports
 passed tests.test_work_history_and_diffs.DecisionWaitTest.test_a_decision_that_waits_writes_nothing_while_work_reports (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.105207, "status": "passed", "test": "tests.test_work_history_and_diffs.DecisionWaitTest.test_a_decision_that_waits_writes_nothing_while_work_reports", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.105379, "status": "passed", "test": "tests.test_work_history_and_diffs.DecisionWaitTest.test_a_decision_that_waits_writes_nothing_while_work_reports", "type": "test_finish"}
 running tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows
-passed tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows (1.192s)
-FORGEL_TEST_EVENT {"duration": 1.191615, "status": "passed", "test": "tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows", "type": "test_start"}
+passed tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows (1.196s)
+FORGEL_TEST_EVENT {"duration": 1.195575, "status": "passed", "test": "tests.test_work_history_and_diffs.DeferredActionTest.test_a_settled_action_stays_visible_while_the_answer_text_grows", "type": "test_finish"}
 running tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff", "type": "test_start"}
-passed tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff (0.003s)
+passed tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff (0.005s)
+FORGEL_TEST_EVENT {"duration": 0.004591, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff", "type": "test_finish"}
 running tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work
-FORGEL_TEST_EVENT {"duration": 0.003088, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_page_follows_window_height_and_marks_a_shortened_diff", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work", "type": "test_start"}
-passed tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work (0.001s)
-running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving
-FORGEL_TEST_EVENT {"duration": 0.001061, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001971, "status": "passed", "test": "tests.test_work_history_and_diffs.DiffPageTest.test_the_rest_of_a_shortened_change_is_reachable_without_running_work", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving", "type": "test_start"}
-passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving (2.151s)
-running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends
-FORGEL_TEST_EVENT {"duration": 2.151389, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving", "type": "test_finish"}
+running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving
+passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving (2.324s)
+FORGEL_TEST_EVENT {"duration": 2.323714, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_feed_action_that_stays_running_keeps_later_entries_moving", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends", "type": "test_start"}
-passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends (1.351s)
-FORGEL_TEST_EVENT {"duration": 1.351154, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends", "type": "test_finish"}
+running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends
+passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends (1.347s)
+FORGEL_TEST_EVENT {"duration": 1.347102, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_pending_feed_action_is_shown_when_the_request_ends", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_proposal_diff_is_drawn_while_a_started_action_waits", "type": "test_start"}
 running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_proposal_diff_is_drawn_while_a_started_action_waits
-passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_proposal_diff_is_drawn_while_a_started_action_waits (0.051s)
-running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends
-FORGEL_TEST_EVENT {"duration": 0.051359, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_proposal_diff_is_drawn_while_a_started_action_waits", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_proposal_diff_is_drawn_while_a_started_action_waits (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053323, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_proposal_diff_is_drawn_while_a_started_action_waits", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends", "type": "test_start"}
-passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.054867, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries", "type": "test_start"}
+running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends
+passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.056376, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_action_holds_later_entries_in_order_until_its_block_ends", "type": "test_finish"}
 running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries
-passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries (0.160s)
-FORGEL_TEST_EVENT {"duration": 0.159934, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries", "type": "test_finish"}
-running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_started_request_action_is_drawn_once_with_its_outcome_behind_it
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries", "type": "test_start"}
+passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries (0.158s)
+FORGEL_TEST_EVENT {"duration": 0.158105, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_running_feed_action_never_holds_back_later_entries", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_started_request_action_is_drawn_once_with_its_outcome_behind_it", "type": "test_start"}
+running tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_started_request_action_is_drawn_once_with_its_outcome_behind_it
 passed tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_started_request_action_is_drawn_once_with_its_outcome_behind_it (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053068, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_started_request_action_is_drawn_once_with_its_outcome_behind_it", "type": "test_finish"}
-running tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason
+FORGEL_TEST_EVENT {"duration": 0.053317, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnLiveOrderTest.test_a_started_request_action_is_drawn_once_with_its_outcome_behind_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason", "type": "test_start"}
-passed tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason (0.207s)
-FORGEL_TEST_EVENT {"duration": 0.206626, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason", "type": "test_finish"}
+running tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason
+passed tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason (0.210s)
+FORGEL_TEST_EVENT {"duration": 0.209691, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnScreenTest.test_the_drawn_terminal_shows_the_settled_action_result_and_reason", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.DrawnShortDiffTest.test_a_shortened_feed_diff_stays_reachable_after_later_entries", "type": "test_start"}
 running tests.test_work_history_and_diffs.DrawnShortDiffTest.test_a_shortened_feed_diff_stays_reachable_after_later_entries
 passed tests.test_work_history_and_diffs.DrawnShortDiffTest.test_a_shortened_feed_diff_stays_reachable_after_later_entries (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.105467, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnShortDiffTest.test_a_shortened_feed_diff_stays_reachable_after_later_entries", "type": "test_finish"}
-running tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states
+FORGEL_TEST_EVENT {"duration": 0.105329, "status": "passed", "test": "tests.test_work_history_and_diffs.DrawnShortDiffTest.test_a_shortened_feed_diff_stays_reachable_after_later_entries", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states", "type": "test_start"}
-passed tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.106377, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states", "type": "test_finish"}
+running tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states
+passed tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states (0.107s)
+FORGEL_TEST_EVENT {"duration": 0.106955, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_a_task_status_letter_names_the_task_and_both_states", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_engine_step_actions_show_while_running_and_settle_once", "type": "test_start"}
 running tests.test_work_history_and_diffs.EngineStepActivityTest.test_engine_step_actions_show_while_running_and_settle_once
-passed tests.test_work_history_and_diffs.EngineStepActivityTest.test_engine_step_actions_show_while_running_and_settle_once (0.689s)
-FORGEL_TEST_EVENT {"duration": 0.688897, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_engine_step_actions_show_while_running_and_settle_once", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive", "type": "test_start"}
+passed tests.test_work_history_and_diffs.EngineStepActivityTest.test_engine_step_actions_show_while_running_and_settle_once (0.684s)
 running tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive
-passed tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive (3.305s)
-FORGEL_TEST_EVENT {"duration": 3.304641, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EngineStepReportTest.test_a_step_event_carrying_its_own_ok_flag_is_still_an_action", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.684176, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_engine_step_actions_show_while_running_and_settle_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive", "type": "test_start"}
+passed tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive (3.303s)
+FORGEL_TEST_EVENT {"duration": 3.303054, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepActivityTest.test_typing_keeps_its_row_while_live_actions_arrive", "type": "test_finish"}
 running tests.test_work_history_and_diffs.EngineStepReportTest.test_a_step_event_carrying_its_own_ok_flag_is_still_an_action
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EngineStepReportTest.test_a_step_event_carrying_its_own_ok_flag_is_still_an_action", "type": "test_start"}
 passed tests.test_work_history_and_diffs.EngineStepReportTest.test_a_step_event_carrying_its_own_ok_flag_is_still_an_action (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000147, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepReportTest.test_a_step_event_carrying_its_own_ok_flag_is_still_an_action", "type": "test_finish"}
 running tests.test_work_history_and_diffs.EntryWrapTest.test_a_long_work_entry_breaks_between_words_not_inside_a_word
-FORGEL_TEST_EVENT {"duration": 0.000149, "status": "passed", "test": "tests.test_work_history_and_diffs.EngineStepReportTest.test_a_step_event_carrying_its_own_ok_flag_is_still_an_action", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.EntryWrapTest.test_a_long_work_entry_breaks_between_words_not_inside_a_word", "type": "test_start"}
 passed tests.test_work_history_and_diffs.EntryWrapTest.test_a_long_work_entry_breaks_between_words_not_inside_a_word (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000293, "status": "passed", "test": "tests.test_work_history_and_diffs.EntryWrapTest.test_a_long_work_entry_breaks_between_words_not_inside_a_word", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedDetailTest.test_the_reported_detail_is_the_result_or_the_failure_cause", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000292, "status": "passed", "test": "tests.test_work_history_and_diffs.EntryWrapTest.test_a_long_work_entry_breaks_between_words_not_inside_a_word", "type": "test_finish"}
 running tests.test_work_history_and_diffs.FeedDetailTest.test_the_reported_detail_is_the_result_or_the_failure_cause
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedDetailTest.test_the_reported_detail_is_the_result_or_the_failure_cause", "type": "test_start"}
 passed tests.test_work_history_and_diffs.FeedDetailTest.test_the_reported_detail_is_the_result_or_the_failure_cause (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000254, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedDetailTest.test_the_reported_detail_is_the_result_or_the_failure_cause", "type": "test_finish"}
 running tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_quiet_report_settles_the_projects_action_whatever_its_label
-FORGEL_TEST_EVENT {"duration": 0.000279, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedDetailTest.test_the_reported_detail_is_the_result_or_the_failure_cause", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_quiet_report_settles_the_projects_action_whatever_its_label", "type": "test_start"}
-passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_quiet_report_settles_the_projects_action_whatever_its_label (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.10518, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_quiet_report_settles_the_projects_action_whatever_its_label", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_release_stage_on_another_event_names_its_release", "type": "test_start"}
+passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_quiet_report_settles_the_projects_action_whatever_its_label (0.107s)
 running tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_release_stage_on_another_event_names_its_release
+FORGEL_TEST_EVENT {"duration": 0.107195, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_quiet_report_settles_the_projects_action_whatever_its_label", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_release_stage_on_another_event_names_its_release", "type": "test_start"}
 passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_release_stage_on_another_event_names_its_release (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.10607, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_release_stage_on_another_event_names_its_release", "type": "test_finish"}
 running tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_step_report_on_the_feed_is_shown_as_an_action
+FORGEL_TEST_EVENT {"duration": 0.106458, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_release_stage_on_another_event_names_its_release", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_step_report_on_the_feed_is_shown_as_an_action", "type": "test_start"}
 passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_step_report_on_the_feed_is_shown_as_an_action (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.105725, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_step_report_on_the_feed_is_shown_as_an_action", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field", "type": "test_start"}
 running tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field
-passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.107533, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.105899, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_step_report_on_the_feed_is_shown_as_an_action", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field", "type": "test_start"}
+passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field (0.107s)
 running tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown
-passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.105216, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown", "type": "test_finish"}
-running tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen
+FORGEL_TEST_EVENT {"duration": 0.107404, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_progress_report_names_the_task_in_the_frames_task_field", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown", "type": "test_start"}
+passed tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.106453, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedEventShapeTest.test_a_task_report_naming_only_its_title_moves_the_task_already_shown", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen", "type": "test_start"}
-passed tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.106046, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen", "type": "test_finish"}
+running tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen
+passed tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen (0.107s)
+FORGEL_TEST_EVENT {"duration": 0.106855, "status": "passed", "test": "tests.test_work_history_and_diffs.FeedMaskingTest.test_engine_reported_key_material_never_reaches_the_screen", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.IndicatorLiveWorkTest.test_the_indicator_names_the_live_work_action_while_a_request_runs", "type": "test_start"}
 running tests.test_work_history_and_diffs.IndicatorLiveWorkTest.test_the_indicator_names_the_live_work_action_while_a_request_runs
-passed tests.test_work_history_and_diffs.IndicatorLiveWorkTest.test_the_indicator_names_the_live_work_action_while_a_request_runs (1.479s)
-FORGEL_TEST_EVENT {"duration": 1.478699, "status": "passed", "test": "tests.test_work_history_and_diffs.IndicatorLiveWorkTest.test_the_indicator_names_the_live_work_action_while_a_request_runs", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.IndicatorLiveWorkTest.test_the_indicator_names_the_live_work_action_while_a_request_runs (1.474s)
+FORGEL_TEST_EVENT {"duration": 1.474136, "status": "passed", "test": "tests.test_work_history_and_diffs.IndicatorLiveWorkTest.test_the_indicator_names_the_live_work_action_while_a_request_runs", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.LateFeedCompletionTest.test_a_feed_completion_after_the_result_settles_its_action_once", "type": "test_start"}
 running tests.test_work_history_and_diffs.LateFeedCompletionTest.test_a_feed_completion_after_the_result_settles_its_action_once
 passed tests.test_work_history_and_diffs.LateFeedCompletionTest.test_a_feed_completion_after_the_result_settles_its_action_once (0.451s)
-FORGEL_TEST_EVENT {"duration": 0.450894, "status": "passed", "test": "tests.test_work_history_and_diffs.LateFeedCompletionTest.test_a_feed_completion_after_the_result_settles_its_action_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.451062, "status": "passed", "test": "tests.test_work_history_and_diffs.LateFeedCompletionTest.test_a_feed_completion_after_the_result_settles_its_action_once", "type": "test_finish"}
+running tests.test_work_history_and_diffs.LiveTextRowOrderTest.test_a_styled_answer_ending_its_line_is_written_before_its_action
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.LiveTextRowOrderTest.test_a_styled_answer_ending_its_line_is_written_before_its_action", "type": "test_start"}
+passed tests.test_work_history_and_diffs.LiveTextRowOrderTest.test_a_styled_answer_ending_its_line_is_written_before_its_action (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053735, "status": "passed", "test": "tests.test_work_history_and_diffs.LiveTextRowOrderTest.test_a_styled_answer_ending_its_line_is_written_before_its_action", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_identity_stands_at_the_top_and_the_state_lands_below_it", "type": "test_start"}
 running tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_identity_stands_at_the_top_and_the_state_lands_below_it
-passed tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_identity_stands_at_the_top_and_the_state_lands_below_it (0.068s)
+passed tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_identity_stands_at_the_top_and_the_state_lands_below_it (0.063s)
 running tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_long_opening_history_stands_below_the_identity_on_50_rows
-FORGEL_TEST_EVENT {"duration": 0.068416, "status": "passed", "test": "tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_identity_stands_at_the_top_and_the_state_lands_below_it", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.063022, "status": "passed", "test": "tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_identity_stands_at_the_top_and_the_state_lands_below_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_long_opening_history_stands_below_the_identity_on_50_rows", "type": "test_start"}
-passed tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_long_opening_history_stands_below_the_identity_on_50_rows (0.062s)
-running tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest.test_the_logo_stays_the_first_visible_row_when_the_state_lands
-FORGEL_TEST_EVENT {"duration": 0.062312, "status": "passed", "test": "tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_long_opening_history_stands_below_the_identity_on_50_rows", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_long_opening_history_stands_below_the_identity_on_50_rows (0.063s)
+FORGEL_TEST_EVENT {"duration": 0.062943, "status": "passed", "test": "tests.test_work_history_and_diffs.OpeningScreenTopTest.test_the_long_opening_history_stands_below_the_identity_on_50_rows", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest.test_the_logo_stays_the_first_visible_row_when_the_state_lands", "type": "test_start"}
+running tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest.test_the_logo_stays_the_first_visible_row_when_the_state_lands
 passed tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest.test_the_logo_stays_the_first_visible_row_when_the_state_lands (0.062s)
-FORGEL_TEST_EVENT {"duration": 0.062191, "status": "passed", "test": "tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest.test_the_logo_stays_the_first_visible_row_when_the_state_lands", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.061648, "status": "passed", "test": "tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest.test_the_logo_stays_the_first_visible_row_when_the_state_lands", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.OutcomePairingTest.test_an_outcome_with_another_identifier_settles_the_running_action", "type": "test_start"}
 running tests.test_work_history_and_diffs.OutcomePairingTest.test_an_outcome_with_another_identifier_settles_the_running_action
-passed tests.test_work_history_and_diffs.OutcomePairingTest.test_an_outcome_with_another_identifier_settles_the_running_action (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053573, "status": "passed", "test": "tests.test_work_history_and_diffs.OutcomePairingTest.test_an_outcome_with_another_identifier_settles_the_running_action", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.OutcomePairingTest.test_an_outcome_with_another_identifier_settles_the_running_action (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053015, "status": "passed", "test": "tests.test_work_history_and_diffs.OutcomePairingTest.test_an_outcome_with_another_identifier_settles_the_running_action", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.PairedActionTest.test_feed_start_and_request_completion_settle_one_entry", "type": "test_start"}
 running tests.test_work_history_and_diffs.PairedActionTest.test_feed_start_and_request_completion_settle_one_entry
-passed tests.test_work_history_and_diffs.PairedActionTest.test_feed_start_and_request_completion_settle_one_entry (0.053s)
+passed tests.test_work_history_and_diffs.PairedActionTest.test_feed_start_and_request_completion_settle_one_entry (0.051s)
 running tests.test_work_history_and_diffs.PairedActionTest.test_request_start_and_feed_completion_settle_one_entry
-FORGEL_TEST_EVENT {"duration": 0.052906, "status": "passed", "test": "tests.test_work_history_and_diffs.PairedActionTest.test_feed_start_and_request_completion_settle_one_entry", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.051097, "status": "passed", "test": "tests.test_work_history_and_diffs.PairedActionTest.test_feed_start_and_request_completion_settle_one_entry", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.PairedActionTest.test_request_start_and_feed_completion_settle_one_entry", "type": "test_start"}
-passed tests.test_work_history_and_diffs.PairedActionTest.test_request_start_and_feed_completion_settle_one_entry (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.05329, "status": "passed", "test": "tests.test_work_history_and_diffs.PairedActionTest.test_request_start_and_feed_completion_settle_one_entry", "type": "test_finish"}
-running tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it
+passed tests.test_work_history_and_diffs.PairedActionTest.test_request_start_and_feed_completion_settle_one_entry (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.052173, "status": "passed", "test": "tests.test_work_history_and_diffs.PairedActionTest.test_request_start_and_feed_completion_settle_one_entry", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it (0.106s)
-FORGEL_TEST_EVENT {"duration": 0.106399, "status": "passed", "test": "tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it", "type": "test_finish"}
+running tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it
+passed tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.056037, "status": "passed", "test": "tests.test_work_history_and_diffs.ProjectNameScopeTest.test_a_report_naming_the_project_by_its_readable_name_belongs_to_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it", "type": "test_start"}
 running tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it
-passed tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it (0.057s)
-FORGEL_TEST_EVENT {"duration": 0.056849, "status": "passed", "test": "tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it (0.058s)
+FORGEL_TEST_EVENT {"duration": 0.05825, "status": "passed", "test": "tests.test_work_history_and_diffs.ReleaseRowTest.test_the_release_row_names_the_stage_and_follows_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output", "type": "test_start"}
 running tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output
-passed tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output (0.619s)
-FORGEL_TEST_EVENT {"duration": 0.618631, "status": "passed", "test": "tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request", "type": "test_start"}
+passed tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output (0.666s)
+FORGEL_TEST_EVENT {"duration": 0.665507, "status": "passed", "test": "tests.test_work_history_and_diffs.RepeatedActionTest.test_reports_without_an_id_update_one_entry_without_new_output", "type": "test_finish"}
 running tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request
-passed tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053477, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request", "type": "test_start"}
+passed tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053637, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedChangeTest.test_a_reported_code_change_is_shown_as_a_diff_with_the_rest_on_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page", "type": "test_start"}
 running tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page
 passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053606, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page", "type": "test_finish"}
-running tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order
+FORGEL_TEST_EVENT {"duration": 0.053527, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_a_long_reported_history_is_bounded_to_one_page", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order (0.054s)
+running tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order
+passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053444, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order", "type": "test_finish"}
 running tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage
-FORGEL_TEST_EVENT {"duration": 0.053727, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_recent_history_and_current_stage_are_shown_once_in_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage (0.054s)
+passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053252, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage", "type": "test_finish"}
 running tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_shows_the_stage_passed_through
-FORGEL_TEST_EVENT {"duration": 0.053818, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_is_shown_in_order_without_a_replayed_stage", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_shows_the_stage_passed_through", "type": "test_start"}
-passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_shows_the_stage_passed_through (0.052s)
-FORGEL_TEST_EVENT {"duration": 0.051606, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_shows_the_stage_passed_through", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_shows_the_stage_passed_through (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052554, "status": "passed", "test": "tests.test_work_history_and_diffs.ReportedHistoryTest.test_reported_history_shows_the_stage_passed_through", "type": "test_finish"}
+running tests.test_work_history_and_diffs.RequestStreamWorkProgressRegressionTest.test_a_task_progress_on_the_request_stream_does_not_stall_the_request
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.RequestStreamWorkProgressRegressionTest.test_a_task_progress_on_the_request_stream_does_not_stall_the_request", "type": "test_start"}
+passed tests.test_work_history_and_diffs.RequestStreamWorkProgressRegressionTest.test_a_task_progress_on_the_request_stream_does_not_stall_the_request (0.307s)
+FORGEL_TEST_EVENT {"duration": 0.3073, "status": "passed", "test": "tests.test_work_history_and_diffs.RequestStreamWorkProgressRegressionTest.test_a_task_progress_on_the_request_stream_does_not_stall_the_request", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.RequestStreamWorkProgressTest.test_a_task_progress_on_the_request_stream_shows_the_arrow_once", "type": "test_start"}
 running tests.test_work_history_and_diffs.RequestStreamWorkProgressTest.test_a_task_progress_on_the_request_stream_shows_the_arrow_once
 passed tests.test_work_history_and_diffs.RequestStreamWorkProgressTest.test_a_task_progress_on_the_request_stream_shows_the_arrow_once (0.055s)
-running tests.test_work_history_and_diffs.RunningAreaTest.test_the_running_area_keeps_its_height_while_actions_change
-FORGEL_TEST_EVENT {"duration": 0.055205, "status": "passed", "test": "tests.test_work_history_and_diffs.RequestStreamWorkProgressTest.test_a_task_progress_on_the_request_stream_shows_the_arrow_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.055493, "status": "passed", "test": "tests.test_work_history_and_diffs.RequestStreamWorkProgressTest.test_a_task_progress_on_the_request_stream_shows_the_arrow_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.RunningAreaTest.test_the_running_area_keeps_its_height_while_actions_change", "type": "test_start"}
+running tests.test_work_history_and_diffs.RunningAreaTest.test_the_running_area_keeps_its_height_while_actions_change
 passed tests.test_work_history_and_diffs.RunningAreaTest.test_the_running_area_keeps_its_height_while_actions_change (0.000s)
 running tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_settling_action_enters_the_journal_at_once_while_text_grows
-FORGEL_TEST_EVENT {"duration": 0.00042, "status": "passed", "test": "tests.test_work_history_and_diffs.RunningAreaTest.test_the_running_area_keeps_its_height_while_actions_change", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000391, "status": "passed", "test": "tests.test_work_history_and_diffs.RunningAreaTest.test_the_running_area_keeps_its_height_while_actions_change", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_settling_action_enters_the_journal_at_once_while_text_grows", "type": "test_start"}
-passed tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_settling_action_enters_the_journal_at_once_while_text_grows (0.052s)
-FORGEL_TEST_EVENT {"duration": 0.052062, "status": "passed", "test": "tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_settling_action_enters_the_journal_at_once_while_text_grows", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_settling_action_enters_the_journal_at_once_while_text_grows (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053221, "status": "passed", "test": "tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_settling_action_enters_the_journal_at_once_while_text_grows", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_stale_running_repeat_of_a_settled_action_adds_nothing", "type": "test_start"}
 running tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_stale_running_repeat_of_a_settled_action_adds_nothing
-passed tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_stale_running_repeat_of_a_settled_action_adds_nothing (0.620s)
-FORGEL_TEST_EVENT {"duration": 0.619618, "status": "passed", "test": "tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_stale_running_repeat_of_a_settled_action_adds_nothing", "type": "test_finish"}
-running tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition
+passed tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_stale_running_repeat_of_a_settled_action_adds_nothing (0.613s)
+FORGEL_TEST_EVENT {"duration": 0.61296, "status": "passed", "test": "tests.test_work_history_and_diffs.SettledDuringTextTest.test_a_stale_running_repeat_of_a_settled_action_adds_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.054345, "status": "passed", "test": "tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition", "type": "test_finish"}
-passed tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition (0.054s)
+running tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition
+passed tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.055862, "status": "passed", "test": "tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_counts_and_stage_show_the_task_transition", "type": "test_finish"}
 running tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_with_old_status_and_new_stage_reads_stage
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_with_old_status_and_new_stage_reads_stage", "type": "test_start"}
-passed tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_with_old_status_and_new_stage_reads_stage (0.054s)
+passed tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_with_old_status_and_new_stage_reads_stage (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.056027, "status": "passed", "test": "tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_with_old_status_and_new_stage_reads_stage", "type": "test_finish"}
 running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_reused_identifier_names_the_second_action_on_its_own_entry
-FORGEL_TEST_EVENT {"duration": 0.05439, "status": "passed", "test": "tests.test_work_history_and_diffs.TaskProgressShapeTest.test_task_progress_with_old_status_and_new_stage_reads_stage", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_reused_identifier_names_the_second_action_on_its_own_entry", "type": "test_start"}
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_reused_identifier_names_the_second_action_on_its_own_entry (1.393s)
-FORGEL_TEST_EVENT {"duration": 1.393125, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_reused_identifier_names_the_second_action_on_its_own_entry", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_reused_identifier_names_the_second_action_on_its_own_entry (1.430s)
+FORGEL_TEST_EVENT {"duration": 1.429773, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_reused_identifier_names_the_second_action_on_its_own_entry", "type": "test_finish"}
 running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_step_report_without_a_kind_field_is_still_an_action
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_step_report_without_a_kind_field_is_still_an_action", "type": "test_start"}
 passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_step_report_without_a_kind_field_is_still_an_action (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000521, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_step_report_without_a_kind_field_is_still_an_action", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00057, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_step_report_without_a_kind_field_is_still_an_action", "type": "test_finish"}
 running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target (0.166s)
-FORGEL_TEST_EVENT {"duration": 0.165992, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target", "type": "test_start"}
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target (0.171s)
 running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_report_naming_the_task_by_its_title_in_the_task_field_moves_it
+FORGEL_TEST_EVENT {"duration": 0.170694, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_stream_retry_names_the_action_it_repeats_by_action_and_target", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_report_naming_the_task_by_its_title_in_the_task_field_moves_it", "type": "test_start"}
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_report_naming_the_task_by_its_title_in_the_task_field_moves_it (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.104033, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_report_naming_the_task_by_its_title_in_the_task_field_moves_it", "type": "test_finish"}
-running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_report_naming_the_task_by_its_title_in_the_task_field_moves_it (0.107s)
+FORGEL_TEST_EVENT {"duration": 0.107262, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_report_naming_the_task_by_its_title_in_the_task_field_moves_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row", "type": "test_start"}
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row (0.056s)
-FORGEL_TEST_EVENT {"duration": 0.055618, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row", "type": "test_finish"}
+running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053999, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_a_task_status_change_carried_as_a_task_object_shows_the_arrow_row", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_real_tool_records_show_running_and_settle_distinct_actions", "type": "test_start"}
 running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_real_tool_records_show_running_and_settle_distinct_actions
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_real_tool_records_show_running_and_settle_distinct_actions (0.901s)
-running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them
-FORGEL_TEST_EVENT {"duration": 0.901005, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_real_tool_records_show_running_and_settle_distinct_actions", "type": "test_finish"}
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_real_tool_records_show_running_and_settle_distinct_actions (0.903s)
+FORGEL_TEST_EVENT {"duration": 0.902756, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_real_tool_records_show_running_and_settle_distinct_actions", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them", "type": "test_start"}
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them (0.778s)
-FORGEL_TEST_EVENT {"duration": 0.777806, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area", "type": "test_start"}
+running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them (0.780s)
+FORGEL_TEST_EVENT {"duration": 0.780303, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_request_step_rows_read_as_the_terminal_parses_them", "type": "test_finish"}
 running tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area
-passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.107502, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area", "type": "test_finish"}
-running tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area", "type": "test_start"}
+passed tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area (0.105s)
+FORGEL_TEST_EVENT {"duration": 0.105491, "status": "passed", "test": "tests.test_work_history_and_diffs.TerminalActionShapeTest.test_the_real_task_progress_report_shows_the_arrow_row_in_the_main_area", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last", "type": "test_start"}
-passed tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last (0.110s)
-FORGEL_TEST_EVENT {"duration": 0.109841, "status": "passed", "test": "tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last", "type": "test_finish"}
+running tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last
+passed tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.056488, "status": "passed", "test": "tests.test_work_history_and_diffs.VisibleActionRowTest.test_a_long_target_keeps_one_row_and_the_state_word_last", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_history_and_diffs.VisibleWorkScreenTest.test_the_final_40_row_screen_shows_the_actions_and_the_task_change", "type": "test_start"}
+running tests.test_work_history_and_diffs.VisibleWorkScreenTest.test_the_final_40_row_screen_shows_the_actions_and_the_task_change
+passed tests.test_work_history_and_diffs.VisibleWorkScreenTest.test_the_final_40_row_screen_shows_the_actions_and_the_task_change (0.437s)
+FORGEL_TEST_EVENT {"duration": 0.437093, "status": "passed", "test": "tests.test_work_history_and_diffs.VisibleWorkScreenTest.test_the_final_40_row_screen_shows_the_actions_and_the_task_change", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing", "type": "test_start"}
 running tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing
-passed tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing (0.434s)
-FORGEL_TEST_EVENT {"duration": 0.434299, "status": "passed", "test": "tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing", "type": "test_finish"}
+passed tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing (0.448s)
+FORGEL_TEST_EVENT {"duration": 0.448022, "status": "passed", "test": "tests.test_proposal.EndingDuringDecisionTest.test_ending_the_session_while_the_decision_waits_applies_nothing", "type": "test_finish"}
 running tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given", "type": "test_start"}
-passed tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given (0.091s)
-FORGEL_TEST_EVENT {"duration": 0.09059, "status": "passed", "test": "tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given", "type": "test_finish"}
+passed tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given (0.087s)
+FORGEL_TEST_EVENT {"duration": 0.08683, "status": "passed", "test": "tests.test_proposal.LanguageTest.test_the_labels_follow_the_owner_while_the_content_stays_as_given", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown", "type": "test_start"}
 running tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown
-passed tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown (0.184s)
-FORGEL_TEST_EVENT {"duration": 0.183974, "status": "passed", "test": "tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown", "type": "test_finish"}
+passed tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown (0.162s)
+FORGEL_TEST_EVENT {"duration": 0.161882, "status": "passed", "test": "tests.test_proposal.LargeProposalTest.test_the_decision_is_reachable_before_every_line_is_shown", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently", "type": "test_start"}
 running tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently
-passed tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently (0.094s)
-FORGEL_TEST_EVENT {"duration": 0.093882, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently", "type": "test_finish"}
+passed tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently (0.091s)
+FORGEL_TEST_EVENT {"duration": 0.090883, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_a_rejection_is_delivered_and_reads_differently", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen", "type": "test_start"}
 running tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen
-passed tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen (0.086s)
-FORGEL_TEST_EVENT {"duration": 0.085991, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for", "type": "test_start"}
+passed tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen (0.088s)
 running tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for
+FORGEL_TEST_EVENT {"duration": 0.087785, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_answer_and_the_named_diffs_stay_on_screen", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for", "type": "test_start"}
 passed tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for (0.108s)
-FORGEL_TEST_EVENT {"duration": 0.107503, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues", "type": "test_start"}
 running tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues
-passed tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues (0.085s)
-FORGEL_TEST_EVENT {"duration": 0.084772, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.108475, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_conversation_continues_after_the_whole_diff_is_asked_for", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues", "type": "test_start"}
+passed tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues (0.089s)
+FORGEL_TEST_EVENT {"duration": 0.089161, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_is_taken_with_one_key_and_the_session_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart", "type": "test_start"}
 running tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart
-passed tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart (0.098s)
-FORGEL_TEST_EVENT {"duration": 0.09762, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart", "type": "test_finish"}
+passed tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.106235, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_decision_stays_with_its_proposal_after_a_restart", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away", "type": "test_start"}
 running tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away
-passed tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away (0.094s)
-FORGEL_TEST_EVENT {"duration": 0.093742, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits", "type": "test_start"}
+passed tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away (0.089s)
+FORGEL_TEST_EVENT {"duration": 0.089027, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_the_whole_diff_of_a_tall_proposal_is_one_key_away", "type": "test_finish"}
 running tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits
-passed tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits (0.092s)
-FORGEL_TEST_EVENT {"duration": 0.092129, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits", "type": "test_start"}
+passed tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits (0.095s)
+FORGEL_TEST_EVENT {"duration": 0.094629, "status": "passed", "test": "tests.test_proposal.LiveProposalTest.test_typed_text_never_reaches_the_agent_while_the_decision_waits", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so", "type": "test_start"}
 running tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so
 passed tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so (0.000s)
 running tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden
-FORGEL_TEST_EVENT {"duration": 0.000275, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000204, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_a_file_without_lines_this_session_can_read_says_so", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden", "type": "test_start"}
 passed tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000242, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000171, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_a_part_that_cannot_be_shown_is_named_instead_of_hidden", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show", "type": "test_start"}
 running tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show
 passed tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show (0.001s)
 running tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour
-FORGEL_TEST_EVENT {"duration": 0.000612, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000604, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_a_taller_diff_states_the_lines_it_does_not_show", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour", "type": "test_start"}
 passed tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour (0.000s)
-running tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff
-FORGEL_TEST_EVENT {"duration": 0.00014, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000138, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_added_and_removed_content_is_marked_without_colour", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff", "type": "test_start"}
+running tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff
 passed tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff (0.000s)
 running tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it
-FORGEL_TEST_EVENT {"duration": 0.000148, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00015, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_each_file_is_one_named_diff", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it", "type": "test_start"}
 passed tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it (0.000s)
-running tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language
-FORGEL_TEST_EVENT {"duration": 0.000188, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000227, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_the_counts_of_each_file_and_of_the_proposal_match_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language", "type": "test_start"}
+running tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language
 passed tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000143, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language", "type": "test_finish"}
 running tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing
+FORGEL_TEST_EVENT {"duration": 0.000257, "status": "passed", "test": "tests.test_proposal.ProposalDrawingTest.test_the_session_wording_follows_the_owner_language", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.5e-05, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing", "type": "test_finish"}
 passed tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.2e-05, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_file_whose_lines_cannot_be_read_is_named_as_missing", "type": "test_finish"}
 running tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own", "type": "test_start"}
 passed tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.1e-05, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00019, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_is_an_event_of_its_own", "type": "test_finish"}
 running tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event
 passed tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.7e-05, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000107, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_proposal_without_file_changes_is_no_event", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000135, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action", "type": "test_start"}
 running tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines
 passed tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines (0.000s)
 running tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action
-FORGEL_TEST_EVENT {"duration": 5.5e-05, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_a_unified_diff_is_read_as_its_added_and_removed_lines", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000152, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.5e-05, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in", "type": "test_finish"}
 passed tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000117, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_an_action_is_still_an_action", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in", "type": "test_start"}
 running tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in
 passed tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in (0.000s)
 running tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide
-passed tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide (0.461s)
-FORGEL_TEST_EVENT {"duration": 0.460904, "status": "passed", "test": "tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000113, "status": "passed", "test": "tests.test_proposal.ProposalEventTest.test_the_lines_of_a_file_keep_the_order_they_were_reported_in", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide", "type": "test_start"}
+passed tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide (0.492s)
+FORGEL_TEST_EVENT {"duration": 0.491674, "status": "passed", "test": "tests.test_proposal.ScriptedRunTest.test_a_scripted_request_is_never_asked_to_decide", "type": "test_finish"}
 running tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance", "type": "test_start"}
 passed tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053484, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.052592, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_a_decision_that_cannot_be_delivered_is_not_an_acceptance", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing", "type": "test_start"}
 running tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing
-passed tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing (0.062s)
-FORGEL_TEST_EVENT {"duration": 0.062154, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing", "type": "test_finish"}
+passed tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing (0.065s)
+FORGEL_TEST_EVENT {"duration": 0.064624, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_a_proposal_without_file_changes_asks_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted", "type": "test_start"}
 running tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted
-passed tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted (0.107s)
-FORGEL_TEST_EVENT {"duration": 0.106969, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted", "type": "test_finish"}
+passed tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted (0.104s)
+FORGEL_TEST_EVENT {"duration": 0.104416, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_an_error_answer_does_not_mark_the_proposal_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided", "type": "test_start"}
 running tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided
-passed tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided (0.061s)
-FORGEL_TEST_EVENT {"duration": 0.061372, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session", "type": "test_start"}
+passed tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided (0.063s)
 running tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session
-passed tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session (0.107s)
-FORGEL_TEST_EVENT {"duration": 0.107033, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.063263, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_an_error_before_the_decision_is_stated_as_undecided", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session", "type": "test_start"}
+passed tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session (0.100s)
+FORGEL_TEST_EVENT {"duration": 0.100339, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_cancelling_the_prompt_applies_nothing_and_keeps_the_session", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing", "type": "test_start"}
 running tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing
 passed tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing (0.090s)
-FORGEL_TEST_EVENT {"duration": 0.090284, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.089577, "status": "passed", "test": "tests.test_proposal.UndecidedProposalTest.test_interrupting_the_prompt_applies_nothing", "type": "test_finish"}
 running tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated", "type": "test_start"}
 passed tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated (0.091s)
-FORGEL_TEST_EVENT {"duration": 0.09092, "status": "passed", "test": "tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.090986, "status": "passed", "test": "tests.test_work_feed.AnswerInputEndTest.test_owner_input_reaches_the_running_request_and_its_end_is_stated", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running", "type": "test_start"}
 running tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running
-passed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055187, "status": "passed", "test": "tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running", "type": "test_finish"}
+passed tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running (0.056s)
+FORGEL_TEST_EVENT {"duration": 0.056082, "status": "passed", "test": "tests.test_work_feed.EngineLifecycleTest.test_a_work_request_starts_the_local_daemon_when_none_is_running", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted", "type": "test_start"}
 running tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted
-passed tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.063579, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted", "type": "test_finish"}
+passed tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted (0.068s)
+FORGEL_TEST_EVENT {"duration": 0.068322, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_a_completed_request_is_not_reported_interrupted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged", "type": "test_start"}
 running tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged
-passed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged (0.054s)
-running tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text
-FORGEL_TEST_EVENT {"duration": 0.05364, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged", "type": "test_finish"}
+passed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.052366, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupt_with_no_request_running_leaves_the_session_unchanged", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text", "type": "test_start"}
-passed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text (0.091s)
-FORGEL_TEST_EVENT {"duration": 0.090556, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_start"}
+running tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text
+passed tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text (0.090s)
+FORGEL_TEST_EVENT {"duration": 0.090262, "status": "passed", "test": "tests.test_work_feed.InterruptOutcomeTest.test_an_interrupted_request_reaches_the_daemon_and_keeps_the_shown_text", "type": "test_finish"}
 running tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only
-passed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.617s)
-FORGEL_TEST_EVENT {"duration": 0.616696, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_finish"}
-running tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_start"}
+passed tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only (0.618s)
+FORGEL_TEST_EVENT {"duration": 0.61784, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_a_project_set_the_feed_subscribes_to_that_project_only", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered", "type": "test_start"}
-passed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.618s)
-FORGEL_TEST_EVENT {"duration": 0.618385, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered", "type": "test_finish"}
+running tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered
+passed tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered (0.569s)
+FORGEL_TEST_EVENT {"duration": 0.569081, "status": "passed", "test": "tests.test_work_feed.ProjectScopeTest.test_with_no_project_set_the_feed_shows_every_project_unfiltered", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues", "type": "test_start"}
 running tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues
-passed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.075s)
-FORGEL_TEST_EVENT {"duration": 0.074816, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_start"}
+passed tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues (0.072s)
+FORGEL_TEST_EVENT {"duration": 0.071684, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_incompatible_protocol_version_is_reported_and_the_session_continues", "type": "test_finish"}
 running tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues
-passed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.127s)
-FORGEL_TEST_EVENT {"duration": 0.126624, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_start"}
+passed tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues (0.126s)
+FORGEL_TEST_EVENT {"duration": 0.125837, "status": "passed", "test": "tests.test_work_feed.ProtocolFailureTest.test_an_unavailable_daemon_is_reported_and_the_session_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_start"}
 running tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot
-passed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.388s)
-FORGEL_TEST_EVENT {"duration": 0.38837, "status": "passed", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_finish"}
+passed tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot (0.402s)
+FORGEL_TEST_EVENT {"duration": 0.401595, "status": "passed", "test": "tests.test_work_feed.RestoredSubscriptionTest.test_a_restored_subscription_continues_from_a_fresh_snapshot", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion", "type": "test_start"}
 running tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion
 passed tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion (0.000s)
-running tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed
 FORGEL_TEST_EVENT {"duration": 0.000439, "status": "passed", "test": "tests.test_work_feed.RunnerCompletionTest.test_an_interrupt_during_the_outcome_still_reports_the_completion", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed", "type": "test_start"}
+running tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed
 passed tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000307, "status": "passed", "test": "tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed", "type": "test_finish"}
 running tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it
-FORGEL_TEST_EVENT {"duration": 0.000349, "status": "passed", "test": "tests.test_work_feed.RunnerCompletionTest.test_interrupt_after_the_outcome_arrived_keeps_the_request_completed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_start"}
-passed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.107s)
-FORGEL_TEST_EVENT {"duration": 0.106644, "status": "passed", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_finish"}
+passed tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.106124, "status": "passed", "test": "tests.test_work_feed.SnapshotAndEventsTest.test_a_snapshot_establishes_state_and_later_events_move_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues", "type": "test_start"}
 running tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues
-passed tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues (0.074s)
-FORGEL_TEST_EVENT {"duration": 0.073835, "status": "passed", "test": "tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues", "type": "test_finish"}
+passed tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues (0.085s)
+FORGEL_TEST_EVENT {"duration": 0.085413, "status": "passed", "test": "tests.test_work_feed.StreamFailureTest.test_a_failed_stream_after_text_keeps_the_shown_text_and_the_session_continues", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues", "type": "test_start"}
 running tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues
 passed tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues (0.074s)
-FORGEL_TEST_EVENT {"duration": 0.073525, "status": "passed", "test": "tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.074168, "status": "passed", "test": "tests.test_work_feed.StreamFailureTest.test_a_stream_that_ends_before_the_outcome_keeps_the_shown_text_and_continues", "type": "test_finish"}
 running tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage", "type": "test_start"}
 passed tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage (0.875s)
-FORGEL_TEST_EVENT {"duration": 0.87514, "status": "passed", "test": "tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.87523, "status": "passed", "test": "tests.test_work_feed.WorkFrameShapeTest.test_action_activity_never_moves_a_task_status_or_the_release_stage", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task", "type": "test_start"}
 running tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task
 passed tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task (0.056s)
-FORGEL_TEST_EVENT {"duration": 0.056322, "status": "passed", "test": "tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task", "type": "test_finish"}
-running tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it
+FORGEL_TEST_EVENT {"duration": 0.05557, "status": "passed", "test": "tests.test_work_feed.WorkFrameShapeTest.test_the_snapshot_work_kind_never_becomes_a_task", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it", "type": "test_start"}
-passed tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it (0.070s)
-FORGEL_TEST_EVENT {"duration": 0.070025, "status": "passed", "test": "tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it", "type": "test_finish"}
+running tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it
+passed tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it (0.071s)
+FORGEL_TEST_EVENT {"duration": 0.071046, "status": "passed", "test": "tests.test_live_activity.ActivityCoexistsTest.test_activity_arrives_while_a_question_waits_and_keeps_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean", "type": "test_start"}
 running tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean
-passed tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean (0.065s)
-FORGEL_TEST_EVENT {"duration": 0.065183, "status": "passed", "test": "tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean", "type": "test_finish"}
-running tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity
+passed tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.063812, "status": "passed", "test": "tests.test_live_activity.ActivityCoexistsTest.test_resize_while_activity_is_shown_leaves_the_screen_clean", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity", "type": "test_start"}
-passed tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity (0.070s)
-FORGEL_TEST_EVENT {"duration": 0.070408, "status": "passed", "test": "tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity", "type": "test_finish"}
-running tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry
+running tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity
+passed tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity (0.075s)
+FORGEL_TEST_EVENT {"duration": 0.074573, "status": "passed", "test": "tests.test_live_activity.ActivityCoexistsTest.test_typed_text_is_preserved_and_not_submitted_by_activity", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry", "type": "test_start"}
-passed tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry (0.083s)
-FORGEL_TEST_EVENT {"duration": 0.082805, "status": "passed", "test": "tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry", "type": "test_finish"}
+running tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry
+passed tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry (0.081s)
+FORGEL_TEST_EVENT {"duration": 0.081461, "status": "passed", "test": "tests.test_live_activity.IdleActivityTest.test_a_same_report_repeated_adds_no_entry", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing", "type": "test_start"}
 running tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing
-passed tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing (2.659s)
-FORGEL_TEST_EVENT {"duration": 2.658849, "status": "passed", "test": "tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing", "type": "test_finish"}
+passed tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing (2.665s)
+FORGEL_TEST_EVENT {"duration": 2.665173, "status": "passed", "test": "tests.test_live_activity.IdleActivityTest.test_activity_arrives_while_the_owner_is_idle_without_typing", "type": "test_finish"}
 running tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay", "type": "test_start"}
-passed tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay (2.489s)
-FORGEL_TEST_EVENT {"duration": 2.489243, "status": "passed", "test": "tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay", "type": "test_finish"}
-running tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first
+passed tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay (2.505s)
+FORGEL_TEST_EVENT {"duration": 2.504652, "status": "passed", "test": "tests.test_live_activity.LiveActivityTest.test_status_stage_and_tool_activity_appear_in_order_and_stay", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first", "type": "test_start"}
-passed tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first (3.394s)
-running tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive
-FORGEL_TEST_EVENT {"duration": 3.393555, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first", "type": "test_finish"}
+running tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first
+passed tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first (3.383s)
+FORGEL_TEST_EVENT {"duration": 3.383276, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_a_tool_activity_that_arrives_first_stays_first", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive", "type": "test_start"}
-passed tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive (3.200s)
-FORGEL_TEST_EVENT {"duration": 3.19974, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive", "type": "test_finish"}
+running tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive
+passed tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive (3.197s)
+FORGEL_TEST_EVENT {"duration": 3.197439, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_shown_entries_keep_their_place_as_later_entries_arrive", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order", "type": "test_start"}
 running tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order
-passed tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order (3.111s)
-FORGEL_TEST_EVENT {"duration": 3.110694, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order", "type": "test_finish"}
+passed tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order (3.100s)
+FORGEL_TEST_EVENT {"duration": 3.100231, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_task_change_tool_activity_and_stage_change_keep_their_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries", "type": "test_start"}
 running tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries
-passed tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries (2.785s)
-FORGEL_TEST_EVENT {"duration": 2.785125, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries", "type": "test_finish"}
+passed tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries (2.804s)
+FORGEL_TEST_EVENT {"duration": 2.803714, "status": "passed", "test": "tests.test_live_order.LiveOrderTest.test_the_resting_section_summarises_without_reordering_the_entries", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 116 tests in 42.602s
+Ran 119 tests in 43.574s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 116, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 119, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- bash: cd /Users/okalistratov/Documents/sites/code && git status --short && git log --oneline -5 — Inspect current working tree state and recent history
-- bash: cd /Users/okalistratov/Documents/sites/code && wc -l forgel_code/screen.py forgel_code/interactive.py forgel_code/stream.py forgel_code/work_feed.py && grep -n "class LogPainter" -A 5 forgel_code/screen.py — Check key file sizes and locate LogPainter
-- run: ['git', 'status', '--short'] — Inspect current changed files
-- run: ['grep', '-n', 'class LogPainter', '-A', '5', 'forgel_code/screen.py'] — Locate LogPainter in screen.py
-- run: ['git', 'log', '--oneline', '-8'] — Check recent commits
-- run: ['git', 'diff', '--stat', 'HEAD~1', 'HEAD'] — See the files changed by the previous attempt
-- run: ['grep', '-n', 'activity\\|progress\\|action\\|retry\\|stage\\|history\\|diff', 'docs/engine-contract.md'] — Find the engine event contract sections
-- run: ['grep', '-n', 'def ', 'forgel_code/screen.py'] — List functions in screen.py
+- run: ['git', 'status', '--short'] — See the current working tree state from the previous attempt
+- run: ['git', 'log', '-5', '--format=%H %ad %s', '--date=iso'] — Understand recent commit history
+- run: ['grep', '-n', '-E', '^class |^    def |^def ', 'forgel_code/screen.py'] — Get the structure of screen.py
+- run: ['grep', '-n', '-E', '^class |^def ', 'forgel_code/interactive.py'] — Get the module-level structure of interactive.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- context_page: obs-3678 page 2 — Read the rest of LogPainter._block
 - read_file: forgel_code/screen.py
 - read_file: forgel_code/screen.py
 - read_file: forgel_code/screen.py
 - read_file: forgel_code/screen.py
 - read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Baseline run of the task test command
-- run: ['grep', '-n', 'def running_action_lines\\|def running_actions\\|def indicator_lines', 'forgel_code/screen.py'] — Locate live-area running action rendering
-- run: ['ls', '-la', 'tests'] — List tests directory including untracked probes
-- run: ['grep', '-n', 'class ', 'tests/display.py'] — Inspect the display emulator used by tests
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- run: ['grep', '-n', 'def add_feed_action\\|def observe_stage\\|def history_entries\\|def add_activity\\|def report_action\\|def set_indicator\\|def _work_feed\\|def feed_\\|work_action\\|def _activity', 'forgel_code/interactive.py'] — Locate feed/action/stage handling in interactive.py
-- run: ['grep', '-n', 'ACTION_STARTED\\|ACTION_DONE\\|ACTION_FAILED\\|ACTION_NOT_COMPLETED\\|ACTION_MARKER', 'forgel_code/screen.py'] — Find action constants
-- run: ["grep", "-n", "action_outcome_\\|_screen_labels\\|action_retry\\|action_release\\|action_task", "forgel_code/interactive.py"] — Find screen labels in interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: action_outcome_done|action_outcome_finished|action_retry|def _screen_labels|ACTION_OUTCOME @ forgel_code — Find action outcome label wording
-- search_files: ▸|→|TASK_MARKER|RELEASE_MARKER|STAGE_MARKER @ forgel_code/screen.py — Find stage entry markers and arrows
+- run: ['grep', '-n', '-E', 'add_feed_action|feed_action|def apply_feed|def drain_work|def follow|def observe_stage|def history_entries|def indicator|def _indicator|def paint|def refresh|def ensure_painter|set_indicator', 'forgel_code/interactive.py'] — Locate feed, indicator, stage history code in interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
-- search_files: add_feed_action|add_activity_item|add_activity|report_action|feed_activity_action|observe_stage|history_entries @ forgel_code/interactive.py — Find call sites of action/activity/stage functions
+- context_page: obs-3686 page 2 — Read the rest of follow_work
+- context_page: obs-3687 page 2 — Read the rest of apply_feed_event
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: def observe_tasks|feed_progress_task|apply_feed_progress|def apply_feed|def handle_feed|def _feed_ @ forgel_code/interactive.py — Find task progress handling and feed event dispatch
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/interactive.py
-- run: ['grep', '-n', 'ACTION\\|action', 'forgel_code/stream.py'] — See action event parsing in stream.py
-- read_file: tests/display.py
-- read_file: tests/test_live_activity.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: "section_stage"|"activity_task_change"|"activity_task_state"|activity_attribution|activity_actor|def indicator_action_text @ forgel_code/interactive.py — Find stage/task entry wording and attribution helper
+- run: ['git', 'log', '--oneline', '-8', '--stat'] — See what the last commits changed
+- run: ['grep', '-n', '-E', 'def .*stream|stream_action|apply_stream|say_stream|def send|def submit|def run_request|def ask|def handle_event|def consume|finished|action_started|action_finished', 'forgel_code/interactive.py'] — Locate the request streaming path and action handling in interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
-- read_file: forgel_code/stream.py
-- run: ["python3", "-c", "import forgel_code.interactive as i; print('ACTIVITY_EVENT_KINDS', i.ACTIVITY_EVENT_KINDS); print('FEED_ACTION_NAME_FIELDS', i.FEED_ACTION_NAME_FIELDS); print('FEED_ACTION_TARGET_FIELDS', i.FEED_ACTION_TARGET_FIELDS); print('FEED_STATE_FIELDS', i.FEED_STATE_FIELDS); print('FEED_ACTOR_FIELDS', i.FEED_ACTOR_FIELDS); print('FEED_ACTION_ID_FIELDS', i.FEED_ACTION_ID_FIELDS); print('RELEASE_STAGE_FIELD', i.RELEASE_STAGE_FIELD); print('TASK_STAGE_FIELD', i.TASK_STAGE_FIELD); print('FEED_RETRY_FIELDS', i.FEED_RETRY_FIELDS); print('FEED_RESULT_FIELDS', i.FEED_RESULT_FIELDS); print('FEED_REASON_FIELDS', i.FEED_REASON_FIELDS); print('FEED_HISTORY_FIELDS', i.FEED_HISTORY_FIELDS)"] — Print feed parsing constants
-- search_files: ^ACTIVITY_EVENT_KINDS|^FEED_ACTION_NAME_FIELDS|^FEED_ACTION_TARGET_FIELDS|^FEED_STATE_FIELDS|^FEED_ACTOR_FIELDS|^FEED_ACTION_ID_FIELDS|^RELEASE_STAGE_FIELD|^TASK_STAGE_FIELD|^FEED_RETRY_FIELDS|^FEED_RESULT_FIELDS|^FEED_REASON_FIELDS|^FEED_HISTORY_FIELDS|^FEED_STATE_FIELDS @ forgel_code/interactive.py — Locate feed constants definitions
-- run: ['grep', '-n', '-E', '^(ACTIVITY_EVENT_KINDS|FEED_ACTION_NAME_FIELDS|FEED_ACTION_TARGET_FIELDS|FEED_STATE_FIELDS|FEED_ACTOR_FIELDS|FEED_ACTION_ID_FIELDS|RELEASE_STAGE_FIELD|TASK_STAGE_FIELD|FEED_RETRY_FIELDS|FEED_RESULT_FIELDS|FEED_REASON_FIELDS|FEED_HISTORY_FIELDS)', 'forgel_code/interactive.py'] — Locate feed constants definitions
-- read_file: forgel_code/interactive.py
-- run: ['grep', '-n', '-E', '^(def task_key|def task_name|def task_stage|def task_state|def task_entries|TASK_WORKING_STATES|TASK_STATES)', 'forgel_code/interactive.py'] — Locate task helpers
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
 - read_file: docs/engine-contract.md
-- read_file: README.md
-- read_file: README.md
-- search_files: "work": "task"|'work': 'task'|task_stage|"work": "release"|activity_progress @ tests — Find concrete engine event fixtures in the tests
-- read_file: tests/test_work_history_and_diffs.py
-- read_file: tests/test_work_history_and_diffs.py
-- read_file: tests/test_startup_history.py
-- run: ['grep', '-n', '-E', 'STARTUP_SPARE_ROWS|def identity_lines|LOGO =|INPUT_MIN_ROWS|BLOCK_ROWS|def diff_page_rows|def identity_block', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Locate startup constants and identity builder
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/screen.py
-- run: ['grep', '-n', '-E', 'def run\\(|def main|start_work_feed|def refresh\\(|def resolve_active_project|def sync_work|def paint\\(', 'forgel_code/interactive.py'] — Find session startup sequence
-- read_file: forgel_code/interactive.py
-- run: ["grep", "-n", "class FeedCase", "-A", "90", "tests/test_work_history_and_diffs.py"] — Read the feed test fixture setup
-- search_files: class FeedCase @ tests/test_work_history_and_diffs.py — Locate FeedCase class
-- read_file: tests/test_work_history_and_diffs.py
-- read_file: forgel_code/screen.py
-- recall: from 2282 — Check what the previous attempt did after step 2281
-- search_files: drain_work_feed|read_reported_beside_input|def read_state_beside_input|feed_loop|apply_feed_event @ forgel_code/interactive.py — Find where the work feed is drained during a request
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: def finish_actions|def begin_indicator|def update_indicator|def clear_indicator|def indicator_text|def indicator_state @ forgel_code/interactive.py — Find action finish and indicator methods
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/stream.py
-- recall: from 3150 — See the latest steps recorded before this session
-- recall: from 2329 — See the final steps of the previous attempt
-- read_file: tests/test_work_history_and_diffs.py
-- run: ['git', 'log', '-3', '--format=%H %ad %s', '--date=iso'] — Check commit timestamps
-- run: ['git', 'show', '--stat', 'HEAD'] — See HEAD commit details
-- search_files: follow_work\(|def follow_work|LIVE_STATE_INTERVAL|observe_tasks\( @ forgel_code/interactive.py — Find when task/stage state reads happen during a request
-- search_files: self\.follow_work|self\.follow_project_work|self\.follow_release_row|read_reported_state\( @ forgel_code/interactive.py — Find callers of follow_work and follow_project_work
-- read_file: forgel_code/interactive.py
-- search_files: activity_progress|work event|work-event|task_stage|release_stage|retry_of @ README.md — Check documented work-feed event contract in README
-- search_files: activity_progress|retry_of|task_stage|release_stage @ docs — Check docs for work-feed event contract
-- read_file: tests/test_work_feed.py
-- read_file: forgel_code/screen.py
-- run: ['grep', '-n', '-E', 'def push_event|def push_snapshot|self\\.events|class DaemonServer|def start_daemon|def start_work_feed|work-feed|events\\?', 'tests/fake_daemon.py'] — Find fake daemon work-feed helpers
-- read_file: tests/test_live_activity.py
-- write_file: tests/_probe_scene.py — Create a probe reproducing the live-activity scenario on a 40-row screen
-- run: ['python3', '-m', 'unittest', 'tests._probe_scene', '-v'] — Run the live-activity scenario probe
-- edit_file: tests/_probe_scene.py — Wait for the pushed feed events to be applied
-- run: ['python3', '-m', 'unittest', 'tests._probe_scene', '-v'] — Re-run probe waiting for feed events
-- run: ['git', 'log', '--oneline', '-S', 'activity_progress', '--', 'README.md', 'docs'] — Find when the work-event contract was documented
-- run: ['git', 'log', '--oneline', '-S', 'work task', '--', 'README.md', 'docs'] — Find documented task progress events in history
-- read_file: forgel_code/work_feed.py
-- run: ['python3', '-c', "import sdk, inspect; print(sdk.__file__); print([n for n in dir(sdk) if not n.startswith('_')])"] — Inspect the installed SDK API surface
 - run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.WorkEvent))'] — Read the SDK WorkEvent contract
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.ProjectState))'] — Read the SDK ProjectState contract
-- run: ['python3', '-c', "import importlib.util; spec = importlib.util.find_spec('forgel'); print(spec)"] — Locate the installed engine package to derive the event contract
-- run: ['grep', '-n', 'def listing_entries', 'forgel_code/commands.py'] — Locate listing_entries implementation
-- read_file: forgel_code/commands.py
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.WorkEventStream))'] — Read the SDK work-event stream documentation
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.OperationStream))'] — Read the SDK operation stream docs for say events
-- search_files: runtime|release stage|task_qa|task_review @ forgel_code — Find how runtime operations are described in the client
-- read_file: tests/test_work_block.py
-- read_file: forgel_code/project.py
-- run: ['grep', '-n', '-E', 'stage_execution|stage_finalization|stage_audit|stage_verification|stage_review|stage_coding', 'forgel_code/interactive.py'] — Check stage wording labels
+- run: ['grep', '-n', '-E', 'ACTION_MARKER|ACTION_STARTED|ACTION_DONE|ACTION_FAILED|ACTION_NOT_COMPLETED|action_outcome_|RUNNING_AREA_ROWS|MAX_STATE_ROWS', 'forgel_code/screen.py'] — Find action constants and labels in screen.py
+- run: ['grep', '-n', '-E', 'action_outcome_|section_stage|action_release|action_task|action_retry|indicator_generic|activity_attribution', 'forgel_code/interactive.py'] — Find label wording for actions and stages
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- write_file: tests/_probe_startup2.py — Create a startup-screen probe with the real async flow
-- run: ['python3', '-m', 'unittest', 'tests._probe_startup2', '-v'] — Run the startup screen probe
-- read_file: forgel_code/interactive.py
-- search_files: engine_version @ forgel_code/interactive.py — Check where the engine version is set for the identity block
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: restored_count|def restore|transcript @ forgel_code/interactive.py — Find conversation restore logic
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- read_file: tests/test_startup_history.py
-- run: ['grep', '-n', '-A', '30', 'def colour', 'forgel_code/terminal.py'] — Check how the terminal decides colour is shown
-- read_file: forgel_code/terminal.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- search_files: fixture_notes|for_the_activity_view|TypingWhileWork|terminal-e2e|checks-task @ tests — Find harness-derived fixtures in the tests
+- read_file: tests/test_work_history_and_diffs.py
+- run: ['grep', '-n', '-E', '^class |^    def test_', 'tests/test_work_history_and_diffs.py'] — List test classes and test names in the main work history test file
 - read_file: tests/test_work_history_and_diffs.py
 - read_file: tests/test_work_history_and_diffs.py
-- run: ['grep', '-n', '-E', 'def output|def result|state.get\\("say"\\)|"say"', 'tests/fake_daemon.py'] — Check the fake daemon say-script handling
-- read_file: tests/fake_daemon.py
-- run: ['grep', '-n', '-A', '60', 'def _say_steps', 'tests/fake_daemon.py'] — Read the say-steps fixture helper
-- read_file: tests/stream_engine.py
-- search_files: kind.*tool|"tool"|tool_call|tool_result @ tests — Find tool event shapes used in tests
-- search_files: def offer_proposal|def decide_proposal|decision_hint|def proposal_key|proposal_answer @ forgel_code/interactive.py — Find proposal decision handling
-- read_file: forgel_code/interactive.py
-- search_files: self\.decide\(|decide_accepted|Key\.|proposal_prompt @ forgel_code/interactive.py — Find the owner decision keys
-- read_file: forgel_code/interactive.py
-- write_file: tests/_probe_scene2.py — Create a full live-activity scenario probe on the visible 40-row screen
-- run: ['python3', '-m', 'unittest', 'tests._probe_scene2', '-v'] — Run the full scenario probe
-- run: ['grep', '-n', 'RUNNING_AREA_ROWS', 'forgel_code/screen.py'] — Find the running area size constant
-- run: ['python3', '-c', "import sys; sys.path.insert(0, '/Users/okalistratov/.local/share/forgel/versions/0.23.0-48569/venv/lib/python3.14/site-packages'); import forgel, os; print(os.path.dirname(forgel.__file__))"] — Locate the installed engine package to derive its event contract
-- run: ['git', 'log', '--oneline', '-S', 'release_stage', '--all'] — Find commits touching release_stage contract
-- run: ['git', 'log', '--oneline', '--all', '--', 'docs'] — List docs history
-- run: ['git', 'show', 'a710b18:README.md'] — Check older README for the engine work-event contract
-- run: ['git', 'log', '--oneline', '--all', '--', 'docs/engine-contract.md'] — Check the engine contract document history
-- run: ['git', 'show', '4fc46eb:README.md'] — Check README at the live-activity client change for event documentation
-- run: ['git', 'grep', '-n', '-i', 'work event\\|work-event\\|activity_progress\\|retry_of\\|task_stage', 'HEAD~20', '--', 'README.md', 'docs'] — Search an earlier commit for work-event documentation
-- read_file: tests/test_startup_history.py
-- read_file: tests/test_startup_history.py
-- run: ["grep", "-n", "-A", "30", "def confirm", "forgel_code/compat.py"] — Check what engine version string the identity gets
-- run: ['grep', '-n', '-A', '30', 'def confirm', 'forgel_code/compat.py'] — Check what engine version string the identity gets
-- run: ['git', 'log', '--oneline', '-S', 'release stage: %s', '--all'] — Find when the release-stage row was introduced
-- run: ['git', 'log', '--oneline', '-S', 'activity_task_change', '--all'] — Find when the task change row was introduced
-- run: ['python3', '-c', "from forgel_code import interactive, screen; from forgel_code.screen import Composition; labels=interactive._screen_labels('en'); comp=Composition(labels); comp.set_section(['completed 3, last: x','']); comp.set_work(['release: no release under way','state: ready for the next message'], ['project: p']); comp.set_block(['project: p · no release under way no task under way','no task under way']); r,p,l = screen.ScreenPainter(lambda t: None)._build_region(comp, 100, 50, '', 'forgel> ', 0); print(len(r)); print([line[:30] for line in r])"] — Inspect the live region size at 50 rows
-- run: ['python3', '-c', "from forgel_code import interactive, screen; from forgel_code.screen import Composition; labels=interactive._screen_labels('en'); comp=Composition(labels); comp.set_style('markup') if hasattr(comp,'set_style') else None; print(comp.style); rows, cur = comp.input_lines(100, '', 'forgel> ', 0, 8); print(len(rows), rows[0][:10])"] — Check input_lines row count
-- write_file: tests/_probe_scene3.py — Probe the feed-reported tool activity path on the visible screen
-- run: ['python3', '-m', 'unittest', 'tests._probe_scene3', '-v'] — Run the feed activity probe
-- read_file: forgel_code/screen.py
-- run: ['grep', '-n', '-A', '5', 'indicator_generic', 'forgel_code/interactive.py'] — Check the generic indicator label
-- run: ['grep', '-n', '-A', '12', 'def release_title\\|def release_display_name\\|def release_present', 'forgel_code/interactive.py'] — Check release title helpers
-- run: ['python3', '-c', "from forgel_code import interactive as i; print(i.feed_release_name({'release': {'version': 'the live activity release', 'state': 'running'}})); print(i.release_title({'version': 'the live activity release', 'state': 'running'})); print(i.RELEASE_NAME_FIELDS)"] — Check how a dict release is named
-- read_file: tests/fake_daemon.py
-- read_file: tests/fake_daemon.py
-- read_file: tests/fake_daemon.py
-- write_file: tests/_probe_idle_task.py — Probe the idle work-feed path with real daemon-shaped events
-- run: ['python3', '-m', 'unittest', 'tests._probe_idle_task', '-v'] — Run the idle task/release feed probe
-- read_file: forgel_code/interactive.py
-- run: ['python3', '-c', 'import sdk, inspect; import sdk.events as ev; print(inspect.getsource(ev._event_from_frame))'] — Check how the SDK builds a WorkEvent from a frame
-- run: ['python3', '-c', 'import sdk, inspect; import sdk.events as ev; print(inspect.getsource(ev._snapshot_from_frame))'] — Check how the SDK builds a ProjectState from a snapshot frame
 - read_file: forgel_code/stream.py
-- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.OutputPiece))'] — Check the SDK OutputPiece progress field
-- write_file: tests/_probe_scene4.py — Probe say-stream tool actions on the visible screen during a request
-- run: ['python3', '-m', 'unittest', 'tests._probe_scene4', '-v'] — Run the say-stream tool-action probe
-- run: ['python3', '-c', "s='┌──────────────────────────────────────────────────────────────────────────────────────────────────┐'; print(len(s))"] — Measure the e2e terminal width from the evidence frame
-- read_file: forgel_code/interactive.py
-- write_file: tests/_probe_req_task.py — Probe task progress events during a running request
-- run: ['python3', '-m', 'unittest', 'tests._probe_req_task', '-v'] — Run the task-progress-during-request probe
+- run: ["grep", "-n", "-E", "^def |^class |^    def |WORK|work|progress|stage|task|release", "forgel_code/stream.py"] — Map stream.py structure and work handling
+- run: ['grep', '-n', '-E', '^def |^class |^    def |WORK|work', 'forgel_code/stream.py'] — Map stream.py structure and work handling
+- read_file: forgel_code/stream.py
+- run: ['python3', '-c', 'import sdk, inspect; import sdk.events as ev; print(inspect.getsource(ev))'] — Inspect SDK event stream frame contract
 - read_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py — Reserve room for the opening state so the identity stays at the top
-- edit_file: forgel_code/screen.py — Keep one cell free on the action row and share its room calculation
-- edit_file: forgel_code/screen.py — Shorten the action target so the row stays one row with the state word last
-- edit_file: forgel_code/screen.py — Keep the attribution row one row within the display width
 - read_file: forgel_code/screen.py
-- edit_file: forgel_code/screen.py — Keep opening spare room in the unshortened history branch
-- edit_file: forgel_code/screen.py — Reserve room for the opening state in the unshortened history branch
-- edit_file: forgel_code/screen.py — Define the opening state reserve
-- edit_file: forgel_code/interactive.py — Do not report a stage for a release that is no longer under way
-- edit_file: forgel_code/interactive.py — Pair an outcome report with the running action of the same name and target
-- edit_file: forgel_code/interactive.py — Settle only a running stream action when an outcome names another identifier
-- edit_file: forgel_code/interactive.py — Allow pairing an outcome with the running action even without an id
-- edit_file: forgel_code/interactive.py — Show the already running live work action in the indicator from the start
-- edit_file: forgel_code/interactive.py — Let the in-flight indicator name the live work action as soon as it is reported
-- edit_file: forgel_code/stream.py — Add a work progress event kind for the request stream
-- edit_file: forgel_code/stream.py — Classify work progress records carried on the request stream
+- read_file: tests/test_work_history_and_diffs.py
+- read_file: tests/stream_engine.py
+- read_file: forgel_code/stream.py
+- read_file: forgel_code/stream.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', '-E', '^(ACTIVITY_EVENT_KINDS|FEED_ACTION_NAME_FIELDS|FEED_ACTION_TARGET_FIELDS|FEED_STATE_FIELDS|FEED_ACTOR_FIELDS|FEED_ACTION_ID_FIELDS|RELEASE_STAGE_FIELD|TASK_STAGE_FIELD|FEED_RETRY_FIELDS|FEED_RESULT_FIELDS|FEED_REASON_FIELDS|FEED_HISTORY_FIELDS|WORK_CHANGE_KINDS|FEED_IDLE_STATES|FEED_DONE_STATES|FEED_NOT_DONE_STATES|RELEASE_STAGE_KEYS)', '-A', '12', 'forgel_code/interactive.py'] — Read field-name constants for feed events
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- run: ['grep', '-rn', '-E', 'tool_call|tool_result|activity_progress|retry_of|task_stage|release_stage|recent_history|recent_history|history', 'README.md', 'docs/', 'CHANGELOG.md'] — Find documented shapes of work events and streaming actions
+- read_file: README.md
+- read_file: forgel_code/screen.py
+- read_file: tests/test_live_activity.py
+- read_file: tests/test_live_order.py
 - read_file: forgel_code/interactive.py
 - read_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py — Handle work progress records carried on the request stream
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Run the task tests after the changes
-- run: ['python3', '-m', 'unittest', 'tests.test_startup_history', 'tests.test_actions', 'tests.test_work_block', 'tests.test_screen', 'tests.test_interactive', 'tests.test_work_as_it_moves', 'tests.test_regions', 'tests.test_identity_block'] — Run the related suites after the rendering and event changes
-- run: ['python3', '-m', 'unittest', 'tests.test_startup_history.StartupIdentityTest.test_empty_and_short_history_are_unchanged_by_the_bound', '-v'] — Reproduce the short-history startup failure alone
-- edit_file: forgel_code/screen.py — Do not reserve state rows that are already counted in follow
-- run: ['python3', '-m', 'unittest', 'tests.test_startup_history', 'tests.test_identity_block', 'tests.test_screen'] — Re-run startup and screen tests
-- run: ['python3', '-m', 'unittest', 'tests._probe_startup2', '-v'] — Check the 50-row startup probe after the reserve change
+- run: ['grep', '-rn', '-E', 'task_qa|fixture_notes|checks-task|tern-task|TypingWhileWork|ACTION_ENTRY_ROW|for_the_activity_view', 'tests', 'forgel_code'] — Find tests and code referencing the real e2e shapes
+- read_file: tests/test_work_history_and_diffs.py
+- read_file: tests/test_work_history_and_diffs.py
 - read_file: tests/test_work_history_and_diffs.py
 - read_file: tests/test_work_history_and_diffs.py
 - read_file: forgel_code/interactive.py
-- edit_file: tests/test_work_history_and_diffs.py — Add tests for the visible action row, outcome pairing, indicator and startup identity
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs.VisibleActionRowTest', 'tests.test_work_history_and_diffs.OutcomePairingTest', 'tests.test_work_history_and_diffs.IndicatorLiveWorkTest', 'tests.test_work_history_and_diffs.OpeningStateAfterFirstPaintTest', '-v'] — Run the new tests
 - read_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py — Pair an outcome with the running action across action lists
-- edit_file: forgel_code/interactive.py — Add a helper that finds the running action a report settles
-- edit_file: forgel_code/interactive.py — Let a feed outcome settle the running action of another channel
-- edit_file: forgel_code/interactive.py — Never merge a starting report into another running action
-- edit_file: tests/test_work_history_and_diffs.py — Add a test for work progress carried on the request stream
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs.RequestStreamWorkProgressTest', 'tests.test_work_history_and_diffs.OutcomePairingTest', 'tests.test_actions', '-v'] — Run the stream work progress and actions tests
-- run: ['git', 'diff', 'HEAD~1', 'HEAD', '--', 'CHANGELOG.md', 'README.md'] — Check the documentation changes made by the previous attempt
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Run the task test command
-- run: ['python3', '-m', 'unittest', 'tests.test_in_flight_indicator', 'tests.test_sent_message_visible', 'tests.test_typing_delay', 'tests.test_retained_text', 'tests.test_redraw_scope', 'tests.test_resize_redraw', 'tests.test_task_list_view', 'tests.test_work_section', 'tests.test_prompt_echo', 'tests.test_enter_send', 'tests.test_work_as_it_moves', 'tests.test_work_block'] — Run the remaining UI-related suites
-- run: ['python3', '-m', 'unittest', 'tests.test_conversation', 'tests.test_questions', 'tests.test_session_stream', 'tests.test_no_daemon', 'tests.test_project', 'tests.test_extras', 'tests.test_screen', 'tests.test_display', 'tests.test_regions', 'tests.test_interactive'] — Run the remaining related suites
-- delete_file: tests/_probe_scene.py — Remove the temporary probe file
-- delete_file: tests/_probe_scene2.py — Remove the temporary probe file
-- delete_file: tests/_probe_scene3.py — Remove the temporary probe file
-- delete_file: tests/_probe_scene4.py — Remove the temporary probe file
-- delete_file: tests/_probe_startup2.py — Remove the temporary probe file
-- delete_file: tests/_probe_idle_task.py — Remove the temporary probe file
-- delete_file: tests/_probe_req_task.py — Remove the temporary probe file
-- edit_file: forgel_code/stream.py — Only classify work progress records, not plain text naming a work item
-- run: ['git', 'diff', '--stat'] — Review the files changed in this attempt
-- run: ['git', 'diff', '--', 'forgel_code/stream.py'] — Review the stream changes
-- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order', 'tests.test_actions', 'tests.test_conversation'] — Verify the final change set with the task tests and stream consumers
-- run: ['git', 'diff', '--', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Review the final product-code diff
-- run: ['git', 'status', '--short'] — Confirm the changed file set
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- read_file: forgel_code/screen.py
+- run: ["grep", "-n", "-E", "def keep\\(|self\\.keep\\(\\)", "forgel_code/interactive.py"] — Find keep() implementation and call sites
+- search_files: def keep\( @ forgel_code/interactive.py — Find keep() implementation
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-rn', '-E', 'activity_progress|retry_of|recent_history|task_stage|release_stage|added.*removed|"tool"|"step"', 'tests/test_work_feed.py', 'tests/test_actions.py', 'tests/test_live_work.py'] — Inspect earlier tests for real engine event shapes
+- run: ['git', 'log', '--oneline', '-40'] — See the commit sequence around this task
+- run: ['grep', '-n', '-E', 'def push_event|def push_snapshot|def start_daemon|work_feed|events|snapshot', 'tests/fake_daemon.py'] — Understand fake daemon work feed API
+- read_file: tests/fake_daemon.py
+- read_file: tests/test_live_activity.py
+- write_file: tests/_probe_now.py
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the reproduction probe
+- search_files: def feed_project_state @ forgel_code/interactive.py — Read feed_project_state logic
+- read_file: forgel_code/interactive.py
+- search_files: def update_section @ forgel_code/interactive.py — Read update_section logic
+- run: ['python3', '-c', "import sdk, os; d=os.path.dirname(sdk.__file__); print(d); import subprocess; print(subprocess.run(['grep','-rn','-E','task_stage|activity_progress|retry_of|release_stage',d],capture_output=True,text=True).stdout[:4000])"] — Check the installed SDK for documented work event fields
+- run: ['grep', '-rn', '-E', 'work_progress|observed task|observed_task|progress stream|task_stage|release_stage', 'forgel_code', 'tests', 'docs', 'README.md'] — Search repo for work progress contract hints
+- search_files: push_event\( @ tests/test_work_feed.py — Read feed event shapes in tests
+- read_file: tests/fake_daemon.py
+- write_file: tests/_probe_now.py
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run request-stream task progress probe
+- write_file: tests/_probe_now.py
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Diagnose the hang
+- search_files: class Request|def output\(|def result\( @ tests/fake_daemon.py — Inspect fake daemon request.output behaviour
+- read_file: tests/fake_daemon.py
+- run: ['python3', '-c', "import faulthandler, sys; faulthandler.dump_traceback_later(4, exit=True); import unittest; sys.argv=['x','tests._probe_now','-v']; unittest.main()"] — Get a thread dump of the hang
+- edit_file: tests/_probe_now.py — Dump threads when the request hangs
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Get thread dump of the hang
+- read_file: tests/_probe_now.py
+- run: ['grep', '-n', '-E', 'state_lock', 'forgel_code/interactive.py'] — Find all state_lock users
+- read_file: forgel_code/interactive.py
+- run: ['git', 'show', '791390e', '--', 'forgel_code/interactive.py'] — Inspect the last attempt's interactive.py changes
+- run: ['grep', '-n', '-E', 'LIVE_STATE_INTERVAL|STATE_READ_INTERVAL|FEED_INTERVAL', 'forgel_code/interactive.py'] — Check the request loop polling interval
+- run: ['grep', '-n', '-E', 'def submit|def wait_for_idle|def settle_section|def sync_work|def show_section', 'forgel_code/interactive.py'] — Locate submit/wait_for_idle/settle_section
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', 'apply_work_report', 'forgel_code/interactive.py', 'tests/test_work_history_and_diffs.py'] — Find all callers of apply_work_report
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py — Add the pending work-report queue and lock
+- edit_file: forgel_code/interactive.py — Defer work progress reports from the reader thread to the request thread
+- edit_file: forgel_code/interactive.py — Drain queued work reports inside the request loop
+- edit_file: forgel_code/interactive.py — Start each request with no stale work reports queued
+- write_file: tests/_probe_now.py — Rerun the request-stream task progress probe after the fix
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Verify the deadlock fix and inspect the row
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ["grep", "-n", "-E", "self\\.follow_work\\(|self\\.follow_project_work\\(|self\\.refresh\\(", "forgel_code/interactive.py"] — Find when task listing reads occur
+- search_files: self\.follow_work\(\)|self\.follow_project_work\(\)|self\.refresh\( @ forgel_code/interactive.py — Find when task listing reads occur
+- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.OutputPiece))'] — Inspect OutputPiece docstring for progress contract
+- run: ['grep', '-n', '-E', 'def parse|progress|work|activity|tool|step|stage', '/Users/okalistratov/.local/share/forgel/versions/0.23.0-48569/venv/lib/python3.14/site-packages/sdk/client.py'] — Check SDK client docs for streaming progress contract
+- read_file: /Users/okalistratov/.local/share/forgel/versions/0.23.0-48569/venv/lib/python3.14/site-packages/sdk/client.py
+- run: ['python3', '-c', 'import sdk, inspect; import sdk.client as c; print(inspect.getsource(c._progress_record))'] — Read the SDK's progress record contract
+- read_file: tests/test_actions.py
+- read_file: tests/test_actions.py
+- run: ['grep', '-n', '-E', 'scroll', 'forgel_code/interactive.py'] — Locate scrolling implementation
+- run: ['grep', '-n', '-E', 'PageUp|PageDown|page_up|page-down|scrollback|Key\\("page|key_page', 'forgel_code', 'tests/test_screen.py', 'tests/test_redraw_scope.py', 'tests/test_retained_text.py'] — Find how scrolling is exercised
+- read_file: tests/test_work_history_and_diffs.py
+- read_file: tests/test_work_history_and_diffs.py
+- write_file: tests/_probe_now.py — Probe scrolling stability with a step action around a long answer
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the scrolling stability probe
+- read_file: tests/display.py
+- read_file: tests/test_work_history_and_diffs.py
+- write_file: tests/_probe_now.py — Record the event sequence to explain the action row position
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run event-order probe
+- run: ['python3', '-c', "from forgel_code import screen, markup; t='\\n\\n'.join('Section %03d of the report, written to be read on a terminal that scrolls.' % i for i in range(1,20))+'\\n\\n'; rows=screen.reply_lines(t,100,markup.RAW); print(len(rows)); print(rows[-4:])"] — Check rendered rows for text ending in blank lines
+- write_file: tests/_probe_now.py — Trace painter writes to find the ordering defect
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the traced probe
+- read_file: forgel_code/screen.py
+- run: ["python3", "-c", "from forgel_code import screen, markup; t='\\n\\n'.join('S%d'%i for i in range(1,8))+'\\n\\n'; r=screen.reply_lines(t,100,markup.RAW); print(len(r), r); u='abc'; r2=screen.reply_lines(u,100,markup.RAW); print(len(r2), r2)"] — Inspect reply_lines output for trailing newlines and live text
+- run: ['python3', '-c', "from forgel_code import screen, markup; t='\\n\\n'.join('S%d'%i for i in range(1,8))+'\\n\\n'; r=screen.reply_lines(t,100,markup.RAW); print(len(r), r); u='abc'; r2=screen.reply_lines(u,100,markup.RAW); print(len(r2), r2); v='abc\\n'; r3=screen.reply_lines(v,100,markup.RAW); print(len(r3), r3)"] — Inspect reply_lines output for trailing newlines and live text
+- read_file: forgel_code/screen.py
+- edit_file: forgel_code/screen.py — Write a completed last row immediately instead of holding it behind settled entries
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Verify action/text ordering after the fix
+- read_file: tests/test_startup_history.py
+- run: ['grep', '-n', '-E', 'STARTUP_SPARE_ROWS|OPENING_STATE_ROWS|def identity_lines|LOGO', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Find startup identity and bound constants
+- read_file: tests/test_startup_history.py
+- read_file: tests/test_work_history_and_diffs.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/screen.py
+- write_file: tests/_probe_now.py — Reproduce the bounded_history startup screen contract
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the bounded_history startup probe
+- run: ['grep', '-n', '-A', '40', 'def startup_handler', 'tests/fake_daemon.py'] — Learn the startup_handler contract
+- search_files: def startup_handler|def _startup_handler @ tests/fake_daemon.py — Read startup_handler signature
+- read_file: tests/fake_daemon.py
+- run: ['grep', '-n', 'startup_handler', 'tests/fake_daemon.py'] — Find startup_handler binding
+- edit_file: tests/_probe_now.py — Use the feed state handler for the startup probe
+- edit_file: tests/_probe_now.py — Use the feed state handler for the startup probe
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the bounded_history startup probe
+- read_file: forgel_code/screen.py
+- run: ['grep', '-n', '-E', 'engine_version|engine_version_for_identity', 'forgel_code/interactive.py'] — Find how engine_version is populated for the identity block
+- read_file: forgel_code/interactive.py
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Run the task test command after the two fixes so far
+- run: ['grep', '-n', '-E', 'assertNotIn\\(.*(src/app|drawn\\(\\)|running)|running.*not.*show|not.*shown.*running', 'tests/test_work_history_and_diffs.py', 'tests/test_live_activity.py', 'tests/test_live_order.py', 'tests/test_work_feed.py', 'tests/test_actions.py'] — Look for tests encoding absent running actions
+- run: ['grep', '-n', 'retry', 'tests/test_work_history_and_diffs.py'] — Check retry test coverage
+- read_file: forgel_code/interactive.py
+- write_file: tests/_probe_now.py — Reproduce the typing live-work screen condition
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the typing live-work probe
+- edit_file: tests/_probe_now.py — Use the local daemon in the publish closure
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Rerun typing live-work probe with events
+- read_file: tests/test_resize_redraw.py
+- run: ['grep', '-rn', '-E', 'def .*frame|INPUT_TOP_LEFT|side|corner|between them', 'tests/test_regions.py', 'tests/test_live_activity.py', 'tests/test_resize_redraw.py'] — Find the input frame invariant helper used by tests
+- read_file: forgel_code/interactive.py
+- write_file: tests/_probe_now.py — Reproduce resize_live with work content on screen
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the resize_live probe
+- run: ["grep", "-n", "-A", "30", "def size", "forgel_code/terminal.py"] — Check how Terminal reports size changes
+- search_files: def size @ forgel_code/terminal.py — Check how Terminal reports size changes
+- read_file: forgel_code/terminal.py
+- edit_file: tests/_probe_now.py — Make the terminal report the new size on resize
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Rerun resize_live probe with correct terminal sizes
+- run: ['git', 'show', '791390e', '--', 'forgel_code/screen.py', 'forgel_code/stream.py'] — See the last commit's screen and stream changes
+- write_file: tests/_probe_now.py — Probe resize during a streaming answer with an action
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the streaming resize probe
+- write_file: tests/_probe_now.py — Probe resize_live with the task-list work content and idle reader
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the task-list resize probe
+- write_file: tests/_probe_now.py — Verify the live_activity final visible screen contract
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the live_activity visible screen probe
+- edit_file: tests/_probe_now.py — Start the task running so the event is a real transition
+- edit_file: tests/_probe_now.py — Reflect the task completion in the daemon task listing
+- edit_file: tests/_probe_now.py — Check the actions are present regardless of concurrent feed order
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Rerun the live_activity probe with a real transition
+- run: ['python3', '-c', "from forgel_code import interactive as i; s={'ok':True,'release':{'version':'the live activity release','state':'running','stage':'finalizing'}}; print('stage', i.release_stage(s)); print('name', i.release_name(s)); print('present', i.release_present(s['release'])); f={'project':'p','release':'the live activity release','stage':'running','release_stage':'finalizing','work':'release','id':'the live activity release'}; print('feedstage', i.feed_stage(f)); print('feedname', i.feed_release_name(f))"] — Check release name/stage extraction for the probe payload
+- read_file: forgel_code/interactive.py
+- run: ['python3', '-c', "from forgel_code import interactive as i; rec={'id':'the live activity release','title':'','status':'running'}; print('title', i.release_title(rec)); print('present', i.release_present(rec)); print('name', i.feed_release_name({'release':'the live activity release','releases':[rec]}))"] — Test release naming for the fake snapshot record shape
+- run: ["python3", "-c", "import tests._probe_now as p; print(p.PATH)"] — Just verify import path before instrumenting
+- edit_file: tests/_probe_now.py — Inspect release name and conversation content for the missing release attribution
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Rerun with release diagnostics
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', '-E', 'section_stage|state_journal', 'forgel_code/interactive.py'] — Find where state_journal includes release stage
+- read_file: tests/fake_daemon.py
+- edit_file: tests/_probe_now.py — Trace release stage observations and activity entries
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Trace where the release stage entry comes from
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- read_file: forgel_code/interactive.py
+- edit_file: forgel_code/interactive.py — Ignore a stale listing read that reverts an event-reported task change
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Re-run the task suite after the stale-listing guard
+- write_file: tests/_probe_now.py — Verify the stale listing no longer produces a reverse task row
+- run: ['python3', '-m', 'unittest', 'tests._probe_now', '-v'] — Run the stale-listing probe
+- run: ['git', 'log', '--oneline', '-S', 'running_action_lines', '--', 'forgel_code/screen.py'] — Find when running actions were moved into the live area
+- run: ['git', 'log', '--oneline', '-S', 'running_actions', '--', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Find history of running action rendering
+- run: ['python3', '-m', 'unittest', 'tests.test_startup_history', 'tests.test_screen', 'tests.test_actions', 'tests.test_work_block', 'tests.test_work_as_it_moves', 'tests.test_regions', 'tests.test_identity_block', 'tests.test_resize_redraw', 'tests.test_redraw_scope', 'tests.test_retained_text'] — Run screen, startup, resize and action suites
+- run: ['python3', '-m', 'unittest', 'tests.test_interactive', 'tests.test_conversation', 'tests.test_typing_delay', 'tests.test_sent_message_visible', 'tests.test_in_flight_indicator', 'tests.test_task_list_view', 'tests.test_enter_send', 'tests.test_prompt_echo', 'tests.test_questions', 'tests.test_session_stream', 'tests.test_display'] — Run interactive, typing and indicator suites
+- run: ['git', 'log', '--oneline', '-3', '--', 'tests/test_actions.py'] — Check when the action contract test was last changed
+- run: ['git', 'show', '9367ae0:tests/test_actions.py'] — Check the original action contract shapes before this task
+- run: ['git', 'show', '0f38b66:forgel_code/screen.py'] — Inspect the previous QA target version of screen.py
+- run: ['git', 'diff', '0f38b66', 'HEAD', '--', 'forgel_code/screen.py'] — Show the change between the previous attempt QA target and HEAD for screen.py
+- run: ['git', 'diff', '0f38b66', 'HEAD', '--', 'forgel_code/interactive.py'] — Show the last attempt's interactive.py changes after the QA failure target
+- read_file: tests/test_work_history_and_diffs.py
+- read_file: tests/test_work_history_and_diffs.py
+- edit_file: tests/test_work_history_and_diffs.py — Add regression tests for the real render-path fixes
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs.RequestStreamWorkProgressRegressionTest', 'tests.test_work_history_and_diffs.LiveTextRowOrderTest', 'tests.test_work_history_and_diffs.VisibleWorkScreenTest', '-v'] — Run the new regression tests
+- run: ['grep', '-rn', '-E', 'stream\\.WORK|Event\\(.*WORK|on_event\\(', 'tests'] — Check whether tests call on_event with WORK events
+- run: ['grep', '-n', 'def speak\\|self\\.speak(\\|\\.speak(', 'forgel_code/interactive.py', 'tests/test_work_history_and_diffs.py'] — Find callers of speak and whether it runs on the work thread
+- edit_file: forgel_code/interactive.py — Apply work reports directly when no other request thread holds the work state
+- delete_file: tests/_probe_now.py — Remove the temporary probe file
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Run the task test command after all fixes and new tests
+- run: ['git', 'diff', '--stat'] — Review the working tree change set
+- run: ['python3', '-m', 'unittest', 'tests.test_actions', 'tests.test_typing_delay', 'tests.test_resize_redraw', 'tests.test_startup_history', 'tests.test_interactive'] — Re-run affected suites after the final tweak
+- run: ['git', 'diff', '--', 'forgel_code/screen.py', 'forgel_code/interactive.py'] — Review the final code diff
+- edit_file: forgel_code/interactive.py — Keep the stale-stage marker when the listing is only stale in its stage
+- run: ['python3', '-m', 'unittest', 'tests.test_work_history_and_diffs', 'tests.test_proposal', 'tests.test_work_feed', 'tests.test_live_activity', 'tests.test_live_order'] — Re-run the task test command after the stale-stage refinement
+- run: ['git', 'status', '--short'] — Confirm the change set is only the intended files
