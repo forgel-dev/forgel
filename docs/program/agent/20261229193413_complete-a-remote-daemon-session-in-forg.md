@@ -3,8 +3,8 @@
 - Task: `20261229193413_complete-a-remote-daemon-session-in-forg`
 - Status: `done`
 - Repository: `code`
-- Steps: 246
-- Finished: 2026-12-29T23:49:31+00:00
+- Steps: 317
+- Finished: 2026-12-30T05:10:22+00:00
 
 ## Requirements
 
@@ -20,8 +20,8 @@
 
 ## Assumptions
 
-- A live report naming the just-settled task as running while no request runs is treated as state read before the request ended; it cannot clear the settled failure or interruption wording.
-- New work on a different task, or a new request, replaces the settled outcome as before.
+- The reviewer's clean state ran the install proofs in an environment where the external grep the installer called was not usable on PATH, so the shell-native check fixes the reported rejection while keeping the same acceptance rule.
+- The install proofs' source snapshot itself is valid (it is a copy of the checkout with the project metadata and package directory), so the installer's check was corrected rather than the test snapshot.
 
 ## Test Removals
 
@@ -32,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 246
-- Estimated input tokens (all calls): 31665825
-- Provider input/output tokens: 41003301 / 188919
-- Provider cache hit/miss tokens: 40521728 / 481573
-- Estimated prompt at the end: 92824 tokens
+- Model calls: 317
+- Estimated input tokens (all calls): 37767161
+- Provider input/output tokens: 49796212 / 257012
+- Provider cache hit/miss tokens: 49185280 / 610932
+- Estimated prompt at the end: 133286 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261229193413_complete-a-remote-daemon-session-in-forg.md`)
@@ -213,15 +213,15 @@ The owner starts Forgel Code pointed at a daemon on another machine by an explic
 
 ## Summary
 
-Made the settled section outcome deterministic against late live reports, closing the QA failure of tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live.
+Fixed the installer's source validation so it accepts the source snapshot the install proofs build regardless of the tools on PATH, and added checks proving it.
 
-Root cause: after settle_section() recorded `interrupted: <task>` or `failed: <task>`, a live-state report read before the interruption or failure still named the just-ended task as running and arrived afterwards. The three live-state paths (the project work read, the request-follow read, and the live feed display) unconditionally set the running task and cleared `work_outcome`, turning the settled row back into `in progress: <task>`; when the feed then went quiet, the settled wording never reappeared.
+Diagnosis: on the committed tree here the repository gate passed (1355 tests, 0 failures, 0 skipped) and an install proof ran green from a clean `git archive HEAD` checkout, so the reviewer's exact failure was not reproducible with a normal PATH. The only external dependency in the installer's checkout check was `grep` (macOS keeps `grep` in `/usr/bin`, not `/bin`), so a run whose PATH offers `sh` but no working `grep` rejects the valid snapshot with exactly `install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: <temp>/forgel-code-source-*/source` for every install proof.
 
-Change in forgel_code/interactive.py: added `note_work_in_progress(name)` and routed the three live-state paths through it. Once the section has settled on failure or interruption, a report naming that same ended task as running while no request is active is ignored, and a report of no work in progress leaves the settled outcome standing; work naming another task, or a new request, still replaces the settled outcome as before.
+Change in `install.sh`: added a shell-native `file_contains_text` helper (reads the file with the shell's own `read`, matching the fixed text in a line) and replaced all three `grep` invocations with it — the checkout validation, profile block detection in `remove_profile_block`, and profile cleanup detection in `uninstall_profile`. The acceptance semantics are unchanged: a directory is still accepted only when it carries `forgel_code/` and a `pyproject.toml` declaring `name = "forgel-code"`, and a foreign tree is still refused.
 
-Tests added in tests/test_live_work.py (SettledOutcomeTest): a stale snapshot naming the ended task running keeps `interrupted: <task>` (and its queued row); a stale project-work read keeps `failed: <task>`; a report of another task's work still replaces settled `failed`. No existing check was deleted, skipped, disabled or weakened.
+Tests added in `tests/test_install.py` (`SourceCheckToolsetTest`): the real installer installs from the shared source snapshot when a broken `grep` sits first on PATH, and a foreign project tree is still refused with the checkout message. No existing check was deleted, skipped, disabled or weakened.
 
-Verification: the affected scenario passed three consecutive times (34.4 s, 37.0 s, 35.1 s); the declared command `python3 -m unittest tests.test_live_work tests.test_remote_target tests.test_release_audit_session` passed (70 tests); a consecutive second run of `python3 -m unittest tests.test_remote_target tests.test_release_audit_session` passed (42 tests); the repository gate `python3 -m unittest discover -s tests` passed (1355 tests, 0 failures, 0 errors, 0 skipped).
+Verification: `tests.test_install` passed (58 tests); `tests.test_install_worker` and `tests.test_install_timeout_verdict` passed (15 tests); `tests.test_install_acquisition`, `tests.test_install_bounded_stop`, `tests.test_check_cleanup`, `tests.test_install_engine`, `tests.test_install_environment`, `tests.test_install_fresh_shell_answer`, `tests.test_install_sdk` and `tests.test_release_audit_installed` passed (105 tests); the task test command `python3 -m unittest tests.test_live_work tests.test_remote_target tests.test_release_audit_session` passed (70 tests).; escalated unrelated changes for the planner: install.sh, tests/test_install.py
 
 ## Files Changed
 
@@ -298,334 +298,214 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_remote_target", "tests.test_release_audit_session"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_remote_target", "tests.test_release_audit_session"]` → exit 0
+- `["grep", "-n", "FORGEL_CODE_SOURCE", "-r", "install.sh", "tests/test_install.py", "tests/test_install_worker.py", "tests/test_install_timeout_verdict.py", "tests/test_release_audit_installed.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "-A", "40", "is_forgel_code_source()", "install.sh"]` → exit 0
+- `["grep", "-n", "-B", "5", "-A", "60", "_shared_source", "tests/test_install.py"]` → exit 0
+- `["grep", "-n", "name =", "pyproject.toml"]` → exit 0
+- `["grep", "-n", "-B", "5", "-A", "25", "IGNORED =", "tests/test_install.py"]` → exit 0
+- `["grep", "-rn", "is_forgel_code_source\\|FORGEL_CODE_SOURCE is not", "tests"]` → exit 1
+- `["grep", "-n", "def test_", "tests/test_install.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_worker", "-v"]` → exit 0
+- `["grep", "-n", "_shared_source\\|forgel-code-source\\|copytree\\|FORGEL_CODE_SOURCE", "tests/test_release_audit_installed.py", "tests/test_install_timeout_verdict.py", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-c", "is not a Forgel Code checkout", ".forgel/agent/20261229193413_complete-a-remote-daemon-session-in-forg.transcript.jsonl"]` → exit 2
+- `["grep", "-n", "install.sh\\|test_install", ".forgel/agent/20261229193413_complete-a-remote-daemon-session-in-forg.transcript.jsonl"]` → exit 2
+- `["grep", "-rn", "_declare_sdk_requirement", "tests"]` → exit 0
+- `["grep", "-rn", "pyproject.toml", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install.InstallerCase.test_install_exits_zero_and_prints_the_version", "-v"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_install_timeout_verdict", "-v"]` → exit 0
+- `["ls", "-l", "--time-style=full-iso", "install.sh", "pyproject.toml", "tests/test_install.py", "forgel_code/interactive.py", "tests/test_live_work.py"]` → exit 1
+- `["grep", "-rn", "\\.git", "install.sh"]` → exit 0
+- `["ls", "-lT", "install.sh", "pyproject.toml", "tests/test_install.py", "forgel_code/interactive.py", "tests/test_live_work.py", "tests/test_remote_target.py"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["git", "log", "--format=%h %ad %s", "--date=iso", "-12"]` → exit 0
+- `["git", "log", "--format=%h %ad %s", "--date=iso", "-5", "--", "install.sh", "tests/test_install.py"]` → exit 0
+- `["git", "ls-files", "pyproject.toml", "install.sh", ".gitignore", "forgel_code"]` → exit 0
+- `["python3", "_clean_check.py"]` → exit 0
+- `["python3", "_clean_check.py"]` → exit 0
+- `["grep", "-n", "test_install\\|_shared_source\\|Installation\\|install.sh\\|FORGEL_CODE_SOURCE", "tests/test_release_audit_session.py", "tests/test_release_audit_installed.py", "tests/test_install_worker.py", "tests/test_install_timeout_verdict.py"]` → exit 0
+- `["git", "log", "--stat", "--oneline", "-3"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "181d94a"]` → exit 0
+- `["git", "show", "--stat", "--oneline", "9202ee7"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 0
+- `["grep", "-n", "FORGEL_CODE_SOURCE\\|_shared_source\\|source\\b\\|install.sh", "tests/test_release_audit_session.py"]` → exit 0
+- `["grep", "-n", "grep", "install.sh"]` → exit 0
+- `["grep", "-rn", "grep", "tests/test_install.py"]` → exit 1
+- `["grep", "-rn", "os.chdir\\|os.environ\\[.*\\] =\\|environ.setdefault\\|putenv", "tests"]` → exit 0
+- `["grep", "-rn", "TMPDIR\\|TEMP\\|TMP", "tests/test_release_audit_session.py", "tests/test_remote_target.py", "tests/test_live_work.py", "tests/fake_daemon.py", "tests/delivery_engine.py"]` → exit 1
+- `["grep", "-n", "resolve_source\\|is_forgel_code_source\\|SOURCE=", "install.sh"]` → exit 0
+- `["grep", "-rn", "not a Forgel Code checkout", "."]` → exit 0
+- `["grep", "-rn", "rmtree\\|mkdtemp", "tests"]` → exit 0
+- `["git", "log", "-S", "is_forgel_code_source", "--oneline", "--", "install.sh"]` → exit 0
+- `["git", "log", "-S", "not a Forgel Code checkout", "--oneline", "--", "install.sh"]` → exit 0
+- `["python3", "-m", "pytest", "tests/test_install.py", "-k", "test_install_exits_zero_and_prints_the_version", "-x", "-q"]` → exit 1
+- `["grep", "-n", "-A", "45", "^add_profile_block()", "install.sh"]` → exit 0
+- `["find", ".forgel", "-maxdepth", "3", "-type", "f"]` → exit 1
+- `["grep", "-rn", "ROOT /.*write_text\\|(ROOT, \\|ROOT,\n", "tests"]` → exit 0
+- `["grep", "-rn", "write_text", "tests/test_install.py", "tests/test_install_sdk.py", "tests/test_install_engine.py", "tests/test_install_environment.py", "tests/test_packaging.py"]` → exit 0
+- `["grep", "-rn", "FORGEL_CODE_SOURCE\\|snapshot\\|checkout", "releases/0.16.0", "CHANGELOG.md", "docs"]` → exit 2
+- `["ls", "-la", "docs", "tests"]` → exit 0
+- `["grep", "-rn", "forgel-code-\\*\\|/tmp\\|gettempdir\\|TemporaryDirectory", "tests/test_install.py", "tests/test_install_sdk.py", "tests/test_install_engine.py", "tests/test_install_environment.py", "tests/test_install_worker.py", "tests/test_install_timeout_verdict.py", "tests/test_release_audit_installed.py", "tests/test_release_audit_session.py", "tests/test_install_acquisition.py", "tests/test_install_fresh_shell_answer.py", "tests/test_install_bounded_stop.py"]` → exit 0
+- `["grep", "-rn", "_shared_source\\|test_install import\\|IGNORED", "tests"]` → exit 0
+- `["git", "show", "--stat", "--patch", "9202ee7"]` → exit 0
+- `["grep", "-rn", "checkout", "tests/test_install.py", "tests/test_install_acquisition.py", "tests/test_cli.py", "tests/test_cli_extra.py"]` → exit 0
+- `["grep", "-rn", "FORGEL_CODE_SOURCE", "README.md", "CHANGELOG.md", "docs/engine-contract.md"]` → exit 1
+- `["python3", "_clean_check.py"]` → exit 0
+- `["ls", "-l", "/bin/grep", "/usr/bin/grep"]` → exit 1
+- `["python3", "-c", "import shutil; print(shutil.which('grep'), shutil.which('awk'), shutil.which('sed'))"]` → exit 0
+- `["grep", "-n", "grep", "tests/stub_engine/install.sh"]` → exit 1
+- `["grep", "-n", "egrep\\|fgrep\\|grep ", "install.sh"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install.SourceCheckToolsetTest", "-v"]` → exit 0
+- `["sh", "-n", "install.sh"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_live_work", "tests.test_remote_target", "tests.test_release_audit_session"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_worker", "tests.test_install_timeout_verdict"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install_acquisition", "tests.test_install_bounded_stop", "tests.test_check_cleanup", "tests.test_install_engine", "tests.test_install_environment", "tests.test_install_fresh_shell_answer", "tests.test_install_sdk", "tests.test_release_audit_installed"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "diff", "--", "install.sh", "tests/test_install.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_install.SourceCheckToolsetTest"]` → exit 0
 
 ## Final Test Output
 
 ```
-running tests.test_live_work.CapturedStreamTest.test_the_state_of_a_captured_stream_is_unchanged
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.CapturedStreamTest.test_the_state_of_a_captured_stream_is_unchanged", "type": "test_start"}
-passed tests.test_live_work.CapturedStreamTest.test_the_state_of_a_captured_stream_is_unchanged (2.475s)
-FORGEL_TEST_EVENT {"duration": 2.47523, "status": "passed", "test": "tests.test_live_work.CapturedStreamTest.test_the_state_of_a_captured_stream_is_unchanged", "type": "test_finish"}
-running tests.test_live_work.EndingRequestTest.test_the_last_state_is_composed_while_the_request_still_runs
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.EndingRequestTest.test_the_last_state_is_composed_while_the_request_still_runs", "type": "test_start"}
-passed tests.test_live_work.EndingRequestTest.test_the_last_state_is_composed_while_the_request_still_runs (2.482s)
-FORGEL_TEST_EVENT {"duration": 2.481513, "status": "passed", "test": "tests.test_live_work.EndingRequestTest.test_the_last_state_is_composed_while_the_request_still_runs", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_a_quiet_period_keeps_the_running_work_and_writes_nothing", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_a_quiet_period_keeps_the_running_work_and_writes_nothing
-passed tests.test_live_work.RunningWorkTest.test_a_quiet_period_keeps_the_running_work_and_writes_nothing (2.474s)
-FORGEL_TEST_EVENT {"duration": 2.474421, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_a_quiet_period_keeps_the_running_work_and_writes_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_the_running_work_is_masked_before_it_is_shown", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_the_running_work_is_masked_before_it_is_shown
-passed tests.test_live_work.RunningWorkTest.test_the_running_work_is_masked_before_it_is_shown (1.271s)
-FORGEL_TEST_EVENT {"duration": 1.271441, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_the_running_work_is_masked_before_it_is_shown", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_the_section_follows_the_work_as_it_moves", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_the_section_follows_the_work_as_it_moves
-passed tests.test_live_work.RunningWorkTest.test_the_section_follows_the_work_as_it_moves (2.477s)
-FORGEL_TEST_EVENT {"duration": 2.477464, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_the_section_follows_the_work_as_it_moves", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_the_section_names_the_running_task_before_the_answer_arrives", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_the_section_names_the_running_task_before_the_answer_arrives
-passed tests.test_live_work.RunningWorkTest.test_the_section_names_the_running_task_before_the_answer_arrives (2.473s)
-FORGEL_TEST_EVENT {"duration": 2.472829, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_the_section_names_the_running_task_before_the_answer_arrives", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_the_section_names_the_stage_a_release_reached_and_follows_it", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_the_section_names_the_stage_a_release_reached_and_follows_it
-passed tests.test_live_work.RunningWorkTest.test_the_section_names_the_stage_a_release_reached_and_follows_it (2.473s)
-FORGEL_TEST_EVENT {"duration": 2.472841, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_the_section_names_the_stage_a_release_reached_and_follows_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_the_section_of_a_session_with_no_project_shows_the_daemons_work", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_the_section_of_a_session_with_no_project_shows_the_daemons_work
-passed tests.test_live_work.RunningWorkTest.test_the_section_of_a_session_with_no_project_shows_the_daemons_work (2.486s)
-FORGEL_TEST_EVENT {"duration": 2.486141, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_the_section_of_a_session_with_no_project_shows_the_daemons_work", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.RunningWorkTest.test_the_section_settles_on_the_work_it_reached", "type": "test_start"}
-running tests.test_live_work.RunningWorkTest.test_the_section_settles_on_the_work_it_reached
-passed tests.test_live_work.RunningWorkTest.test_the_section_settles_on_the_work_it_reached (2.482s)
-FORGEL_TEST_EVENT {"duration": 2.482443, "status": "passed", "test": "tests.test_live_work.RunningWorkTest.test_the_section_settles_on_the_work_it_reached", "type": "test_finish"}
-running tests.test_live_work.SectionShapeTest.test_a_failed_work_settles_on_what_it_reached
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_a_failed_work_settles_on_what_it_reached", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.7e-05, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_a_failed_work_settles_on_what_it_reached", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_a_long_running_work_is_shortened_to_the_display", "type": "test_start"}
-passed tests.test_live_work.SectionShapeTest.test_a_failed_work_settles_on_what_it_reached (0.000s)
-running tests.test_live_work.SectionShapeTest.test_a_long_running_work_is_shortened_to_the_display
-passed tests.test_live_work.SectionShapeTest.test_a_long_running_work_is_shortened_to_the_display (0.000s)
-running tests.test_live_work.SectionShapeTest.test_a_release_stage_is_named_even_with_no_task_of_its_own
-FORGEL_TEST_EVENT {"duration": 0.000119, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_a_long_running_work_is_shortened_to_the_display", "type": "test_finish"}
-passed tests.test_live_work.SectionShapeTest.test_a_release_stage_is_named_even_with_no_task_of_its_own (0.000s)
-running tests.test_live_work.SectionShapeTest.test_an_interrupted_work_settles_on_what_it_reached
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_a_release_stage_is_named_even_with_no_task_of_its_own", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.3e-05, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_a_release_stage_is_named_even_with_no_task_of_its_own", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_an_interrupted_work_settles_on_what_it_reached", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.9e-05, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_an_interrupted_work_settles_on_what_it_reached", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_an_outcome_with_no_work_named_is_still_stated", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.2e-05, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_an_outcome_with_no_work_named_is_still_stated", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_the_running_task_is_named_and_the_stage_is_named_beside_it", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.2e-05, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_the_running_task_is_named_and_the_stage_is_named_beside_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_the_section_speaks_the_owners_language", "type": "test_start"}
-passed tests.test_live_work.SectionShapeTest.test_an_interrupted_work_settles_on_what_it_reached (0.000s)
-running tests.test_live_work.SectionShapeTest.test_an_outcome_with_no_work_named_is_still_stated
-passed tests.test_live_work.SectionShapeTest.test_an_outcome_with_no_work_named_is_still_stated (0.000s)
-running tests.test_live_work.SectionShapeTest.test_the_running_task_is_named_and_the_stage_is_named_beside_it
-passed tests.test_live_work.SectionShapeTest.test_the_running_task_is_named_and_the_stage_is_named_beside_it (0.000s)
-running tests.test_live_work.SectionShapeTest.test_the_section_speaks_the_owners_language
-passed tests.test_live_work.SectionShapeTest.test_the_section_speaks_the_owners_language (0.000s)
-running tests.test_live_work.SectionShapeTest.test_the_settled_outcome_takes_the_place_of_the_running_work
-FORGEL_TEST_EVENT {"duration": 0.000116, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_the_section_speaks_the_owners_language", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SectionShapeTest.test_the_settled_outcome_takes_the_place_of_the_running_work", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.2e-05, "status": "passed", "test": "tests.test_live_work.SectionShapeTest.test_the_settled_outcome_takes_the_place_of_the_running_work", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_a_read_of_the_ended_task_keeps_the_failed_outcome", "type": "test_start"}
-passed tests.test_live_work.SectionShapeTest.test_the_settled_outcome_takes_the_place_of_the_running_work (0.000s)
-running tests.test_live_work.SettledOutcomeTest.test_a_read_of_the_ended_task_keeps_the_failed_outcome
-passed tests.test_live_work.SettledOutcomeTest.test_a_read_of_the_ended_task_keeps_the_failed_outcome (0.060s)
-FORGEL_TEST_EVENT {"duration": 0.060032, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_a_read_of_the_ended_task_keeps_the_failed_outcome", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_a_report_of_no_work_before_the_failure_keeps_the_failed_task_named", "type": "test_start"}
-running tests.test_live_work.SettledOutcomeTest.test_a_report_of_no_work_before_the_failure_keeps_the_failed_task_named
-passed tests.test_live_work.SettledOutcomeTest.test_a_report_of_no_work_before_the_failure_keeps_the_failed_task_named (0.059s)
-FORGEL_TEST_EVENT {"duration": 0.058847, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_a_report_of_no_work_before_the_failure_keeps_the_failed_task_named", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_a_report_of_the_ended_task_keeps_the_interrupted_outcome", "type": "test_start"}
-running tests.test_live_work.SettledOutcomeTest.test_a_report_of_the_ended_task_keeps_the_interrupted_outcome
-passed tests.test_live_work.SettledOutcomeTest.test_a_report_of_the_ended_task_keeps_the_interrupted_outcome (0.059s)
-running tests.test_live_work.SettledOutcomeTest.test_an_interrupt_before_the_request_starts_still_interrupts_it
-FORGEL_TEST_EVENT {"duration": 0.059197, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_a_report_of_the_ended_task_keeps_the_interrupted_outcome", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_an_interrupt_before_the_request_starts_still_interrupts_it", "type": "test_start"}
-passed tests.test_live_work.SettledOutcomeTest.test_an_interrupt_before_the_request_starts_still_interrupts_it (2.491s)
-FORGEL_TEST_EVENT {"duration": 2.490501, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_an_interrupt_before_the_request_starts_still_interrupts_it", "type": "test_finish"}
-running tests.test_live_work.SettledOutcomeTest.test_new_work_of_another_task_replaces_the_settled_outcome
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_new_work_of_another_task_replaces_the_settled_outcome", "type": "test_start"}
-passed tests.test_live_work.SettledOutcomeTest.test_new_work_of_another_task_replaces_the_settled_outcome (0.058s)
-FORGEL_TEST_EVENT {"duration": 0.058286, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_new_work_of_another_task_replaces_the_settled_outcome", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_the_next_work_replaces_the_settled_outcome", "type": "test_start"}
-running tests.test_live_work.SettledOutcomeTest.test_the_next_work_replaces_the_settled_outcome
-passed tests.test_live_work.SettledOutcomeTest.test_the_next_work_replaces_the_settled_outcome (3.690s)
-FORGEL_TEST_EVENT {"duration": 3.689856, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_the_next_work_replaces_the_settled_outcome", "type": "test_finish"}
-running tests.test_live_work.SettledOutcomeTest.test_work_that_fails_is_shown_as_failed
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_work_that_fails_is_shown_as_failed", "type": "test_start"}
-passed tests.test_live_work.SettledOutcomeTest.test_work_that_fails_is_shown_as_failed (1.273s)
-FORGEL_TEST_EVENT {"duration": 1.273386, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_work_that_fails_is_shown_as_failed", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.SettledOutcomeTest.test_work_that_is_interrupted_is_shown_as_interrupted", "type": "test_start"}
-running tests.test_live_work.SettledOutcomeTest.test_work_that_is_interrupted_is_shown_as_interrupted
-passed tests.test_live_work.SettledOutcomeTest.test_work_that_is_interrupted_is_shown_as_interrupted (20.415s)
-FORGEL_TEST_EVENT {"duration": 20.414907, "status": "passed", "test": "tests.test_live_work.SettledOutcomeTest.test_work_that_is_interrupted_is_shown_as_interrupted", "type": "test_finish"}
-running tests.test_live_work.TerminalGivenBackTest.test_nothing_is_written_after_the_terminal_is_given_back
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.TerminalGivenBackTest.test_nothing_is_written_after_the_terminal_is_given_back", "type": "test_start"}
-passed tests.test_live_work.TerminalGivenBackTest.test_nothing_is_written_after_the_terminal_is_given_back (0.000s)
-running tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are
-FORGEL_TEST_EVENT {"duration": 0.000267, "status": "passed", "test": "tests.test_live_work.TerminalGivenBackTest.test_nothing_is_written_after_the_terminal_is_given_back", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are", "type": "test_start"}
-passed tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are (2.478s)
-FORGEL_TEST_EVENT {"duration": 2.478338, "status": "passed", "test": "tests.test_live_work.TerminalStaysUsableTest.test_progress_leaves_the_journal_and_the_typed_text_as_they_are", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_live_work.TerminalStaysUsableTest.test_scrolling_and_a_window_that_kept_its_size_write_nothing", "type": "test_start"}
-running tests.test_live_work.TerminalStaysUsableTest.test_scrolling_and_a_window_that_kept_its_size_write_nothing
-passed tests.test_live_work.TerminalStaysUsableTest.test_scrolling_and_a_window_that_kept_its_size_write_nothing (2.469s)
-FORGEL_TEST_EVENT {"duration": 2.468531, "status": "passed", "test": "tests.test_live_work.TerminalStaysUsableTest.test_scrolling_and_a_window_that_kept_its_size_write_nothing", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.103851, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_connect_dials_the_remote_daemon_again", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins (0.103s)
-FORGEL_TEST_EVENT {"duration": 0.103335, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_environment_settings_are_honoured_and_direct_option_wins", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation (0.157s)
-FORGEL_TEST_EVENT {"duration": 0.157289, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_incompatible_interface_version_refuses_without_an_operation", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.104262, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_one_shot_operations_use_the_remote_daemon", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token (0.156s)
-FORGEL_TEST_EVENT {"duration": 0.155793, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_operation_refusal_quotes_no_token", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly", "type": "test_start"}
-running tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly
-passed tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly (0.156s)
-FORGEL_TEST_EVENT {"duration": 0.156168, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_operation_version_mismatch_is_reported_clearly", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token (0.155s)
-FORGEL_TEST_EVENT {"duration": 0.155204, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_refused_token_carries_the_daemons_reason_without_the_token", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged", "type": "test_start"}
-running tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged
-passed tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged (0.352s)
-FORGEL_TEST_EVENT {"duration": 0.352479, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_same_machine_start_is_unchanged", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named (0.206s)
-FORGEL_TEST_EVENT {"duration": 0.205671, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_unprotected_channel_and_disabled_remote_access_are_named", "type": "test_finish"}
-running tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon", "type": "test_start"}
-passed tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.104462, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_unreachable_daemon_starts_no_local_daemon", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent", "type": "test_start"}
-running tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent
-passed tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.103526, "status": "passed", "test": "tests.test_remote_target.RemoteConnectionTest.test_unverified_peer_states_token_was_not_sent", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement (0.459s)
-FORGEL_TEST_EVENT {"duration": 0.458981, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_interactive_failure_stays_open_and_repeats_the_statement", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target (0.460s)
-FORGEL_TEST_EVENT {"duration": 0.460256, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_missing_or_unreadable_engine_does_not_block_a_remote_target", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target", "type": "test_start"}
-running tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target
-passed tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target (0.410s)
-FORGEL_TEST_EVENT {"duration": 0.409842, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_readable_engine_version_does_not_decide_the_remote_target", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message (0.764s)
-FORGEL_TEST_EVENT {"duration": 0.763906, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_failure_removes_the_indicator_and_keeps_the_message", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message (0.205s)
-FORGEL_TEST_EVENT {"duration": 0.20545, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_removes_the_indicator_and_keeps_the_message", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks", "type": "test_start"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks (0.206s)
-FORGEL_TEST_EVENT {"duration": 0.206446, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind (0.155s)
-FORGEL_TEST_EVENT {"duration": 0.155239, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_prompt_questions_are_shown_and_answered_for_each_kind", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form (0.155s)
-FORGEL_TEST_EVENT {"duration": 0.155022, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_request_question_shows_options_and_typed_form", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives", "type": "test_start"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives (0.963s)
-FORGEL_TEST_EVENT {"duration": 0.962973, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_request_shows_in_flight_and_answer_as_it_arrives", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost (0.258s)
-FORGEL_TEST_EVENT {"duration": 0.257723, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_session_reconnects_after_the_connection_is_lost", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers (0.156s)
-FORGEL_TEST_EVENT {"duration": 0.155525, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_single_multiple_and_typed_question_answers", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer (0.157s)
-FORGEL_TEST_EVENT {"duration": 0.15704, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer", "type": "test_finish"}
-running tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable", "type": "test_start"}
-passed tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable (0.458s)
-FORGEL_TEST_EVENT {"duration": 0.458326, "status": "passed", "test": "tests.test_remote_target.RemoteInteractiveTest.test_startup_identity_block_shows_the_local_engine_version_or_unavailable", "type": "test_finish"}
-running tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused", "type": "test_start"}
-passed tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused (0.001s)
-running tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request
-FORGEL_TEST_EVENT {"duration": 0.000877, "status": "passed", "test": "tests.test_remote_target.RemoteSettingsTest.test_incomplete_or_unusable_settings_are_refused", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request", "type": "test_start"}
-passed tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request (0.019s)
-FORGEL_TEST_EVENT {"duration": 0.019306, "status": "passed", "test": "tests.test_remote_target.RemoteSettingsTest.test_interactive_refuses_bad_settings_and_repeats_on_a_request", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action", "type": "test_start"}
-running tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action
-passed tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action (0.006s)
-FORGEL_TEST_EVENT {"duration": 0.005996, "status": "passed", "test": "tests.test_remote_target.RemoteSettingsTest.test_one_shot_refuses_bad_settings_before_any_action", "type": "test_finish"}
-running tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback", "type": "test_start"}
-passed tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000163, "status": "passed", "test": "tests.test_remote_target.RemoteSettingsTest.test_precedence_and_environment_fallback", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words (5.598s)
-FORGEL_TEST_EVENT {"duration": 5.59844, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_multi_answer_question_marks_entries_together_with_typed_words", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown (6.294s)
-FORGEL_TEST_EVENT {"duration": 6.293958, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_already_waiting_when_the_session_opens_is_shown", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent (6.195s)
-FORGEL_TEST_EVENT {"duration": 6.195497, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_is_shown_and_its_answer_reaches_the_agent", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting", "type": "test_start"}
-forgel answer: no question with id q-next-release
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting (6.754s)
-FORGEL_TEST_EVENT {"duration": 6.75442, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_left_by_a_finished_request_keeps_waiting", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once (7.554s)
-FORGEL_TEST_EVENT {"duration": 7.554028, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_that_arrives_while_the_owner_waits_is_drawn_at_once", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered (6.029s)
-FORGEL_TEST_EVENT {"duration": 6.029063, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_keeps_is_shown_at_rest_and_answered", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered (5.531s)
-FORGEL_TEST_EVENT {"duration": 5.530696, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_question_the_engine_still_waits_for_is_answered", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project (8.317s)
-FORGEL_TEST_EVENT {"duration": 8.317221, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_a_session_in_a_selected_project_resumes_for_that_project", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (11.067s)
-FORGEL_TEST_EVENT {"duration": 11.067146, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in (5.180s)
-FORGEL_TEST_EVENT {"duration": 5.180339, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_caret_walks_the_rows_a_long_message_is_drawn_in", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words (5.019s)
-FORGEL_TEST_EVENT {"duration": 5.019332, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_checks_the_engine_keeps_are_marked_together_with_typed_words", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message (7.282s)
-FORGEL_TEST_EVENT {"duration": 7.281955, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_project_modes_show_one_projects_messages_or_every_message", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live (34.280s)
-FORGEL_TEST_EVENT {"duration": 34.279594, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live", "type": "test_finish"}
-running tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "type": "test_start"}
-passed tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn (5.275s)
-FORGEL_TEST_EVENT {"duration": 5.275216, "status": "passed", "test": "tests.test_release_audit_session.WholeSessionProofTest.test_two_waiting_questions_are_one_list_each_answered_in_turn", "type": "test_finish"}
+running tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep", "type": "test_start"}
+passed tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep (0.213s)
+FORGEL_TEST_EVENT {"duration": 0.213475, "status": "passed", "test": "tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer", "type": "test_start"}
+running tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer
+passed tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer (3.932s)
+FORGEL_TEST_EVENT {"duration": 3.932347, "status": "passed", "test": "tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 70 tests in 181.215s
+Ran 2 tests in 4.146s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 70, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 2, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- run: ['grep', '-n', 'work_outcome\\|running_task\\|worked_task\\|working_task_name\\|settle_section', 'forgel_code/interactive.py'] — locate the settlement and live-state paths to apply the stale-report guard
-- run: ['tail', '-c', '4000', '.forgel/agent/20261229193413_complete-a-remote-daemon-session-in-forg.transcript.jsonl'] — check the latest recorded step outcome
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- run: ['grep', '-n', '-A', '80', 'def work_section', 'forgel_code/screen.py'] — see how the section renders running task and settled outcome
-- run: ['grep', '-rn', 'def work_section', 'forgel_code'] — find the work_section renderer
-- read_file: forgel_code/interactive.py
-- run: ['grep', '-n', 'class WorkSettlementTest\\|class SettledOutcomeTest\\|class SectionShapeTest', 'tests/test_live_work.py'] — locate the settlement tests
-- read_file: forgel_code/interactive.py
-- read_file: tests/test_live_work.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- edit_file: forgel_code/interactive.py
-- read_file: tests/test_live_work.py
-- read_file: tests/test_live_work.py
-- read_file: forgel_code/interactive.py
-- run: ['grep', '-rn', 'daemon_read', 'tests', 'forgel_code/interactive.py'] — see how daemon_read is stubbed in tests and what payload tasks returns
-- run: ['grep', '-n', '-A', '25', 'def task_entries\\|def task_state', 'forgel_code/interactive.py'] — learn the shape of the tasks payload
-- run: ['grep', '-n', '-B', '2', '-A', '12', '"tasks"', 'tests/fake_daemon.py'] — see the tasks payload shape in the fake daemon
-- edit_file: tests/test_live_work.py
-- run: ['grep', '-n', '-A', '60', 'def apply_feed_snapshot', 'forgel_code/interactive.py'] — check apply_feed_snapshot signature and effect
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work.SettledOutcomeTest', '-v'] — verify the new guard and its tests
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live', '-v'] — confirm the interrupted-work wording now stays on screen
-- bash: cd /Users/okalistratov/Documents/sites/code && for i in 1 2 3; do echo "=== run $i ==="; python3 -m unittest tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live 2>&1 | tail -4; done — confirm the scenario no longer depends on event ordering
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — second consecutive run of the scenario to confirm determinism
-- run: ['python3', '-m', 'unittest', 'tests.test_release_audit_session.WholeSessionProofTest.test_the_running_work_and_its_progress_are_shown_live'] — third consecutive run of the scenario to confirm determinism
-- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_remote_target', 'tests.test_release_audit_session'] — run the declared task check command
-- run: ['python3', '-m', 'unittest', 'tests.test_remote_target', 'tests.test_release_audit_session'] — second consecutive run of the remote and release-audit modules
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the repository gate to ensure nothing else regressed
-- read_file: forgel_code/interactive.py
+- run: ['grep', '-n', 'FORGEL_CODE_SOURCE', '-r', 'install.sh', 'tests/test_install.py', 'tests/test_install_worker.py', 'tests/test_install_timeout_verdict.py', 'tests/test_release_audit_installed.py', 'tests/test_release_audit_session.py'] — find how installer and install proofs refer to the source snapshot
+- read_file: install.sh — read the installer's source validation logic
+- run: ['grep', '-n', '-A', '40', 'is_forgel_code_source()', 'install.sh'] — read the installer's source validation function
+- run: ['grep', '-n', '-B', '5', '-A', '60', '_shared_source', 'tests/test_install.py'] — read how tests build the source snapshot
+- run: ['grep', '-n', 'name =', 'pyproject.toml'] — check the project name the installer validates
+- run: ['grep', '-n', '-B', '5', '-A', '25', 'IGNORED =', 'tests/test_install.py'] — check what the test snapshot copy excludes
+- run: ['grep', '-rn', 'is_forgel_code_source\\|FORGEL_CODE_SOURCE is not', 'tests'] — find tests covering the installer source check
+- bash: cd /Users/okalistratov/Documents/sites/code && sed -n '770,790p' install.sh | cat -A | head -30 && ls -la forgel_code | head -5 && grep -c 'name = "forgel-code"' pyproject.toml — inspect installer source-check bytes and repository files
+- bash: cd /Users/okalistratov/Documents/sites/code && python3 - <<'EOF'
+import tempfile, shutil
+from pathlib import Path
+import sys
+sys.path.insert(0, '.')
+from tests import test_install as T
+source = T._shared_source()
+print(source)
+print((source / 'pyproject.toml').exists(), (source / 'forgel_code').is_dir())
+print('name line:', [l for l in (source/'pyproject.toml').read_text().splitlines() if l.startswith('name')])
+EOF — reproduce the snapshot the install proofs build
+- run: ['python3', '-c', "import sys; sys.path.insert(0, '.'); from tests import test_install as T; s = T._shared_source(); print(s); print((s/'pyproject.toml').exists(), (s/'forgel_code').is_dir()); print([l for l in (s/'pyproject.toml').read_text().splitlines() if l.startswith('name')])"] — verify the source snapshot the install proofs build
+- read_file: install.sh — read the installer source resolution logic in context
+- run: ['grep', '-n', 'def test_', 'tests/test_install.py'] — list install tests to pick a quick reproduction
+- run: ['python3', '-m', 'unittest', 'tests.test_install_worker', '-v'] — reproduce the install-worker proof failure
+- read_file: pyproject.toml — check pyproject contents for the installer validation
+- run: ['grep', '-n', '_shared_source\\|forgel-code-source\\|copytree\\|FORGEL_CODE_SOURCE', 'tests/test_release_audit_installed.py', 'tests/test_install_timeout_verdict.py', 'tests/test_release_audit_session.py'] — find how other install proofs build their source snapshot
+- run: ['grep', '-c', 'is not a Forgel Code checkout', '.forgel/agent/20261229193413_complete-a-remote-daemon-session-in-forg.transcript.jsonl'] — check whether this install failure appeared in earlier steps
+- run: ['grep', '-n', 'install.sh\\|test_install', '.forgel/agent/20261229193413_complete-a-remote-daemon-session-in-forg.transcript.jsonl'] — find earlier transcript mentions of the installer
+- run: ['grep', '-rn', '_declare_sdk_requirement', 'tests'] — find callers that might mutate the shared source snapshot
+- run: ['grep', '-rn', 'pyproject.toml', 'tests'] — find tests that write the snapshot's pyproject
+- run: ['python3', '-m', 'unittest', 'tests.test_install.InstallerCase.test_install_exits_zero_and_prints_the_version', '-v'] — reproduce the install proof on the current tree
+- run: ['python3', '-m', 'unittest', 'tests.test_install_timeout_verdict', '-v'] — run the install timeout verdict proof that reviewer said fails
+- run: ['ls', '-l', '--time-style=full-iso', 'install.sh', 'pyproject.toml', 'tests/test_install.py', 'forgel_code/interactive.py', 'tests/test_live_work.py'] — compare modification times to see which files were recently changed
+- run: ['grep', '-rn', '\\.git', 'install.sh'] — check whether the installer requires a git checkout
+- run: ['ls', '-lT', 'install.sh', 'pyproject.toml', 'tests/test_install.py', 'forgel_code/interactive.py', 'tests/test_live_work.py', 'tests/test_remote_target.py'] — inspect file modification times
+- run: ['git', '-C', '/Users/okalistratov/Documents/sites/code', 'diff', '--stat', 'HEAD', '--', 'install.sh', 'tests', 'forgel_code'] — see which changed files are not yet committed
+- run: ['git', 'status', '--short'] — see which files in the tree are uncommitted
+- run: ['git', 'log', '--oneline', '-8'] — see the recent commits in the client repository
+- run: ['git', 'log', '--format=%h %ad %s', '--date=iso', '-12'] — check commit dates against the reviewer feedback
+- run: ['git', 'log', '--format=%h %ad %s', '--date=iso', '-5', '--', 'install.sh', 'tests/test_install.py'] — see when the installer and its tests last changed
+- read_file: tests/test_install.py — check how the install tests locate the repository root
+- read_file: tests/test_install.py — check the clean environment the installer tests build
+- run: ['git', 'ls-files', 'pyproject.toml', 'install.sh', '.gitignore', 'forgel_code'] — check whether key files are tracked in git
+- read_file: .gitignore — check ignore rules that might hide tracked files
+- bash: cd /Users/okalistratov/Documents/sites/code && D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && ls "$D" && (cd "$D" && python3 -m unittest tests.test_install.InstallerCase.test_install_exits_zero_and_prints_the_version 2>&1 | tail -20); rm -rf "$D" — run an install proof against a clean git checkout in a temp directory
+- run: ['sh', '-c', 'D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && ls "$D" && cd "$D" && python3 -m unittest tests.test_install.InstallerCase.test_install_exits_zero_and_prints_the_version 2>&1 | tail -30; rm -rf "$D"'] — run an install proof against a clean archive of HEAD
+- write_file: _clean_check.py — script to run the install proof against a clean HEAD checkout
+- run: ['python3', '_clean_check.py'] — run the install proof from a clean HEAD checkout
+- read_file: tests/test_install.py — find the test class that runs the plain install proof
+- edit_file: _clean_check.py — use the actual installer test name
+- run: ['python3', '_clean_check.py'] — run the install proof against a clean HEAD checkout
+- run: ['grep', '-n', 'test_install\\|_shared_source\\|Installation\\|install.sh\\|FORGEL_CODE_SOURCE', 'tests/test_release_audit_session.py', 'tests/test_release_audit_installed.py', 'tests/test_install_worker.py', 'tests/test_install_timeout_verdict.py'] — see how the other install proofs obtain their source tree
+- read_file: tests/test_release_audit_installed.py — read how the release audit install proofs build their source snapshot
+- read_file: tests/test_release_audit_installed.py — read the other snapshot builder in the release audit install proofs
+- run: ['git', 'log', '--stat', '--oneline', '-3'] — see what the recent task commits changed
+- run: ['git', 'show', '--stat', '--oneline', '181d94a'] — see what the last installer change commit touched
+- run: ['git', 'show', '--stat', '--oneline', '9202ee7'] — see the first task commit's file set
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — confirm the whole client suite from the current committed tree
+- run: ['grep', '-n', 'FORGEL_CODE_SOURCE\\|_shared_source\\|source\\b\\|install.sh', 'tests/test_release_audit_session.py'] — see how the release audit session installs the client
+- read_file: tests/test_release_audit_session.py — read the client installation setup used by the session audit proof
+- run: ['grep', '-n', 'grep', 'install.sh'] — see how the installer uses grep
+- run: ['grep', '-rn', 'grep', 'tests/test_install.py'] — see whether install tests exercise the source check directly
+- read_file: tests/test_install_sdk.py — check whether an sdk install test mutates the shared source snapshot
+- read_file: tests/test_install_sdk.py — check the other source-mutating sdk install tests
+- run: ['grep', '-rn', 'os.chdir\\|os.environ\\[.*\\] =\\|environ.setdefault\\|putenv', 'tests'] — find tests that mutate process-wide state affecting later proofs
+- run: ['grep', '-rn', 'TMPDIR\\|TEMP\\|TMP', 'tests/test_release_audit_session.py', 'tests/test_remote_target.py', 'tests/test_live_work.py', 'tests/fake_daemon.py', 'tests/delivery_engine.py'] — check whether new tests touch temp environment variables
+- run: ['grep', '-n', 'resolve_source\\|is_forgel_code_source\\|SOURCE=', 'install.sh'] — trace how the installer resolves and uses the source
+- run: ['grep', '-rn', 'not a Forgel Code checkout', '.'] — find every reference to the failure message, including tests
+- read_file: install.sh — read the installer setup before source resolution
+- read_file: install.sh — read the main flow around source resolution
+- read_file: install.sh — read the profile block functions that use grep
+- read_file: install.sh — read the uninstall block functions that use grep
+- run: ['grep', '-rn', 'rmtree\\|mkdtemp', 'tests'] — find temp-directory cleanup that could remove the shared source snapshot
+- read_file: tests/test_release_audit_installed.py — check the source directory removed by that test
+- read_file: tests/test_release_audit_installed.py — check the second source directory removed by that test
+- run: ['git', 'log', '-S', 'is_forgel_code_source', '--oneline', '--', 'install.sh'] — find when the source check was introduced
+- run: ['git', 'log', '-S', 'not a Forgel Code checkout', '--oneline', '--', 'install.sh'] — find the history of the source check message
+- read_file: tests/test_extras.py — check whether extras tests rewrite the repository's pyproject.toml
+- read_file: tests/test_extras.py — check the extras test temp tree setup
+- read_file: tests/test_extras.py — check the extras case root directory
+- read_file: tests/test_extras.py — check the extras case temporary root setup
+- run: ['python3', '-m', 'pytest', 'tests/test_install.py', '-k', 'test_install_exits_zero_and_prints_the_version', '-x', '-q'] — check whether the install proof fails when run through pytest
+- run: ['grep', '-n', '-A', '45', '^add_profile_block()', 'install.sh'] — see whether adding the profile block depends on grep
+- run: ['find', '.forgel', '-maxdepth', '3', '-type', 'f'] — check whether the transcript lives inside this repository
+- run: ['grep', '-rn', 'ROOT /.*write_text\\|(ROOT, \\|ROOT,\n', 'tests'] — find tests that write into the repository root
+- run: ['grep', '-rn', 'write_text', 'tests/test_install.py', 'tests/test_install_sdk.py', 'tests/test_install_engine.py', 'tests/test_install_environment.py', 'tests/test_packaging.py'] — check tests that write files around install proofs
+- run: ['grep', '-rn', 'FORGEL_CODE_SOURCE\\|snapshot\\|checkout', 'releases/0.16.0', 'CHANGELOG.md', 'docs'] — check documentation for the installer source snapshot contract
+- run: ['ls', '-la', 'docs', 'tests'] — list docs and tests to spot unusual files copied into snapshots
+- run: ['grep', '-rn', 'forgel-code-\\*\\|/tmp\\|gettempdir\\|TemporaryDirectory', 'tests/test_install.py', 'tests/test_install_sdk.py', 'tests/test_install_engine.py', 'tests/test_install_environment.py', 'tests/test_install_worker.py', 'tests/test_install_timeout_verdict.py', 'tests/test_release_audit_installed.py', 'tests/test_release_audit_session.py', 'tests/test_install_acquisition.py', 'tests/test_install_fresh_shell_answer.py', 'tests/test_install_bounded_stop.py'] — look for temp cleanup that could delete the shared source snapshot
+- run: ['sh', '-c', 'command -v python3.13 python3.12 python3.11 python3; python3 --version'] — see available interpreters that a reviewer might use
+- read_file: tests/test_install_engine.py — check how the engine install case obtains its source tree
+- read_file: tests/test_install.py — read the installer environment construction for the install proofs
+- run: ['grep', '-rn', '_shared_source\\|test_install import\\|IGNORED', 'tests'] — find every use and redefinition of the shared source helper
+- read_file: tests/test_check_cleanup.py — check the sys.path setup in the install helper tests
+- read_file: tests/test_install_fresh_shell_answer.py — check the sys.path setup in the fresh shell answer tests
+- read_file: tests/__init__.py — check the tests package initialisation for import side effects
+- run: ['git', 'show', '--stat', '--patch', '9202ee7'] — review the first task commit for global side effects
+- read_file: tests/test_install_acquisition.py — read existing tests around source validation and acquisition
+- run: ['grep', '-rn', 'checkout', 'tests/test_install.py', 'tests/test_install_acquisition.py', 'tests/test_cli.py', 'tests/test_cli_extra.py'] — find tests that exercise the installer's source checkout validation
+- run: ['grep', '-rn', 'FORGEL_CODE_SOURCE', 'README.md', 'CHANGELOG.md', 'docs/engine-contract.md'] — check the documented contract of the installer source option
+- write_file: _clean_check.py — compare clean checkout with working tree and rerun one install proof
+- run: ['python3', '_clean_check.py'] — compare clean archive with working tree for extra files
+- run: ['ls', '-l', '/bin/grep', '/usr/bin/grep'] — check where grep lives on this host
+- run: ['python3', '-c', "import shutil; print(shutil.which('grep'), shutil.which('awk'), shutil.which('sed'))"] — check tool locations visible to tests
+- read_file: tests/test_install.py — inspect the installation fixture that points at the shared source
+- read_file: _build_backend.py — check what the project's sdist contains
+- read_file: _build_backend.py — read the sdist file list built by the backend
+- run: ['grep', '-n', 'grep', 'tests/stub_engine/install.sh'] — check whether the stub engine installer uses grep
+- run: ['grep', '-n', 'egrep\\|fgrep\\|grep ', 'install.sh'] — list every grep invocation in the installer
+- edit_file: install.sh — make the source validation independent of an external grep tool
+- edit_file: install.sh — remove the grep dependency from profile block removal
+- edit_file: install.sh — remove the grep dependency from profile uninstall cleanup
+- read_file: tests/test_install.py — find the end of the installer test module to place the new check
+- edit_file: tests/test_install.py — add checks proving the installer accepts the checkout without a working external search tool
+- run: ['python3', '-m', 'unittest', 'tests.test_install.SourceCheckToolsetTest', '-v'] — run the new installer source-tool tests
+- run: ['sh', '-n', 'install.sh'] — check the modified installer parses under sh
+- delete_file: _clean_check.py — remove the temporary diagnostic script
+- run: ['python3', '-m', 'unittest', 'tests.test_install'] — run the installer test module after changing the installer
+- run: ['python3', '-m', 'unittest', 'tests.test_live_work', 'tests.test_remote_target', 'tests.test_release_audit_session'] — confirm the task's remote-session checks still pass after the installer change
+- run: ['python3', '-m', 'unittest', 'tests.test_install_worker', 'tests.test_install_timeout_verdict'] — re-run the install proofs over the changed installer
+- run: ['python3', '-m', 'unittest', 'tests.test_install_acquisition', 'tests.test_install_bounded_stop', 'tests.test_check_cleanup', 'tests.test_install_engine', 'tests.test_install_environment', 'tests.test_install_fresh_shell_answer', 'tests.test_install_sdk', 'tests.test_release_audit_installed'] — run every other install proof over the changed installer
+- run: ['git', 'status', '--short'] — list the files this task attempt changed
+- run: ['git', 'diff', '--', 'install.sh', 'tests/test_install.py'] — review the exact change set
