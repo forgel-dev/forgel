@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -904,6 +905,84 @@ class WorkStateTest(unittest.TestCase):
         self.assertNotIn("Current release: 20261227_show-recent", after)
         self.assertIn("Release stage: execution", after)
         self.assertIn("Working now: nobody is working at this moment.", after)
+
+    def _replace_tree(self) -> None:
+        """Replace the project tree with a copy, as a reset of state does."""
+
+        source = self.layout.root
+        snapshot_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(snapshot_tmp.cleanup)
+        snapshot = Path(snapshot_tmp.name) / "tree"
+        shutil.copytree(source, snapshot)
+        shutil.rmtree(source)
+        shutil.copytree(snapshot, source)
+
+    def _other_process_state(self) -> str:
+        """What another process sees for this project, closing stale work."""
+
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(REPO_ROOT / "src")
+        script = (
+            "import sys\n"
+            "from forgel import activity, work_state\n"
+            "from forgel.layout import ProjectLayout\n"
+            "layout = ProjectLayout.detect(sys.argv[1])\n"
+            "print('closed', activity.close_stale(layout))\n"
+            "print(work_state.render(layout))\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", script, str(self.layout.root)],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def _working_action(self) -> activity.ActivityHandle:
+        handle = activity.begin(
+            self.layout,
+            actor="coding agent",
+            stage="verification",
+            action="check the greeting",
+            work="task",
+            work_id="t1",
+            title="The current task",
+        )
+        self.addCleanup(handle.finish)
+        return handle
+
+    def test_a_live_process_keeps_working_after_its_project_tree_is_replaced(
+        self,
+    ) -> None:
+        self._release(status="running")
+        self._task(status="running")
+        self._working_action()
+
+        self._replace_tree()
+        self._working_action()
+
+        seen = self._other_process_state()
+        self.assertIn("closed 0", seen)
+        self.assertIn(
+            "Working now: the coder — check the greeting", seen
+        )
+
+    def test_an_unlocked_copy_of_a_lease_does_not_end_a_live_process(
+        self,
+    ) -> None:
+        self._release(status="running")
+        self._task(status="running")
+        self._working_action()
+
+        self._replace_tree()
+
+        seen = self._other_process_state()
+        self.assertIn("closed 0", seen)
+        self.assertIn(
+            "Working now: the coder — check the greeting", seen
+        )
 
     def test_reconciling_closes_actions_a_killed_process_left_running(
         self,

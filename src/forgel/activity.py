@@ -60,8 +60,11 @@ _open_lock = threading.Lock()
 
 # The process that wrote an action is recorded with it, and each process holds
 # an exclusive lease file for as long as it lives. A lease the operating system
-# released means its process is gone, even when it stopped without closing its
-# actions: a journal record left running then cannot still be running.
+# released from a process that is no longer running means its process is gone,
+# even when it stopped without closing its actions: a journal record left
+# running then cannot still be running. A lease file that is only an unlocked
+# copy of another process's lease (the project tree was replaced under it) is
+# not such proof: the process it names still holds its lease elsewhere.
 _HOST = socket.gethostname()
 _owner_lock = threading.Lock()
 _owner_pid = os.getpid()
@@ -124,24 +127,44 @@ def _drop_gone_leases() -> None:
             pass
 
 
+def _lease_matches(fd: int, path: Path) -> bool:
+    """Whether a held lease descriptor is still the file at its path.
+
+    A project tree replaced under a running process carries a copy of the
+    lease file instead of the locked file the process holds, so the descriptor
+    no longer guards the path and must be taken again there.
+    """
+
+    try:
+        current = os.stat(str(path))
+        held = os.fstat(fd)
+    except OSError:
+        return False
+    return current.st_dev == held.st_dev and current.st_ino == held.st_ino
+
+
 def _hold_lease(layout: ProjectLayout) -> None:
     """Hold this process's lease file for one project while it runs."""
 
     token = _current_token()
     key = str(journal_path(layout).parent)
+    lease = _lease_path(layout, token)
     with _owner_lock:
         _drop_gone_leases()
-        if key in _lease_fds:
-            return
+        held = _lease_fds.get(key)
+        if held is not None:
+            if _lease_matches(held, lease):
+                return
+            _lease_fds.pop(key, None)
+            try:
+                os.close(held)
+            except OSError:
+                pass
         fd = -1
         try:
             directory = _processes_dir(layout)
             directory.mkdir(parents=True, exist_ok=True)
-            fd = os.open(
-                str(_lease_path(layout, token)),
-                os.O_RDWR | os.O_CREAT,
-                0o644,
-            )
+            fd = os.open(str(lease), os.O_RDWR | os.O_CREAT, 0o644)
             if fcntl is not None:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             _lease_fds[key] = fd
@@ -236,7 +259,10 @@ def owner_alive(
                     return _pid_alive(record.get("pid"))
                 else:
                     fcntl.flock(fd, fcntl.LOCK_UN)
-                    return False
+                    # An unlocked lease file is proof of a stopped process only
+                    # when the process it names is gone too; a running process
+                    # may hold its lease on a file the path no longer names.
+                    return _pid_alive(record.get("pid"))
                 finally:
                     os.close(fd)
     return _pid_alive(record.get("pid"))
