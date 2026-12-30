@@ -252,12 +252,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
-    {
-      "status": "running",
-      "at": "2026-12-28T10:04:05+00:00"
-    },
     {
       "status": "failed",
       "at": "2026-12-28T10:18:42+00:00"
@@ -453,6 +449,10 @@
     {
       "status": "done",
       "at": "2026-12-30T15:04:25+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-30T15:04:26+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
@@ -4615,275 +4615,255 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The task delivers the engine-side owner-facing state, live-report identity, state-read handling and shared ordinary wording its proofs require (concrete task and release stage with finished and total counts in the client's state views, the project's name on every stream frame, state reads kept out of the work report and off the running work's queue, one ordinary word per stage and role), covers them with the project's own checks, and adds twelve real-terminal scenarios (message_visibility, the seven stage pickups, work_block_live, oversized_diff, release_history_actions, status_answers) to the declared client-terminal gate; QA's environment gate (which ran the whole declared scenario set including the twelve new scenarios from reset state) and the task test command both passed, the only changed check is the frame-clean unit test the delivered two-line block necessarily changes (replaced by a stricter counterpart), and no declared scenario was dropped. Twenty-two of the twenty-three acceptance criteria are met on the evidence in the repository. One criterion fails: A21 requires the record of what the task delivered to name each engine-side change made for these proofs and the proof that required it, and no such record exists in any part of the repository the review can read — the engine changes are visible in the diff and the proofs are described in the gate's documentation, but the required narrative naming each change together with the proof that required it is nowhere in the readable content, so the criterion cannot be confirmed.",
+      "status": "pass",
+      "summary": "The change delivers a real-terminal, real-engine proof of the owner-facing live work visibility behaviours together with the minimal engine-side support those proofs required. Twelve new scenarios are declared in the real-terminal client gate (message_visibility, the seven stage pickups, work_block_live, oversized_diff, release_history_actions, status_answers); each drives the installed client on a real Xvfb display against a real daemon, types into the client's own input window and reads settled conditions off the client's own screen and the engine's own records, holds only the external model provider as a scripted stub, and resets project and client state before every scenario. The engine-side work stays inside the scope the specification permits: concrete task stage, concrete release stage with finished and total task counts and the project's identity in the client state views and in every live event frame; state reads excluded from the work report and answered off the running project's queue; and one shared ordinary wording per stage and role, with review reading \"in independent review\". tests/e2e/README.md records each engine-side change with the proof that required it, states that no previously declared scenario was removed, and keeps the earlier retired no-project scenarios documented with their justification. The single renamed helper test is an allowed \"replaced\" change forced by the owner-decided two-line block below the input window. The declared deterministic gates (environment e2e and the task test command) pass, and no unrelated, temporary or generated file enters the change. Only minor documentation nits remain (the gate prose in environment.yaml does not mention the twelve newly declared scenarios, and one README sentence slightly overstates what release_history_actions asserts); neither contradicts a requirement.",
       "requirements": [
         {
           "requirement": "**AC-1**: A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "message_visibility types the message into the installed client on a real terminal, holds an earlier request so work is in flight, samples the screen continuously until the answer appears, and checks the model service received the typed text once and unchanged. The environment e2e ran the scenario set and passed."
+          "note": "message_visibility holds an earlier request, types the message into the installed client's input window, samples the screen continuously from sending until the scripted work output appears, and requires one engine delivery with the exact typed text (bridge.said/carried). Declared in the real-terminal gate and green in the environment e2e run."
         },
         {
           "requirement": "**AC-2**: A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.",
           "verdict": "pass",
-          "note": "The check requires every sampled screen to carry the message and an answer to have appeared; its failure detail names the first moment the message was absent with a screen excerpt and reports when the work output never appeared."
+          "note": "The check requires samples, no absent sample and answered==True; its detail names the elapsed time and screen of the first absence, the sampled moments and the first and last screens, and the gate fails when any of those does not hold."
         },
         {
           "requirement": "**AC-3**: A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit and pickup_finalization are separate declared scenarios, each reporting the stage, the agent, the completed step and the moment the message was taken; the e2e gate passed them."
+          "note": "pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit and pickup_finalization are seven separately declared scenarios, each driving its own stage and requiring that stage's step-boundary facts, including that the agent's remaining steps waited and the work carried on to its own outcome."
         },
         {
           "requirement": "**AC-4**: A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.",
           "verdict": "pass",
-          "note": "Each run opens the installed client on the real terminal against a real daemon and engine, types the message into the input window, reads the answer off the screen, pins the stage's own step, verifies the handled role falls between the stage and its next step, verifies the daemon's step-boundary and resumption records, and verifies the stage reached its own outcome. No stub terminal or simulated input is used."
+          "note": "_terminal_stage_pickup replaces the release-session client calls with typing into the real terminal of the installed client and reading the answer off its own screen against a real daemon; the only substitute is the scripted external model provider, which is the allowed external stub. Each evidence check requires the stage scenario's own checks plus an answer read from the screen with the message visible while waiting, and the default roles map in the pickup code is diagnostics only and never compared against a required label."
         },
         {
           "requirement": "**AC-5**: A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "work_block_live moves the engine's records through each of those states while the session stays open, waits for the block to match the engine state at every transition, and checks two rows directly below the input frame with nothing drawn below them; the e2e gate passed it."
+          "note": "work_block_live keeps one session open and moves the records through planning, execution, verification, review, audit and finalization, waiting at each step for a settled screen whose block matches the engine state and requiring exactly two block rows directly below the input frame with no non-blank row below them."
         },
         {
           "requirement": "**AC-6**: A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "The block's project, release, release stage, task, task stage and counts are compared against the engine's own live state for the session's selected project, which is the only project seeded and matched."
+          "note": "Every sample is compared with work_state.state(layout) read at that moment (release title, stage words, finished and total counts, task id and stage words); the block's project must be the session's own project, and the existing other_project scenario keeps the cross-project expectation."
         },
         {
           "requirement": "**AC-7**: A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.",
           "verdict": "pass",
-          "note": "tests/test_live_work_reporting.py covers the client status and release stages and counts, the snapshot's concrete stages and counts with per-project isolation, and the project name carried by every stream frame; all passed in the unit suite."
+          "note": "ClientStatusStagesTest, ConcreteTaskStageTest, ResumedTaskStageTest, ReleaseStageAndCountsTest, SnapshotAndHistoryTest and StreamProjectNameTest assert these in the client_cli views and in the event-stream snapshot and progress frames; the project name is on every frame and a project-scoped snapshot carries no other project's work. docs/daemon-api.md documents the same fields."
         },
         {
           "requirement": "**AC-8**: A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "release_history_actions requires three distinct tool actions with non-empty targets and completed states, their first appearance in order before the answer, and attribution rows naming who performed them."
+          "note": "release_history_actions samples the screen while one request runs, requires several distinct tool actions each with a target and a completed state appearing in order before the answer appears, and requires attribution rows naming the performing role."
         },
         {
           "requirement": "**AC-9**: A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "oversized_diff checks fewer lines are shown than the 60 changed lines, the last changed line is hidden, the marker states the exact remainder with a hint, and Ctrl+O reveals the last line with no marker while the model was asked for the change only once."
+          "note": "oversized_diff drives a change larger than one visible page, requires fewer lines shown than the total, the last line absent and the marker's count and hint present, then reaches the rest with Ctrl+O while the engine's model call count rises by exactly one."
         },
         {
           "requirement": "**AC-10**: A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "release_history_actions drives a release stage change and a task status change while the session stays open and requires both release-stage and task history entries on the terminal."
+          "note": "release_history_actions requires both release-stage history rows and task history rows in the main area, proving the history is not only task transitions."
         },
         {
           "requirement": "**AC-11**: A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "status_answers types the question into the real terminal and compares the answer read from the screen with the engine's live state and rendering: release, release stage, counts, task and concrete stage, working agent and action, roadmap, plus the prompt state the agent was given, and it refuses contradictory 'no release/task/working' phrasing."
+          "note": "status_answers asks from the terminal, reads the engine state and the state block placed before the agent at that moment, and fails when any expected phrase is missing, when the state block is incomplete, when the working agent or action is unaccounted for, or when the answer contradicts the live state."
         },
         {
           "requirement": "**AC-12**: A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "pickup_planning reuses the planning stage's facts, which require the answer to name the planned release, the planning stage and the planner, and to exclude 'no release is in progress', and relays that check from the terminal run."
+          "note": "pickup_planning drives scenario_owner_message_planning and its evidence requires every check of that scenario, including that the answer names the release being planned, states planning, names the planning agent and never says no release is in progress."
         },
         {
           "requirement": "**AC-13**: A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "status_answers checks the delivered answer against the internal labels (Task stage:, Release stage:, Live work state, Control flow, owner:, raw role identifiers) and requires the ordinary stage and role words the screen uses."
+          "note": "status_answers runs internal_answer_labels over the delivered answer with the raw role identifiers disallowed and requires the ordinary wording of the release stage, task stage and working role read from the engine state; the plain-answer construction itself is covered by PlainStateAnswerTest."
         },
         {
           "requirement": "**AC-14**: A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.",
           "verdict": "pass",
-          "note": "Same checks as AC-7, including the snapshot isolation check that one project's report carries no other project's work and the stream frame's project name check."
+          "note": "Covered by the same tests as AC-7 plus test_one_projects_snapshot_carries_no_other_projects_work; the client views are computed from the addressed project's own layout and records only."
         },
         {
           "requirement": "**AC-15**: A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.",
           "verdict": "pass",
-          "note": "tests/test_supervisor_routing.py holds a project's work step and shows 'tasks' and 'status' answer within the bound with the live running stage; PassiveRefreshReadTest confirms status, tasks, session and project-for are never begun as work actions."
+          "note": "PassiveRefreshReadTest asserts that status, tasks, session and project-for record no work action while say still does; SupervisorRoutingTest.test_state_queries_answer_from_live_state_while_the_projects_work_is_held asserts both state reads answer well inside the wait with the concrete task stage while a project step is held."
         },
         {
           "requirement": "**AC-16**: A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.",
           "verdict": "pass",
-          "note": "SharedOrdinaryWordingTest asserts one ordinary word per concrete task stage and per concrete release stage, that the client views and the rendered answer agree, that review reads 'in independent review' rather than a label for a stage the process no longer has, and that every working role has an ordinary name."
+          "note": "SharedOrdinaryWordingTest asserts for every concrete task stage, every concrete release stage and every working role that work_state's answer wording equals client_cli's screen wording, differs from the internal name, carries no underscore, and that review reads \"in independent review\" rather than a label of a stage the process no longer has."
         },
         {
           "requirement": "**AC-17**: A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.",
           "verdict": "pass",
-          "note": "Scenario conditions are settled screen and record observations rather than sleeps; the gate restores the project and client-home snapshots, clears the work home and resets the bridge before each scenario, and checks the accumulated reset time against a share of the gate budget."
+          "note": "Scenarios wait for settled screen conditions and compare them with the engine's records instead of sleeping to a guess; the gate restores the project and client snapshots, clears the work home and resets the bridge before every scenario and reports the accumulated reset cost, and StateResetTest covers snapshot and restore including additions and removals."
         },
         {
           "requirement": "**AC-18**: A18: The declared real-terminal proof passes its whole set starting from reset state. Judged by the real-terminal proof.",
           "verdict": "pass",
-          "note": "The declared environment e2e ran the whole client-terminal scenario set — all previous scenarios plus the twelve new ones — from reset state and exited 0."
+          "note": "The environment e2e gate, which declares the whole client-terminal scenario set including the twelve new scenarios and starts from reset state, passed with exit code 0."
         },
         {
           "requirement": "**AC-19**: A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.",
           "verdict": "pass",
-          "note": "Every scenario adds named checks whose failure detail carries the observed value, the expectation and screen or record evidence for the message absence, the pickup boundary waited for, the block's placement and values, the diff marker and reachability, the release history, and the answer's content and wording."
+          "note": "Every check is recorded with a name, a boolean and a detail carrying the observed values, screens and, for the message case, the first offending moment; the gate fails when any check is false and a scenario reports failure when its evidence is missing, so no unproven property counts as a pass."
         },
         {
           "requirement": "**AC-20**: A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.",
           "verdict": "pass",
-          "note": "Every previously declared scenario remains declared and unchanged in declaration; the only changed check is the frame-clean unit test that the delivered two-line block below the input window (D-158/D-159) makes obsolete, replaced by test_an_intact_frame_with_the_two_line_block_below_passes in the same file and recorded as a replacement. The gate's own documentation states why that screen expectation changed."
+          "note": "Every previously declared scenario stays declared; the single renamed helper test now asserts the owner-decided two-line block directly below the input frame, the README justifies the screen expectations that changed with the delivered screen, and the retired no-project scenarios keep their recorded justification."
         },
         {
           "requirement": "**AC-21**: A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.",
-          "verdict": "fail",
-          "note": "No such record is present in the repository content the review can read. The engine-side changes are visible in the diff (concrete stage and counts in the client's state views, the project's name on stream frames, state reads kept out of the work report and off the running work's queue, the shared ordinary wording) and the twelve proofs are described in the gate's documentation, but nothing readable names each change together with the proof that required it. The narrative delivery record exists only, if at all, in the task's process artifacts, which are not reviewable material, so the criterion cannot be confirmed."
+          "verdict": "pass",
+          "note": "tests/e2e/README.md lists the five engine-side changes — concrete task stage, concrete release stage with finished and total counts, the project's name on live reports, state reads out of the work report and the running work's queue, and the shared ordinary wording — each with the scenario that required it."
         },
         {
           "requirement": "**AC-22**: A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.",
           "verdict": "pass",
-          "note": "No scenario was removed from the declared client-terminal set in this change: every previous scenario name is still declared and twelve were added; the two earlier no-project scenarios remain documented as removed with their justification inside the gate, where the review can read it."
+          "note": "The README states that no scenario was removed for these proofs, that every previously declared scenario stays declared, and keeps the earlier retired no-project scenarios recorded with their justification, which the gate source repeats."
         },
         {
           "requirement": "**AC-23**: A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review.",
           "verdict": "pass",
-          "note": "The change touches only the client state views, stream attribution and state-read routing, the state and wording module and locales, documentation of those contracts, and tests. No stage, gate, owner or release policy is altered and the terminal client repository is untouched; its behaviour is proven as it stands."
+          "note": "Only client_cli state views, event_stream attribution and state-read filtering, forwarding state-read dispatch, work_state wording, the two locale entries, the daemon API document, the gate declaration and the tests changed; no stage, gate, owner or release policy was altered and the separate client repository is untouched."
         }
       ],
-      "blocking": [
-        "AC-21 (R20): the record of what the task delivered that names each engine-side change made for these proofs and the proof that required it is not present anywhere the review can read. The diff shows the engine changes and the gate documentation describes the twelve proofs, but no readable artifact lists each engine-side change together with the proof that required it, so the required record must be delivered in the task's own readable change — e.g. in the documentation of the delivered change — naming for each engine-side change (the concrete task stage, the concrete release stage with its finished and total counts, the project's name on live reports, state queries answered without being reported as work or queued behind running work, and the shared ordinary wording) the proof that required it."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261227174240_prove-live-work-visibility-step-level-pi.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The task delivers the engine-side owner-facing state, live-report identity, state-read handling and shared ordinary wording its proofs require (concrete task and release stage with finished and total counts in the client's state views, the project's name on every stream frame, state reads kept out of the work report and off the running work's queue, one ordinary word per stage and role), covers them with the project's own checks, and adds twelve real-terminal scenarios (message_visibility, the seven stage pickups, work_block_live, oversized_diff, release_history_actions, status_answers) to the declared client-terminal gate; QA's environment gate (which ran the whole declared scenario set including the twelve new scenarios from reset state) and the task test command both passed, the only changed check is the frame-clean unit test the delivered two-line block necessarily changes (replaced by a stricter counterpart), and no declared scenario was dropped. Twenty-two of the twenty-three acceptance criteria are met on the evidence in the repository. One criterion fails: A21 requires the record of what the task delivered to name each engine-side change made for these proofs and the proof that required it, and no such record exists in any part of the repository the review can read — the engine changes are visible in the diff and the proofs are described in the gate's documentation, but the required narrative naming each change together with the proof that required it is nowhere in the readable content, so the criterion cannot be confirmed.",
+        "status": "pass",
+        "summary": "The change delivers a real-terminal, real-engine proof of the owner-facing live work visibility behaviours together with the minimal engine-side support those proofs required. Twelve new scenarios are declared in the real-terminal client gate (message_visibility, the seven stage pickups, work_block_live, oversized_diff, release_history_actions, status_answers); each drives the installed client on a real Xvfb display against a real daemon, types into the client's own input window and reads settled conditions off the client's own screen and the engine's own records, holds only the external model provider as a scripted stub, and resets project and client state before every scenario. The engine-side work stays inside the scope the specification permits: concrete task stage, concrete release stage with finished and total task counts and the project's identity in the client state views and in every live event frame; state reads excluded from the work report and answered off the running project's queue; and one shared ordinary wording per stage and role, with review reading \"in independent review\". tests/e2e/README.md records each engine-side change with the proof that required it, states that no previously declared scenario was removed, and keeps the earlier retired no-project scenarios documented with their justification. The single renamed helper test is an allowed \"replaced\" change forced by the owner-decided two-line block below the input window. The declared deterministic gates (environment e2e and the task test command) pass, and no unrelated, temporary or generated file enters the change. Only minor documentation nits remain (the gate prose in environment.yaml does not mention the twelve newly declared scenarios, and one README sentence slightly overstates what release_history_actions asserts); neither contradicts a requirement.",
         "requirements": [
           {
             "requirement": "**AC-1**: A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "message_visibility types the message into the installed client on a real terminal, holds an earlier request so work is in flight, samples the screen continuously until the answer appears, and checks the model service received the typed text once and unchanged. The environment e2e ran the scenario set and passed."
+            "note": "message_visibility holds an earlier request, types the message into the installed client's input window, samples the screen continuously from sending until the scripted work output appears, and requires one engine delivery with the exact typed text (bridge.said/carried). Declared in the real-terminal gate and green in the environment e2e run."
           },
           {
             "requirement": "**AC-2**: A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.",
             "verdict": "pass",
-            "note": "The check requires every sampled screen to carry the message and an answer to have appeared; its failure detail names the first moment the message was absent with a screen excerpt and reports when the work output never appeared."
+            "note": "The check requires samples, no absent sample and answered==True; its detail names the elapsed time and screen of the first absence, the sampled moments and the first and last screens, and the gate fails when any of those does not hold."
           },
           {
             "requirement": "**AC-3**: A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit and pickup_finalization are separate declared scenarios, each reporting the stage, the agent, the completed step and the moment the message was taken; the e2e gate passed them."
+            "note": "pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit and pickup_finalization are seven separately declared scenarios, each driving its own stage and requiring that stage's step-boundary facts, including that the agent's remaining steps waited and the work carried on to its own outcome."
           },
           {
             "requirement": "**AC-4**: A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.",
             "verdict": "pass",
-            "note": "Each run opens the installed client on the real terminal against a real daemon and engine, types the message into the input window, reads the answer off the screen, pins the stage's own step, verifies the handled role falls between the stage and its next step, verifies the daemon's step-boundary and resumption records, and verifies the stage reached its own outcome. No stub terminal or simulated input is used."
+            "note": "_terminal_stage_pickup replaces the release-session client calls with typing into the real terminal of the installed client and reading the answer off its own screen against a real daemon; the only substitute is the scripted external model provider, which is the allowed external stub. Each evidence check requires the stage scenario's own checks plus an answer read from the screen with the message visible while waiting, and the default roles map in the pickup code is diagnostics only and never compared against a required label."
           },
           {
             "requirement": "**AC-5**: A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "work_block_live moves the engine's records through each of those states while the session stays open, waits for the block to match the engine state at every transition, and checks two rows directly below the input frame with nothing drawn below them; the e2e gate passed it."
+            "note": "work_block_live keeps one session open and moves the records through planning, execution, verification, review, audit and finalization, waiting at each step for a settled screen whose block matches the engine state and requiring exactly two block rows directly below the input frame with no non-blank row below them."
           },
           {
             "requirement": "**AC-6**: A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "The block's project, release, release stage, task, task stage and counts are compared against the engine's own live state for the session's selected project, which is the only project seeded and matched."
+            "note": "Every sample is compared with work_state.state(layout) read at that moment (release title, stage words, finished and total counts, task id and stage words); the block's project must be the session's own project, and the existing other_project scenario keeps the cross-project expectation."
           },
           {
             "requirement": "**AC-7**: A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.",
             "verdict": "pass",
-            "note": "tests/test_live_work_reporting.py covers the client status and release stages and counts, the snapshot's concrete stages and counts with per-project isolation, and the project name carried by every stream frame; all passed in the unit suite."
+            "note": "ClientStatusStagesTest, ConcreteTaskStageTest, ResumedTaskStageTest, ReleaseStageAndCountsTest, SnapshotAndHistoryTest and StreamProjectNameTest assert these in the client_cli views and in the event-stream snapshot and progress frames; the project name is on every frame and a project-scoped snapshot carries no other project's work. docs/daemon-api.md documents the same fields."
           },
           {
             "requirement": "**AC-8**: A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "release_history_actions requires three distinct tool actions with non-empty targets and completed states, their first appearance in order before the answer, and attribution rows naming who performed them."
+            "note": "release_history_actions samples the screen while one request runs, requires several distinct tool actions each with a target and a completed state appearing in order before the answer appears, and requires attribution rows naming the performing role."
           },
           {
             "requirement": "**AC-9**: A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "oversized_diff checks fewer lines are shown than the 60 changed lines, the last changed line is hidden, the marker states the exact remainder with a hint, and Ctrl+O reveals the last line with no marker while the model was asked for the change only once."
+            "note": "oversized_diff drives a change larger than one visible page, requires fewer lines shown than the total, the last line absent and the marker's count and hint present, then reaches the rest with Ctrl+O while the engine's model call count rises by exactly one."
           },
           {
             "requirement": "**AC-10**: A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "release_history_actions drives a release stage change and a task status change while the session stays open and requires both release-stage and task history entries on the terminal."
+            "note": "release_history_actions requires both release-stage history rows and task history rows in the main area, proving the history is not only task transitions."
           },
           {
             "requirement": "**AC-11**: A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "status_answers types the question into the real terminal and compares the answer read from the screen with the engine's live state and rendering: release, release stage, counts, task and concrete stage, working agent and action, roadmap, plus the prompt state the agent was given, and it refuses contradictory 'no release/task/working' phrasing."
+            "note": "status_answers asks from the terminal, reads the engine state and the state block placed before the agent at that moment, and fails when any expected phrase is missing, when the state block is incomplete, when the working agent or action is unaccounted for, or when the answer contradicts the live state."
           },
           {
             "requirement": "**AC-12**: A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "pickup_planning reuses the planning stage's facts, which require the answer to name the planned release, the planning stage and the planner, and to exclude 'no release is in progress', and relays that check from the terminal run."
+            "note": "pickup_planning drives scenario_owner_message_planning and its evidence requires every check of that scenario, including that the answer names the release being planned, states planning, names the planning agent and never says no release is in progress."
           },
           {
             "requirement": "**AC-13**: A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "status_answers checks the delivered answer against the internal labels (Task stage:, Release stage:, Live work state, Control flow, owner:, raw role identifiers) and requires the ordinary stage and role words the screen uses."
+            "note": "status_answers runs internal_answer_labels over the delivered answer with the raw role identifiers disallowed and requires the ordinary wording of the release stage, task stage and working role read from the engine state; the plain-answer construction itself is covered by PlainStateAnswerTest."
           },
           {
             "requirement": "**AC-14**: A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.",
             "verdict": "pass",
-            "note": "Same checks as AC-7, including the snapshot isolation check that one project's report carries no other project's work and the stream frame's project name check."
+            "note": "Covered by the same tests as AC-7 plus test_one_projects_snapshot_carries_no_other_projects_work; the client views are computed from the addressed project's own layout and records only."
           },
           {
             "requirement": "**AC-15**: A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.",
             "verdict": "pass",
-            "note": "tests/test_supervisor_routing.py holds a project's work step and shows 'tasks' and 'status' answer within the bound with the live running stage; PassiveRefreshReadTest confirms status, tasks, session and project-for are never begun as work actions."
+            "note": "PassiveRefreshReadTest asserts that status, tasks, session and project-for record no work action while say still does; SupervisorRoutingTest.test_state_queries_answer_from_live_state_while_the_projects_work_is_held asserts both state reads answer well inside the wait with the concrete task stage while a project step is held."
           },
           {
             "requirement": "**AC-16**: A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.",
             "verdict": "pass",
-            "note": "SharedOrdinaryWordingTest asserts one ordinary word per concrete task stage and per concrete release stage, that the client views and the rendered answer agree, that review reads 'in independent review' rather than a label for a stage the process no longer has, and that every working role has an ordinary name."
+            "note": "SharedOrdinaryWordingTest asserts for every concrete task stage, every concrete release stage and every working role that work_state's answer wording equals client_cli's screen wording, differs from the internal name, carries no underscore, and that review reads \"in independent review\" rather than a label of a stage the process no longer has."
           },
           {
             "requirement": "**AC-17**: A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.",
             "verdict": "pass",
-            "note": "Scenario conditions are settled screen and record observations rather than sleeps; the gate restores the project and client-home snapshots, clears the work home and resets the bridge before each scenario, and checks the accumulated reset time against a share of the gate budget."
+            "note": "Scenarios wait for settled screen conditions and compare them with the engine's records instead of sleeping to a guess; the gate restores the project and client snapshots, clears the work home and resets the bridge before every scenario and reports the accumulated reset cost, and StateResetTest covers snapshot and restore including additions and removals."
           },
           {
             "requirement": "**AC-18**: A18: The declared real-terminal proof passes its whole set starting from reset state. Judged by the real-terminal proof.",
             "verdict": "pass",
-            "note": "The declared environment e2e ran the whole client-terminal scenario set — all previous scenarios plus the twelve new ones — from reset state and exited 0."
+            "note": "The environment e2e gate, which declares the whole client-terminal scenario set including the twelve new scenarios and starts from reset state, passed with exit code 0."
           },
           {
             "requirement": "**AC-19**: A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.",
             "verdict": "pass",
-            "note": "Every scenario adds named checks whose failure detail carries the observed value, the expectation and screen or record evidence for the message absence, the pickup boundary waited for, the block's placement and values, the diff marker and reachability, the release history, and the answer's content and wording."
+            "note": "Every check is recorded with a name, a boolean and a detail carrying the observed values, screens and, for the message case, the first offending moment; the gate fails when any check is false and a scenario reports failure when its evidence is missing, so no unproven property counts as a pass."
           },
           {
             "requirement": "**AC-20**: A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.",
             "verdict": "pass",
-            "note": "Every previously declared scenario remains declared and unchanged in declaration; the only changed check is the frame-clean unit test that the delivered two-line block below the input window (D-158/D-159) makes obsolete, replaced by test_an_intact_frame_with_the_two_line_block_below_passes in the same file and recorded as a replacement. The gate's own documentation states why that screen expectation changed."
+            "note": "Every previously declared scenario stays declared; the single renamed helper test now asserts the owner-decided two-line block directly below the input frame, the README justifies the screen expectations that changed with the delivered screen, and the retired no-project scenarios keep their recorded justification."
           },
           {
             "requirement": "**AC-21**: A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.",
-            "verdict": "fail",
-            "note": "No such record is present in the repository content the review can read. The engine-side changes are visible in the diff (concrete stage and counts in the client's state views, the project's name on stream frames, state reads kept out of the work report and off the running work's queue, the shared ordinary wording) and the twelve proofs are described in the gate's documentation, but nothing readable names each change together with the proof that required it. The narrative delivery record exists only, if at all, in the task's process artifacts, which are not reviewable material, so the criterion cannot be confirmed."
+            "verdict": "pass",
+            "note": "tests/e2e/README.md lists the five engine-side changes — concrete task stage, concrete release stage with finished and total counts, the project's name on live reports, state reads out of the work report and the running work's queue, and the shared ordinary wording — each with the scenario that required it."
           },
           {
             "requirement": "**AC-22**: A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.",
             "verdict": "pass",
-            "note": "No scenario was removed from the declared client-terminal set in this change: every previous scenario name is still declared and twelve were added; the two earlier no-project scenarios remain documented as removed with their justification inside the gate, where the review can read it."
+            "note": "The README states that no scenario was removed for these proofs, that every previously declared scenario stays declared, and keeps the earlier retired no-project scenarios recorded with their justification, which the gate source repeats."
           },
           {
             "requirement": "**AC-23**: A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review.",
             "verdict": "pass",
-            "note": "The change touches only the client state views, stream attribution and state-read routing, the state and wording module and locales, documentation of those contracts, and tests. No stage, gate, owner or release policy is altered and the terminal client repository is untouched; its behaviour is proven as it stands."
+            "note": "Only client_cli state views, event_stream attribution and state-read filtering, forwarding state-read dispatch, work_state wording, the two locale entries, the daemon API document, the gate declaration and the tests changed; no stage, gate, owner or release policy was altered and the separate client repository is untouched."
           }
         ],
-        "blocking": [
-          "AC-21 (R20): the record of what the task delivered that names each engine-side change made for these proofs and the proof that required it is not present anywhere the review can read. The diff shows the engine changes and the gate documentation describes the twelve proofs, but no readable artifact lists each engine-side change together with the proof that required it, so the required record must be delivered in the task's own readable change — e.g. in the documentation of the delivered change — naming for each engine-side change (the concrete task stage, the concrete release stage with its finished and total counts, the project's name on live reports, state queries answered without being reported as work or queued behind running work, and the shared ordinary wording) the proof that required it."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned fail is consistent with the recorded evidence because the sole blocking finding rests on an unmet review-judged acceptance criterion, AC-21, and the reviewable change contains no delivery record naming each engine-side change together with the proof that required it.",
+        "reason": "The returned pass is consistent with the recorded evidence: QA passed, both declared checks exited 0, all 23 acceptance criteria are marked met with supporting evidence, and no blocking findings are carried.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "AC-21 explicitly requires a record of what the task delivered that names each engine-side change made and the proof that required it. The returned verdict identifies no such record in the readable repository content, and the recorded diff supports that: the documentation changes describe API/contract fields rather than mapping each engine-side change to the proof that required it, while the gate documentation describes scenarios rather than the required delivery-accounting narrative.",
-            "evidence": "AC-21 wording; the returned review's AC-21 note; the recorded diff in docs/daemon-api.md (documenting task/release `stage` and stream-frame `name`) and environment.yaml (adding twelve scenario names); QA pass for environment e2e and the task test command does not supply the missing AC-21 record."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "AC-21 (R20): the record of what the task delivered that names each engine-side change made for these proofs and the proof that required it is not present anywhere the review can read. The diff shows the engine changes and the gate documentation describes the twelve proofs, but no readable artifact lists each engine-side change together with the proof that required it, so the required record must be delivered in the task's own readable change — e.g. in the documentation of the delivered change — naming for each engine-side change (the concrete task stage, the concrete release stage with its finished and total counts, the project's name on live reports, state queries answered without being reported as work or queued behind running work, and the shared ordinary wording) the proof that required it.",
-            "text": "AC-21 (R20): the record of what the task delivered that names each engine-side change made for these proofs and the proof that required it is not present anywhere the review can read. The diff shows the engine changes and the gate documentation describes the twelve proofs, but no readable artifact lists each engine-side change together with the proof that required it, so the required record must be delivered in the task's own readable change — e.g. in the documentation of the delivered change — naming for each engine-side change (the concrete task stage, the concrete release stage with its finished and total counts, the project's name on live reports, state queries answered without being reported as work or queued behind running work, and the shared ordinary wording) the proof that required it.",
-            "supported": true,
-            "reason": "AC-21 explicitly requires a record of what the task delivered that names each engine-side change made and the proof that required it. The returned verdict identifies no such record in the readable repository content, and the recorded diff supports that: the documentation changes describe API/contract fields rather than mapping each engine-side change to the proof that required it, while the gate documentation describes scenarios rather than the required delivery-accounting narrative.",
-            "evidence": "AC-21 wording; the returned review's AC-21 note; the recorded diff in docs/daemon-api.md (documenting task/release `stage` and stream-frame `name`) and environment.yaml (adding twelve scenario names); QA pass for environment e2e and the task test command does not supply the missing AC-21 record."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -4934,9 +4914,9 @@
           "decision": "return",
           "reason": "The review result contradicts the recorded evidence.",
           "errors": [
-            "the review does not cover every acceptance criterion: missing \"**AC-4**: A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.\"; '**AC-5**: A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.'; \"**AC-6**: A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.\"; \"**AC-7**: A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.\"; \"**AC-11**: A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.\"; \"**AC-14**: A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.\"; \"**AC-16**: A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.\"; '**AC-17**: A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.'"
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.'; '**AC-2**: A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.'; '**AC-3**: A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.'; \"**AC-4**: A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.\"; '**AC-5**: A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.'; \"**AC-6**: A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.\"; \"**AC-7**: A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.\"; '**AC-8**: A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.'; '**AC-9**: A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.'; '**AC-10**: A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.'; \"**AC-11**: A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.\"; '**AC-12**: A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.'; \"**AC-13**: A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.\"; \"**AC-14**: A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.\"; \"**AC-15**: A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.\"; \"**AC-16**: A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.\"; '**AC-17**: A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.'; '**AC-19**: A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.'; '**AC-20**: A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.'; '**AC-21**: A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.'; '**AC-22**: A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.'; \"**AC-23**: A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review.\""
           ],
-          "at": "2026-12-30T14:59:00+00:00",
+          "at": "2026-12-30T15:25:37+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -4990,61 +4970,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.'; '**AC-2**: A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.'; '**AC-3**: A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.'; \"**AC-4**: A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.\"; '**AC-5**: A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.'; \"**AC-6**: A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.\"; \"**AC-7**: A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.\"; '**AC-8**: A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.'; '**AC-9**: A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.'; '**AC-10**: A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.'; \"**AC-11**: A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.\"; '**AC-12**: A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.'; \"**AC-13**: A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.\"; \"**AC-14**: A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.\"; \"**AC-15**: A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.\"; \"**AC-16**: A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.\"; '**AC-17**: A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.'; '**AC-18**: A18: The declared real-terminal proof passes its whole set starting from reset state. Judged by the real-terminal proof.'; '**AC-19**: A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.'; '**AC-20**: A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.'; '**AC-21**: A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.'; '**AC-22**: A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.'; \"**AC-23**: A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review.\""
           ],
-          "at": "2026-12-30T14:59:11+00:00",
-          "verdict": "pass",
-          "findings": 0,
-          "retained_findings": [],
-          "rejected_findings": [],
-          "evidence": {
-            "criteria": [
-              "**AC-1**: A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.",
-              "**AC-2**: A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.",
-              "**AC-3**: A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.",
-              "**AC-4**: A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.",
-              "**AC-5**: A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.",
-              "**AC-6**: A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.",
-              "**AC-7**: A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.",
-              "**AC-8**: A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.",
-              "**AC-9**: A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.",
-              "**AC-10**: A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.",
-              "**AC-11**: A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.",
-              "**AC-12**: A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.",
-              "**AC-13**: A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.",
-              "**AC-14**: A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.",
-              "**AC-15**: A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.",
-              "**AC-16**: A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.",
-              "**AC-17**: A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.",
-              "**AC-18**: A18: The declared real-terminal proof passes its whole set starting from reset state. Judged by the real-terminal proof.",
-              "**AC-19**: A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.",
-              "**AC-20**: A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.",
-              "**AC-21**: A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.",
-              "**AC-22**: A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.",
-              "**AC-23**: A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review."
-            ],
-            "qa_status": "pass",
-            "checks": [
-              {
-                "criterion": "environment e2e",
-                "command": "env FORGEL_E2E_SCENARIOS=startup_identity,screen_regions,work_state,work_movement,other_project,folder_project,no_inheritance,project_command,live_progress,live_activity,in_flight_indicator,task_list,bounded_history,resize_live,long_line,typing,enter_send,empty_task_list,free_text,command,slash,hand_typed,ordinary_input,answer,details,markup,select_and_copy,diff,multi_line,paste,edit_line,edit_multi_line,long_answer,scrolling,idle,resize,resize_cleanup,interrupt,continuing,session_exit,question_pick,question_typed,question_multi,question_list,task_accept,task_send_back,remote_daemon,message_visibility,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization,work_block_live,oversized_diff,release_history_actions,status_answers python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-                "verdict": "pass",
-                "exit_code": 0
-              },
-              {
-                "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_live_work_reporting tests.test_client_terminal_live_work tests.test_client_terminal_verify tests.test_daemon_event_stream tests.test_command_forwarding tests.test_client_terminal_behaviours tests.test_supervisor_routing tests.test_client_terminal_gate",
-                "verdict": "pass",
-                "exit_code": 0
-              }
-            ]
-          }
-        },
-        {
-          "decision": "return",
-          "reason": "The pass on AC-21 is unsupported because the review itself says the required delivery record was never read.",
-          "errors": [
-            "AC-21 was marked pass even though the review note states the narrative delivery record lives in unexposed process artifacts and 'its prose was not re-read.' Showing the engine-side changes in the diff does not establish that the required record names each change made and the proof that required it; the reviewer must verify that record or not mark AC-21 as passed."
-          ],
-          "at": "2026-12-30T14:59:50+00:00",
+          "at": "2026-12-30T15:25:50+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -5094,21 +5020,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned fail is consistent with the recorded evidence because the sole blocking finding rests on an unmet review-judged acceptance criterion, AC-21, and the reviewable change contains no delivery record naming each engine-side change together with the proof that required it.",
+          "reason": "The returned pass is consistent with the recorded evidence: QA passed, both declared checks exited 0, all 23 acceptance criteria are marked met with supporting evidence, and no blocking findings are carried.",
           "errors": [],
-          "at": "2026-12-30T15:00:48+00:00",
-          "verdict": "fail",
-          "findings": 1,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "AC-21 (R20): the record of what the task delivered that names each engine-side change made for these proofs and the proof that required it is not present anywhere the review can read. The diff shows the engine changes and the gate documentation describes the twelve proofs, but no readable artifact lists each engine-side change together with the proof that required it, so the required record must be delivered in the task's own readable change — e.g. in the documentation of the delivered change — naming for each engine-side change (the concrete task stage, the concrete release stage with its finished and total counts, the project's name on live reports, state queries answered without being reported as work or queued behind running work, and the shared ordinary wording) the proof that required it.",
-              "text": "AC-21 (R20): the record of what the task delivered that names each engine-side change made for these proofs and the proof that required it is not present anywhere the review can read. The diff shows the engine changes and the gate documentation describes the twelve proofs, but no readable artifact lists each engine-side change together with the proof that required it, so the required record must be delivered in the task's own readable change — e.g. in the documentation of the delivered change — naming for each engine-side change (the concrete task stage, the concrete release stage with its finished and total counts, the project's name on live reports, state queries answered without being reported as work or queued behind running work, and the shared ordinary wording) the proof that required it.",
-              "supported": true,
-              "reason": "AC-21 explicitly requires a record of what the task delivered that names each engine-side change made and the proof that required it. The returned verdict identifies no such record in the readable repository content, and the recorded diff supports that: the documentation changes describe API/contract fields rather than mapping each engine-side change to the proof that required it, while the gate documentation describes scenarios rather than the required delivery-accounting narrative.",
-              "evidence": "AC-21 wording; the returned review's AC-21 note; the recorded diff in docs/daemon-api.md (documenting task/release `stage` and stream-frame `name`) and environment.yaml (adding twelve scenario names); QA pass for environment e2e and the task test command does not supply the missing AC-21 record."
-            }
-          ],
+          "at": "2026-12-30T15:26:01+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -5160,15 +5077,15 @@
     ],
     "rework_count": 9,
     "prerelease": {
-      "version": "0.24.0-alpha.6",
-      "tag": "v0.24.0-alpha.6",
+      "version": "0.24.0-alpha.9",
+      "tag": "v0.24.0-alpha.9",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.24.0-alpha.6"
+        "tag": "v0.24.0-alpha.9"
       },
       "status": "pushed"
     },
