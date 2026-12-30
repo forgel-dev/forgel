@@ -1,0 +1,65 @@
+{
+  "id": "20261230214302_tighten-the-declared-real-terminal-scena",
+  "title": "Tighten the declared real-terminal scenario to prove the client refuses a task-accept request itself",
+  "spec": "docs/program/specs/20261230214302_tighten-the-declared-real-terminal-scena.md",
+  "summary": "The declared real-terminal client scenario that asks to accept a task now proves the client's own refusal with the client in place: driving the real client on a real terminal, the owner asks at the prompt to accept a task as a command and as words after a slash, and the scenario observes that no suggestion entry is offered for it, the prompt states that no offered command matches, the typed text stays in the input, nothing reaches the engine and no acceptance is recorded anywhere, while sending work back for rework at the same prompt still works. The scenario keeps the declared name and place it already has, so the declared scenario list of the real-terminal command keeps the same names and the existing unit checks that pin that list stay valid; it starts from a fully reset state and fails naming the broken behaviour on any regression. No other declared scenario, check or test is weakened, removed or skipped, and the engine's removal of the acceptance decision stands unchanged.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "All requirements",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261230205816_remove-task-acceptance-everywhere-in-the",
+  "plan_goal": "Remove task acceptance everywhere in the engine and client",
+  "release_id": "20261230205430765711_prepare-forgel-code-and-the-engine-for-a-public-",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "X terminal emulator with a virtual display",
+      "interface": "Installed as part of the project's declared environment stack (`build: environment` in environment.yaml → environment/Dockerfile installs the apt packages `xvfb xterm xfonts-base libx11-6 libxtst6`). The real-terminal harness `tests/e2e/terminal_driver.py` drives these directly: `Terminal.__init__` starts `Xvfb <display> -screen 0 1280x960x24` (lines 1018-1022), waits for the display handshake, then starts `xterm -display <display> -geometry <columns>x<rows> -xrm <translations> -e <client command>` (lines 1029-1050) on a private display `:N` chosen by `display_number()` in `tests/e2e/run_client_terminal_e2e.py`; input is delivered as real X events through the loaded `libX11`/`libXtst` (`XTestFakeKeyEvent`, `XTestFakeButtonEvent`), the terminal's own selection actions read the screen back (`Terminal.screen`/`select`/`observe_screen`), and pixel colour is read via `XGetImage`. The `task_accept`/`task_send_back` scenarios run through the declared command `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py :: ...,task_accept,task_send_back,...`. A missing `Xvfb`, `xterm` or X11/Xtst library is a named GateError failure, never a skip.",
+      "docs": "https://www.x.org/releases/current/doc/man/man1/Xvfb.1.xhtml ; module docstrings in tests/e2e/terminal_driver.py (lines 1-13) and tests/e2e/run_client_terminal_e2e.py (lines 1-22); environment/Dockerfile comment lines 16-24; tests/e2e/README.md 'Client terminal gate' section",
+      "mode": "direct",
+      "evidence": "environment.yaml: `build: environment` and `mounts: [code, sdk]`; sixth e2e command `python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py` (line 180); e2e_scenarios list for run_client_terminal_e2e.py includes `task_accept,task_send_back` (line 185). environment/Dockerfile lines 21-24: `apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6`, with the comment that the client terminal gate drives an installed client inside a real interactive terminal with a private X display, a terminal emulator, its fonts and the X11 client library its driver loads. tests/e2e/terminal_driver.py lines 1-13: 'Xvfb provides a display of the run's own and xterm the terminal ... The screen is read back by selecting the window with a real pointer drag and reading the selection the terminal published'. Lines 986-1052: class Terminal starts `Xvfb ... -screen 0 1280x960x24` and `xterm -display ... -geometry ... -e <command>`. Lines 1002-1007: raises `GateError(f\"{program} is not installed, so no real terminal can be driven\")` for `Xvfb`/`xterm`. Lines 1500-1508 and 1808-1811: loads `libX11`/`libXtst` and raises `GateError('the X11 client library (X11 and Xtst) is not installed, so no real terminal can be driven')` otherwise. tests/test_client_terminal_gate.py lines 1-7 and 57-71: the unit checks keep the declared scenario list in step with `SCENARIOS` (so `task_accept` keeps its declared name and the list stays valid) and keep a missing terminal capability a named failure instead of a skipped pass.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "task_accept"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-30T21:43:02+00:00"
+    }
+  ],
+  "created_at": "2026-12-30T21:43:02+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
