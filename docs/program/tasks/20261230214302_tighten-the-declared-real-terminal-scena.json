@@ -24,7 +24,12 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_client_terminal_decisions"
+  ],
   "assumptions": [],
   "plan_id": "20261230205816_remove-task-acceptance-everywhere-in-the",
   "plan_goal": "Remove task acceptance everywhere in the engine and client",
@@ -51,15 +56,479 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-30T21:43:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-30T23:16:56+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T23:42:08+00:00"
     }
   ],
   "created_at": "2026-12-30T21:43:02+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-30T23:16:56+00:00",
+  "finished_at": "2026-12-30T23:42:08+00:00",
+  "result": {
+    "summary": "Tightened the declared real-terminal scenario `task_accept` in place, keeping its name and place in the declared scenario set, so it proves the installed client refuses the accept request itself instead of carrying it to the engine.\n\nWhat changed:\n- `tests/e2e/run_client_terminal_e2e.py`: `task_accept` now drives the client's command form and the interactive slash form on the real terminal. The command form must end with a failure status, refuse the command itself and name the commands it offers with no acceptance outcome. At a fresh interactive session the owner types `/accept` and the task id: no suggestion entry is offered, the prompt states that no offered command matches the typed text, Enter sends nothing to the engine, and the typed text stays in the input window. Both attempts leave the finished task's status, finish moment, state history and result unchanged and record no acceptance anywhere; the engine's reported view keeps offering no acceptance action or stage. From the same prompt the owner then sends the same task back for rework with a stated reason through the client's existing free-text path, and the engine's task store shows it pending again with that reason readable. Added semantic recognisers for the client's command refusal and prompt no-match statement, input-window reading and exit-status parsing, and updated the gate docstring.\n- `tests/test_client_terminal_decisions.py`: replaced the carried-acceptance unit premise with checks of the new observable behaviour (client command refusal, prompt no-match statement including the client's wording `no command begins with this text`, suggestion entry absence/detection, input text retention, exit status) and added a rework-operation contract check; kept scenario-set pinning and engine refusal/send-back checks.\n- `tests/e2e/README.md`: updated the description of the real-terminal task-decision scenarios to state the client's own refusal and that no acceptance is recorded, and the rework path from the same prompt.\n\nTesting:\n- `python3 -m unittest tests.test_client_terminal_decisions` — 22 tests pass.\n- Related modules `tests.test_client_terminal_gate`, `tests.test_client_terminal_verify`, `tests.test_client_terminal_behaviours` pass.\n- `make lint` passes.",
+    "files_changed": [
+      "tests/e2e/README.md",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/test_client_terminal_decisions.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import glob; print('\\n'.join(glob.glob('.venv/lib/*/site-packages/forgel*')))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; p='.venv/lib/python3.14/site-packages/forgel_code'; print(os.path.islink(p), os.path.realpath(p)); print(os.listdir(p)[:30] if os.path.isdir(p) else 'notdir')"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os; print(os.path.isdir('docs/program')); print(os.listdir('docs'))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import os\nfor root, dirs, files in os.walk('docs/program'):\n print(root, len(files))\n for f in files[:10]: print(' ', f)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "rework",
+          "docs/program/specs/20261226223742_perform-every-client-operation-over-the-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "/rework",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "rework typed",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "no offered",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "matches",
+          "docs/program/specs/20261210103630_offer-slash-command-suggestions-in-the-c.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "FAIL task_accept: the client used the engine executable[^\"]\\{0,800\\}",
+          "docs/program/tasks/20261230214302_remove-the-accept-command-from-forgel-co.json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "FAIL task_accept[^\"]*",
+          "docs/program/tasks/20261230214302_remove-the-accept-command-from-forgel-co.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-o",
+          "slash[^\"]\\{0,500\\}",
+          "docs/program/tasks/20261230214302_remove-the-accept-command-from-forgel-co.json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-oE",
+          "slash[^\"]{0,600}",
+          "docs/program/tasks/20261230214302_remove-the-accept-command-from-forgel-co.json"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "after a slash",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "arguments typed",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/agent/"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "rework",
+          "docs/program/agent/20261230214302_remove-the-accept-command-from-forgel-co.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "tests.test_\\(slash\\|interactive\\|enter_send\\|cli_extra\\)",
+          "docs/program/agent/20261230214302_remove-the-accept-command-from-forgel-co.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "test_interactive",
+          "docs/program/agent/20261230214302_remove-the-accept-command-from-forgel-co.qa.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "rework ",
+          "docs/program/agent",
+          "docs/program/specs",
+          "docs/program/requests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "rework",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rln",
+          "accept and send",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "accept and send",
+          "docs/program/specs/20261212203809_review-the-delivered-review-is-the-last-.md",
+          "docs/program/specs/20261203120319_echo-typed-characters-immediately.md",
+          "docs/program/specs/20261213195445_forgel-code-shows-the-project-s-running-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tmp"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "rework",
+          "docs/program/requests/20261230205428522845_complete-forgel-code-s-command-surface-engine-owned-runtime-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "rework",
+          "docs/program/agent/20261226223742_perform-every-client-operation-over-the-.review.md",
+          "docs/program/agent/20261226223742_perform-every-client-operation-over-the-.qa.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "slash",
+          "docs/program/agent/20261226223742_perform-every-client-operation-over-the-.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "argv\\|command(",
+          "docs/program/agent/20261226223742_perform-every-client-operation-over-the-.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "send a task back\\|send back\\|rework",
+          "docs/program/specs/20261130212016_open-an-interactive-terminal-session-wit.md",
+          "docs/program/specs/20261202180122_forgel-code-usable-terminal-session-and-.md",
+          "docs/program/specs/20261201123012_open-a-keyboard-driven-interactive-termi.md",
+          "docs/program/specs/20261203120319_verify-the-client-in-a-real-terminal-end.md"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "rework",
+          "docs/program/specs/20261202180122_forgel-code-usable-terminal-session-and-.md",
+          "docs/program/specs/20261130212016_open-an-interactive-terminal-session-wit.md",
+          "docs/program/specs/20261201123012_open-a-keyboard-driven-interactive-termi.md"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "rework",
+          "docs/program/specs/20261203120319_gate-the-client-on-a-real-terminal-end-t.md",
+          "docs/program/specs/20261212203809_make-the-installed-client-s-bounded-stop.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "slash.py\\|slash command\\|slash-command",
+          "docs/program/agent"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "kept apart\\|rest typed\\|remainder\\|matches no\\|no command",
+          "docs/program/agent/20261230214302_remove-the-accept-command-from-forgel-co.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "interactive\\|commands.request\\|args\\|rework",
+          "docs/program/agent/20261230214302_remove-the-accept-command-from-forgel-co.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "task_rework\\|action_args\\|\\\"action\\\": \\\"runtime\\\"\\|kind.*actions",
+          "tests/e2e/terminal_driver.py",
+          "tests/e2e/run_client_terminal_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "no offered command\\|begins with\\|no_command\\|matches",
+          "docs/program/agent/20261230214302_remove-the-accept-command-from-forgel-co.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "no command begins\\|no offered command\\|no_command\\|offered command",
+          "docs/program/agent",
+          "docs/program/specs",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions",
+          "tests.test_client_terminal_gate",
+          "tests.test_client_terminal_verify"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_behaviours",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_client_terminal_decisions"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_client_terminal_decisions.ClientRefusalTest.test_a_command_choice_refusal_is_recognised\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_command_choice_refusal_is_recognised\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_decisions.ClientRefusalTest.test_a_command_choice_refusal_is_recognised (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000263, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_command_choice_refusal_is_recognised\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_naming_what_is_offered_is_recognised\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_naming_what_is_offered_is_recognised\npassed tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_naming_what_is_offered_is_recognised (0.000s)\nrunning tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_without_the_offered_commands_is_not_read_as_one\nFORGEL_TEST_EVENT {\"duration\": 8.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_naming_what_is_offered_is_recognised\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_without_the_offered_commands_is_not_read_as_one\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 9.8e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_without_the_offered_commands_is_not_read_as_one\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_screen_without_an_exit_status_states_none\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_screen_without_an_exit_status_states_none\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_successful_task_report_is_not_a_client_refusal\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_decisions.ClientRefusalTest.test_a_refusal_without_the_offered_commands_is_not_read_as_one (0.000s)\nrunning tests.test_client_terminal_decisions.ClientRefusalTest.test_a_screen_without_an_exit_status_states_none\npassed tests.test_client_terminal_decisions.ClientRefusalTest.test_a_screen_without_an_exit_status_states_none (0.000s)\nrunning tests.test_client_terminal_decisions.ClientRefusalTest.test_a_successful_task_report_is_not_a_client_refusal\npassed tests.test_client_terminal_decisions.ClientRefusalTest.test_a_successful_task_report_is_not_a_client_refusal (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.ClientRefusalTest.test_a_successful_task_report_is_not_a_client_refusal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_an_engine_usage_error_is_never_a_reported_outcome\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.DecisionContractTest.test_an_engine_usage_error_is_never_a_reported_outcome\npassed tests.test_client_terminal_decisions.DecisionContractTest.test_an_engine_usage_error_is_never_a_reported_outcome (0.038s)\nFORGEL_TEST_EVENT {\"duration\": 0.037654, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_an_engine_usage_error_is_never_a_reported_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_refuses_accepting_a_task_and_changes_nothing\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_refuses_accepting_a_task_and_changes_nothing\npassed tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_refuses_accepting_a_task_and_changes_nothing (0.022s)\nFORGEL_TEST_EVENT {\"duration\": 0.022127, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_refuses_accepting_a_task_and_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_reports_the_send_back_the_gate_reads\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_reports_the_send_back_the_gate_reads\npassed tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_reports_the_send_back_the_gate_reads (0.023s)\nrunning tests.test_client_terminal_decisions.DecisionContractTest.test_the_rework_from_the_same_prompt_returns_the_finished_task\nFORGEL_TEST_EVENT {\"duration\": 0.022768, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_reports_the_send_back_the_gate_reads\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_the_rework_from_the_same_prompt_returns_the_finished_task\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_decisions.DecisionContractTest.test_the_rework_from_the_same_prompt_returns_the_finished_task (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.014346, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionContractTest.test_the_rework_from_the_same_prompt_returns_the_finished_task\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_failed_answer_is_never_a_reported_outcome\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.DecisionReportTest.test_a_failed_answer_is_never_a_reported_outcome\npassed tests.test_client_terminal_decisions.DecisionReportTest.test_a_failed_answer_is_never_a_reported_outcome (0.000s)\nrunning tests.test_client_terminal_decisions.DecisionReportTest.test_a_report_in_another_state_is_not_this_decision_outcome\nFORGEL_TEST_EVENT {\"duration\": 9.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_failed_answer_is_never_a_reported_outcome\", \"type\": \"test_finish\"}\npassed tests.test_client_terminal_decisions.DecisionReportTest.test_a_report_in_another_state_is_not_this_decision_outcome (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_report_in_another_state_is_not_this_decision_outcome\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_report_in_another_state_is_not_this_decision_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_wrapped_send_back_report_carries_the_stated_reason\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.DecisionReportTest.test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome\npassed tests.test_client_terminal_decisions.DecisionReportTest.test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome (0.000s)\nrunning tests.test_client_terminal_decisions.DecisionReportTest.test_a_wrapped_send_back_report_carries_the_stated_reason\npassed tests.test_client_terminal_decisions.DecisionReportTest.test_a_wrapped_send_back_report_carries_the_stated_reason (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 8.5e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_a_wrapped_send_back_report_carries_the_stated_reason\", \"type\": \"test_finish\"}\nrunning tests.test_client_terminal_decisions.DecisionReportTest.test_an_unknown_request_is_never_a_reported_outcome\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_an_unknown_request_is_never_a_reported_outcome\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_decisions.DecisionReportTest.test_an_unknown_request_is_never_a_reported_outcome (0.000s)\nrunning tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_engine_task_surface_offers_no_accept_action\nFORGEL_TEST_EVENT {\"duration\": 0.000183, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionReportTest.test_an_unknown_request_is_never_a_reported_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_engine_task_surface_offers_no_accept_action\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_engine_task_surface_offers_no_accept_action (0.005s)\nFORGEL_TEST_EVENT {\"duration\": 0.004956, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_engine_task_surface_offers_no_accept_action\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_terminal_gate_names_both_decisions\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_terminal_gate_names_both_decisions\npassed tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_terminal_gate_names_both_decisions (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001795, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_terminal_gate_names_both_decisions\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_a_prompt_saying_no_offered_command_matches_is_recognised\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.PromptRefusalTest.test_a_prompt_saying_no_offered_command_matches_is_recognised\npassed tests.test_client_terminal_decisions.PromptRefusalTest.test_a_prompt_saying_no_offered_command_matches_is_recognised (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000131, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_a_prompt_saying_no_offered_command_matches_is_recognised\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_a_suggestion_entry_for_accept_is_recognised\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.PromptRefusalTest.test_a_suggestion_entry_for_accept_is_recognised\npassed tests.test_client_terminal_decisions.PromptRefusalTest.test_a_suggestion_entry_for_accept_is_recognised (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000191, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_a_suggestion_entry_for_accept_is_recognised\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_an_ordinary_screen_states_no_command_matching\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.PromptRefusalTest.test_an_ordinary_screen_states_no_command_matching\npassed tests.test_client_terminal_decisions.PromptRefusalTest.test_an_ordinary_screen_states_no_command_matching (0.000s)\nrunning tests.test_client_terminal_decisions.PromptRefusalTest.test_no_offered_command_statement_is_not_a_suggestion_entry\nFORGEL_TEST_EVENT {\"duration\": 4.8e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_an_ordinary_screen_states_no_command_matching\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_no_offered_command_statement_is_not_a_suggestion_entry\", \"type\": \"test_start\"}\npassed tests.test_client_terminal_decisions.PromptRefusalTest.test_no_offered_command_statement_is_not_a_suggestion_entry (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.1e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_no_offered_command_statement_is_not_a_suggestion_entry\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_the_prompt_refusal_is_never_a_carried_acceptance_outcome\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.PromptRefusalTest.test_the_prompt_refusal_is_never_a_carried_acceptance_outcome\npassed tests.test_client_terminal_decisions.PromptRefusalTest.test_the_prompt_refusal_is_never_a_carried_acceptance_outcome (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 4.6e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_the_prompt_refusal_is_never_a_carried_acceptance_outcome\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_the_typed_text_is_read_back_from_the_input_window\", \"type\": \"test_start\"}\nrunning tests.test_client_terminal_decisions.PromptRefusalTest.test_the_typed_text_is_read_back_from_the_input_window\npassed tests.test_client_terminal_decisions.PromptRefusalTest.test_the_typed_text_is_read_back_from_the_input_window (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 5.4e-05, \"status\": \"passed\", \"test\": \"tests.test_client_terminal_decisions.PromptRefusalTest.test_the_typed_text_is_read_back_from_the_input_window\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 22 tests in 0.106s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 22, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Sending the same finished task back for rework at the same prompt uses the client's existing free-text path to the engine, as the client task's own record states rework was never among the commands offered after a slash; the external model service is scripted through the run's existing bridge to choose the engine's task_rework operation with the stated reason.",
+      "The client owns the exact refusal wording, so the scenario's helpers match the meaning of the refusal and no-match statement rather than one exact sentence; the observed client wording 'no command begins with this text' is included in the coverage."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 206,
+      "estimated_input_tokens": 40166270,
+      "provider_input_tokens": 53289072,
+      "provider_output_tokens": 139538,
+      "cache_hit_tokens": 52978304,
+      "cache_miss_tokens": 310768,
+      "estimated_tokens": 310359,
+      "state": ""
+    },
+    "test_removals": [
+      {
+        "test": "tests.test_client_terminal_decisions.DecisionReportTest.test_a_wrapped_successful_acceptance_report_is_read_as_carried_out",
+        "reason": "replaced",
+        "replacement": "tests.test_client_terminal_decisions.DecisionReportTest.test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome (same regression-detector assertion, re-premised for the refusal scenario) plus the new ClientRefusalTest and PromptRefusalTest checks"
+      }
+    ],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "f6fc88a6fc405191403d8c254a271f36648829c3",
+      "head": "005a39d6cfaab49f56c8ba12820509c4f94d9f89",
+      "commit": "005a39d6cfaab49f56c8ba12820509c4f94d9f89",
+      "commits": [
+        "005a39d6cfaab49f56c8ba12820509c4f94d9f89"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261230214302_tighten-the-declared-real-terminal-scena.md"
+  }
 }
