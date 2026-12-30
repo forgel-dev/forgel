@@ -7,7 +7,7 @@
   "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
   "scope": {},
   "created_at": "2026-12-27T17:42:41+00:00",
-  "status": "finalizing",
+  "status": "tagged",
   "tasks": [
     "20261229193413_complete-a-remote-daemon-session-in-forg",
     "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
@@ -29,11 +29,13 @@
       "preset": "python",
       "planned_version": "0.24.0",
       "version": "0.24.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
+      "status": "tagged",
+      "tag": "v0.24.0",
+      "sha": "8717dcd4f0fe9d19e8e19ae2ac5959d9af2d0d5b",
       "release": "",
-      "detail": ""
+      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub auth request failed: <urlopen error _ssl.c:1063: The handshake operation timed out>; no PAT; no GitHub CLI session",
+      "version_files": [],
+      "release_refs": []
     },
     "code": {
       "base_sha": "7bea36fa80baf4aeef1279d711271d51c9a3dd98",
@@ -42,10 +44,28 @@
       "preset": "python",
       "planned_version": "0.16.0",
       "version": "0.16.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
+      "status": "released",
+      "tag": "v0.16.0",
+      "sha": "cd81653b25780547448b269e4626ae3b7f060fbc",
+      "release": "https://github.com/forgel-dev/code/releases/tag/v0.16.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
+    },
+    "sdk": {
+      "version": "0.2.0",
+      "planned_version": "0.2.0",
+      "base_version": "0.1.0",
+      "base_source": "changelog 0.1.0",
+      "preset": "python",
+      "version_files": [
+        "sdk/__init__.py"
+      ],
+      "release_refs": [],
+      "sha": "630cda4b1eba0dfd49182a29aa480b086fe7e209",
+      "tag": "v0.2.0",
+      "status": "released",
+      "release": "https://github.com/forgel-dev/sdk/releases/tag/v0.2.0",
       "detail": ""
     }
   },
@@ -750,9 +770,9 @@
     }
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-30T18:06:17+00:00",
   "detail": "",
-  "revision": 36,
+  "revision": 40,
   "state_history": [
     {
       "status": "planned",
@@ -769,6 +789,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-30T18:01:08+00:00"
+    },
+    {
+      "status": "tagged",
+      "at": "2026-12-30T18:06:17+00:00"
     }
   ],
   "next_at": "",
