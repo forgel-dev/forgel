@@ -7,7 +7,7 @@
   "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
   "scope": {},
   "created_at": "2026-12-27T17:42:41+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261229193413_complete-a-remote-daemon-session-in-forg",
     "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
@@ -50,9 +50,9 @@
     }
   },
   "audit": {
-    "rounds": 4,
-    "verdict": "fail",
-    "summary": "The release covers the owner's five-point request in product terms (sent message never disappears, step-level pickup of owner messages at every stage, two-line project/release/task block with real stages and counts, concrete actions, one-page marked diffs and release history in the main area, and a chat agent that answers from live state in plain language), and it holds eleven task records (indices 0-10: 0,2,6 in main; 1,3,4,5,7,9,10 in code; 8 in sdk). All recorded owner questions are answered and the recorded decisions D-156..D-162 match the owner's real message of five items, so no ambiguity or misattributed decision was found; roadmap and planned_releases are empty, so the whole recorded request is the scope.\n\nThe change set cannot pass as it stands. Two required checks are red in this audit's own runs and the recorded coverage matrix is out of date on both:\n- The client terminal end-to-end run (output:e2e:6) exits 1: 58 of 59 scenarios pass, but the release's own status_answers scenario fails two properties — \"the state the chat agent was given at that moment agreed with the engine's live state\" and \"the answer is written in ordinary words without unexplained internal stage labels\" (the answer under review says a task is running the quality checks and yet that nobody is working, and the wording check reports no internal labels and no missing wording while still failing). This is the verification of item 5 (D-161, FR-12/FR-13, AC-5/AC-6). The matrix still claims status_answers passed and still blames a typing-latency failure that no longer occurs in this run.\n- The client repository's unit suite (output:unit:2, exit 1) fails one of 1371 tests: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live — \"the interrupted work was not shown as interrupted\". The matrix's figures (38 install failures of 1355) are stale; that cause is fixed, this one remains.\n\nThe other seven runs are green (output:unit:1 main 2766 passed; output:unit:3 sdk 146 passed; e2e 1-5, 7 and 8 exit 0), and the message-visibility, seven stage-pickup, work-block, oversized-diff, release-history and parallel-project scenarios all pass, so the remaining scope is delivered and evidenced except where noted above. Minor findings are the work-position race in the client's stale-report guard, an unguarded entry lookup on the settle path, and eleven temporary diagnostic scripts recorded in task 2's change set.",
+    "rounds": 5,
+    "verdict": "pass",
+    "summary": "Audited release 20261227170300647839 against the full owner request (five points of the 2026-12-27 message, D-156..D-162) and the release's own supporting requirements. No bounded scope and no roadmap/planned releases exist, so the whole recorded request is the scope. All recorded owner questions (8) carry an owner answer and none is unanswered or declined; the release's product decisions D-156..D-162 are direct restatements of the owner's message, and no decision conflicts with another or with the conversation.\n\nVerification in this audit: every recorded command exits 0 — output:unit:1 (main) 2772 tests OK, output:unit:2 (code) 1374 tests OK, output:unit:3 (sdk) 146 tests OK, all with 0 skipped; output:e2e:1..8 all exit 0. The client terminal e2e (output:e2e:6) passes 59 of 59 scenarios on the real stack (installed client 0.16.0-alpha.10 from the code repository, real engine 0.24.0-alpha.9, real terminal devices, real daemon), including work_block_live (two lines directly below the input window with project, release stage, finished/total counts and the task's concrete stage, moving by itself through planning to finalization), oversized_diff (at most one page with a truncation marker and the rest reachable), release_history_actions (individual actions and release history in the main area), status_answers (the chat agent's answer agrees with the engine's live state, names release/task/stage/working agent/roadmap, is the answer shown on the terminal, and carries no internal labels), the seven pickup_* scenarios (planning, requirements writing, coding, quality verification, review, release audit, release finalization) and the message-visibility/typing scenarios. Scenario progress (59/59), state reset (67.85 s against a 241.40 s limit) and cleanup checks pass. The round-4 coverage rows that were NOT MET (status_answers proof and the code unit failure) are resolved by this audit's runs, so the release record's matrix is stale and is replaced below.\n\nChange set: the delta on main (work_state.py planning-release resolution, terminal e2e status-answer checks, tests), on code (interactive session settle/late-report handling, bounded waiting rows, client-named request id, shell-only source check in install.sh, strengthened and new tests) and on sdk (refusal check for recorded addresses not local to the machine) is attributable to release tasks 0-10 and introduces no regression, secret leak, data migration or destructive operation. Versions are internal alphas (main 0.24.0-alpha.9, code 0.16.0-alpha.10); no final version is present. One minor advisory is recorded; it does not block.",
     "report": "docs/program/releases/20261227170300647839_make-forgel-code-and-the-engine-report-work-trut/audit.md",
     "task_ids": [
       "20261227174240_answer-any-question-about-the-current-wo",
@@ -68,156 +68,47 @@
       "20261230054521_install-forgel-code-from-its-source-snap"
     ],
     "revisions": {
-      "20261227174240_answer-any-question-about-the-current-wo": "done|7da552519081dd3fa420a65caf9ab917eead0f1e|0",
+      "20261227174240_answer-any-question-about-the-current-wo": "done|9b15c823b58eda92db16e07d792d943ca91347f3|0",
       "20261227174240_keep-a-sent-message-visible-until-the-wo": "done|1eb81bec680d1903833dcefecae8c25a4038b186|0",
-      "20261227174240_prove-live-work-visibility-step-level-pi": "done|a76e4b7c04d29f74a49e79a3c12721230c98858e|0",
+      "20261227174240_prove-live-work-visibility-step-level-pi": "done|10ee7012fab0668c15a1881d3278c1e7335c97dd|0",
       "20261227174240_report-the-concrete-task-stage-release-s": "done|f6eeefaa4e627d588c1627ba61a0c00e282914f3|0",
       "20261227174240_show-a-two-line-live-project-release-and": "done|63465c864d49cd2b05e572126790093497b44dc6|2",
       "20261227174240_show-concrete-work-actions-one-page-diff": "done|8d6671daef0ef831d3406189dbbc78ee7fa7826b|0",
       "20261227174240_take-a-queued-owner-message-at-every-sin": "done|8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb|0",
-      "20261229193413_complete-a-remote-daemon-session-in-forg": "done|7c195d5f67fedf2e9f56e5efea595d1a145df95a|0",
+      "20261229193413_complete-a-remote-daemon-session-in-forg": "done|00be8c1239e909b048c9b001682696501f335a97|0",
       "20261229193413_reach-a-local-daemon-addressed-by-a-loca": "done|3c15c2030e1b73d8b8c179421ee3d366fc26aa53|0",
       "20261230040927_keep-an-arriving-answer-arriving-while-t": "done|14907b7711733b72ddebcb5dc996c2fc9bc0a9c5|0",
       "20261230054521_install-forgel-code-from-its-source-snap": "done|0587ab45fbb443bcae0d43dde5a70429e4332334|0"
     },
-    "at": "2026-12-30T13:41:03+00:00",
+    "at": "2026-12-30T18:01:04+00:00",
     "phase": "done",
-    "calls": 30,
+    "calls": 28,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict matches the recorded runs: output:unit:2 (code) exits 1 on a real assertion failure and output:e2e:6 exits 1 on the status_answers scenario, and each finding is grounded in that output, the code diff, or the recorded task change set.",
+        "reason": "All recorded checks exit 0 (unit:1 2772, unit:2 1374, unit:3 146, e2e:1..8 all green, 0 skipped), every release task is done with QA pass and review pass, the real-terminal scenarios covering each acceptance criterion (message_visibility, the seven pickup_* stages, work_block_live, oversized_diff, release_history_actions, status_answers, typing) are verified as passed, the only finding is a minor non-blocking advisory, so the pass verdict is consistent with the evidence.",
         "errors": [],
-        "at": "2026-12-30T13:41:02+00:00",
-        "verdict": "fail",
-        "findings": 6,
+        "at": "2026-12-30T18:01:04+00:00",
+        "verdict": "pass",
+        "findings": 1,
         "retained_findings": [
           {
             "index": 1,
             "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "code",
-              "issue": "The client repository's unit suite exits 1 in this audit run: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live fails because the interrupted work is not shown as interrupted.",
-              "behavior": "In a real Forgel Code session a request that is interrupted does not show its work as interrupted on the screen, so the owner sees no settled outcome for work that ended.",
-              "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code) exit 1: 'FAIL: test_the_running_work_and_its_progress_are_shown_live (test_release_audit_session.WholeSessionProofTest...) ... File \".../tests/test_release_audit_session.py\", line 1638 ... AssertionError: the interrupted work was not shown as interrupted' (wait_for at line 489), the terminal dump showing only the startup block; run ended FAILED (failures=1) of 1371. The same test passed in task 7's recorded run (34.386 s) and task 9 also edited test_release_audit_session.py, so the behaviour or its fixture is timing-dependent.",
-              "suggestion": "Make the interrupted-work settlement deterministic and prove the whole-session check under load, not only in one pass.",
-              "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
-              "action": "rework",
-              "feedback": [
-                "After a request is interrupted the session must show the work as interrupted, naming the task it was doing, and it must do so deterministically: the whole-session proof must pass every time it runs, from reset state, with no scenario skipped.",
-                "Re-check the client's settled-outcome path for interrupted work (the running task and the settled outcome taken when a request ends interrupted) and the whole-session fixture's interrupt hook that publishes the stopped task list: a failing hook must surface instead of being swallowed, so the stop state the scenario asserts is known to have been produced.",
-                "The repository's full suite must exit 0 with no test removed, disabled or weakened."
-              ]
-            },
-            "text": "The client repository's unit suite exits 1 in this audit run: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live fails because the interrupted work is not shown as interrupted.",
-            "supported": true,
-            "reason": "The code repository's required unit run exits 1 with exactly the named test and assertion; it is an in-scope task-7 failure and the action is concrete (make interrupted-work settlement deterministic and let the fixture hook surface failures).",
-            "evidence": "output:unit:2 page 98: FAIL: test_the_running_work_and_its_progress_are_shown_live (test_release_audit_session.WholeSessionProofTest...) via wait_for line 489, AssertionError 'the interrupted work was not shown as interrupted'; page 99 summary: Ran 1371 tests, FAILED (failures=1), failed=1 passed=1370. diff:code page 3 shows the fake daemon swallowing on_interrupt callback exceptions, matching the feedback."
-          },
-          {
-            "index": 2,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "main",
-              "issue": "In the release's declared real-terminal proof the state placed before the chat agent at the moment of a status question did not agree with the engine's live state.",
-              "behavior": "Asked in Forgel Code where the work stands while a task is at a concrete stage, the chat agent is handed a state that does not match the engine's live state at that moment, so its answer cannot be trusted as a report of current reality.",
-              "evidence": "output:e2e:6 (exit 1) page 29: 'FAIL status answers: the state the chat agent was given at that moment agreed with the engine's live state [... Files: README.md app/fixture_notes/for_the_owner/... Session so far: (new session) New message: Tell me where the work stands right now.']'; the run's red line repeats this property. The recorded coverage matrix's claim that 'the state-given check agreed with live state' is stale.",
-              "suggestion": "Read and hand over the live work state at the moment of the answer, and keep the declared scenario's comparison untouched.",
-              "task_id": "20261227174240_answer-any-question-about-the-current-wo",
-              "action": "rework",
-              "feedback": [
-                "The live work state placed before the chat agent when it answers a status question must be the state the engine holds at that moment — current release and its stage, current task and its concrete stage, working agent and its activity, roadmap — with nothing stale and nothing from another project.",
-                "In the release's real-terminal run the status_answers scenario must pass unchanged from a reset state; the fix must make the state and the engine's live state agree, not relax the comparison."
-              ]
-            },
-            "text": "In the release's declared real-terminal proof the state placed before the chat agent at the moment of a status question did not agree with the engine's live state.",
-            "supported": true,
-            "reason": "The declared real-terminal proof fails exactly this property for the status answer, so the state handed to the chat agent did not agree with live state; action rework on the engine task is usable.",
-            "evidence": "output:e2e:6 page 29: 'FAIL status answers: the state the chat agent was given at that moment agreed with the engine's live state [... Session so far: (new session) New message: Tell me where the work stands right now.]'; page 30 tail: scenario status_answers failed, failed=1 passed=58, exit 1."
-          },
-          {
-            "index": 3,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "major",
-              "repo_id": "main",
-              "issue": "The same scenario's plain-wording property fails even though its own evidence reports no internal labels and no missing ordinary wording, and the answer under review contradicts the state it reports.",
-              "behavior": "The status answer the terminal accepts is not a truthful plain-language report: it states that the task is running the quality checks and at the same time that nobody is working, and the property that should reject such an answer reports no labels and no missing wording while still failing.",
-              "evidence": "output:e2e:6 page 29: 'FAIL status answers: the answer is written in ordinary words without unexplained internal stage labels [... the task is 20260102000002_beryl-task — the beryl task. The task is running the quality checks. Right now nobody is working at this moment.. Waiting in the queue: 20260102000003_cobalt-task — the cobalt task. Planned for later: The later help screen — Show what every command does.]; it is shown on the terminal: True; the internal labels it carries are none; the ordinary wording it is missing is nothing' — the evidence and the failed outcome do not match, so either the answer or the check is wrong; scenario status_answers failed in 6.997 s, 58 of 59 scenarios passed.",
-              "suggestion": "Judge the answer on the behaviour the property names and let the scenario accept only an answer that is plain, names the working agent and its action, and contradicts nothing in the state.",
-              "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
-              "action": "rework",
-              "feedback": [
-                "Make the status_answers scenario judge what its properties state: a property that reports no internal stage or role label and no missing ordinary wording must not be reported as failed, and one that is violated must be reported as failed with the offending text — correct the answer the fixture produces or the judgement, never by weakening the property.",
-                "The answer the scenario accepts must be plain product language that contradicts nothing in the state (it must not say nobody is working while a task is running) and must name the current release and stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases.",
-                "The whole declared real-terminal set, including status_answers, must pass starting from reset state with its checks unchanged."
-              ]
-            },
-            "text": "The same scenario's plain-wording property fails even though its own evidence reports no internal labels and no missing ordinary wording, and the answer under review contradicts the state it reports.",
-            "supported": true,
-            "reason": "The same scenario reports this property failed while its own evidence records no internal labels and no missing wording, and the quoted answer contradicts itself; both the contradictory answer and the mismatch between evidence and failed outcome are in the recorded output.",
-            "evidence": "output:e2e:6 page 29: 'FAIL status answers: the answer is written in ordinary words without unexplained internal stage labels [ask is 20260102000002_beryl-task — the beryl task. The task is running the quality checks. Right now nobody is working at this moment.. Waiting in the queue: ...]' and page 30 top: 'none; the ordinary wording it is missing is nothing]'."
-          },
-          {
-            "index": 4,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "minor",
-              "repo_id": "code",
-              "issue": "The stale-report guard advances only when work settles, so a work report queued before a new task was taken up is still applied as current and can clear the name of the task now running.",
-              "behavior": "While a task is being worked on, the section can briefly drop the name of that task and show no work in progress after an older work report is drained, until the next report arrives.",
-              "evidence": "diff:code page 1-2: self.work_serial += 1 exists only in settle_section; note_work_in_progress sets self.running_task = name (and clears the outcome) without advancing the position, while the drain loop computes late = observed is not None and observed < self.work_serial; a report stamped after the previous settle but describing the ended work therefore counts as current.",
-              "suggestion": "Treat the moment a new task is taken up as a position boundary as well, so reports delivered before the new work began cannot change the newly adopted state.",
-              "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
-              "action": "rework",
-              "feedback": [
-                "Advance the work position when a new task is adopted for display, not only when the work settles, so a report queued before the new work began is recognized as describing earlier work and cannot clear or overwrite the name of the task now in progress."
-              ]
-            },
-            "text": "The stale-report guard advances only when work settles, so a work report queued before a new task was taken up is still applied as current and can clear the name of the task now running.",
-            "supported": true,
-            "reason": "The diff confirms the guard's position only advances on settle, so a report stamped at the current position after a settle but before a new task is adopted is treated as current and can clear the newly shown task name; minor and supported as described.",
-            "evidence": "diff:code pages 1-2: self.work_serial += 1 appears only in settle_section; note_work_in_progress sets running_task/worked_task and clears work_outcome without advancing work_serial; drain computes late = observed is not None and observed < self.work_serial, and the late=False, name=None branch sets running_task=None when work_outcome is None."
-          },
-          {
-            "index": 5,
-            "finding": {
               "kind": "process_defect",
               "severity": "minor",
-              "repo_id": "main",
-              "issue": "Task 2's recorded change set includes eleven temporary diagnostic scripts under tmp/ (tmp/diag_*.py), which the project rule excludes from a task's change set.",
-              "behavior": "Temporary diagnostic scripts were carried into the delivered release instead of being reverted when the task completed.",
-              "evidence": "Release record, task index 2 (20261227174240_prove-live-work-visibility-step-level-pi) files_changed: tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py (D-104: temporary, debug and generated files are excluded from a task's change set).",
-              "suggestion": "Keep temporary diagnostics out of the delivered change set.",
-              "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
-              "action": "rework",
-              "feedback": [
-                "Remove the temporary diagnostic scripts under tmp/ from the delivered change set; a task's change set carries only the change it delivers, and nothing in the delivered proof may depend on them."
-              ]
-            },
-            "text": "Task 2's recorded change set includes eleven temporary diagnostic scripts under tmp/ (tmp/diag_*.py), which the project rule excludes from a task's change set.",
-            "supported": true,
-            "reason": "The recorded change set of task index 2 lists the eleven tmp/diag_*.py scripts exactly as stated, so the factual claim stands. (The parenthetical labels the rule 'D-104', but D-104 in the recorded decision list concerns native tool calling; the mis-citation does not undercut the finding itself.)",
-            "evidence": "observation page 120 (task 20261227174240_prove-live-work-visibility-step-level-pi) files_changed includes: tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py."
-          },
-          {
-            "index": 6,
-            "finding": {
-              "kind": "code_defect",
-              "severity": "minor",
               "repo_id": "code",
-              "issue": "The working-task lookup built from the session's work list iterates entries without the entry-type guard it applies to the feed-state entries.",
-              "behavior": "Settling a failed or interrupted work could raise instead of showing the task name if the shown work list ever contained an entry that is not a mapping.",
-              "evidence": "diff:code page 1: working_task_name calls task_state(entry) on every element of self.work_entries unguarded, while the comprehension over state.get('tasks') filters isinstance(entry, dict); the method is now called from settle_section on the failure and interrupt path.",
-              "suggestion": "Apply the same entry-type guard to both sources of the lookup so it can only return a name or nothing.",
+              "issue": "The client repository's remote-daemon tests were moved from a hostname-addressed remote target to a literal loopback address throughout, and neither the task record nor the repository states why.",
+              "behavior": "Remote sessions addressed by a hostname remain covered only indirectly (the SDK's own hostname-verification checks); the client repository's remote connection and remote interactive checks now all address 127.0.0.1, so a later reader cannot tell from the record whether a hostname-addressed remote target is still verified.",
+              "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+              "evidence": "diff:code, tests/test_remote_target.py: ~20 existing assertions changed from 'https://localhost:%d' to 'https://127.0.0.1:%d' (starting at the module-level address, line ~468) with no accompanying comment; task 7 review summary does not mention the change. The likely cause is legitimate (the SDK verifies the peer hostname against the fixture certificate, which names the loopback address), so no product regression is established.",
+              "suggestion": "Record the reason for the address change in the task record so the coverage of a hostname-addressed remote target is explicit.",
               "action": "none"
             },
-            "text": "The working-task lookup built from the session's work list iterates entries without the entry-type guard it applies to the feed-state entries.",
+            "text": "The client repository's remote-daemon tests were moved from a hostname-addressed remote target to a literal loopback address throughout, and neither the task record nor the repository states why.",
             "supported": true,
-            "reason": "The diff shows the asymmetry the finding describes: the work_entries lookup calls task_state without the isinstance(entry, dict) guard that the feed-state lookup applies, and settle_section now uses the method on the failure/interrupt path; minor, non-blocking.",
-            "evidence": "diff:code page 1: working_task_name does 'next((entry for entry in self.work_entries if task_state(entry) in TASK_WORKING_STATES), None)' unguarded, while the feed lookup uses 'if isinstance(entry, dict) and task_state(entry) in TASK_WORKING_STATES'; settle_section calls self.working_task_name() for FAILED/INTERRUPTED."
+            "reason": "The recorded diff shows the existing remote-daemon tests switched from localhost hostnames to 127.0.0.1 with no accompanying comment or record entry, exactly as the finding states; it is correctly rated minor and non-blocking because the hostname path remains covered by the SDK's own checks and the client's tests still exercise remote sessions end to end.",
+            "evidence": "diff:code pages 12-13, tests/test_remote_target.py: repeated '- address = \"https://localhost:%d\" % server.port / + address = \"https://127.0.0.1:%d\" % server.port' changes (RemoteConnectionTest and RemoteInteractiveTest) with no explanatory comment added; output:unit:2 exit 0 with 1374 tests and output:e2e:6 remote_daemon/remote session PASS (real TLS entry point, no local daemon or local access record), showing no regression from the address change."
           }
         ],
         "rejected_findings": [],
@@ -231,7 +122,7 @@
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "unit",
@@ -266,7 +157,7 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "e2e",
@@ -444,155 +335,81 @@
     "errors": 0,
     "findings": [
       {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "code",
-        "issue": "The client repository's unit suite exits 1 in this audit run: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live fails because the interrupted work is not shown as interrupted.",
-        "behavior": "In a real Forgel Code session a request that is interrupted does not show its work as interrupted on the screen, so the owner sees no settled outcome for work that ended.",
-        "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code) exit 1: 'FAIL: test_the_running_work_and_its_progress_are_shown_live (test_release_audit_session.WholeSessionProofTest...) ... File \".../tests/test_release_audit_session.py\", line 1638 ... AssertionError: the interrupted work was not shown as interrupted' (wait_for at line 489), the terminal dump showing only the startup block; run ended FAILED (failures=1) of 1371. The same test passed in task 7's recorded run (34.386 s) and task 9 also edited test_release_audit_session.py, so the behaviour or its fixture is timing-dependent.",
-        "suggestion": "Make the interrupted-work settlement deterministic and prove the whole-session check under load, not only in one pass.",
-        "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
-        "action": "rework",
-        "feedback": [
-          "After a request is interrupted the session must show the work as interrupted, naming the task it was doing, and it must do so deterministically: the whole-session proof must pass every time it runs, from reset state, with no scenario skipped.",
-          "Re-check the client's settled-outcome path for interrupted work (the running task and the settled outcome taken when a request ends interrupted) and the whole-session fixture's interrupt hook that publishes the stopped task list: a failing hook must surface instead of being swallowed, so the stop state the scenario asserts is known to have been produced.",
-          "The repository's full suite must exit 0 with no test removed, disabled or weakened."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "In the release's declared real-terminal proof the state placed before the chat agent at the moment of a status question did not agree with the engine's live state.",
-        "behavior": "Asked in Forgel Code where the work stands while a task is at a concrete stage, the chat agent is handed a state that does not match the engine's live state at that moment, so its answer cannot be trusted as a report of current reality.",
-        "evidence": "output:e2e:6 (exit 1) page 29: 'FAIL status answers: the state the chat agent was given at that moment agreed with the engine's live state [... Files: README.md app/fixture_notes/for_the_owner/... Session so far: (new session) New message: Tell me where the work stands right now.']'; the run's red line repeats this property. The recorded coverage matrix's claim that 'the state-given check agreed with live state' is stale.",
-        "suggestion": "Read and hand over the live work state at the moment of the answer, and keep the declared scenario's comparison untouched.",
-        "task_id": "20261227174240_answer-any-question-about-the-current-wo",
-        "action": "rework",
-        "feedback": [
-          "The live work state placed before the chat agent when it answers a status question must be the state the engine holds at that moment — current release and its stage, current task and its concrete stage, working agent and its activity, roadmap — with nothing stale and nothing from another project.",
-          "In the release's real-terminal run the status_answers scenario must pass unchanged from a reset state; the fix must make the state and the engine's live state agree, not relax the comparison."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
-        "repo_id": "main",
-        "issue": "The same scenario's plain-wording property fails even though its own evidence reports no internal labels and no missing ordinary wording, and the answer under review contradicts the state it reports.",
-        "behavior": "The status answer the terminal accepts is not a truthful plain-language report: it states that the task is running the quality checks and at the same time that nobody is working, and the property that should reject such an answer reports no labels and no missing wording while still failing.",
-        "evidence": "output:e2e:6 page 29: 'FAIL status answers: the answer is written in ordinary words without unexplained internal stage labels [... the task is 20260102000002_beryl-task — the beryl task. The task is running the quality checks. Right now nobody is working at this moment.. Waiting in the queue: 20260102000003_cobalt-task — the cobalt task. Planned for later: The later help screen — Show what every command does.]; it is shown on the terminal: True; the internal labels it carries are none; the ordinary wording it is missing is nothing' — the evidence and the failed outcome do not match, so either the answer or the check is wrong; scenario status_answers failed in 6.997 s, 58 of 59 scenarios passed.",
-        "suggestion": "Judge the answer on the behaviour the property names and let the scenario accept only an answer that is plain, names the working agent and its action, and contradicts nothing in the state.",
-        "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
-        "action": "rework",
-        "feedback": [
-          "Make the status_answers scenario judge what its properties state: a property that reports no internal stage or role label and no missing ordinary wording must not be reported as failed, and one that is violated must be reported as failed with the offending text — correct the answer the fixture produces or the judgement, never by weakening the property.",
-          "The answer the scenario accepts must be plain product language that contradicts nothing in the state (it must not say nobody is working while a task is running) and must name the current release and stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases.",
-          "The whole declared real-terminal set, including status_answers, must pass starting from reset state with its checks unchanged."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
-        "repo_id": "code",
-        "issue": "The stale-report guard advances only when work settles, so a work report queued before a new task was taken up is still applied as current and can clear the name of the task now running.",
-        "behavior": "While a task is being worked on, the section can briefly drop the name of that task and show no work in progress after an older work report is drained, until the next report arrives.",
-        "evidence": "diff:code page 1-2: self.work_serial += 1 exists only in settle_section; note_work_in_progress sets self.running_task = name (and clears the outcome) without advancing the position, while the drain loop computes late = observed is not None and observed < self.work_serial; a report stamped after the previous settle but describing the ended work therefore counts as current.",
-        "suggestion": "Treat the moment a new task is taken up as a position boundary as well, so reports delivered before the new work began cannot change the newly adopted state.",
-        "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
-        "action": "rework",
-        "feedback": [
-          "Advance the work position when a new task is adopted for display, not only when the work settles, so a report queued before the new work began is recognized as describing earlier work and cannot clear or overwrite the name of the task now in progress."
-        ]
-      },
-      {
         "kind": "process_defect",
         "severity": "minor",
-        "repo_id": "main",
-        "issue": "Task 2's recorded change set includes eleven temporary diagnostic scripts under tmp/ (tmp/diag_*.py), which the project rule excludes from a task's change set.",
-        "behavior": "Temporary diagnostic scripts were carried into the delivered release instead of being reverted when the task completed.",
-        "evidence": "Release record, task index 2 (20261227174240_prove-live-work-visibility-step-level-pi) files_changed: tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py (D-104: temporary, debug and generated files are excluded from a task's change set).",
-        "suggestion": "Keep temporary diagnostics out of the delivered change set.",
-        "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
-        "action": "rework",
-        "feedback": [
-          "Remove the temporary diagnostic scripts under tmp/ from the delivered change set; a task's change set carries only the change it delivers, and nothing in the delivered proof may depend on them."
-        ]
-      },
-      {
-        "kind": "code_defect",
-        "severity": "minor",
         "repo_id": "code",
-        "issue": "The working-task lookup built from the session's work list iterates entries without the entry-type guard it applies to the feed-state entries.",
-        "behavior": "Settling a failed or interrupted work could raise instead of showing the task name if the shown work list ever contained an entry that is not a mapping.",
-        "evidence": "diff:code page 1: working_task_name calls task_state(entry) on every element of self.work_entries unguarded, while the comprehension over state.get('tasks') filters isinstance(entry, dict); the method is now called from settle_section on the failure and interrupt path.",
-        "suggestion": "Apply the same entry-type guard to both sources of the lookup so it can only return a name or nothing.",
+        "issue": "The client repository's remote-daemon tests were moved from a hostname-addressed remote target to a literal loopback address throughout, and neither the task record nor the repository states why.",
+        "behavior": "Remote sessions addressed by a hostname remain covered only indirectly (the SDK's own hostname-verification checks); the client repository's remote connection and remote interactive checks now all address 127.0.0.1, so a later reader cannot tell from the record whether a hostname-addressed remote target is still verified.",
+        "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+        "evidence": "diff:code, tests/test_remote_target.py: ~20 existing assertions changed from 'https://localhost:%d' to 'https://127.0.0.1:%d' (starting at the module-level address, line ~468) with no accompanying comment; task 7 review summary does not mention the change. The likely cause is legitimate (the SDK verifies the peer hostname against the fixture certificate, which names the loopback address), so no product regression is established.",
+        "suggestion": "Record the reason for the address change in the task record so the coverage of a hostname-addressed remote target is explicit.",
         "action": "none"
       }
     ],
     "coverage": [
       {
-        "requirement": "A message sent in Forgel Code stays continuously visible from sending until the work output for it appears (item 1, D-156, FR-1, AC-1)",
+        "requirement": "A message sent in Forgel Code stays continuously visible from the moment of sending until the work output for it appears, never disappearing while the engine accepts it or starts work on it (item 1, D-156, FR-1, AC-1)",
         "tasks": [
           1,
           2
         ],
         "acceptance": [
-          "Task 1: a sent message is on screen at sending and at every sampled moment until the first work output, and the text reaches the engine once and unchanged",
-          "Task 2: the real-terminal message_visibility scenario samples the screen continuously and fails naming the first moment the message is absent"
+          "Task 1: a sent message is on screen at sending and at every sampled moment until the first work output appears, and the text reaches the engine once and unchanged.",
+          "Task 2: the declared real-terminal message-visibility scenario samples the screen continuously and fails naming the first moment the message is absent."
         ],
-        "evidence": "Task 1 recorded run OK (tests.test_sent_message_visible, 13 tests) and review pass; output:e2e:6: 'PASS message visibility: the sent message stays continuously visible from the moment of sending until its work output appears' and '... the message reached the engine once with the text the owner typed'; test_sent_message_visible ran green inside output:unit:2."
+        "evidence": "output:unit:2 (code) exit 0 — 1374 tests OK including tests.test_sent_message_visible (incl. BoundedWaitingRowsTest in diff:code); output:e2e:6 exit 0 — 59 of 59 scenarios passed with scenario progress 59/59, including the declared message-visibility and typing-while-answering scenarios; tasks 1 and 2 records show QA pass and independent review pass."
       },
       {
-        "requirement": "A queued owner message is taken between individual steps (one model call, one tool call, one command) of every agent at every stage — planning, requirements writing, coding, quality verification, review, release audit, release finalisation (item 2, D-157, FR-2..FR-4, AC-2)",
+        "requirement": "A queued owner message is taken up at the next completed single step (one model call, one tool call or one command) of whatever agent is working, at every stage — planning, requirements writing, coding, quality verification, review, release audit and release finalisation — without waiting for a handover, task end, stage end or release end (item 2, D-157, FR-2..FR-4, AC-2)",
         "tasks": [
           6,
           2
         ],
         "acceptance": [
-          "Task 6: the message is taken after the single step in progress and before the next step at every stage, the resumed work repeats no step, two projects do not steal each other's message",
-          "Task 2: the seven pickup_* scenarios prove each stage separately in a real terminal and fail when a message waits for a handover, task end, stage end or release end"
+          "Task 6: the message is taken after the single step in progress and before the next step at every stage, the resumed work repeats no step, and two projects do not steal each other's message.",
+          "Task 2: the seven pickup_* scenarios prove each stage separately in a real terminal and fail when a message waits for a handover, task end, stage end or release end."
         ],
-        "evidence": "Task 6 recorded run OK (tests.test_every_stage_owner_message_uptake, tests.test_owner_message_interruption) and review pass; output:e2e:6 passes the seven pickup_* scenarios (planning, requirements writing, coding, quality verification, review, release audit, release finalisation); output:e2e:5 exit 0 with 61 checks including owner_message_step_boundary and owner_message_work_actions; output:e2e:7 exit 0 (parallel_invariants green)."
+        "evidence": "output:e2e:6 exit 0 — pickup_planning, pickup_requirements, pickup_coding, pickup_quality, pickup_review, pickup_audit and pickup_finalization all passed in real terminals against the real engine (e.g. 'the requirements writer yields after its single step', 'the message sent from the installed client's terminal is taken at the next step of the coding agent'); output:e2e:5 exit 0 with 61 checks including owner_message_step_boundary and owner_message_work_actions (step_boundaries=2, coding_calls=1); output:e2e:7 exit 0 (parallel_invariants); output:unit:1 (main) exit 0 including tests.test_owner_message_interruption; task 6 record shows QA pass and review pass."
       },
       {
-        "requirement": "A separate two-line block directly below the input window shows the current project, the release with its stage and finished/total task counts and the current task with its concrete stage, updating live (item 3, D-158, D-159, FR-5..FR-8, AC-3)",
+        "requirement": "A separate two-line block directly below the input window shows the current project, the current release with its concrete stage (planning through audit and finalization) and finished/total task counts, and the current task with its concrete stage, updating in real time with no action by the owner (item 3, D-158, D-159, FR-5..FR-8, AC-3)",
         "tasks": [
           3,
           4,
           2
         ],
         "acceptance": [
-          "Task 3: the daemon stream and live session carry the concrete release stage from planning through audit and finalisation with counts and the concrete task stage",
-          "Task 4: the client draws exactly two rows directly below the input frame with those values and no other project's values",
-          "Task 2: the real-terminal work_block_live scenario proves the block agrees with the engine's recorded state while the session stays open"
+          "Task 3: the daemon stream and live session carry the concrete release stage from planning through audit and finalisation with task counts and the concrete task stage.",
+          "Task 4: the client draws exactly two rows directly below the input frame with those values and with no other project's values.",
+          "Task 2: the real-terminal work_block_live scenario proves the block agrees with the engine's recorded state while the session stays open."
         ],
-        "evidence": "Tasks 3 and 4 recorded runs OK (tests.test_client_terminal_live_work, tests.test_live_work_reporting, tests.test_work_block) and reviews pass; output:e2e:6: 'PASS work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts' and 'PASS work block: the block changes by itself while the session stays open through planning, execution, verification, review, audit and finalization'; output:e2e:7 live_delivery green."
+        "evidence": "output:e2e:6 exit 0 — 'PASS work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts' and 'PASS work block: the block changes by itself while the session stays open through planning, execution, verification, review, audit and finalization'; output:e2e:7 live_delivery green; output:unit:1 and output:unit:2 exit 0 with the work-state, work-block and live-work tests green; task records 3 and 4 show QA pass and review pass."
       },
       {
-        "requirement": "The main area shows the concrete actions of the work, code diffs shortened to at most one page with a truncation marker and the rest reachable, and the history of work on the release (item 4, D-160, FR-9..FR-11, AC-4)",
+        "requirement": "The main area shows the concrete actions of the work as they happen, code diffs shortened to at most one page with a visible truncation marker and the rest reachable, and the history of work on the release rather than only task transitions (item 4, D-160, FR-9..FR-11, AC-4)",
         "tasks": [
           3,
           5,
           2
         ],
         "acceptance": [
-          "Task 3: actions begin and end live at every stage and the release's stages, tasks and actions arrive as an ordered history",
-          "Task 5: one entry per action with target, state and result; a diff at most one page with a visible truncation marker and the rest reachable on request; release and task stage history kept",
-          "Task 2: the oversized_diff and release_history_actions scenarios prove the marked one-page diff with its remainder reachable and the release work history"
+          "Task 3: actions begin and end live at every stage and the release's stages, tasks and actions arrive as an ordered history.",
+          "Task 5: one entry per action with target, state and result; a diff at most one page with a visible truncation marker and the remainder reachable on request; release and task stage history kept.",
+          "Task 2: the oversized_diff and release_history_actions scenarios prove the marked one-page diff with its remainder reachable and the release work history."
         ],
-        "evidence": "Tasks 3 and 5 recorded runs OK (tests.test_work_history_and_diffs, tests.test_actions, tests.test_live_work_reporting) and reviews pass; output:e2e:6 scenarios oversized_diff (passed in 8.566 s) and release_history_actions (passed in 18.009 s, three checks including 'the concrete actions of the work are shown individually and appear successively')."
+        "evidence": "output:e2e:6 exit 0 — scenario oversized_diff passed (9.115 s: 'a change larger than one page is drawn as at most one page with a visible truncation marker', 'the owner reaches the remaining part without the change being worked out a second time') and scenario release_history_actions passed (19.220 s: 'the main area keeps the history of work on the release — its stages and its tasks', 'the concrete actions of the work are shown individually and appear successively', 'attribution of the actions it shows'); task records 3 and 5 show QA pass and review pass."
       },
       {
-        "requirement": "The chat agent answers any question about the current state of the work accurately and in plain language, including while a release is chosen and being planned (item 5, D-161, FR-12, FR-13, AC-5, AC-6)",
+        "requirement": "The chat agent answers any question about the current state of the work accurately and completely at every stage, including while a release has been chosen and is being planned, and in plain product language without internal stage or role jargon (item 5, D-161, FR-12, FR-13, AC-5, AC-6)",
         "tasks": [
           0,
           2
         ],
         "acceptance": [
-          "Task 0: the answer names the current release (also while only chosen and being planned) with its stage and counts, the current task and its concrete stage, the working agent and what it is doing, and the roadmap, in ordinary words and contradicting nothing in the state",
-          "Task 2: status_answers and the planning scenario compare the state given and the answer with the engine's records in the real terminal; the answer carries no internal stage or role label"
+          "Task 0: the answer names the current release (also while only chosen and being planned) with its stage and counts, the current task and its concrete stage, the working agent and what it is doing, and the roadmap, in ordinary words and contradicting nothing in the state.",
+          "Task 2: the status_answers and planning checks compare the state given to the chat agent and the answer with the engine's records in the real terminal and require no internal stage or role label."
         ],
-        "evidence": "NOT MET. Task 0 recorded run OK (tests.test_work_state, tests.test_owner_message_interruption, 56 tests) and review pass, and output:e2e:5 answers status questions (61 checks, exit 0); but the release's own real-terminal proof is red: output:e2e:6 exit 1, scenario status_answers failed in 6.997 s on 'the state the chat agent was given at that moment agreed with the engine's live state' and 'the answer is written in ordinary words without unexplained internal stage labels' (page 29). The recorded matrix's claim that status_answers passed is stale."
+        "evidence": "output:e2e:6 exit 0 — scenario status_answers passed (10.567 s) with the checks 'during work the chat agent's answer names the current release and its stage, the current task and its concrete stage, the working agent and action, and the roadmap, agreeing with the state the engine holds', 'the state the chat agent was given at that moment agreed with the engine's live state', 'the answer the chat agent gave is the answer the owner reads on the terminal' and 'the answer is written in ordinary words without unexplained internal stage labels'; output:e2e:5 exit 0 with the status-question checks; output:unit:1 exit 0 with tests.test_work_state and tests.test_owner_message_interruption green; task 0 and task 2 records show QA pass and review pass."
       },
       {
         "requirement": "A real-terminal end-to-end verification of all five behaviours on the real product stack, deterministic, with full state reset and failing on regression (AC-7, D-051, D-071)",
@@ -600,29 +417,34 @@
           2
         ],
         "acceptance": [
-          "Task 2 A18: the declared real-terminal proof passes its whole set starting from reset state",
-          "Task 2 A19: each scenario turns red, naming the broken property and what it observed, when the behaviour it proves regresses"
+          "Task 2 A18: the declared real-terminal proof passes its whole set starting from reset state.",
+          "Task 2 A19: each scenario turns red, naming the broken property and what it observed, when the behaviour it proves regresses."
         ],
-        "evidence": "NOT MET. output:e2e:6 exit 1: 58 of 59 scenarios passed and status_answers failed; scenario progress (59 of 59 reported), state reset (56.16 s against a 221.77 s limit) and cleanup checks passed. output:e2e:1..5, 7, 8 all exit 0."
+        "evidence": "output:e2e:6 exit 0 — 59 of 59 scenarios passed, 'scenario progress: every scenario reported its start and its finished outcome (59 of 59 reported)', 'state reset: the 59 scenario(s) ran in 965.6s of the 1800s budget and the state reset took 67.85s (limit 241.40s)', 'cleanup: no terminal, display or engine process started by the run remains'; the run uses the installed client built from the code repository and the real engine 0.24.0-alpha.9 on real terminal devices; output:e2e:1..8 all exit 0."
       },
       {
         "requirement": "Existing behaviour is preserved and every repository unit suite stays green, with no test removed, skipped or weakened",
         "tasks": [
+          0,
           1,
           2,
+          3,
           4,
           5,
+          6,
           7,
+          8,
           9,
           10
         ],
         "acceptance": [
-          "The unit test run of each repository exits 0 and no existing test is deleted, skipped or weakened"
+          "The unit test run of each repository exits 0 with no skipped test and no existing assertion deleted or loosened.",
+          "The release's declared end-to-end commands all exit 0."
         ],
-        "evidence": "NOT MET. output:unit:1 (main) exit 0 — 2766 passed. output:unit:3 (sdk) exit 0 — 146 passed. output:unit:2 (code) exit 1 — FAILED (failures=1) of 1371 run: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live, 'the interrupted work was not shown as interrupted' (test line 1638, wait_for line 489). The recorded matrix's figures for output:unit:2 (38 install failures of 1355) and output:unit:3 (12 errors) are stale."
+        "evidence": "output:unit:1 (main) exit 0 — 2772 passed, skipped 0; output:unit:2 (code) exit 0 — 1374 passed, skipped 0; output:unit:3 (sdk) exit 0 — 146 passed, skipped 0; output:e2e:1..8 all exit 0. The audit-round-4 failures (code unit failure in tests/test_release_audit_session.py and the red status_answers scenario) no longer occur. diff:code and diff:main show strengthened, not weakened, assertions (e.g. the added missing/contradiction checks and the separate terminal-answer check)."
       },
       {
-        "requirement": "Documentation describes the delivered behaviour truthfully and is verified by review, never by a test that reads it (D-023, D-106)",
+        "requirement": "Documentation describes the delivered behaviour truthfully and is verified by review, never by a test that reads a documentation file (D-023, D-106)",
         "tasks": [
           0,
           1,
@@ -633,9 +455,9 @@
           6
         ],
         "acceptance": [
-          "Documentation states the delivered behaviour as text and is verified by review; no test, guard or assertion reads a documentation file"
+          "Documentation states the delivered behaviour as text and is verified by review; no test, guard or assertion reads a documentation file."
         ],
-        "evidence": "diff:main updates docs/engine-behaviour.md as prose (unfinished work of a stopped process never reported as a working agent or a release still being planned); docs/daemon-api.md, tests/e2e/README.md, README.md and CHANGELOG.md updated per the task records; the task reviews state the text is accurate and that no automated check reads it."
+        "evidence": "diff:main updates tests/e2e/README.md as prose (engine-side changes required by the real-terminal proofs and the retained no-project scenarios); docs/engine-behaviour.md, docs/daemon-api.md, README.md and CHANGELOG.md are updated per the task records; the task reviews state the text is accurate and that no automated check reads a documentation file."
       },
       {
         "requirement": "Forgel Code installs from its own source snapshot and works as shipped with no manual repair (D-024, D-027)",
@@ -643,20 +465,20 @@
           10
         ],
         "acceptance": [
-          "Installing from a local source tree succeeds with no working text-search utility, the installed client starts from a new terminal and a non-checkout directory is refused with a clear message"
+          "Installing from a local source tree succeeds with no working text-search utility available, the installed client starts from a new terminal, and a non-checkout directory is refused with a clear message."
         ],
-        "evidence": "Task 10 recorded run OK (tests.test_install.SourceCheckToolsetTest, 7 tests); output:unit:2 ran those tests green in this audit; output:e2e:2 and output:e2e:6 provisioning and installed-copy checks PASS (client 0.16.0-alpha.9 from file:///Users/okalistratov/Documents/sites/code, engine 0.24.0-alpha.7)."
+        "evidence": "output:unit:2 exit 0 — tests.test_install.SourceCheckToolset (7 tests) green; diff:code replaces the external grep in install.sh with a pure-shell file check; output:e2e:2 and output:e2e:6 provisioning and installed-copy checks PASS (client 0.16.0-alpha.10 from file:///Users/okalistratov/Documents/sites/code, engine 0.24.0-alpha.9); task 10 record shows QA pass and review pass."
       },
       {
-        "requirement": "A Forgel Code session opened against a remote daemon completes the owner's request: answer written as it arrives, request shown as in flight with the sent message visible, remote questions displayed and answered (D-114 behaviour preserved)",
+        "requirement": "A Forgel Code session opened against a remote daemon completes the owner's request: answer written as it arrives, request shown in flight with the sent message visible, remote questions displayed and answered, and no local daemon or local access record used (D-114 behaviour preserved)",
         "tasks": [
           7
         ],
         "acceptance": [
-          "A0-A3: remote answer, in-flight visibility, remote question single/several/typed answers delivered, and no local daemon or local access record used",
-          "A4-A5: the client repository's own checks run fully green with nothing removed or weakened"
+          "A0-A3: remote answer, in-flight visibility, remote question single/several/typed answers delivered, and no local daemon or local access record used.",
+          "A4-A5: the client repository's own checks run fully green with nothing removed or weakened."
         ],
-        "evidence": "Task 7 recorded run OK (73 tests: tests.test_remote_target, tests.test_release_audit_session, tests.test_live_work, tests.test_install) and review pass; diff:code carries the interactive.py and work_feed.py changes and the remote-session checks; the recorded whole-session proof passed in task 7's run (34.4 s) but the same test fails in this audit's unit run."
+        "evidence": "output:unit:2 exit 0 — 1374 tests including tests.test_remote_target, tests.test_release_audit_session, tests.test_live_work, tests.test_install; output:e2e:6 exit 0 — scenario remote_daemon passed with the real TLS-terminating entry point, real daemon, installed client and real terminal ('no local daemon is started and no local access record is used or created for the remote session', wrong-token and revoked-token refusals, token secret absent from the screen); task 7 record shows QA pass and review pass."
       },
       {
         "requirement": "An arriving answer keeps arriving while the owner types, with a typed character visible within 100 ms (D-018, D-051)",
@@ -665,155 +487,46 @@
           7
         ],
         "acceptance": [
-          "Every typed character, first and last included, is visible in the input window within 100 ms while the answer arrives; the answer keeps arriving progressively and nothing already shown is repeated",
-          "The declared real-terminal scenario covering typing while an answer arrives passes from reset state"
+          "Every typed character, first and last included, is visible in the input window within 100 ms while the answer arrives; the answer keeps arriving progressively and nothing already shown is repeated.",
+          "The declared real-terminal scenario covering typing while an answer arrives passes from reset state and turns red on regression."
         ],
-        "evidence": "Task 9 recorded run OK (tests.test_answer_while_typing, 9 tests) and review pass; in output:e2e:6 the only failed scenario is status_answers — the typing-latency scenario is not among the failed checks, so the round-3 failure recorded in the matrix no longer occurs."
+        "evidence": "output:unit:2 exit 0 — tests.test_answer_while_typing (new, 782 lines in diff:code) and the extended whole-session proof including the key-by-key 100 ms bound are green; output:e2e:6 exit 0 — all 59 scenarios passed, so the typing-latency scenario is green in the real-terminal run; task 9 record shows QA pass and review pass."
       },
       {
-        "requirement": "A same-machine daemon recorded under a local name is reached without any connection attempt leaving the machine (SDK same-machine access)",
+        "requirement": "A same-machine daemon recorded under a local name is reached without any connection attempt leaving the machine (SDK same-machine access; work carried in this release by task 8)",
         "tasks": [
           8
         ],
         "acceptance": [
-          "R4/R6: only addresses on the local machine are contacted; a local name that resolves locally connects, a name or address outside the machine is refused before any contact"
+          "R4/R6: only addresses on the local machine are contacted; a local name that resolves locally connects, and a name or address outside the machine is refused before any contact."
         ],
-        "evidence": "output:unit:3 (sdk) exit 0 — 146 tests OK; output:e2e:2 same-machine access check PASS with nothing configured; diff:sdk adds the refusal check for recorded addresses not local to the machine (192.0.2.10, 203.0.113.5, 2001:db8::5) with no connection recorded."
+        "evidence": "output:unit:3 (sdk) exit 0 — 146 tests OK including test_connects_to_local_daemon_recorded_under_a_local_name, test_local_name_with_several_local_addresses_reaches_the_listening_one, test_never_attempts_a_connection_outside_the_machine and the new test_refuses_recorded_address_not_local_to_the_machine_without_connecting (diff:sdk); output:e2e:2 same-machine access check PASS with nothing configured; task 8 record shows QA pass and review pass."
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict matches the recorded runs: output:unit:2 (code) exits 1 on a real assertion failure and output:e2e:6 exits 1 on the status_answers scenario, and each finding is grounded in that output, the code diff, or the recorded task change set.",
+      "reason": "All recorded checks exit 0 (unit:1 2772, unit:2 1374, unit:3 146, e2e:1..8 all green, 0 skipped), every release task is done with QA pass and review pass, the real-terminal scenarios covering each acceptance criterion (message_visibility, the seven pickup_* stages, work_block_live, oversized_diff, release_history_actions, status_answers, typing) are verified as passed, the only finding is a minor non-blocking advisory, so the pass verdict is consistent with the evidence.",
       "errors": [],
-      "at": "2026-12-30T13:41:02+00:00",
-      "calls": 3,
+      "at": "2026-12-30T18:01:04+00:00",
+      "calls": 12,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
-            "kind": "code_defect",
-            "severity": "major",
-            "repo_id": "code",
-            "issue": "The client repository's unit suite exits 1 in this audit run: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live fails because the interrupted work is not shown as interrupted.",
-            "behavior": "In a real Forgel Code session a request that is interrupted does not show its work as interrupted on the screen, so the owner sees no settled outcome for work that ended.",
-            "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code) exit 1: 'FAIL: test_the_running_work_and_its_progress_are_shown_live (test_release_audit_session.WholeSessionProofTest...) ... File \".../tests/test_release_audit_session.py\", line 1638 ... AssertionError: the interrupted work was not shown as interrupted' (wait_for at line 489), the terminal dump showing only the startup block; run ended FAILED (failures=1) of 1371. The same test passed in task 7's recorded run (34.386 s) and task 9 also edited test_release_audit_session.py, so the behaviour or its fixture is timing-dependent.",
-            "suggestion": "Make the interrupted-work settlement deterministic and prove the whole-session check under load, not only in one pass.",
-            "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
-            "action": "rework",
-            "feedback": [
-              "After a request is interrupted the session must show the work as interrupted, naming the task it was doing, and it must do so deterministically: the whole-session proof must pass every time it runs, from reset state, with no scenario skipped.",
-              "Re-check the client's settled-outcome path for interrupted work (the running task and the settled outcome taken when a request ends interrupted) and the whole-session fixture's interrupt hook that publishes the stopped task list: a failing hook must surface instead of being swallowed, so the stop state the scenario asserts is known to have been produced.",
-              "The repository's full suite must exit 0 with no test removed, disabled or weakened."
-            ]
-          },
-          "text": "The client repository's unit suite exits 1 in this audit run: tests/test_release_audit_session.py::WholeSessionProofTest::test_the_running_work_and_its_progress_are_shown_live fails because the interrupted work is not shown as interrupted.",
-          "supported": true,
-          "reason": "The code repository's required unit run exits 1 with exactly the named test and assertion; it is an in-scope task-7 failure and the action is concrete (make interrupted-work settlement deterministic and let the fixture hook surface failures).",
-          "evidence": "output:unit:2 page 98: FAIL: test_the_running_work_and_its_progress_are_shown_live (test_release_audit_session.WholeSessionProofTest...) via wait_for line 489, AssertionError 'the interrupted work was not shown as interrupted'; page 99 summary: Ran 1371 tests, FAILED (failures=1), failed=1 passed=1370. diff:code page 3 shows the fake daemon swallowing on_interrupt callback exceptions, matching the feedback."
-        },
-        {
-          "index": 2,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "major",
-            "repo_id": "main",
-            "issue": "In the release's declared real-terminal proof the state placed before the chat agent at the moment of a status question did not agree with the engine's live state.",
-            "behavior": "Asked in Forgel Code where the work stands while a task is at a concrete stage, the chat agent is handed a state that does not match the engine's live state at that moment, so its answer cannot be trusted as a report of current reality.",
-            "evidence": "output:e2e:6 (exit 1) page 29: 'FAIL status answers: the state the chat agent was given at that moment agreed with the engine's live state [... Files: README.md app/fixture_notes/for_the_owner/... Session so far: (new session) New message: Tell me where the work stands right now.']'; the run's red line repeats this property. The recorded coverage matrix's claim that 'the state-given check agreed with live state' is stale.",
-            "suggestion": "Read and hand over the live work state at the moment of the answer, and keep the declared scenario's comparison untouched.",
-            "task_id": "20261227174240_answer-any-question-about-the-current-wo",
-            "action": "rework",
-            "feedback": [
-              "The live work state placed before the chat agent when it answers a status question must be the state the engine holds at that moment — current release and its stage, current task and its concrete stage, working agent and its activity, roadmap — with nothing stale and nothing from another project.",
-              "In the release's real-terminal run the status_answers scenario must pass unchanged from a reset state; the fix must make the state and the engine's live state agree, not relax the comparison."
-            ]
-          },
-          "text": "In the release's declared real-terminal proof the state placed before the chat agent at the moment of a status question did not agree with the engine's live state.",
-          "supported": true,
-          "reason": "The declared real-terminal proof fails exactly this property for the status answer, so the state handed to the chat agent did not agree with live state; action rework on the engine task is usable.",
-          "evidence": "output:e2e:6 page 29: 'FAIL status answers: the state the chat agent was given at that moment agreed with the engine's live state [... Session so far: (new session) New message: Tell me where the work stands right now.]'; page 30 tail: scenario status_answers failed, failed=1 passed=58, exit 1."
-        },
-        {
-          "index": 3,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "major",
-            "repo_id": "main",
-            "issue": "The same scenario's plain-wording property fails even though its own evidence reports no internal labels and no missing ordinary wording, and the answer under review contradicts the state it reports.",
-            "behavior": "The status answer the terminal accepts is not a truthful plain-language report: it states that the task is running the quality checks and at the same time that nobody is working, and the property that should reject such an answer reports no labels and no missing wording while still failing.",
-            "evidence": "output:e2e:6 page 29: 'FAIL status answers: the answer is written in ordinary words without unexplained internal stage labels [... the task is 20260102000002_beryl-task — the beryl task. The task is running the quality checks. Right now nobody is working at this moment.. Waiting in the queue: 20260102000003_cobalt-task — the cobalt task. Planned for later: The later help screen — Show what every command does.]; it is shown on the terminal: True; the internal labels it carries are none; the ordinary wording it is missing is nothing' — the evidence and the failed outcome do not match, so either the answer or the check is wrong; scenario status_answers failed in 6.997 s, 58 of 59 scenarios passed.",
-            "suggestion": "Judge the answer on the behaviour the property names and let the scenario accept only an answer that is plain, names the working agent and its action, and contradicts nothing in the state.",
-            "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
-            "action": "rework",
-            "feedback": [
-              "Make the status_answers scenario judge what its properties state: a property that reports no internal stage or role label and no missing ordinary wording must not be reported as failed, and one that is violated must be reported as failed with the offending text — correct the answer the fixture produces or the judgement, never by weakening the property.",
-              "The answer the scenario accepts must be plain product language that contradicts nothing in the state (it must not say nobody is working while a task is running) and must name the current release and stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases.",
-              "The whole declared real-terminal set, including status_answers, must pass starting from reset state with its checks unchanged."
-            ]
-          },
-          "text": "The same scenario's plain-wording property fails even though its own evidence reports no internal labels and no missing ordinary wording, and the answer under review contradicts the state it reports.",
-          "supported": true,
-          "reason": "The same scenario reports this property failed while its own evidence records no internal labels and no missing wording, and the quoted answer contradicts itself; both the contradictory answer and the mismatch between evidence and failed outcome are in the recorded output.",
-          "evidence": "output:e2e:6 page 29: 'FAIL status answers: the answer is written in ordinary words without unexplained internal stage labels [ask is 20260102000002_beryl-task — the beryl task. The task is running the quality checks. Right now nobody is working at this moment.. Waiting in the queue: ...]' and page 30 top: 'none; the ordinary wording it is missing is nothing]'."
-        },
-        {
-          "index": 4,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "minor",
-            "repo_id": "code",
-            "issue": "The stale-report guard advances only when work settles, so a work report queued before a new task was taken up is still applied as current and can clear the name of the task now running.",
-            "behavior": "While a task is being worked on, the section can briefly drop the name of that task and show no work in progress after an older work report is drained, until the next report arrives.",
-            "evidence": "diff:code page 1-2: self.work_serial += 1 exists only in settle_section; note_work_in_progress sets self.running_task = name (and clears the outcome) without advancing the position, while the drain loop computes late = observed is not None and observed < self.work_serial; a report stamped after the previous settle but describing the ended work therefore counts as current.",
-            "suggestion": "Treat the moment a new task is taken up as a position boundary as well, so reports delivered before the new work began cannot change the newly adopted state.",
-            "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
-            "action": "rework",
-            "feedback": [
-              "Advance the work position when a new task is adopted for display, not only when the work settles, so a report queued before the new work began is recognized as describing earlier work and cannot clear or overwrite the name of the task now in progress."
-            ]
-          },
-          "text": "The stale-report guard advances only when work settles, so a work report queued before a new task was taken up is still applied as current and can clear the name of the task now running.",
-          "supported": true,
-          "reason": "The diff confirms the guard's position only advances on settle, so a report stamped at the current position after a settle but before a new task is adopted is treated as current and can clear the newly shown task name; minor and supported as described.",
-          "evidence": "diff:code pages 1-2: self.work_serial += 1 appears only in settle_section; note_work_in_progress sets running_task/worked_task and clears work_outcome without advancing work_serial; drain computes late = observed is not None and observed < self.work_serial, and the late=False, name=None branch sets running_task=None when work_outcome is None."
-        },
-        {
-          "index": 5,
-          "finding": {
             "kind": "process_defect",
             "severity": "minor",
-            "repo_id": "main",
-            "issue": "Task 2's recorded change set includes eleven temporary diagnostic scripts under tmp/ (tmp/diag_*.py), which the project rule excludes from a task's change set.",
-            "behavior": "Temporary diagnostic scripts were carried into the delivered release instead of being reverted when the task completed.",
-            "evidence": "Release record, task index 2 (20261227174240_prove-live-work-visibility-step-level-pi) files_changed: tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py (D-104: temporary, debug and generated files are excluded from a task's change set).",
-            "suggestion": "Keep temporary diagnostics out of the delivered change set.",
-            "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
-            "action": "rework",
-            "feedback": [
-              "Remove the temporary diagnostic scripts under tmp/ from the delivered change set; a task's change set carries only the change it delivers, and nothing in the delivered proof may depend on them."
-            ]
-          },
-          "text": "Task 2's recorded change set includes eleven temporary diagnostic scripts under tmp/ (tmp/diag_*.py), which the project rule excludes from a task's change set.",
-          "supported": true,
-          "reason": "The recorded change set of task index 2 lists the eleven tmp/diag_*.py scripts exactly as stated, so the factual claim stands. (The parenthetical labels the rule 'D-104', but D-104 in the recorded decision list concerns native tool calling; the mis-citation does not undercut the finding itself.)",
-          "evidence": "observation page 120 (task 20261227174240_prove-live-work-visibility-step-level-pi) files_changed includes: tmp/diag_actions.py, tmp/diag_bigdiff.py, tmp/diag_block.py, tmp/diag_daemonlog.py, tmp/diag_e2e.py, tmp/diag_history.py, tmp/diag_journal.py, tmp/diag_poll.py, tmp/diag_screens.py, tmp/diag_scroll.py, tmp/diag_scroll2.py."
-        },
-        {
-          "index": 6,
-          "finding": {
-            "kind": "code_defect",
-            "severity": "minor",
             "repo_id": "code",
-            "issue": "The working-task lookup built from the session's work list iterates entries without the entry-type guard it applies to the feed-state entries.",
-            "behavior": "Settling a failed or interrupted work could raise instead of showing the task name if the shown work list ever contained an entry that is not a mapping.",
-            "evidence": "diff:code page 1: working_task_name calls task_state(entry) on every element of self.work_entries unguarded, while the comprehension over state.get('tasks') filters isinstance(entry, dict); the method is now called from settle_section on the failure and interrupt path.",
-            "suggestion": "Apply the same entry-type guard to both sources of the lookup so it can only return a name or nothing.",
+            "issue": "The client repository's remote-daemon tests were moved from a hostname-addressed remote target to a literal loopback address throughout, and neither the task record nor the repository states why.",
+            "behavior": "Remote sessions addressed by a hostname remain covered only indirectly (the SDK's own hostname-verification checks); the client repository's remote connection and remote interactive checks now all address 127.0.0.1, so a later reader cannot tell from the record whether a hostname-addressed remote target is still verified.",
+            "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+            "evidence": "diff:code, tests/test_remote_target.py: ~20 existing assertions changed from 'https://localhost:%d' to 'https://127.0.0.1:%d' (starting at the module-level address, line ~468) with no accompanying comment; task 7 review summary does not mention the change. The likely cause is legitimate (the SDK verifies the peer hostname against the fixture certificate, which names the loopback address), so no product regression is established.",
+            "suggestion": "Record the reason for the address change in the task record so the coverage of a hostname-addressed remote target is explicit.",
             "action": "none"
           },
-          "text": "The working-task lookup built from the session's work list iterates entries without the entry-type guard it applies to the feed-state entries.",
+          "text": "The client repository's remote-daemon tests were moved from a hostname-addressed remote target to a literal loopback address throughout, and neither the task record nor the repository states why.",
           "supported": true,
-          "reason": "The diff shows the asymmetry the finding describes: the work_entries lookup calls task_state without the isinstance(entry, dict) guard that the feed-state lookup applies, and settle_section now uses the method on the failure/interrupt path; minor, non-blocking.",
-          "evidence": "diff:code page 1: working_task_name does 'next((entry for entry in self.work_entries if task_state(entry) in TASK_WORKING_STATES), None)' unguarded, while the feed lookup uses 'if isinstance(entry, dict) and task_state(entry) in TASK_WORKING_STATES'; settle_section calls self.working_task_name() for FAILED/INTERRUPTED."
+          "reason": "The recorded diff shows the existing remote-daemon tests switched from localhost hostnames to 127.0.0.1 with no accompanying comment or record entry, exactly as the finding states; it is correctly rated minor and non-blocking because the hostname path remains covered by the SDK's own checks and the client's tests still exercise remote sessions end to end.",
+          "evidence": "diff:code pages 12-13, tests/test_remote_target.py: repeated '- address = \"https://localhost:%d\" % server.port / + address = \"https://127.0.0.1:%d\" % server.port' changes (RemoteConnectionTest and RemoteInteractiveTest) with no explanatory comment added; output:unit:2 exit 0 with 1374 tests and output:e2e:6 remote_daemon/remote session PASS (real TLS entry point, no local daemon or local access record), showing no regression from the address change."
         }
       ],
       "rejected_findings": [],
@@ -827,7 +540,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "unit",
@@ -862,7 +575,7 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "e2e",
@@ -1039,7 +752,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 28,
+  "revision": 36,
   "state_history": [
     {
       "status": "planned",
@@ -1048,8 +761,31 @@
     {
       "status": "running",
       "at": "2026-12-27T17:42:49+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-30T18:01:04+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-30T18:01:08+00:00"
     }
   ],
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "code",
+      "path": "forgel_code/__init__.py",
+      "from": "0.16.0-alpha.10",
+      "to": "0.16.0"
+    },
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.24.0-alpha.9",
+      "to": "0.24.0"
+    }
+  ],
+  "versions_finalized": true
 }
