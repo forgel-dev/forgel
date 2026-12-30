@@ -1,11 +1,13 @@
-"""The client terminal gate's accept request and send-back decisions.
+"""The client terminal gate's accept-request refusal and send-back decisions.
 
-The gate carries asking to accept a finished task and sending a finished task
-back through the installed client in a real terminal and judges the screen the
-terminal shows. These checks keep that judgement honest: a reported outcome is
-recognised however the terminal wrapped it, a refusal of the request as unknown
-is never a pass, and the runs declare both scenarios among the set they can be
-driven on alone.
+The gate drives asking the client to accept a finished task and sending a
+finished task back through the installed client in a real terminal and judges
+the screen the terminal shows and the engine's own task store. These checks
+keep that judgement honest: the client's own refusal is recognised both as its
+command and as an unmatched request typed at the prompt, no offered suggestion
+entry is mistaken for one, an acceptance outcome on the terminal is caught, a
+refusal is never read as a carried decision outcome, and the runs declare both
+scenarios among the set they can be driven on alone.
 """
 
 from __future__ import annotations
@@ -33,15 +35,22 @@ from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from forgel.runtime_ops import run_operation  # noqa: E402
 from forgel.tasks import create_task, get_task, update_task  # noqa: E402
 from run_client_terminal_e2e import (  # noqa: E402
+    ACCEPT_PROMPT_TEXT,
     ACCEPT_TASK_ID,
     SEND_BACK_REASON,
     SEND_BACK_TASK_ID,
     acceptance_outcome_reported,
+    client_command_refused,
+    decision_exit_code,
     decision_reported,
     drawn_text,
     engine_task_actions,
+    input_window_text,
+    no_offered_command_stated,
+    offers_suggestion_entry,
     refused_as_unknown,
 )
 
@@ -82,11 +91,11 @@ def reported(
 
 
 def refused(what: str, columns: int = 40) -> str:
-    """A request the engine does not know, as the terminal draws it."""
+    """A request the client or the engine refuses, as the terminal draws it."""
 
     answer = json.dumps(
         {
-            "command": "task",
+            "command": None,
             "project": "fixture",
             "ok": False,
             "error": what,
@@ -99,10 +108,32 @@ def refused(what: str, columns: int = 40) -> str:
     return "\n".join(rows) + "\ndecision exit 2\n"
 
 
+def wrapped(text: str, columns: int = 22) -> str:
+    """One statement as the terminal draws it over several rows."""
+
+    return "\n".join(
+        text[index : index + columns]
+        for index in range(0, len(text), columns)
+    )
+
+
+def window_screen(above: list[str], held: str = "") -> str:
+    """A terminal screen with a suggestion area above the input window."""
+
+    return "\n".join(
+        [
+            *above,
+            "\u250c" + "\u2500" * 30 + "\u2510",
+            "\u2502 forgel> " + held + " \u2502",
+            "\u2514" + "\u2500" * 30 + "\u2518",
+        ]
+    )
+
+
 class DecisionReportTest(unittest.TestCase):
     """A carried decision is read from what the terminal shows."""
 
-    def test_a_wrapped_successful_acceptance_report_is_read_as_carried_out(
+    def test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome(
         self,
     ) -> None:
         screen = reported("Task accepted.", ACCEPT_TASK_ID, "done")
@@ -142,6 +173,91 @@ class DecisionReportTest(unittest.TestCase):
             '"ok": true', '"ok": false'
         )
         self.assertFalse(decision_reported(screen, SEND_BACK, "pending"))
+        self.assertFalse(acceptance_outcome_reported(screen))
+
+
+class ClientRefusalTest(unittest.TestCase):
+    """The client's own refusal of the accept command is read from the screen."""
+
+    def test_a_command_choice_refusal_is_recognised(self) -> None:
+        screen = refused(
+            "argument command: invalid choice: 'accept' (choose from say, "
+            "status, tasks, task, rework, resume, pause, plan, history, "
+            "projects, session, use)",
+            columns=52,
+        )
+        self.assertTrue(client_command_refused(screen, "accept"))
+        self.assertEqual(decision_exit_code(screen), 2)
+        self.assertFalse(acceptance_outcome_reported(screen))
+
+    def test_a_refusal_naming_what_is_offered_is_recognised(self) -> None:
+        screen = refused(
+            "The client does not offer the command 'accept'. Available "
+            "commands: status, tasks, rework, resume, pause, plan, use.",
+            columns=48,
+        )
+        self.assertTrue(client_command_refused(screen, "accept"))
+        self.assertEqual(decision_exit_code(screen), 2)
+
+    def test_a_refusal_without_the_offered_commands_is_not_read_as_one(self) -> None:
+        screen = refused("invalid choice: 'accept'")
+        self.assertFalse(client_command_refused(screen, "accept"))
+        self.assertEqual(decision_exit_code(screen), 2)
+
+    def test_a_successful_task_report_is_not_a_client_refusal(self) -> None:
+        screen = reported("Task accepted.", ACCEPT_TASK_ID, "done")
+        self.assertFalse(client_command_refused(screen, "accept"))
+        self.assertEqual(decision_exit_code(screen), 0)
+        self.assertTrue(acceptance_outcome_reported(screen))
+
+    def test_a_screen_without_an_exit_status_states_none(self) -> None:
+        self.assertIsNone(decision_exit_code("forgel> a typed message"))
+
+
+class PromptRefusalTest(unittest.TestCase):
+    """The prompt's own refusal of the typed text is read from the screen."""
+
+    def test_a_prompt_saying_no_offered_command_matches_is_recognised(self) -> None:
+        for phrase in (
+            "no command begins with this text",
+            'No offered command begins with "/accept".',
+            'No command matches "/accept".',
+            "None of the commands it offers matches the typed text.",
+            "Nothing matches what was typed.",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(no_offered_command_stated(wrapped(phrase)))
+
+    def test_an_ordinary_screen_states_no_command_matching(self) -> None:
+        screen = "\n".join(
+            [
+                "project: acme",
+                "state: ready for the next message",
+                "in progress: 20260101000101_quill-task quill",
+                "forgel> hello",
+            ]
+        )
+        self.assertFalse(no_offered_command_stated(screen))
+
+    def test_no_offered_command_statement_is_not_a_suggestion_entry(self) -> None:
+        statement = 'No offered command begins with "/accept".'
+        screen = window_screen([statement], ACCEPT_PROMPT_TEXT)
+        self.assertTrue(no_offered_command_stated(screen))
+        self.assertFalse(offers_suggestion_entry(screen, "accept"))
+
+    def test_a_suggestion_entry_for_accept_is_recognised(self) -> None:
+        screen = window_screen(["\u276f accept  accept a task"], "/acc")
+        self.assertFalse(no_offered_command_stated(screen))
+        self.assertTrue(offers_suggestion_entry(screen, "accept"))
+
+    def test_the_typed_text_is_read_back_from_the_input_window(self) -> None:
+        screen = window_screen([], ACCEPT_PROMPT_TEXT)
+        self.assertEqual(input_window_text(screen), ACCEPT_PROMPT_TEXT)
+
+    def test_the_prompt_refusal_is_never_a_carried_acceptance_outcome(self) -> None:
+        screen = window_screen(
+            ['No offered command begins with "/accept".'], ACCEPT_PROMPT_TEXT
+        )
         self.assertFalse(acceptance_outcome_reported(screen))
 
 
@@ -289,6 +405,25 @@ class DecisionContractTest(unittest.TestCase):
             stored["result"]["feedback"], [SEND_BACK_REASON]
         )
         self.assertNotIn("acceptance", stored["result"])
+
+    def test_the_rework_from_the_same_prompt_returns_the_finished_task(
+        self,
+    ) -> None:
+        task_id = self._finished_task("reworked")
+        project = self.ledger.get_project(self.project_id)
+        assert project is not None
+        run_operation(
+            self.settings,
+            self.ledger,
+            project,
+            "task_rework",
+            {"task_id": task_id, "feedback": [SEND_BACK_REASON]},
+        )
+        stored = get_task(self.layout, task_id)
+        assert stored is not None
+        self.assertEqual(stored["status"], "pending")
+        self.assertEqual(stored["finished_at"], "")
+        self.assertEqual(stored["result"]["feedback"], [SEND_BACK_REASON])
 
     def test_an_engine_usage_error_is_never_a_reported_outcome(self) -> None:
         screen, text, code = self._carried(

@@ -558,17 +558,24 @@ together with their justification.
   engine's own wording, so the same stage reads the same way on the screen and
   in the answer.
 
-The run also carries the owner's own task decisions. In a terminal of its own the
-installed client asks to accept a finished task and, in another, sends a finished
-task back with the reason the owner states; the run reads the outcome each
-terminal shows and reads the engine's own task store afterwards: asking to
-accept a task is not carried out, no acceptance outcome appears on the terminal,
-no acceptance is recorded and the task stays exactly as finished as it was —
-same status, same finish, same state history — while the engine reports no
-acceptance action and no acceptance stage for it; and the sent-back task waits
-for implementation again with the stated reason readable as the reason for the
-return. Both are named scenarios of their own, each starting from the reset
-fixture state.
+The run also carries the owner's own task decisions. In one terminal of its own
+the installed client is asked to accept a finished task both as the client's own
+command and as words typed after a slash at the interactive prompt; the run
+reads the terminal and the engine's own task store: the client refuses the
+accept command itself and names the commands it offers, the slash request offers
+no suggestion entry, the prompt states that none of the commands it offers
+matches what was typed, pressing Enter sends nothing and the typed text stays in
+the input window, nothing reaches the engine, no acceptance is recorded and the
+task stays exactly as finished as it was — same status, same finish, same state
+history — while the engine reports no acceptance action and no acceptance stage
+for it. From that same prompt the owner then sends the same finished task back
+for rework with a stated reason, and the task waits for implementation again
+with the reason readable as the reason for the return. In another terminal of
+its own the installed client carries a finished task sent back from the command
+line with the reason the owner states, and the terminal reports the engine's
+outcome with the task waiting for implementation again with the stated reason
+readable as the reason for the return. Both are named scenarios of their own,
+each starting from the reset fixture state.
 
 The run also proves the remote-daemon connection at the surface the owner uses.
 The `remote_daemon` scenario starts a real daemon of this repository in its own

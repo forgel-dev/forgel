@@ -45,10 +45,13 @@ repeatedly and during an answer, interrupting a running answer and continuing
 the conversation, a session-exit word ending the session locally while a phrase
 containing it reaches the engine, and then, in sessions of their own,
 single-select questions answered by picking an option and by typing, a
-multi-select question and several pending questions shown as a list, and the
-request to accept a finished task, which is not carried out, and sending a
-finished task back with a stated reason, each carried by the installed client
-in a terminal of its own, and a daemon addressed remotely through an explicit protected
+multi-select question and several pending questions shown as a list, the
+request to accept a finished task, which the installed client refuses itself
+both as its own command and as words typed after a slash at the interactive
+prompt with no acceptance recorded anywhere, the same task then sent back for
+rework with a stated reason from that same prompt, and a finished task sent
+back from the command line with a stated reason, each driven through the
+installed client in a terminal of its own, and a daemon addressed remotely through an explicit protected
 address and access token behind a real TLS-terminating reverse proxy, whose work
 is performed there with no local daemon, no local access record and no engine
 life-cycle operation, and whose incomplete target, wrong token and revoked token
@@ -431,15 +434,27 @@ TYPING_IDLE = "idle and settled"
 TYPING_PROGRESSIVE = "answer arriving progressively"
 TYPING_LIVE = "live work events with a populated session"
 
-# The owner's two decisions: a finished task accepted, and a finished task sent
-# back to implementation with the reason the owner states. Each is carried by
-# the installed client to the engine in a terminal of its own, and the step
-# reads what that terminal shows.
+# The owner's two decisions: a finished task asked to be accepted, and a
+# finished task sent back to implementation with the reason the owner states.
+# The request to accept is refused by the installed client itself, as its own
+# command and as words typed after a slash at the interactive prompt; the same
+# task is then sent back from that same prompt with the stated reason. Each
+# decision is driven in a terminal of its own, and the step reads what that
+# terminal shows and what the engine's own task store holds afterwards.
 ACCEPT_TOKEN = "sundial"
 ACCEPT_TASK_ID = "202601010101_sundial-decision"
 SEND_BACK_TOKEN = "harbor"
 SEND_BACK_TASK_ID = "202601010102_harbor-decision"
 SEND_BACK_REASON = "The greeting still answers with the plain hello."
+# The acceptance request the owner types after a slash at the prompt, and the
+# prompt message that sends the same finished task back with the stated reason
+# together with the answer the scripted external model service gives it.
+ACCEPT_PROMPT_TEXT = "/accept %s" % ACCEPT_TASK_ID
+REWORK_MESSAGE = "Send task %s back for rework: %s" % (
+    ACCEPT_TASK_ID,
+    SEND_BACK_REASON,
+)
+REWORK_ANSWER = "The task is back to implementation with the reason you stated."
 # The language the engine reports its own outcome in; the run's environment
 # sets none, so the product's default applies.
 DECISION_LANG = "en"
@@ -1209,6 +1224,106 @@ def acceptance_outcome_reported(screen: str) -> bool:
     return acceptance_carried_out(screen) or any(
         mark in folded for mark in ACCEPTANCE_OUTCOME_MARKS
     )
+
+
+# The words a prompt uses to state that none of the commands it offers matches
+# what was typed, and the words a client uses to refuse a command it does not
+# offer. The client owns its own sentences, so the gate reads their meaning.
+NO_MATCH_STATEMENT = re.compile(
+    r"(?:"
+    r"\bno\b[^.]{0,60}\bcommands?\b[^.]{0,60}"
+    r"\b(?:match|matches|begin|begins|start|starts|fit|fits|correspond|"
+    r"corresponds)\b"
+    r"|\b(?:match|matches|begin|begins|start|starts|fit|fits|correspond|"
+    r"corresponds)\b[^.]{0,40}\bno\b[^.]{0,30}\bcommands?\b"
+    r"|\bnothing\b[^.]{0,40}\bmatch(?:es)?\b"
+    r"|\bno\s+matching\s+commands?\b"
+    r"|\bnone\s+of\b[^.]{0,40}\bcommands?\b[^.]{0,40}\bmatch(?:es)?\b"
+    r")"
+)
+NO_MATCH_DRAWN = (
+    "noofferedcommand",
+    "nocommandbegin",
+    "nocommandmatch",
+    "nomatchingcommand",
+    "nothingmatch",
+    "noneofthecommands",
+)
+COMMAND_REFUSAL_MARKS = (
+    "invalidchoice",
+    "doesnotoffer",
+    "isnotoffered",
+    "notoffered",
+    "notacommand",
+    "unknowncommand",
+    "nosuchcommand",
+    "notsupported",
+    "notrecognised",
+    "notrecognized",
+    "unrecognisedcommand",
+    "unrecognizedcommand",
+)
+OFFERED_COMMAND_NAMES = (
+    "rework",
+    "resume",
+    "pause",
+    "plan",
+    "status",
+    "tasks",
+    "use",
+)
+
+
+def no_offered_command_stated(screen: str) -> bool:
+    """Whether the screen states that no offered command matches the typed text."""
+
+    collapsed = " ".join(screen.split()).casefold()
+    if NO_MATCH_STATEMENT.search(collapsed):
+        return True
+    drawn = drawn_text(screen).casefold()
+    return any(mark in drawn for mark in NO_MATCH_DRAWN)
+
+
+def offers_suggestion_entry(screen: str, command: str) -> bool:
+    """Whether the suggestion list offers an entry for the named command."""
+
+    rows = screen_lines(screen)
+    word = re.compile(r"(?i)(?<![\w-])%s(?![\w-])" % re.escape(command))
+    for row in suggestion_rows(rows, prompt_row_of(rows)):
+        if no_offered_command_stated(row):
+            continue
+        if word.search(row):
+            return True
+    return False
+
+
+def input_window_text(screen: str) -> str:
+    """The text the input window holds, with its drawn rows read as one line."""
+
+    return " ".join(" ".join(window_lines(input_content_rows(screen))).split())
+
+
+def decision_exit_code(screen: str) -> int | None:
+    """The exit status the terminal shows a decision command ended with."""
+
+    found = re.search(r"decision exit (\d+)", screen)
+    return int(found.group(1)) if found else None
+
+
+def client_command_refused(screen: str, command: str) -> bool:
+    """Whether the screen shows the client refusing a command it does not offer.
+
+    The refusal names the command, states in the client's own words that the
+    command is not offered and names the commands that are offered.
+    """
+
+    folded = drawn_text(screen).casefold()
+    if not re.search(r"%s(?!ance)" % re.escape(command.casefold()), folded):
+        return False
+    if not any(mark in folded for mark in COMMAND_REFUSAL_MARKS):
+        return False
+    offered = [name for name in OFFERED_COMMAND_NAMES if name in folded]
+    return "rework" in offered and len(offered) >= 2
 
 
 def engine_task_actions() -> list[str]:
@@ -8281,20 +8396,28 @@ class Steps:
             terminal.close()
 
     def task_accept(self) -> None:
-        """Asking the client to accept a finished task is not carried out.
+        """The installed client refuses the accept request itself.
 
-        The installed client carries or refuses the request on a real terminal;
-        no acceptance outcome appears, no acceptance is recorded, and the task
-        keeps its status, finish moment and history. The engine's reported view
-        of the task offers no acceptance action and names no acceptance stage.
+        The owner asks to accept a finished task in the client's own command
+        form and as words typed after a slash at the interactive prompt. The
+        command is refused locally with the commands the client offers, the
+        slash request offers no suggestion entry, the prompt states in plain
+        words that none of the commands it offers matches what was typed, Enter
+        sends nothing and the typed text stays in the input window. Nothing
+        reaches the engine: the finished task keeps its status, finish moment,
+        history and result, no acceptance is recorded anywhere and the engine's
+        reported view offers no acceptance action or stage. From the same
+        prompt the owner then sends the same task back for rework with a stated
+        reason, and the engine's task store shows it waiting for implementation
+        again with that reason readable.
         """
 
         from forgel import client_cli
 
-        task = self._finished_task(ACCEPT_TOKEN, ACCEPT_TASK_ID)
-        task_id = str(task["id"])
         layout = self.fixture.selected_layout
         project_id = self.fixture.selected
+        task = self._finished_task(ACCEPT_TOKEN, ACCEPT_TASK_ID)
+        task_id = str(task["id"])
         before = {
             "status": str(task.get("status") or ""),
             "finished_at": str(task.get("finished_at") or ""),
@@ -8302,57 +8425,202 @@ class Steps:
             "result": json.loads(json.dumps(task.get("result") or {})),
             "events": len(self.fixture.ledger.events(project_id)),
         }
-        screen = self._decision_screen(
+
+        def snapshot() -> dict[str, Any]:
+            current = get_task(layout, task_id) or {}
+            return {
+                "status": str(current.get("status") or ""),
+                "finished_at": str(current.get("finished_at") or ""),
+                "state_history": list(current.get("state_history") or []),
+                "result": json.loads(json.dumps(current.get("result") or {})),
+                "task": current,
+            }
+
+        def unchanged(now: dict[str, Any]) -> bool:
+            return (
+                now["status"] == before["status"] == "done"
+                and now["finished_at"] == before["finished_at"]
+                and now["state_history"] == before["state_history"]
+                and now["result"] == before["result"]
+            )
+
+        def acceptance_recorded(now: dict[str, Any]) -> bool:
+            events = self.fixture.ledger.events(project_id)[
+                before["events"] :
+            ]
+            return (
+                "acceptance" in (now["result"] or {})
+                or any(
+                    event.get("stage") in {"task_accept", "task_reject"}
+                    for event in events
+                )
+                or bool(
+                    self.fixture.ledger.approvals(project_id, f"task:{task_id}")
+                )
+            )
+
+        def task_state(now: dict[str, Any]) -> str:
+            return (
+                "the task shows the status %r, the finish %r, the history %s "
+                "and the result %s"
+                % (
+                    now["status"],
+                    now["finished_at"],
+                    now["state_history"],
+                    now["result"],
+                )
+            )
+
+        # -- the client's own command form ---------------------------------
+        command_screen = self._decision_screen(
             [str(self.launcher), "accept", task_id, "--json"]
         )
+        command_code = decision_exit_code(command_screen)
+        command_refused = client_command_refused(command_screen, "accept")
+        acceptance_shown = acceptance_outcome_reported(command_screen)
         self._add(
-            "task accept: asking the client to accept a finished task is not "
-            "carried out and no acceptance outcome appears on the terminal",
-            "decision exit" in screen
-            and not acceptance_outcome_reported(screen),
-            "expected the terminal to run the request and report no acceptance "
-            "outcome for the finished task %r; the terminal shows: %s"
-            % (task_id, tail(screen, 1000)),
+            "task accept: the client refuses the accept command itself, ends "
+            "with a failure status, names the commands it offers and reports "
+            "no acceptance outcome",
+            command_code is not None
+            and command_code != 0
+            and command_refused
+            and not acceptance_shown,
+            "expected the client to refuse the accept command itself with a "
+            "failure status, a statement of the commands it offers and no "
+            "acceptance outcome for the finished task %r; the exit status was "
+            "%r, the refusal was read as %s, an acceptance outcome was shown: "
+            "%s; the terminal shows: %s"
+            % (
+                task_id,
+                command_code,
+                command_refused,
+                acceptance_shown,
+                tail(command_screen, 1200),
+            ),
         )
-        after = get_task(layout, task_id) or {}
-        after_result = dict(after.get("result") or {})
-        unchanged = (
-            str(after.get("status") or "") == before["status"] == "done"
-            and str(after.get("finished_at") or "") == before["finished_at"]
-            and list(after.get("state_history") or []) == before["state_history"]
-            and after_result == before["result"]
+        after_command = snapshot()
+        self._add(
+            "task accept: the command-line refusal leaves the finished task "
+            "unchanged and records no acceptance",
+            unchanged(after_command)
+            and not acceptance_recorded(after_command),
+            "expected the command-line attempt to leave the task as finished "
+            "as it was, with no acceptance recorded; %s and acceptance "
+            "recorded: %s; the terminal shows: %s"
+            % (
+                task_state(after_command),
+                acceptance_recorded(after_command),
+                tail(command_screen, 1200),
+            ),
         )
-        events = self.fixture.ledger.events(project_id)[before["events"] :]
-        acceptance_recorded = (
-            "acceptance" in after_result
-            or any(
-                event.get("stage") in {"task_accept", "task_reject"}
-                for event in events
-            )
-            or bool(
-                self.fixture.ledger.approvals(project_id, f"task:{task_id}")
-            )
+
+        # -- the accept request typed after a slash at the prompt -----------
+        self._settled()
+        terminal = self.terminal
+        terminal.kill_line()
+        terminal.type("/accept", delay=0.01)
+        entry_screen = terminal.wait_for(
+            lambda value: no_offered_command_stated(value)
+            or offers_suggestion_entry(value, "accept"),
+            timeout=30.0,
+        )
+        entry_offered = offers_suggestion_entry(entry_screen, "accept")
+        self._add(
+            "task accept: the accept command typed after a slash offers no "
+            "suggestion entry",
+            not entry_offered,
+            "expected no suggestion entry for the accept command; the entries "
+            "above the input window are %s and the terminal shows: %s"
+            % (
+                " | ".join(self._suggestions(entry_screen)) or "none",
+                tail(entry_screen, 900),
+            ),
         )
         self._add(
-            "task accept: the finished task keeps its status, finish moment and "
-            "history and no acceptance is recorded",
-            unchanged and not acceptance_recorded,
-            "expected the task to keep the status %r, the finish %r, its "
-            "history %s and its result %s, with no acceptance recorded; it "
-            "shows the status %r, the finish %r, the history %s, the result %s "
-            "and acceptance recorded: %s"
+            "task accept: the prompt states that none of the commands it "
+            "offers matches the typed text",
+            no_offered_command_stated(entry_screen),
+            "expected the prompt to state in plain words that none of the "
+            "commands it offers matches what was typed; the terminal shows: %s"
+            % tail(entry_screen, 900),
+        )
+        terminal.type(" " + task_id, delay=0.01)
+        typed_screen = terminal.wait_for(
+            lambda value: ACCEPT_PROMPT_TEXT in input_window_text(value)
+            and no_offered_command_stated(value),
+            timeout=30.0,
+        )
+        self._add(
+            "task accept: the accept request typed after a slash offers no "
+            "suggestion entry and the prompt states no offered command matches "
+            "it",
+            not offers_suggestion_entry(typed_screen, "accept")
+            and no_offered_command_stated(typed_screen),
+            "expected no suggestion entry for the request %r and the prompt to "
+            "state that no offered command matches it; the entries are %s and "
+            "the terminal shows: %s"
+            % (
+                ACCEPT_PROMPT_TEXT,
+                " | ".join(self._suggestions(typed_screen)) or "none",
+                tail(typed_screen, 900),
+            ),
+        )
+        requests_before = self.bridge.requests
+        prompts_before = len(self.bridge.prompts)
+        events_before = len(self.fixture.ledger.events(project_id))
+        terminal.press("Return")
+        time.sleep(1.5)
+        screen = self._read(settle=2.0)
+        held = input_window_text(screen)
+        after_prompt = snapshot()
+        acceptance_shown = acceptance_outcome_reported(screen)
+        self._add(
+            "task accept: pressing Enter on the slash request sends nothing to "
+            "the engine and leaves the typed text in the input window",
+            ACCEPT_PROMPT_TEXT in held
+            and self.bridge.requests == requests_before
+            and len(self.bridge.prompts) == prompts_before
+            and len(self.fixture.ledger.events(project_id)) == events_before
+            and not acceptance_shown,
+            "expected the request %r to stay in the input window with nothing "
+            "sent to the engine and no acceptance outcome shown; the input "
+            "window holds %r, the model service requests went from %d to %d "
+            "and its prompts from %d to %d, the engine's events went from %d "
+            "to %d, an acceptance outcome was shown: %s; the terminal shows: %s"
+            % (
+                ACCEPT_PROMPT_TEXT,
+                held,
+                requests_before,
+                self.bridge.requests,
+                prompts_before,
+                len(self.bridge.prompts),
+                events_before,
+                len(self.fixture.ledger.events(project_id)),
+                acceptance_shown,
+                tail(screen, 1000),
+            ),
+        )
+        self._add(
+            "task accept: after both attempts the finished task keeps its "
+            "status, finish moment and history and holds no acceptance record",
+            unchanged(after_prompt)
+            and not acceptance_recorded(after_prompt),
+            "expected the finished task to keep the status %r, the finish %r, "
+            "its history %s and its result %s with no acceptance recorded "
+            "anywhere after both attempts; %s and acceptance recorded: %s; the "
+            "terminal shows: %s"
             % (
                 before["status"],
                 before["finished_at"],
                 before["state_history"],
                 before["result"],
-                str(after.get("status") or ""),
-                str(after.get("finished_at") or ""),
-                list(after.get("state_history") or []),
-                after_result,
-                acceptance_recorded,
+                task_state(after_prompt),
+                acceptance_recorded(after_prompt),
+                tail(screen, 1000),
             ),
         )
+        after = after_prompt["task"]
         stages, _release_stages = client_cli._concrete_stages(
             layout, list_tasks(layout), list_releases(layout)
         )
@@ -8377,6 +8645,89 @@ class Steps:
             "expected the engine's view %s and its task actions %s to offer "
             "no acceptance action and no acceptance stage"
             % (view, engine_task_actions()),
+        )
+
+        # -- the same task sent back for rework from the same prompt --------
+        terminal.press("Escape")
+        time.sleep(0.3)
+        terminal.kill_line()
+        self.bridge.answers[REWORK_MESSAGE] = {
+            "kind": "answer",
+            "reply": REWORK_ANSWER,
+        }
+        self.bridge.sequences[REWORK_MESSAGE] = [
+            {
+                "kind": "action",
+                "action": "runtime",
+                "action_args": {
+                    "operation": "task_rework",
+                    "task_id": task_id,
+                    "feedback": [SEND_BACK_REASON],
+                },
+            },
+            {"kind": "answer", "reply": REWORK_ANSWER},
+        ]
+        self.bridge.contains[REWORK_MESSAGE] = {
+            "kind": "answer",
+            "reply": REWORK_ANSWER,
+        }
+        terminal.type(REWORK_MESSAGE, delay=0.005)
+        terminal.press("Return")
+        deadline = time.monotonic() + SEND_TIMEOUT
+        after_rework = snapshot()
+        while time.monotonic() < deadline:
+            after_rework = snapshot()
+            feedback = [
+                str(item)
+                for item in (after_rework["result"] or {}).get("feedback")
+                or []
+            ]
+            if (
+                after_rework["status"] == "pending"
+                and SEND_BACK_REASON in feedback
+            ):
+                break
+            time.sleep(0.2)
+        screen = self._settled()
+        asked = self.bridge.said(REWORK_MESSAGE)
+        feedback = [
+            str(item)
+            for item in (after_rework["result"] or {}).get("feedback") or []
+        ]
+        self._add(
+            "task accept: sending the same finished task back for rework from "
+            "the same prompt reaches the engine",
+            bool(asked)
+            and (
+                after_rework["status"] != before["status"]
+                or SEND_BACK_REASON in feedback
+            ),
+            "expected the prompt message %r to reach the engine and move the "
+            "finished task %r back to implementation; the model service "
+            "received it %d time(s) and %s; the terminal shows: %s"
+            % (
+                REWORK_MESSAGE,
+                task_id,
+                len(asked),
+                task_state(after_rework),
+                tail(screen, 1000),
+            ),
+        )
+        self._add(
+            "task accept: the task waits for implementation again with the "
+            "stated reason readable as the reason for the return",
+            after_rework["status"] == "pending"
+            and after_rework["finished_at"] == ""
+            and SEND_BACK_REASON in feedback,
+            "expected the task to wait for implementation with the stated "
+            "reason %r readable as the reason for the return; %s and the "
+            "recorded reason %s; the terminal shows: %s"
+            % (
+                SEND_BACK_REASON,
+                task_state(after_rework),
+                "; ".join(feedback) or "no reason",
+                tail(screen, 1000),
+            ),
         )
 
     def task_send_back(self) -> None:
