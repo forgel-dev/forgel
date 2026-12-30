@@ -94,7 +94,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -143,11 +143,15 @@
     {
       "status": "running",
       "at": "2026-12-30T04:22:21+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T04:28:00+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-30T04:09:28+00:00",
-  "finished_at": "2026-12-30T04:22:21+00:00",
+  "finished_at": "2026-12-30T04:28:00+00:00",
   "result": {
     "summary": "Fixed the reviewer defect: the live work state no longer reports work left open by an abruptly stopped process as still running. Activity records now carry the owning process (pid, host and a per-process token), and each process holds an OS-released lease file under the project's runtime `.forgel/processes` directory while it lives. The live state treats a running record whose owner is gone as ended, and a planning record whose owning process is gone no longer suppresses the project's actual current release or claims planning is under way; a live process's completed planning action between steps still reports planning. When the daemon takes the runtime slot it also closes running records left by a previous process, so journal and progress readers stop seeing them as well. Added tests that spawn real subprocesses, kill them abruptly, and verify the state reports no working agent and the real current release, plus reconciliation closing the stale records and leaving live work untouched. The documented behaviour and its acceptance reading in `docs/engine-behaviour.md` now state that unfinished work of a stopped process is never reported as running. Preserved all earlier work from the previous attempt in the work state, prompts, e2e scenarios and interruption tests.\n\nVerification: `python3 -m unittest tests.test_work_state tests.test_owner_message_interruption` (56 tests) passes; `tests.test_activity_stream`, `tests.test_daemon`, `tests.test_live_work_reporting`, `tests.test_progress`, `tests.test_daemon_lifecycle`, `tests.test_pipeline_settle`, `tests.test_every_stage_owner_message_uptake`, `tests.test_daemon_questions_interrupt`, `tests.test_live`, `tests.test_agent` pass; `python3 -m compileall -q -x templates src tests` passes; the affected release-session end-to-end scenarios (`release_lifecycle`, `owner_message_step_boundary`, `owner_message_planning`) pass with the determinism checks.",
     "files_changed": [
@@ -1146,7 +1150,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
