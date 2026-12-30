@@ -1,0 +1,84 @@
+{
+  "id": "20261230040927_keep-an-arriving-answer-arriving-while-t",
+  "title": "Keep an arriving answer arriving while the owner types in Forgel Code",
+  "spec": "docs/program/specs/20261230040927_keep-an-arriving-answer-arriving-while-t.md",
+  "summary": "While an answer is being written to the owner on the Forgel Code terminal, typing a message into the input window must not stop the answer from continuing to arrive on the screen: the answer keeps appearing as it is written at the same time as the typed characters appear promptly, and the previously delivered real-terminal behaviour (typing latency, progressive answer, no stray redraw) stays green.",
+  "requirements": [
+    "While an answer is being written progressively to the owner in the Forgel Code window, keys pressed in the input window never stop the answer from continuing to appear: text produced after typing began appears on the screen as it arrives, for as long as the owner keeps typing, and the answer is never held back until typing stops.",
+    "Typed characters keep appearing in the input window promptly while an answer arrives: a character is visible in the input window within 100 milliseconds of its keystroke, for the first character, the last character and every character in between.",
+    "Neither side replaces or loses the other: the input window holds exactly what was typed, unsent and unaltered, the answer keeps its own text and its own place on the screen, and once the answer ends the screen shows the complete answer with the typed text still standing in the input window.",
+    "The answer keeps its progressive character in this situation: what was already delivered stays on the screen, later parts appear as they are produced rather than all at once when the answer ends, and the behaviour is the same whether the answer arrives in many pieces or in one piece.",
+    "Nothing already shown above the input window is disturbed by the arriving answer while the owner types: rows already written are not written again, duplicated or re-wrapped, the input window and the text around it keep their place and its frame stays clean with no stray characters, and each added row of the answer appears exactly once.",
+    "The rest of the delivered terminal behaviour still holds in this situation: the shown text can be scrolled, selected and copied; the areas of the screen (the project and work state, the block below the input window, and the main area with actions, code changes and release history) keep showing and updating what they showed; and after the answer ends the typed text is still sent unchanged when the owner sends it.",
+    "The client's declared real-terminal verification covers the owner typing while an answer is arriving: that scenario passes from a fully reset state and turns red when the answer stops arriving while the owner types or when a typed character appears later than the 100-millisecond bound."
+  ],
+  "acceptance": [
+    "In the real-terminal run of the client, with an answer arriving in many pieces, typing a message into the input window leaves the answer text continuing to arrive on the screen as the pieces are produced, and when the answer ends the screen shows the complete answer while the typed text still stands in the input window, unsent and unaltered.",
+    "In the same run every typed character, the first and the last included, is visible in the input window within 100 milliseconds of its keystroke while the answer arrives; the answer is shown progressively rather than only at the end; and nothing already shown above the input window is repeated, rewritten or duplicated.",
+    "In the same run, after the answer has ended, sending the typed message still delivers it unchanged, and the screen still shows the work state, the block below the input window and the main area as delivered, with the text on the screen scrollable, selectable and copyable.",
+    "Every declared real-terminal scenario of the release, including the scenario in which the owner types while an answer is arriving, passes from a fully reset state with no scenario skipped, and the run fails when the answer stops arriving while the owner types or when a typed character appears later than 100 milliseconds after its keystroke."
+  ],
+  "work_packages": [
+    {
+      "title": "An arriving answer keeps arriving while the owner types",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Delivered terminal behaviour stays true alongside the arriving answer",
+      "requirements": [
+        4,
+        5
+      ],
+      "acceptance": [
+        2
+      ]
+    },
+    {
+      "title": "The real-terminal verification of this situation",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        3
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-30T04:09:27+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-30T11:52:20+00:00"
+    }
+  ],
+  "created_at": "2026-12-30T04:09:27+00:00",
+  "started_at": "2026-12-30T11:52:20+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
