@@ -56,7 +56,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -73,11 +73,15 @@
     {
       "status": "running",
       "at": "2026-12-30T23:42:08+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T23:45:45+00:00"
     }
   ],
   "created_at": "2026-12-30T21:43:02+00:00",
   "started_at": "2026-12-30T23:16:56+00:00",
-  "finished_at": "2026-12-30T23:42:08+00:00",
+  "finished_at": "2026-12-30T23:45:45+00:00",
   "result": {
     "summary": "Tightened the declared real-terminal scenario `task_accept` in place, keeping its name and place in the declared scenario set, so it proves the installed client refuses the accept request itself instead of carrying it to the engine.\n\nWhat changed:\n- `tests/e2e/run_client_terminal_e2e.py`: `task_accept` now drives the client's command form and the interactive slash form on the real terminal. The command form must end with a failure status, refuse the command itself and name the commands it offers with no acceptance outcome. At a fresh interactive session the owner types `/accept` and the task id: no suggestion entry is offered, the prompt states that no offered command matches the typed text, Enter sends nothing to the engine, and the typed text stays in the input window. Both attempts leave the finished task's status, finish moment, state history and result unchanged and record no acceptance anywhere; the engine's reported view keeps offering no acceptance action or stage. From the same prompt the owner then sends the same task back for rework with a stated reason through the client's existing free-text path, and the engine's task store shows it pending again with that reason readable. Added semantic recognisers for the client's command refusal and prompt no-match statement, input-window reading and exit-status parsing, and updated the gate docstring.\n- `tests/test_client_terminal_decisions.py`: replaced the carried-acceptance unit premise with checks of the new observable behaviour (client command refusal, prompt no-match statement including the client's wording `no command begins with this text`, suggestion entry absence/detection, input text retention, exit status) and added a rework-operation contract check; kept scenario-set pinning and engine refusal/send-back checks.\n- `tests/e2e/README.md`: updated the description of the real-terminal task-decision scenarios to state the client's own refusal and that no acceptance is recorded, and the rework path from the same prompt.\n\nTesting:\n- `python3 -m unittest tests.test_client_terminal_decisions` — 22 tests pass.\n- Related modules `tests.test_client_terminal_gate`, `tests.test_client_terminal_verify`, `tests.test_client_terminal_behaviours` pass.\n- `make lint` passes.",
     "files_changed": [
@@ -785,6 +789,15 @@
         "tag": "v0.25.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
