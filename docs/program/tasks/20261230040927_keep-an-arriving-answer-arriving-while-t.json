@@ -54,7 +54,13 @@
   ],
   "constraints": [],
   "repo_id": "code",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_answer_while_typing",
+    "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+  ],
   "assumptions": [],
   "plan_id": "",
   "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
@@ -65,7 +71,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -74,11 +80,309 @@
     {
       "status": "running",
       "at": "2026-12-30T11:52:20+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T12:20:00+00:00"
     }
   ],
   "created_at": "2026-12-30T04:09:27+00:00",
   "started_at": "2026-12-30T11:52:20+00:00",
-  "finished_at": "",
-  "result": {},
+  "finished_at": "2026-12-30T12:20:00+00:00",
+  "result": {
+    "summary": "Kept an arriving answer arriving while the owner types in Forgel Code.\n\nThe client's existing screen path already satisfies the functional requirements: typed keystrokes take the echo paint path and the answer arrives on its own stream thread and full-paint path, so both keep moving while the owner types, the typed text stays intact, and journal rows above the input window are not rewritten. I proved this with new tests and made the real-terminal verification actually cover the situation and catch regressions.\n\nChanges:\n- Added tests/test_answer_while_typing.py: real input-loop tests (real pipe keyboard, display screen, HTTP daemon stream) covering an answer arriving in many pieces with a running action and work-progress events while the owner types every character within 100 ms; a one-piece answer arriving during typing; editing keys (left/right/backspace) and a pasted block during the answer; a small full screen where the answer scrolls while typing; continuous fast typing with no pause; and a coloured marked-up streamed answer. They assert that answer rows produced after typing began reach the screen while typing is still going on, each answer row appears exactly once, the input frame holds exactly the typed text and stays clean, the answer ends with the complete text and the typed text still standing, nothing is sent by typing, and sending afterwards delivers the typed message unchanged.\n- Strengthened the installed-client real-terminal scenario in tests/test_release_audit_session.py (test_one_session_shows_every_owner_visible_behaviour) so the owner types continuously across the arriving answer: every character must be visible in the input window within 100 ms of its keystroke, the late part of the answer must appear while the owner is still typing (not only after typing stops), no already-shown answer/action row may be repeated, the complete answer and typed text must stand together with the work state and the block below the input window still shown, and the typed message must reach the agent unchanged after the answer ends. The scenario fails on either regression and kept its existing place and name.\n\nNo product code change was required: the existing client behaviour passed every new check, including the strengthened real-terminal scenario. Tests run: the new test module and the strengthened scenario (9 tests, all passing).",
+    "files_changed": [
+      "tests/test_answer_while_typing.py",
+      "tests/test_release_audit_session.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_prompt_echo",
+          "tests.test_sent_message_visible",
+          "tests.test_live_activity",
+          "tests.test_live_work",
+          "tests.test_live_order",
+          "tests.test_work_as_it_moves",
+          "tests.test_redraw_scope",
+          "tests.test_regions",
+          "tests.test_resize_redraw",
+          "tests.test_work_section",
+          "tests.test_work_history_and_diffs",
+          "tests.test_work_block",
+          "tests.test_work_feed"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.ColourAnswerWhileTypingCase",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing (2.058s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving\nFORGEL_TEST_EVENT {\"duration\": 2.057743, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving (2.064s)\nFORGEL_TEST_EVENT {\"duration\": 2.064221, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving\", \"type\": \"test_finish\"}\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types (1.099s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten\nFORGEL_TEST_EVENT {\"duration\": 1.099094, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten (1.842s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back\nFORGEL_TEST_EVENT {\"duration\": 1.841776, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back (1.456s)\nFORGEL_TEST_EVENT {\"duration\": 1.455986, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back\", \"type\": \"test_finish\"}\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives (2.135s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing\nFORGEL_TEST_EVENT {\"duration\": 2.135314, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing (3.365s)\nFORGEL_TEST_EVENT {\"duration\": 3.365423, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing\", \"type\": \"test_finish\"}\nrunning tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types (2.307s)\nFORGEL_TEST_EVENT {\"duration\": 2.30712, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour\", \"type\": \"test_start\"}\nrunning tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour\npassed tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour (13.706s)\nFORGEL_TEST_EVENT {\"duration\": 13.706495, \"status\": \"passed\", \"test\": \"tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 9 tests in 30.034s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 9, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The client already met the functional requirements at the start of this task; the change therefore adds focused regression tests and strengthens the existing real-terminal session proof rather than altering product code.",
+      "The existing real-terminal scenario in tests/test_release_audit_session.py was strengthened in place (no scenario added, removed or renamed) so it turns red when the answer stops arriving while the owner types or when a typed character appears later than 100 ms after its keystroke; the release's external end-to-end scenario in the main repository was not touched.",
+      "The continuous typing in the real-terminal scenario spans the delivery engine's scripted answer while key gaps stay below the client's read timeout so the answer must keep arriving during active typing, and the typed message still routes to the same scripted reply (its first line contains the scripted phrase)."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 156,
+      "estimated_input_tokens": 23508387,
+      "provider_input_tokens": 32756201,
+      "provider_output_tokens": 134342,
+      "cache_hit_tokens": 32530816,
+      "cache_miss_tokens": 225385,
+      "estimated_tokens": 232715,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "2c468ad44a5bd74206100f9d0ce9399b8e3d5cf4",
+      "head": "14907b7711733b72ddebcb5dc996c2fc9bc0a9c5",
+      "commit": "14907b7711733b72ddebcb5dc996c2fc9bc0a9c5",
+      "commits": [
+        "14907b7711733b72ddebcb5dc996c2fc9bc0a9c5"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261230040927_keep-an-arriving-answer-arriving-while-t.md"
+  },
   "request": ""
 }
