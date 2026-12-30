@@ -510,6 +510,54 @@ input window, the live entries, the one-page shortened diff and the release's
 work history — expect that screen on the display and keep every other check
 they carried.
 
+### Engine-side changes required by these proofs
+
+The real-terminal proofs above required these engine-side changes, and the
+project's own checks cover each of them. No scenario was removed from the
+declared set for them: every previously declared scenario stays declared, and
+the no-project scenarios retired earlier remain recorded in this section
+together with their justification.
+
+- **The concrete stage of the current task in the owner-facing state.** The
+  status and live reports the client reads name the concrete stage the
+  current task is at — never a coarse state presented as a stage. Required by
+  `work_block_live`, which compares the task line of the two-line block with
+  the concrete task stage the engine holds at the sampled moment, and by
+  `status_answers`, whose answer and the state given to the chat agent must
+  name the task's concrete stage.
+- **The concrete stage of the current release with its finished and total
+  task counts.** The status and live reports the client reads name the
+  concrete stage the current release has reached from planning through audit
+  and finalization, together with how many of that release's tasks are
+  finished and how many it has in total. Required by `work_block_live`, which
+  compares the release line of the block — its stage and its counts — with the
+  state the engine holds at the sampled moment, and by `status_answers`, whose
+  answer and the state given to the chat agent must name the release's stage
+  and counts.
+- **The project's name on every live report.** Every frame of the live
+  work-event stream names the project it belongs to, so a report never
+  carries another project's work. Required by `work_block_live`, which proves
+  the block names only the session's own project, and by
+  `release_history_actions`, whose history entries must stay attributed to
+  the project whose work they name.
+- **State reads answered without being reported as work or queued behind
+  running work.** A read of the owner-facing state is answered from the state
+  the engine holds at the moment of the read: it is never reported as an
+  action of the work and never waits behind the work running for the project
+  it reads. Required by `work_block_live` and `status_answers`, which read the
+  state while work runs and require the answer to agree with the live state
+  without waiting for the work to end, and by `release_history_actions`, whose
+  action list shows the work's own actions and never a state read.
+- **One shared ordinary wording of stages and roles.** Every concrete stage of
+  a task and of a release and every working role has one ordinary name, used
+  by the screen and by the chat agent's answers alike; the review stage reads
+  as its own ordinary word ("in independent review") rather than a label
+  naming a stage the process no longer has, and no stage or role reads as an
+  internal identifier. Required by `work_block_live` and `status_answers`,
+  which compare the wording read on the terminal and in the answer with the
+  engine's own wording, so the same stage reads the same way on the screen and
+  in the answer.
+
 The run also carries the owner's own task decisions. In a terminal of its own the
 installed client accepts a finished task and, in another, sends a finished task
 back with the reason the owner states; the run reads the outcome each terminal
