@@ -87,7 +87,7 @@
     ],
     "diff": "diff --git a/install.sh b/install.sh\nindex b878c69..87d7ec6 100755\n--- a/install.sh\n+++ b/install.sh\n@@ -771,6 +771,20 @@ detect_python() {\n     return 1\n }\n \n+# Whether a file carries a line that contains the given fixed text. The shell\n+# reads the file itself, so the check does not depend on an external search\n+# tool being present or answering on whatever PATH the run starts with.\n+file_contains_text() {\n+    file=$1\n+    text=$2\n+    while IFS= read -r line || [ -n \"$line\" ]; do\n+        case $line in\n+            *\"$text\"*) return 0 ;;\n+        esac\n+    done < \"$file\"\n+    return 1\n+}\n+\n # A directory counts as a checkout only when it is this project, so a stray\n # pyproject.toml next to the caller cannot silently install another package.\n is_forgel_code_source() {\n@@ -781,7 +795,7 @@ is_forgel_code_source() {\n     if [ ! -d \"$directory/forgel_code\" ] || [ ! -f \"$directory/pyproject.toml\" ]; then\n         return 1\n     fi\n-    grep -q 'name = \"forgel-code\"' \"$directory/pyproject.toml\"\n+    file_contains_text \"$directory/pyproject.toml\" 'name = \"forgel-code\"'\n }\n \n # The directory holding this script. With ``curl ... | sh`` there is none.\n@@ -1002,7 +1016,7 @@ remove_profile_block() {\n     if [ ! -f \"$profile\" ]; then\n         return 0\n     fi\n-    if ! grep -Fq \"$MARKER_START\" \"$profile\"; then\n+    if ! file_contains_text \"$profile\" \"$MARKER_START\"; then\n         return 0\n     fi\n     scan=0\n@@ -2551,7 +2565,7 @@ report_client_only() {\n # file really carried one.\n uninstall_profile() {\n     profile=$1\n-    if [ ! -f \"$profile\" ] || ! grep -Fq \"$MARKER_START\" \"$profile\"; then\n+    if [ ! -f \"$profile\" ] || ! file_contains_text \"$profile\" \"$MARKER_START\"; then\n         return 0\n     fi\n     if remove_profile_block \"$profile\"; then\n\n\ndiff --git a/tests/test_install.py b/tests/test_install.py\nindex e9cffef..451d56f 100644\n--- a/tests/test_install.py\n+++ b/tests/test_install.py\n@@ -2057,6 +2057,52 @@ class PlainPipInstallTest(unittest.TestCase):\n         self.assertIn(\"forgel-code\", result.stdout)\n \n \n+class SourceCheckToolsetTest(InstallerCase):\n+    \"\"\"The source validation decides from the tree itself.\n+\n+    A run whose PATH offers no working external search tool still accepts the\n+    checkout it installs from, and still refuses a directory that is another\n+    project.\n+    \"\"\"\n+\n+    def setUp(self) -> None:\n+        super().setUp()\n+        shim = self.base / \"no-grep\"\n+        shim.mkdir()\n+        broken = shim / \"grep\"\n+        broken.write_text(\"#!/bin/sh\\nexit 127\\n\", encoding=\"utf-8\")\n+        broken.chmod(0o755)\n+        self.env[\"PATH\"] = \"%s%s%s\" % (\n+            shim,\n+            os.pathsep,\n+            self.env.get(\"PATH\", \"\"),\n+        )\n+\n+    def test_the_checkout_is_installed_when_grep_cannot_answer(self) -> None:\n+        result = self.install()\n+        self.assertEqual(\n+            result.returncode,\n+            0,\n+            \"install.sh failed without a working grep:\\n%s\\n%s\"\n+            % (result.stdout, result.stderr),\n+        )\n+        self.assertIn(\"forgel-code %s\" % _source_version(), result.stdout)\n+\n+    def test_a_foreign_tree_is_still_refused_without_grep(self) -> None:\n+        foreign = self.base / \"not-forgel-code\"\n+        (foreign / \"forgel_code\").mkdir(parents=True)\n+        (foreign / \"pyproject.toml\").write_text(\n+            '[project]\\nname = \"another-project\"\\n', encoding=\"utf-8\"\n+        )\n+        env = dict(self.env)\n+        env[\"FORGEL_CODE_SOURCE\"] = str(foreign)\n+        result = _run([\"sh\", str(INSTALL_SH)], self.base, env)\n+        self.assertNotEqual(result.returncode, 0, result.stdout)\n+        self.assertIn(\n+            \"FORGEL_CODE_SOURCE is not a Forgel Code checkout\", result.stderr\n+        )\n+\n+\n def _pip_environment(base: Path) -> dict:\n     \"\"\"An environment that cannot reach an index or a proxy.\"\"\"\n     env = _clean_environment()\n"
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -99,6 +99,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-30T12:27:28+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-30T12:27:28+00:00"
     }
   ],
@@ -200,6 +204,310 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261230054521_install-forgel-code-from-its-source-snap.md"
+    "report": "docs/program/agent/20261230054521_install-forgel-code-from-its-source-snap.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261230054521_install-forgel-code-from-its-source-snap.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_install.SourceCheckToolsetTest -v",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_install.SourceCheckToolsetTest -v",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The attributed change (tests/test_install.py, commit 0587aa4) extends the installer's source-validation suite so the real install.sh runs under both variants of \"no working text-search utility\" — search tools shimmed to exit 127, and a PATH with no search tool at all — checks that a fresh login shell finds and starts the installed client reporting the source-declared version, checks that a foreign project, a renamed project and a directory missing its identifying declaration are refused with the \"not a Forgel Code checkout\" message, and checks that a refusal leaves an existing installation byte-identical. Every pre-existing check remains, none removed, skipped or loosened. The behaviour the requirements describe is present in the repository state the tests exercise: install.sh decides source validity in pure shell with no external search utility anywhere, so a real installation from a local source snapshot succeeds and a non-checkout directory is refused with the same message. Tests use the real installer, a plain extracted source copy without VCS metadata, a throwaway HOME and a real shell profile; no stand-in replaces the installation, no check reads documentation, and the change stays inside the client repository.",
+      "requirements": [
+        {
+          "requirement": "A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+          "verdict": "pass",
+          "note": "tests/test_install.py::SourceCheckToolsetTest::test_the_checkout_is_installed_when_grep_cannot_answer (shimmed search tools exit 127) and ::test_the_checkout_is_installed_when_no_search_tool_exists (PATH without any search tool, guarded by a shutil.which('grep') assertion) both run the real install.sh against a local source snapshot and assert exit 0, 'forgel-code <source version>' in stdout, and assert_installed()."
+        },
+        {
+          "requirement": "In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+          "verdict": "pass",
+          "note": "::test_a_new_terminal_starts_the_client_installed_where_grep_fails installs with broken search tools, confirms a cleared fresh login shell resolves forgel-code to the launcher, then runs the client in a new login interactive shell and asserts the version line equals 'forgel-code <source version>'."
+        },
+        {
+          "requirement": "A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+          "verdict": "pass",
+          "note": "assert_refused checks non-zero exit and the exact stderr line 'FORGEL_CODE_SOURCE is not a Forgel Code checkout: <path>'; the refusal tests assert no launcher, no install area and no profile were created, and test_refusal_leaves_a_previous_installation_untouched compares profile text, launcher text and the full install-prefix listing before and after, then confirms the client still runs."
+        },
+        {
+          "requirement": "The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+          "verdict": "pass",
+          "note": "::test_a_foreign_tree_is_still_refused_without_grep and ::test_a_tree_missing_its_declarations_is_refused_without_grep cover the broken-tool PATH (foreign project, renamed package, bare copy without pyproject.toml), ::test_a_foreign_tree_is_refused_where_no_search_tool_exists covers the absent-tool PATH, and the installation tests accept the genuine checkout in those same environments."
+        },
+        {
+          "requirement": "The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it.",
+          "verdict": "pass",
+          "note": "QA and the task test command pass. The diff adds tests and helpers only; both prior cases of SourceCheckToolsetTest remain (one gains assert_installed, the other is rewritten with stricter message and state assertions), no skip or removal appears, and the installation, reinstallation and removal tests elsewhere in the file are untouched. The added helpers read only temporary directories and build files, never a documentation file; repository documentation contains no stale text-search claim."
+        },
+        {
+          "requirement": "Installing Forgel Code from a local copy of its source tree succeeds in an environment that provides no working text-search utility, whether that utility is absent entirely or present and fails on every use; no step of the installation depends on such a utility being present or answering.",
+          "verdict": "pass",
+          "note": "install.sh contains no grep/egrep/fgrep invocation and performs its source check in pure shell (file_contains_text with case matching); both environment variants are exercised by the new tests against the real installer."
+        },
+        {
+          "requirement": "The decision that a directory is a Forgel Code source tree is taken from the content of that directory alone, so an installation from a plain extracted snapshot of the source succeeds exactly as one from a working copy, with nothing outside the directory needed for that decision.",
+          "verdict": "pass",
+          "note": "is_forgel_code_source inspects only the offered directory's forgel_code folder and pyproject.toml content; the scenarios install from _shared_source(), a plain copy with .git excluded."
+        },
+        {
+          "requirement": "After a successful installation the client is usable at once with no manual repair: it reports the version declared by the source tree it was installed from and can be started from a newly opened terminal session with the owner editing nothing and reinstalling nothing.",
+          "verdict": "pass",
+          "note": "Covered by the fresh login-shell scenario that resolves the launcher and runs the client with no configuration edit, plus assert_installed() in both install scenarios."
+        },
+        {
+          "requirement": "A directory offered as the source that is not a Forgel Code source tree is refused: the installation ends in failure, installs nothing, leaves any previously installed client and its runtime environment untouched, and states clearly that the directory is not a Forgel Code checkout.",
+          "verdict": "pass",
+          "note": "assert_refused verifies the failure and wording; absence of launcher, install area and profile is asserted for a clean machine, and the previous-installation scenario verifies the profile, launcher and the whole install prefix are byte-identical afterwards."
+        },
+        {
+          "requirement": "The refusal stays strict: a directory of another project, and a Forgel Code directory missing its identifying declarations, are still refused when no text-search utility works, while a genuine Forgel Code source tree is accepted in the same environment.",
+          "verdict": "pass",
+          "note": "Another project's tree, a renamed package (forgel-code-fork) and a bare copy without pyproject.toml are all refused under broken search tools; a foreign tree is refused on the search-free PATH; the genuine checkout installs in both environments."
+        },
+        {
+          "requirement": "Installation from a valid source keeps its existing outcomes — repeating an installation of the same version leaves a single installation and a single command-line entry, a newer source replaces the previously installed client, and removal takes the client back out — and every automated check that existed before stays present and passing, none removed, skipped or loosened.",
+          "verdict": "pass",
+          "note": "The repeated-install, update and uninstall scenarios in the same test module are untouched and pass under QA; the attributed diff only adds scenarios and helpers and tightens existing assertions."
+        },
+        {
+          "requirement": "The change stays inside the Forgel Code client repository; nothing is required in the engine repository.",
+          "verdict": "pass",
+          "note": "Only tests/test_install.py in the code repository is attributed; no engine change is required or made."
+        },
+        {
+          "requirement": "Verification of the installation is done by running the real installation with real inputs — a local source tree, a throwaway home location and a real shell profile — never through a stand-in or simulated installation.",
+          "verdict": "pass",
+          "note": "Every scenario invokes the real install.sh with FORGEL_CODE_SOURCE pointing at a real local copy, a temporary HOME with a real .profile written by the installer, and a real /bin/sh login shell; only the engine side uses the repository's documented engine stand-in, as all other scenarios do."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261230054521_install-forgel-code-from-its-source-snap.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The attributed change (tests/test_install.py, commit 0587aa4) extends the installer's source-validation suite so the real install.sh runs under both variants of \"no working text-search utility\" — search tools shimmed to exit 127, and a PATH with no search tool at all — checks that a fresh login shell finds and starts the installed client reporting the source-declared version, checks that a foreign project, a renamed project and a directory missing its identifying declaration are refused with the \"not a Forgel Code checkout\" message, and checks that a refusal leaves an existing installation byte-identical. Every pre-existing check remains, none removed, skipped or loosened. The behaviour the requirements describe is present in the repository state the tests exercise: install.sh decides source validity in pure shell with no external search utility anywhere, so a real installation from a local source snapshot succeeds and a non-checkout directory is refused with the same message. Tests use the real installer, a plain extracted source copy without VCS metadata, a throwaway HOME and a real shell profile; no stand-in replaces the installation, no check reads documentation, and the change stays inside the client repository.",
+        "requirements": [
+          {
+            "requirement": "A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+            "verdict": "pass",
+            "note": "tests/test_install.py::SourceCheckToolsetTest::test_the_checkout_is_installed_when_grep_cannot_answer (shimmed search tools exit 127) and ::test_the_checkout_is_installed_when_no_search_tool_exists (PATH without any search tool, guarded by a shutil.which('grep') assertion) both run the real install.sh against a local source snapshot and assert exit 0, 'forgel-code <source version>' in stdout, and assert_installed()."
+          },
+          {
+            "requirement": "In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+            "verdict": "pass",
+            "note": "::test_a_new_terminal_starts_the_client_installed_where_grep_fails installs with broken search tools, confirms a cleared fresh login shell resolves forgel-code to the launcher, then runs the client in a new login interactive shell and asserts the version line equals 'forgel-code <source version>'."
+          },
+          {
+            "requirement": "A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+            "verdict": "pass",
+            "note": "assert_refused checks non-zero exit and the exact stderr line 'FORGEL_CODE_SOURCE is not a Forgel Code checkout: <path>'; the refusal tests assert no launcher, no install area and no profile were created, and test_refusal_leaves_a_previous_installation_untouched compares profile text, launcher text and the full install-prefix listing before and after, then confirms the client still runs."
+          },
+          {
+            "requirement": "The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+            "verdict": "pass",
+            "note": "::test_a_foreign_tree_is_still_refused_without_grep and ::test_a_tree_missing_its_declarations_is_refused_without_grep cover the broken-tool PATH (foreign project, renamed package, bare copy without pyproject.toml), ::test_a_foreign_tree_is_refused_where_no_search_tool_exists covers the absent-tool PATH, and the installation tests accept the genuine checkout in those same environments."
+          },
+          {
+            "requirement": "The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it.",
+            "verdict": "pass",
+            "note": "QA and the task test command pass. The diff adds tests and helpers only; both prior cases of SourceCheckToolsetTest remain (one gains assert_installed, the other is rewritten with stricter message and state assertions), no skip or removal appears, and the installation, reinstallation and removal tests elsewhere in the file are untouched. The added helpers read only temporary directories and build files, never a documentation file; repository documentation contains no stale text-search claim."
+          },
+          {
+            "requirement": "Installing Forgel Code from a local copy of its source tree succeeds in an environment that provides no working text-search utility, whether that utility is absent entirely or present and fails on every use; no step of the installation depends on such a utility being present or answering.",
+            "verdict": "pass",
+            "note": "install.sh contains no grep/egrep/fgrep invocation and performs its source check in pure shell (file_contains_text with case matching); both environment variants are exercised by the new tests against the real installer."
+          },
+          {
+            "requirement": "The decision that a directory is a Forgel Code source tree is taken from the content of that directory alone, so an installation from a plain extracted snapshot of the source succeeds exactly as one from a working copy, with nothing outside the directory needed for that decision.",
+            "verdict": "pass",
+            "note": "is_forgel_code_source inspects only the offered directory's forgel_code folder and pyproject.toml content; the scenarios install from _shared_source(), a plain copy with .git excluded."
+          },
+          {
+            "requirement": "After a successful installation the client is usable at once with no manual repair: it reports the version declared by the source tree it was installed from and can be started from a newly opened terminal session with the owner editing nothing and reinstalling nothing.",
+            "verdict": "pass",
+            "note": "Covered by the fresh login-shell scenario that resolves the launcher and runs the client with no configuration edit, plus assert_installed() in both install scenarios."
+          },
+          {
+            "requirement": "A directory offered as the source that is not a Forgel Code source tree is refused: the installation ends in failure, installs nothing, leaves any previously installed client and its runtime environment untouched, and states clearly that the directory is not a Forgel Code checkout.",
+            "verdict": "pass",
+            "note": "assert_refused verifies the failure and wording; absence of launcher, install area and profile is asserted for a clean machine, and the previous-installation scenario verifies the profile, launcher and the whole install prefix are byte-identical afterwards."
+          },
+          {
+            "requirement": "The refusal stays strict: a directory of another project, and a Forgel Code directory missing its identifying declarations, are still refused when no text-search utility works, while a genuine Forgel Code source tree is accepted in the same environment.",
+            "verdict": "pass",
+            "note": "Another project's tree, a renamed package (forgel-code-fork) and a bare copy without pyproject.toml are all refused under broken search tools; a foreign tree is refused on the search-free PATH; the genuine checkout installs in both environments."
+          },
+          {
+            "requirement": "Installation from a valid source keeps its existing outcomes — repeating an installation of the same version leaves a single installation and a single command-line entry, a newer source replaces the previously installed client, and removal takes the client back out — and every automated check that existed before stays present and passing, none removed, skipped or loosened.",
+            "verdict": "pass",
+            "note": "The repeated-install, update and uninstall scenarios in the same test module are untouched and pass under QA; the attributed diff only adds scenarios and helpers and tightens existing assertions."
+          },
+          {
+            "requirement": "The change stays inside the Forgel Code client repository; nothing is required in the engine repository.",
+            "verdict": "pass",
+            "note": "Only tests/test_install.py in the code repository is attributed; no engine change is required or made."
+          },
+          {
+            "requirement": "Verification of the installation is done by running the real installation with real inputs — a local source tree, a throwaway home location and a real shell profile — never through a stand-in or simulated installation.",
+            "verdict": "pass",
+            "note": "Every scenario invokes the real install.sh with FORGEL_CODE_SOURCE pointing at a real local copy, a temporary HOME with a real .profile written by the installer, and a real /bin/sh login shell; only the engine side uses the repository's documented engine stand-in, as all other scenarios do."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict matches the recorded evidence: QA and the task test command passed, the diff adds tests exercising the real installer under both broken-grep and search-free PATHs, and every acceptance criterion maps to concrete, verifiable scenarios in tests/test_install.py with no pre-existing check removed, skipped or loosened.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+            "**AC-2**: In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+            "**AC-3**: A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+            "**AC-4**: The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+            "**AC-5**: The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_install.SourceCheckToolsetTest -v",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.'; '**AC-2**: In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.'; '**AC-3**: A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.'; '**AC-4**: The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.'; \"**AC-5**: The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it.\""
+          ],
+          "at": "2026-12-30T12:29:28+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+              "**AC-2**: In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+              "**AC-3**: A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+              "**AC-4**: The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+              "**AC-5**: The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_install.SourceCheckToolsetTest -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.'; '**AC-2**: In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.'; '**AC-3**: A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.'; '**AC-4**: The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.'; \"**AC-5**: The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it.\""
+          ],
+          "at": "2026-12-30T12:29:36+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+              "**AC-2**: In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+              "**AC-3**: A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+              "**AC-4**: The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+              "**AC-5**: The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_install.SourceCheckToolsetTest -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict matches the recorded evidence: QA and the task test command passed, the diff adds tests exercising the real installer under both broken-grep and search-free PATHs, and every acceptance criterion maps to concrete, verifiable scenarios in tests/test_install.py with no pre-existing check removed, skipped or loosened.",
+          "errors": [],
+          "at": "2026-12-30T12:29:55+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+              "**AC-2**: In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+              "**AC-3**: A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+              "**AC-4**: The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+              "**AC-5**: The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_install.SourceCheckToolsetTest -v",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.16.0-alpha.9",
+      "tag": "v0.16.0-alpha.9",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.16.0-alpha.9"
+      },
+      "status": "pushed"
+    }
   }
 }
