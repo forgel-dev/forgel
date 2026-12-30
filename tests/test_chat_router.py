@@ -814,6 +814,127 @@ class SelectionAndAgentTest(unittest.TestCase):
         self.assertIn("Task t1: requirements replaced.", narration)
         self.assertIn("Release r1 replanned", narration)
 
+    def test_task_accept_is_refused_and_rework_still_returns_work(self) -> None:
+        project = self._project("Acceptance gone", "A brief.")
+        self.ledger.set_session(7, project)
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project)["workspace"]
+        )
+        task = create_task(
+            layout, "Finished work", ["Add it"], ["It works"], repo_id="main"
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="done",
+            started_at="2026-01-01T00:00:00+00:00",
+            finished_at="2026-01-01T00:00:00+00:00",
+        )
+        before = get_task(layout, str(task["id"]))
+        assert before is not None
+
+        usage = CommandRouter(self.settings, self.ledger).handle(
+            7, f"/task accept {task['id']}", "@tester"
+        )
+        self.assertTrue(usage.failed)
+        self.assertIn("Usage:", usage.text)
+        self.assertNotIn("accept", usage.text.casefold())
+        after_refusal = get_task(layout, str(task["id"]))
+        assert after_refusal is not None
+        self.assertEqual(after_refusal["status"], "done")
+        self.assertEqual(
+            after_refusal["finished_at"], before["finished_at"]
+        )
+        self.assertEqual(
+            after_refusal.get("result") or {}, before.get("result") or {}
+        )
+        self.assertNotIn(
+            "task_accept",
+            [event["stage"] for event in self.ledger.events(project)],
+        )
+
+    def test_the_chat_agent_refuses_accept_and_keeps_rework(self) -> None:
+        project = self._project("Acceptance chat", "A brief.")
+        self.ledger.set_session(7, project)
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project)["workspace"]
+        )
+        task = create_task(
+            layout, "Finished work", ["Add it"], ["It works"], repo_id="main"
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="done",
+            finished_at="2026-01-01T00:00:00+00:00",
+        )
+        before = get_task(layout, str(task["id"]))
+        assert before is not None
+
+        refusing = self._router(
+            [
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "reply": "",
+                        "action": "accept",
+                        "action_args": {"task_id": task["id"]},
+                    }
+                ),
+                json.dumps(
+                    {"kind": "answer", "reply": "I cannot accept a task."}
+                ),
+            ]
+        )
+        refused = refusing.handle(7, "accept the task", "@tester")
+        self.assertIn("cannot accept", refused.text.casefold())
+        direct = CommandRouter(self.settings, self.ledger)._execute_action(
+            7,
+            "@tester",
+            SimpleNamespace(action="accept", args={}, text=""),
+        )
+        self.assertTrue(direct.failed)
+        self.assertIn("can't perform", direct.text)
+        after = get_task(layout, str(task["id"]))
+        assert after is not None
+        self.assertEqual(after["status"], "done")
+        self.assertEqual(after["finished_at"], before["finished_at"])
+        self.assertEqual(after.get("result") or {}, before.get("result") or {})
+        self.assertNotIn(
+            "task_accept",
+            [event["stage"] for event in self.ledger.events(project)],
+        )
+
+        reworking = self._router(
+            [
+                json.dumps(
+                    {
+                        "kind": "action",
+                        "reply": "",
+                        "action": "runtime",
+                        "action_args": {
+                            "operation": "task_rework",
+                            "task_id": task["id"],
+                            "feedback": ["the header is wrong"],
+                        },
+                    }
+                ),
+                json.dumps(
+                    {"kind": "answer", "reply": "Sent back to implementation."}
+                ),
+            ]
+        )
+        reply = reworking.handle(
+            7, "send it back: the header is wrong", "@tester"
+        )
+        self.assertFalse(reply.failed, reply.text)
+        returned = get_task(layout, str(task["id"]))
+        assert returned is not None
+        self.assertEqual(returned["status"], "pending")
+        self.assertIn(
+            "the header is wrong", returned["result"]["feedback"]
+        )
+
     def test_an_action_that_cannot_run_is_reported_as_not_carried_out(
         self,
     ) -> None:

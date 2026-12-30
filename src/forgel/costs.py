@@ -1,15 +1,15 @@
-"""Cost and acceptance reporting read straight from the ledger.
+"""Cost reporting read straight from the ledger.
 
-The report is a pure function of recorded events and approvals, so running it
-never writes, migrates or deletes ledger data. The CLI (``forgel cost``) and the
-local console (``/cost``) print the same text.
+The report is a pure function of recorded events, so running it never writes,
+migrates or deletes ledger data. The CLI (``forgel cost``) and the local
+console (``/cost``) print the same text.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from typing import Any, Sequence
+from typing import Sequence
 
 from . import language
 from .config import Settings
@@ -22,20 +22,12 @@ def money(value: float) -> str:
     return f"${float(value):.2f}"
 
 
-def acceptance_counts(acceptances: list[dict[str, Any]]) -> tuple[int, int]:
-    accepted = sum(1 for item in acceptances if item["decision"] == "accepted")
-    rejected = sum(1 for item in acceptances if item["decision"] == "rejected")
-    return accepted, rejected
-
-
 def cost_report(
     ledger: Ledger, project_id: str, lang: str = "en"
 ) -> str:
     """Return the cost report for one project in ``lang``."""
 
     summary = ledger.cost_summary(project_id)
-    acceptances = ledger.acceptances(project_id)
-    accepted, rejected = acceptance_counts(acceptances)
 
     lines = [_t(lang, "cost_title", project=project_id), ""]
     lines.append(_t(lang, "cost_total", money=money(summary["total"])))
@@ -55,31 +47,6 @@ def cost_report(
             )
     else:
         lines.append(_t(lang, "cost_none"))
-    lines.append(
-        _t(
-            lang,
-            "cost_acceptance",
-            count=len(acceptances),
-            accepted=accepted,
-            rejected=rejected,
-        )
-    )
-    for item in acceptances:
-        reason = (
-            _t(lang, "cost_reason", reason=item["reason"])
-            if item["reason"]
-            else ""
-        )
-        lines.append(
-            _t(
-                lang,
-                "cost_acceptance_line",
-                decision=item["decision"],
-                task=item["task_id"],
-                actor=item["actor"],
-                reason=reason,
-            )
-        )
     return "\n".join(lines)
 
 
@@ -88,7 +55,7 @@ def cost_command(argv: Sequence[str]) -> int:
 
     parser = argparse.ArgumentParser(
         prog="forgel cost",
-        description="Report project cost and task acceptance from the ledger.",
+        description="Report project cost by stage and generation from the ledger.",
     )
     parser.add_argument("project_id")
     parser.add_argument("--home", default=None)

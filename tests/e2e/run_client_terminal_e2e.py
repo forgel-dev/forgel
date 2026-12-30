@@ -46,9 +46,9 @@ the conversation, a session-exit word ending the session locally while a phrase
 containing it reaches the engine, and then, in sessions of their own,
 single-select questions answered by picking an option and by typing, a
 multi-select question and several pending questions shown as a list, and the
-owner's decisions to accept a finished task and to send a task back with a
-stated reason, each carried by the installed client to the engine in a terminal
-of its own, and a daemon addressed remotely through an explicit protected
+request to accept a finished task, which is not carried out, and sending a
+finished task back with a stated reason, each carried by the installed client
+in a terminal of its own, and a daemon addressed remotely through an explicit protected
 address and access token behind a real TLS-terminating reverse proxy, whose work
 is performed there with no local daemon, no local access record and no engine
 life-cycle operation, and whose incomplete target, wrong token and revoked token
@@ -1178,6 +1178,56 @@ def question_list_progress(screen: str) -> bool:
         )
     )
     return position and remaining
+
+
+# Phrases the removed task acceptance left on the terminal as a reported
+# outcome; no version of the client may show one after a request to accept.
+ACCEPTANCE_OUTCOME_MARKS = (
+    "owner'sconfirmation",
+    "confirmationisrecorded",
+    "acceptanceisrecorded",
+    "taskisaccepted",
+)
+
+
+def acceptance_carried_out(screen: str) -> bool:
+    """Whether the terminal reports a successful task acceptance outcome."""
+
+    drawn = drawn_text(screen)
+    return (
+        '"ok":true' in drawn
+        and '"kind":"task"' in drawn
+        and '"status":"done"' in drawn
+        and "decisionexit0" in drawn
+    ) or '"status":"accepted"' in drawn
+
+
+def acceptance_outcome_reported(screen: str) -> bool:
+    """Whether the terminal shows any acceptance outcome for a task."""
+
+    folded = drawn_text(screen).casefold()
+    return acceptance_carried_out(screen) or any(
+        mark in folded for mark in ACCEPTANCE_OUTCOME_MARKS
+    )
+
+
+def engine_task_actions() -> list[str]:
+    """The task actions the engine's scriptable command surface offers."""
+
+    import argparse
+    from forgel import client as engine_client
+
+    parser = engine_client.build_parser()
+    subparsers = next(
+        action
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    task_parser = subparsers.choices["task"]
+    action = next(
+        item for item in task_parser._actions if item.dest == "action"
+    )
+    return [str(choice) for choice in action.choices or ()]
 
 
 def decision_reported(screen: str, outcome: str, status: str = "") -> bool:
@@ -8231,64 +8281,102 @@ class Steps:
             terminal.close()
 
     def task_accept(self) -> None:
-        """The owner accepts a finished task from the client on a real terminal.
+        """Asking the client to accept a finished task is not carried out.
 
-        The installed client carries the decision to the engine, and the screen
-        must report the engine's outcome: the task is complete and the owner's
-        confirmation is recorded. The request must never come back as one the
-        engine does not know. The engine's own task store then shows the task
-        exactly as finished as before — same status, same finish, same state
-        history, no acceptance stage added — with the confirmation recorded.
+        The installed client carries or refuses the request on a real terminal;
+        no acceptance outcome appears, no acceptance is recorded, and the task
+        keeps its status, finish moment and history. The engine's reported view
+        of the task offers no acceptance action and names no acceptance stage.
         """
+
+        from forgel import client_cli
 
         task = self._finished_task(ACCEPT_TOKEN, ACCEPT_TASK_ID)
         task_id = str(task["id"])
+        layout = self.fixture.selected_layout
+        project_id = self.fixture.selected
         before = {
             "status": str(task.get("status") or ""),
             "finished_at": str(task.get("finished_at") or ""),
             "state_history": list(task.get("state_history") or []),
+            "result": json.loads(json.dumps(task.get("result") or {})),
+            "events": len(self.fixture.ledger.events(project_id)),
         }
-        outcome = translate(
-            DECISION_LANG, "client_task_accepted", task=task_id
-        )
         screen = self._decision_screen(
             [str(self.launcher), "accept", task_id, "--json"]
         )
         self._add(
-            "task accept: the client carries the owner's acceptance of a "
-            "finished task to the engine and reports its outcome",
-            decision_reported(screen, outcome, "done"),
-            "expected the terminal to report the engine's outcome %r for the "
-            "finished task %r, in the state it is left in, and never to refuse "
-            "the request as unknown; the terminal shows: %s"
-            % (outcome, task_id, tail(screen, 1000)),
+            "task accept: asking the client to accept a finished task is not "
+            "carried out and no acceptance outcome appears on the terminal",
+            "decision exit" in screen
+            and not acceptance_outcome_reported(screen),
+            "expected the terminal to run the request and report no acceptance "
+            "outcome for the finished task %r; the terminal shows: %s"
+            % (task_id, tail(screen, 1000)),
         )
-        after = get_task(self.fixture.selected_layout, task_id) or {}
-        recorded = dict(dict(after.get("result") or {}).get("acceptance") or {})
+        after = get_task(layout, task_id) or {}
+        after_result = dict(after.get("result") or {})
         unchanged = (
             str(after.get("status") or "") == before["status"] == "done"
             and str(after.get("finished_at") or "") == before["finished_at"]
             and list(after.get("state_history") or []) == before["state_history"]
+            and after_result == before["result"]
+        )
+        events = self.fixture.ledger.events(project_id)[before["events"] :]
+        acceptance_recorded = (
+            "acceptance" in after_result
+            or any(
+                event.get("stage") in {"task_accept", "task_reject"}
+                for event in events
+            )
+            or bool(
+                self.fixture.ledger.approvals(project_id, f"task:{task_id}")
+            )
         )
         self._add(
-            "task accept: the accepted task stays as finished as it was, with "
-            "the owner's confirmation recorded and no acceptance stage",
-            unchanged
-            and str(recorded.get("status") or "") == "accepted"
-            and bool(str(recorded.get("actor") or "")),
-            "expected the task to keep the status %r, the finish %r and its "
-            "state history %s, with the owner's confirmation recorded; it "
-            "shows the status %r, the finish %r, the state history %s and the "
-            "confirmation %s"
+            "task accept: the finished task keeps its status, finish moment and "
+            "history and no acceptance is recorded",
+            unchanged and not acceptance_recorded,
+            "expected the task to keep the status %r, the finish %r, its "
+            "history %s and its result %s, with no acceptance recorded; it "
+            "shows the status %r, the finish %r, the history %s, the result %s "
+            "and acceptance recorded: %s"
             % (
                 before["status"],
                 before["finished_at"],
                 before["state_history"],
+                before["result"],
                 str(after.get("status") or ""),
                 str(after.get("finished_at") or ""),
                 list(after.get("state_history") or []),
-                recorded or "none",
+                after_result,
+                acceptance_recorded,
             ),
+        )
+        stages, _release_stages = client_cli._concrete_stages(
+            layout, list_tasks(layout), list_releases(layout)
+        )
+        view = client_cli.task_view(
+            after, client_cli._task_stage(after, stages)
+        )
+        view_text = json.dumps(view, ensure_ascii=False).casefold()
+        no_acceptance = (
+            str(view.get("status") or "") == "done"
+            and "accept" not in str(view.get("stage") or "").casefold()
+            and "accepted" not in view_text
+            and all(
+                "accept" not in str(entry.get("status") or "").casefold()
+                for entry in after.get("state_history") or []
+            )
+            and "accept" not in engine_task_actions()
+        )
+        self._add(
+            "task accept: the engine's reported view of the task shows no "
+            "acceptance action and no acceptance stage",
+            no_acceptance,
+            "expected the engine's view %s and its task actions %s to offer "
+            "no acceptance action and no acceptance stage"
+            % (view, engine_task_actions()),
         )
 
     def task_send_back(self) -> None:

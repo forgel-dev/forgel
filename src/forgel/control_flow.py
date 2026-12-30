@@ -48,7 +48,6 @@ CONTROLLER_OPERATIONS: tuple[str, ...] = (
     "task_rework",
     "rework",
     "respec",
-    "accept",
     "reject",
     "cancel",
     "block",
@@ -158,7 +157,7 @@ def control_state(layout: ProjectLayout) -> ControlState:
             detail=f"runtime owns {task_id} ({status})",
             handoff="controller takes over if the runtime reports a stop",
             branches=(
-                "runtime advances execution, verification or acceptance",
+                "runtime advances execution or verification",
                 "chat answers and records new user intent without duplicating execution",
             ),
         )
@@ -192,7 +191,7 @@ def control_state(layout: ProjectLayout) -> ControlState:
     return ControlState(
         leader=CHAT,
         detail="chat owns user intent while no work is active",
-        handoff="planner may decompose a new goal; runtime owns accepted work",
+        handoff="planner may decompose a new goal; runtime owns work in progress",
         branches=(
             "chat answers or hands a product request to the planner",
             "planner decomposes every product request into its tasks",

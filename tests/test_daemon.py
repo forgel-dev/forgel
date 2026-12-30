@@ -1007,7 +1007,7 @@ class DaemonTest(unittest.TestCase):
                 "task paused",
             )
 
-    def test_an_accepted_handover_does_not_start_its_paused_source(
+    def test_a_finished_handover_does_not_start_its_paused_source(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1058,7 +1058,7 @@ class DaemonTest(unittest.TestCase):
             ) as run_task:
                 run_once(settings, ledger, log=logs.append)
 
-            # While the handed-over task is not accepted its source stays
+            # While the handed-over task is not finished its source stays
             # paused and is never started.
             stored_source = get_task(layout, str(source["id"]))
             assert stored_source is not None
@@ -1073,7 +1073,7 @@ class DaemonTest(unittest.TestCase):
             ) as run_task:
                 run_once(settings, ledger, log=logs.append)
 
-            # The acceptance alone does not return the source to work:
+            # Finishing the handover does not return the source to work:
             # the pause stays until the controller retries it explicitly.
             stored_source = get_task(layout, str(source["id"]))
             assert stored_source is not None

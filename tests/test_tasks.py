@@ -125,7 +125,13 @@ class TasksTest(unittest.TestCase):
         self.assertNotIn(task_rel, dirty)
         self.assertIn(foreign_rel, dirty)
 
-    def test_an_accepted_task_left_in_review_settles_to_done(self) -> None:
+    def test_an_old_acceptance_record_left_in_review_is_not_settled(self) -> None:
+        old_acceptance = {
+            "status": "accepted",
+            "actor": "auto",
+            "at": "2026-12-09T00:00:00+00:00",
+            "notes": "",
+        }
         task = tasks.create_task(
             self.layout, "Accepted", ["A"], ["B"], repo_id="main"
         )
@@ -134,22 +140,15 @@ class TasksTest(unittest.TestCase):
             task["id"],
             status="review",
             result={
-                "acceptance": {
-                    "status": "accepted",
-                    "actor": "auto",
-                    "at": "2026-12-09T00:00:00+00:00",
-                    "notes": "",
-                },
+                "acceptance": dict(old_acceptance),
                 "review": {"status": "pass"},
             },
         )
-        settled = tasks.reconcile_accepted(self.layout)
-        self.assertEqual(
-            [item["id"] for item in settled], [task["id"]]
-        )
+        self.assertFalse(hasattr(tasks, "reconcile_accepted"))
         stored = tasks.get_task(self.layout, task["id"])
         assert stored is not None
-        self.assertEqual(stored["status"], "done")
+        self.assertEqual(stored["status"], "review")
+        self.assertEqual(stored["result"]["acceptance"], old_acceptance)
 
     def test_a_retry_releases_a_legacy_blocked_task(
         self,
@@ -481,7 +480,7 @@ class TasksTest(unittest.TestCase):
         self.assertEqual(retried["status"], "pending")
         self.assertNotIn("resume_stage", retried["result"])
 
-    def test_an_accepted_handover_does_not_lift_the_paused_source(
+    def test_a_finished_handover_does_not_lift_the_paused_source(
         self,
     ) -> None:
         source = tasks.create_task(

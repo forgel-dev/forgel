@@ -496,36 +496,6 @@ def retry_task(
     return updated
 
 
-def reconcile_accepted(layout: ProjectLayout) -> list[dict[str, Any]]:
-    """Settle a task whose acceptance is already recorded in review.
-
-    Resume and handover paths can return an accepted task to review. The
-    acceptance is the final verdict, so the state is corrected to done
-    instead of leaving the task among the live review work.
-    """
-
-    settled: list[dict[str, Any]] = []
-    for task in list_tasks(layout):
-        if str(task.get("status") or "") != "review":
-            continue
-        result = dict(task.get("result") or {})
-        acceptance = result.get("acceptance")
-        if not isinstance(acceptance, dict):
-            continue
-        if str(acceptance.get("status") or "") != "accepted":
-            continue
-        settled.append(
-            update_task(
-                layout,
-                str(task["id"]),
-                status="done",
-                finished_at=_now(),
-                result=result,
-            )
-        )
-    return settled
-
-
 def pause_task(
     layout: ProjectLayout, task_id: str, reason: str = ""
 ) -> dict[str, Any]:

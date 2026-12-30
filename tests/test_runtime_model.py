@@ -161,6 +161,25 @@ class RuntimeModelTest(unittest.TestCase):
             for fragment in EXISTING_E2E_FRAGMENTS:
                 self.assertIn(fragment, text, role)
 
+    def test_the_process_model_states_review_as_the_last_stage(self) -> None:
+        for role in (DEFAULT_ROLE, *ROLES):
+            text = " ".join(process_model(
+                self.layout, {"id": "demo"}, role=role
+            ).split())
+            self.assertNotIn("accept a task", text, role)
+            self.assertNotIn("acceptance:", text, role)
+        owner = " ".join(process_model(
+            self.layout, {"id": "demo"}, role=DEFAULT_ROLE
+        ).split())
+        self.assertIn("A green review completes the task", owner)
+        for phrase in (
+            "accept a task",
+            "acceptance stage",
+            "acceptance state",
+            "acceptance:",
+        ):
+            self.assertNotIn(phrase, owner.casefold())
+
     def test_the_gate_may_not_narrow_a_recorded_decision(self) -> None:
         text = process_model(
             self.layout,

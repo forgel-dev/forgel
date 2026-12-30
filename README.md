@@ -12,7 +12,7 @@
   with your model key.
 </p>
 
-**Status:** pre-alpha. M0 — Skeleton: done. M0.5 — Self-Hosting: done — Forgel specifies, implements, reviews, QA's and accepts changes to its own engine and client through its own daemon (86 accepted task results, 85 passing reviews and 95 passing QA runs, with the engine's release and version pipeline run on itself). Evidence: [PLAN.md §10](PLAN.md#10-roadmap).
+**Status:** pre-alpha. M0 — Skeleton: done. M0.5 — Self-Hosting: done — Forgel specifies, implements, reviews and QAs changes to its own engine and client through its own daemon (86 finished task results, 85 passing reviews and 95 passing QA runs, with the engine's release and version pipeline run on itself). Evidence: [PLAN.md §10](PLAN.md#10-roadmap).
 
 ## Install
 
@@ -239,7 +239,7 @@ forgel say "add a health endpoint" [--json]
 forgel live [<id>] [--progress] [--session <key>]
 forgel status <id> [--json]
 forgel tasks <id> [--json]
-forgel task retry|cancel|add|review --project <id> [--task <id>] [--json]
+forgel task retry|reject|cancel|add|review --project <id> [--task <id>] [--json]
 forgel plan <id> --goal "..." [--release-class minor] [--dry-run] [--json]
 forgel plan <id> --status [--json]
 forgel projects [--json]
@@ -943,8 +943,8 @@ are available from the chat with `/sync` and `/reconcile`.
 
 - Chat and client interface → requirements → a validated recipe (stack + cloud + integrations).
 - Multi-repo project: backend, frontend, infrastructure, E2E.
-- Spec-driven development with clean-context roles: spec writer, developer, reviewer, QA, acceptor.
-- Independent end-to-end QA and acceptance evidence — not "the agent said it works".
+- Spec-driven development with clean-context roles: spec writer, developer, reviewer, QA.
+- Independent end-to-end QA and review evidence — not "the agent said it works".
 - Jurisdiction packs: legal constraints become default requirements and evidence — not a document attached at the end. A draft pack is usable; production carries an explicit compliance acknowledgement.
 - Staging deploy; production behind human gates.
 - Plugins for stacks, clouds, QA drivers, models, domain and jurisdiction packs.
@@ -952,7 +952,7 @@ are available from the chat with `/sync` and `/reconcile`.
 ## Principles
 
 - **Own it** — your server, your model key, your code.
-- **Prove it** — spec → review → independent QA → acceptance; jurisdiction evidence and an auditable trail.
+- **Prove it** — spec → implementation → independent QA → review, then an audited release; jurisdiction evidence and an auditable trail.
 - **Extend it** — plugins and a recipe registry instead of a monolith.
 
 ## Not

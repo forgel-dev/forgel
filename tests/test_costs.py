@@ -19,7 +19,6 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.model import ScriptedModelClient
 from forgel.projects import create_project
-from forgel.task_review import confirm_complete, reject_task
 from forgel.tasks import create_task, get_task, update_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -125,8 +124,10 @@ class CostReportTest(unittest.TestCase):
         text = cost_report(self.ledger, self.project_id)
         self.assertAlmostEqual(_total_from_report(text), recorded)
         self.assertIn("Cost per stage:", text)
+        self.assertIn("Cost per generation:", text)
         self.assertIn("review", text)
-        self.assertIn("Acceptance count: 0", text)
+        self.assertNotIn("Acceptance count", text)
+        self.assertNotIn("acceptance", text.casefold())
 
     def test_cli_prints_the_ledger_totals(self) -> None:
         self._event("intake", 1.5)
@@ -141,58 +142,51 @@ class CostReportTest(unittest.TestCase):
         self.assertEqual(code, 0)
         text = buffer.getvalue()
         self.assertAlmostEqual(_total_from_report(text), recorded)
-        self.assertIn("Acceptance count: 0", text)
+        self.assertNotIn("Acceptance count", text)
+        self.assertIn("Cost per generation:", text)
 
-    def test_accepting_a_task_records_an_acceptance(self) -> None:
-        task = self._task()
-        confirm_complete(
-            self.ledger,
-            self.project,
-            task,
-            actor="owner",
-            notes="the patch does what the task asked",
-        )
-        acceptances = self.ledger.acceptances(self.project_id)
-        self.assertEqual(len(acceptances), 1)
-        record = acceptances[0]
-        self.assertEqual(record["task_id"], task["id"])
-        self.assertEqual(record["decision"], "accepted")
-        self.assertEqual(record["actor"], "owner")
-        self.assertEqual(
-            record["reason"], "the patch does what the task asked"
-        )
+    def test_the_removed_acceptance_reporting_is_gone(self) -> None:
+        from forgel import costs as costs_module
+        from forgel import task_review
+        from forgel import tasks as tasks_module
 
-    def test_rejecting_a_task_records_the_reason(self) -> None:
-        task = self._task("Fix the header")
-        reject_task(
-            self.settings,
-            self.ledger,
-            self.project,
-            task,
-            actor="reviewer",
-            notes="the header is unchanged",
+        for name in (
+            "confirm_complete",
+            "reject_task",
+            "accept_parked_green_tasks",
+        ):
+            self.assertFalse(hasattr(task_review, name), name)
+        self.assertFalse(hasattr(self.ledger, "acceptances"))
+        self.assertFalse(hasattr(costs_module, "acceptance_counts"))
+        self.assertFalse(hasattr(tasks_module, "reconcile_accepted"))
+
+    def test_an_old_acceptance_record_is_not_reported(self) -> None:
+        self._event("intake", 0.75)
+        self.ledger.add_approval(
+            self.project_id,
+            1,
+            "task:t1",
+            "accepted",
+            "owner",
+            notes="old acceptance decision",
         )
-        acceptances = self.ledger.acceptances(self.project_id)
-        self.assertEqual(len(acceptances), 1)
-        self.assertEqual(acceptances[0]["decision"], "rejected")
-        self.assertEqual(acceptances[0]["actor"], "reviewer")
-        self.assertEqual(
-            acceptances[0]["reason"], "the header is unchanged"
+        self.ledger.append_event(
+            self.project_id,
+            "task_accept",
+            idempotency_key="task-accept-old",
+            payload={"task": "t1", "actor": "owner"},
         )
+        approvals = self.ledger.approvals(self.project_id)
+        self.assertEqual(len(approvals), 1)
+        self.assertEqual(approvals[0]["notes"], "old acceptance decision")
         text = cost_report(self.ledger, self.project_id)
-        self.assertIn("Acceptance count: 1 (accepted 0, rejected 1)", text)
-        self.assertIn("the header is unchanged", text)
+        self.assertNotIn("Acceptance count", text)
+        self.assertNotIn("old acceptance decision", text)
+        self.assertNotIn("t1", text)
 
     def test_the_console_reports_cost_on_a_scripted_home(self) -> None:
         self._event("intake", 0.75)
-        task = self._task()
-        confirm_complete(
-            self.ledger,
-            self.project,
-            task,
-            actor="owner",
-            notes="accepted after review",
-        )
+        self._task("Finished work")
         output: list[str] = []
         agent = ProjectAgent(
             self.settings,
@@ -211,8 +205,10 @@ class CostReportTest(unittest.TestCase):
         text = "\n".join(output)
         self.assertIn("Cost report for", text)
         self.assertIn("Total cost: $0.75", text)
-        self.assertIn("Acceptance count: 1 (accepted 1, rejected 0)", text)
-        self.assertIn("accepted after review", text)
+        self.assertIn("Cost per stage:", text)
+        self.assertIn("Cost per generation:", text)
+        self.assertNotIn("Acceptance count", text)
+        self.assertNotIn("acceptance", text.casefold())
 
 
 class CostEntryPointTest(unittest.TestCase):
@@ -315,17 +311,25 @@ class LegacyLedgerTest(unittest.TestCase):
             self.assertEqual(
                 ledger.cost_summary("p1")["by_generation"], {1: 1.5}
             )
-            decisions = ledger.acceptances("p1")
-            self.assertEqual(len(decisions), 1)
-            self.assertEqual(decisions[0]["task_id"], "t1")
+            text = cost_report(ledger, "p1")
+            self.assertIn("Cost per stage:", text)
+            self.assertNotIn("Acceptance count", text)
+            self.assertNotIn("ok", text)
             ledger.close()
             check = sqlite3.connect(path)
             columns = {
                 row[1]
                 for row in check.execute("PRAGMA table_info(events)")
             }
+            approvals = check.execute(
+                "SELECT project_id, scope, decision, actor, notes "
+                "FROM approvals"
+            ).fetchall()
             check.close()
             self.assertNotIn("generation", columns)
+            self.assertEqual(
+                approvals, [("p1", "task:t1", "accepted", "owner", "ok")]
+            )
 
     def test_cost_command_reads_a_legacy_ledger(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

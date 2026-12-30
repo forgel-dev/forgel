@@ -41,7 +41,6 @@ from .agent import ProjectAgent
 from .coding_agent import CodingAgent
 from . import pending, preemption
 from .task_review import (
-    accept_parked_green_tasks,
     process_task_result,
     retry_failed_pushes,
 )
@@ -1351,10 +1350,9 @@ def _run_task_in_scope(
         # implementation and completion steps, not a later pipeline stage.
         tasks.update_task(layout, task_id, result=stored)
         resume_stage = ""
-    if resume_stage == "acceptance":
-        # A record written before review became the last stage. The task is
-        # not parked for a decision: its review is what completes it.
-        resume_stage = "review"
+    if resume_stage not in {"qa", "review"}:
+        # Any stage that no longer exists starts from implementation.
+        resume_stage = ""
     if resume_stage:
         tasks.update_task(layout, task_id, result=stored)
         log(
@@ -1501,7 +1499,7 @@ def _run_task_in_scope(
         ):
             # The agent's own "done" is not the final state: QA and review
             # still have to run. Keep the task running so an interrupted
-            # process is recovered instead of being accepted unchecked.
+            # process is recovered instead of being finished unchecked.
             tasks.update_task(layout, task_id, status="running")
             try:
                 process_task_result(
@@ -1865,23 +1863,11 @@ def _run_project_once(
             processed = True
         return processed
     layout = ProjectLayout.detect(project["workspace"])
-    for task_id in accept_parked_green_tasks(
-        settings, ledger, project, layout
-    ):
-        log(
-            f"[daemon] {project_id}: auto-accepted {task_id} "
-            "(green review)"
-        )
     recovered = tasks.recover_running(layout)
     for task in recovered:
         log(
             f"[daemon] {project_id}: recovered interrupted task "
             f"{task['id']} ({task['status']})"
-        )
-    for task in tasks.reconcile_accepted(layout):
-        log(
-            f"[daemon] {project_id}: settled accepted task "
-            f"{task['id']} to done"
         )
     release_actions = _project_releases(
         settings, ledger, project, layout, client, log

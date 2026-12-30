@@ -230,7 +230,6 @@ def _task_observation(task: dict, layout: ProjectLayout) -> dict:
             ][:10],
             "failed_requirements": failed_requirements[:10],
         },
-        "decision": result.get("acceptance") or {},
         "files_changed": list(result.get("files_changed") or [])[:40],
         "context": result.get("context") or {},
         "reports": [
@@ -309,20 +308,6 @@ def _decision_log(layout: ProjectLayout) -> str:
     return _cap_text(text, 6000)
 
 
-def _task_has_acceptance(task: dict) -> bool:
-    """Whether the owner's confirmation of a finished task is recorded."""
-
-    acceptance = (task.get("result") or {}).get("acceptance") or {}
-    return str(acceptance.get("status") or "") == "accepted"
-
-
-def _task_is_accepted(task: dict) -> bool:
-    return (
-        str(task.get("status") or "") == "done"
-        or _task_has_acceptance(task)
-    )
-
-
 def _outcome_fallback(lang: str, task: dict) -> str:
     text = _t(lang, "outcome_fallback", task=task.get("id") or "")
     push_status = str(
@@ -347,7 +332,6 @@ def _outcome_observation(task: dict) -> dict:
         "requirements": list(task.get("requirements") or []),
         "acceptance": list(task.get("acceptance") or []),
         "files_changed": list(result.get("files_changed") or [])[:40],
-        "outcome": result.get("acceptance") or {},
         "push": {
             "status": push.get("status"),
             "repo": push.get("repo"),
@@ -389,12 +373,12 @@ def _explain_outcomes(
     if not changed:
         return ""
     last = changed[-1]
-    accepted = _task_is_accepted(last)
+    finished = str(last.get("status") or "") == "done"
     reports = (
-        [] if accepted else _task_observation(last, layout)["reports"]
+        [] if finished else _task_observation(last, layout)["reports"]
     )
     if agent is None or project is None:
-        if accepted:
+        if finished:
             return _outcome_fallback(lang, last)
         return _t(
             lang,
@@ -403,7 +387,7 @@ def _explain_outcomes(
             status=_status_name(lang, str(last.get("status") or "")),
             reports=", ".join(reports) or "—",
         )
-    if accepted:
+    if finished:
         observation = json.dumps(
             {
                 "project": {

@@ -227,6 +227,16 @@ class ControllerTest(unittest.TestCase):
         )
         self.assertEqual(decision.operation, "rework")
 
+    def test_an_accept_operation_is_refused_not_turned_into_rework(
+        self,
+    ) -> None:
+        self.assertNotIn("accept", OPERATIONS)
+        with self.assertRaises(ControllerError):
+            self._decide(
+                json.dumps({"operation": "accept", "reason": "the task is done"})
+            )
+        self.assertIn("rework", OPERATIONS)
+
     def test_a_non_json_answer_ends_the_decision(self) -> None:
         client = ScriptedModelClient(
             ["not json"] * 5

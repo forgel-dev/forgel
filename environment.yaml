@@ -75,9 +75,9 @@
 # daemon API, with the engine executable used only for the local daemon's life
 # cycle and the engine's own version report; every invocation of the engine
 # executable made on behalf of the client is recorded and judged per scenario.
-# It judges what the terminal shows and copies at every step, including the
-# owner's decisions to accept a finished task and to send a task back with a
-# stated reason. The same run's remote-daemon scenario starts the installed
+# It judges what the terminal shows and copies at every step, including asking
+# to accept a finished task — which is not carried out — and sending a task back
+# with a stated reason. The same run's remote-daemon scenario starts the installed
 # client on a real terminal with an explicit remote address and access token
 # against a real daemon whose network access the owner enabled behind a real
 # TLS-terminating reverse proxy: the addressed daemon performs the work while no

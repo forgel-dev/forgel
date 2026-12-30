@@ -19,14 +19,6 @@ from . import storage
 from .daemon_claim import DaemonClaim
 
 
-# Task decisions are recorded twice: as an event (the timeline) and as an
-# approval row (the decision log). The mapping names the approval decision for
-# each acceptance stage.
-TASK_DECISIONS: dict[str, str] = {
-    "task_accept": "accepted",
-    "task_reject": "rejected",
-}
-TASK_SCOPE_PREFIX = "task:"
 SCHEMA_VERSION = 1
 
 
@@ -378,52 +370,11 @@ class Ledger:
                     utcnow(),
                 ),
             )
-            self._mirror_task_decision(
-                conn, project_id, generation, stage, payload or {}
-            )
             row = conn.execute(
                 "SELECT * FROM events WHERE idempotency_key = ?", (key,)
             ).fetchone()
             assert row is not None
             return dict(row)
-
-    def _mirror_task_decision(
-        self,
-        conn: sqlite3.Connection,
-        project_id: str,
-        generation: int,
-        stage: str,
-        payload: dict[str, Any],
-    ) -> None:
-        """Keep the decision log in step with an acceptance event.
-
-        Acceptance is a human decision, so it is stored where decisions live:
-        the approvals table. The event stays the timeline entry; the approval
-        row is what ``acceptances`` reports.
-        """
-
-        decision = TASK_DECISIONS.get(stage)
-        task_id = str(payload.get("task_id") or payload.get("task") or "")
-        if decision is None or not task_id:
-            return
-        reason = str(payload.get("reason") or payload.get("notes") or "")
-        conn.execute(
-            """
-            INSERT INTO approvals (
-                project_id, generation, scope, decision, actor,
-                compliance_ack, notes, release_sha, created_at
-            ) VALUES (?, ?, ?, ?, ?, 0, ?, '', ?)
-            """,
-            (
-                project_id,
-                generation,
-                f"{TASK_SCOPE_PREFIX}{task_id}",
-                decision,
-                str(payload.get("actor") or ""),
-                reason,
-                utcnow(),
-            ),
-        )
 
     def has_completed(
         self, project_id: str, stage: str, generation: int | None = None
@@ -528,43 +479,6 @@ class Ledger:
             "by_generation": self.cost_by_generation(project_id),
             "events": int(rows["total"]) if rows is not None else 0,
         }
-
-    def acceptances(
-        self, project_id: str, generation: int | None = None
-    ) -> list[dict[str, Any]]:
-        """Task acceptance and rejection decisions, newest last.
-
-        Decisions live in the approvals table under the ``task:<id>`` scope,
-        one row per accepted or rejected task.
-        """
-
-        has_generation = self._has_column("approvals", "generation")
-        generation_expr = "generation" if has_generation else "1 AS generation"
-        query = (
-            "SELECT seq, scope, decision, actor, notes, created_at, "
-            f"{generation_expr} FROM approvals "
-            "WHERE project_id = ? AND scope LIKE ?"
-        )
-        params: list[Any] = [project_id, f"{TASK_SCOPE_PREFIX}%"]
-        if generation is not None:
-            if not has_generation:
-                return []
-            query += " AND generation = ?"
-            params.append(generation)
-        query += " ORDER BY seq"
-        rows = self._conn.execute(query, params).fetchall()
-        return [
-            {
-                "seq": int(row["seq"]),
-                "task_id": str(row["scope"])[len(TASK_SCOPE_PREFIX) :],
-                "decision": str(row["decision"]),
-                "actor": str(row["actor"]),
-                "reason": str(row["notes"]),
-                "generation": int(row["generation"]),
-                "created_at": str(row["created_at"]),
-            }
-            for row in rows
-        ]
 
     def set_checkpoint(
         self, project_id: str, stage: str, generation: int | None = None

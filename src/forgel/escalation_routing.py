@@ -370,7 +370,7 @@ def route_escalated_files(
             if _settle_source(
                 settings, ledger, project, layout, current, log
             ):
-                actions.append(f"accepted:{source_id}")
+                actions.append(f"finished:{source_id}")
             continue
         transferred: dict[str, str] = {}
         self_owned: list[str] = []
@@ -426,5 +426,5 @@ def route_escalated_files(
         if _settle_source(
             settings, ledger, project, layout, current, log
         ):
-            actions.append(f"accepted:{source_id}")
+            actions.append(f"finished:{source_id}")
     return actions

@@ -559,14 +559,16 @@ together with their justification.
   in the answer.
 
 The run also carries the owner's own task decisions. In a terminal of its own the
-installed client accepts a finished task and, in another, sends a finished task
-back with the reason the owner states; the run reads the outcome each terminal
-shows, proves that neither is ever answered as a request the engine does not
-know, and reads the engine's own task store afterwards: the accepted task stays
-exactly as finished as it was — same status, same finish, same state history,
-with the owner's confirmation recorded and no acceptance stage added — and the
-sent-back task waits for implementation again with the stated reason readable as
-the reason for the return. Both are named scenarios of their own.
+installed client asks to accept a finished task and, in another, sends a finished
+task back with the reason the owner states; the run reads the outcome each
+terminal shows and reads the engine's own task store afterwards: asking to
+accept a task is not carried out, no acceptance outcome appears on the terminal,
+no acceptance is recorded and the task stays exactly as finished as it was —
+same status, same finish, same state history — while the engine reports no
+acceptance action and no acceptance stage for it; and the sent-back task waits
+for implementation again with the stated reason readable as the reason for the
+return. Both are named scenarios of their own, each starting from the reset
+fixture state.
 
 The run also proves the remote-daemon connection at the surface the owner uses.
 The `remote_daemon` scenario starts a real daemon of this repository in its own

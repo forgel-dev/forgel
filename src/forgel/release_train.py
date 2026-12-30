@@ -1,7 +1,7 @@
 """Release trains: one user request becomes a versioned release per repository.
 
 A release is the unit the user cares about: they asked for a change, the
-planner split it into tasks, and when every task is accepted the runtime audits
+planner split it into tasks, and when every task is done the runtime audits
 the change set as a whole and publishes one version in each repository the
 request touched. Repositories release independently: a request that only
 touches one repository creates one version, a request across several
@@ -1516,12 +1516,8 @@ def _escalated_hold(
     return any(path in dirty for path in paths)
 
 
-def _accepted(task: Mapping[str, Any]) -> bool:
-    result = task.get("result") or {}
-    acceptance = result.get("acceptance") or {}
-    return str(task.get("status") or "") == "done" or str(
-        acceptance.get("status") or ""
-    ) == "accepted"
+def _finished(task: Mapping[str, Any]) -> bool:
+    return str(task.get("status") or "") == "done"
 
 
 TERMINAL_RELEASE_STATUSES = {
@@ -6111,15 +6107,13 @@ def process_releases(
                 for task in current
                 if str(task.get("status") or "") != "cancelled"
             ]
-            # Done and accepted tasks need nothing more: they wait for the
-            # release. If every task is accepted, do not wait out a
-            # controller backoff; proceed to the audit and finalization.
-            all_accepted = bool(active_now) and all(
-                str(task.get("status") or "") == "done"
-                and _accepted(task)
-                for task in active_now
+            # Finished tasks need nothing more: they wait for the release.
+            # If every task is done, do not wait out a controller backoff;
+            # proceed to the audit and finalization.
+            all_finished = bool(active_now) and all(
+                _finished(task) for task in active_now
             )
-            if not all_accepted:
+            if not all_finished:
                 # A failed task is unfinished work of an unreleased release,
                 # not a terminal outcome. Once every ordinary task has
                 # finished, take it again; waiting out a controller backoff
@@ -6194,10 +6188,7 @@ def process_releases(
         ]
         if escalated_holds or (
             not live
-            and not all(
-                task.get("status") == "done" and _accepted(task)
-                for task in active
-            )
+            and not all(_finished(task) for task in active)
         ):
             stopped = [
                 task
@@ -6712,10 +6703,7 @@ def process_releases(
             save_release(layout, release)
             actions.append(f"blocked:{release_id}")
             continue
-        if not all(
-            task.get("status") == "done" and _accepted(task)
-            for task in active
-        ):
+        if not all(_finished(task) for task in active):
             waiting.append(repos)
             continue
         audit = dict(release.get("audit") or {})

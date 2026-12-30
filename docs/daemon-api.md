@@ -658,16 +658,16 @@ on its tasks and their verification to its audit, finalization and release.
 
 ### `task`
 
-Decide or queue a task.
+Send a task back, retry, review, cancel or queue a task.
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `project` | string | the session's project | The project whose task is changed. |
 | `session` | string | `local` | The session whose project is used when `project` is absent. |
-| `action` | string | required | One of `accept`, `reject`, `retry`, `cancel`, `add`, `review`. |
+| `action` | string | required | One of `reject`, `retry`, `cancel`, `add`, `review`. |
 | `task_id` | string | `""` | The task the action applies to; not used by `add`. |
-| `actor` | string | `owner` | The actor the decision is recorded under. |
-| `notes` | string | `""` | Notes for the decision; a reason is required to reject. |
+| `actor` | string | `owner` | The actor the action is recorded under. |
+| `notes` | string | `""` | Notes for the action; a reason is required to send the task back. |
 | `title` | string | `""` | The new task's title; used by `add`. |
 | `requirements` | list of strings | `[]` | The new task's requirements; used by `add`. |
 | `acceptance` | list of strings | `[]` | The new task's acceptance criteria; used by `add`. |

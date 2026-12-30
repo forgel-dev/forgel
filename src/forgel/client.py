@@ -115,10 +115,10 @@ def build_parser() -> argparse.ArgumentParser:
     status = common("status", "Project status")
     status.set_defaults(func=client_cli.status)
 
-    task = common("task", "Decide or queue a task")
+    task = common("task", "Send back, retry, review, cancel or queue a task")
     task.add_argument(
         "action",
-        choices=["accept", "reject", "retry", "cancel", "add", "review"],
+        choices=["reject", "retry", "cancel", "add", "review"],
     )
     task.add_argument("--task", dest="task_id", default="")
     task.add_argument("--actor", default="owner")

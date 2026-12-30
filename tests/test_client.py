@@ -269,7 +269,7 @@ class ClientCommandsTest(unittest.TestCase):
         self.assertEqual(data["task"]["id"], task_id)
         self.assertEqual(data["task"]["status"], "pending")
 
-    def test_task_accept_json_confirms_a_finished_task(self) -> None:
+    def test_task_accept_json_is_refused_and_changes_nothing(self) -> None:
         task_id = self._finished_task()
         before = get_task(self.layout, task_id)
         assert before is not None
@@ -282,27 +282,28 @@ class ClientCommandsTest(unittest.TestCase):
             self.project_id,
             "--json",
         )
-        self.assertEqual(code, 0)
+        self.assertNotEqual(code, 0)
         self._assert_envelope(data)
-        self.assertTrue(data["ok"])
-        self.assertEqual(data["kind"], "task")
-        self.assertIn("complete", data["text"])
-        self.assertEqual(data["task"]["status"], "done")
+        self.assertFalse(data["ok"])
         stored = get_task(self.layout, task_id)
         assert stored is not None
-        self.assertEqual(stored["status"], "done")
+        self.assertEqual(stored["status"], before["status"])
         self.assertEqual(stored["finished_at"], before["finished_at"])
         self.assertEqual(
             stored.get("state_history") or [],
             before.get("state_history") or [],
         )
-        self.assertEqual(
-            stored["result"]["acceptance"]["status"], "accepted"
-        )
-        self.assertEqual(stored["result"]["acceptance"]["actor"], "owner")
+        self.assertEqual(stored.get("result") or {}, before.get("result") or {})
+        self.assertNotIn("acceptance", stored.get("result") or {})
+        stages = [
+            event["stage"] for event in self.ledger.events(self.project_id)
+        ]
+        self.assertNotIn("task_accept", stages)
 
-    def test_task_accept_json_does_not_finish_unfinished_work(self) -> None:
+    def test_task_accept_json_leaves_unfinished_work_unchanged(self) -> None:
         task_id = self._failed_task()
+        before = get_task(self.layout, task_id)
+        assert before is not None
         code, data, _ = self._call(
             "task",
             "accept",
@@ -313,12 +314,13 @@ class ClientCommandsTest(unittest.TestCase):
             "--json",
         )
         self._assert_envelope(data)
-        self.assertEqual(data["kind"], "task")
         self.assertFalse(data["ok"])
-        self.assertEqual(code, 1)
+        self.assertNotEqual(code, 0)
         stored = get_task(self.layout, task_id)
         assert stored is not None
         self.assertEqual(stored["status"], "failed")
+        self.assertEqual(stored["finished_at"], before["finished_at"])
+        self.assertEqual(stored.get("result") or {}, before.get("result") or {})
 
     def test_task_reject_json_returns_the_reason_with_the_task(self) -> None:
         task_id = self._finished_task()

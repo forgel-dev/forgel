@@ -438,7 +438,7 @@ class WriteDisciplineTest(unittest.TestCase):
             with self.assertRaises(storage.StorageError) as caught:
                 ledger.append_event(
                     project,
-                    "task_accept",
+                    "review",
                     idempotency_key="blocked",
                     payload={"task_id": "t1", "actor": "owner"},
                 )
@@ -452,16 +452,15 @@ class WriteDisciplineTest(unittest.TestCase):
         self.assertIn("storage", message)
         self.assertIn("lock", message)
         self.assertEqual(len(ledger.events(project)), before)
-        self.assertEqual(ledger.acceptances(project), [])
         retried = ledger.append_event(
             project,
-            "task_accept",
+            "review",
             idempotency_key="blocked",
             payload={"task_id": "t1", "actor": "owner"},
         )
         self.assertEqual(retried["idempotency_key"], "blocked")
         self.assertEqual(len(ledger.events(project)), before + 1)
-        self.assertEqual(len(ledger.acceptances(project)), 1)
+        self.assertEqual(ledger.approvals(project), [])
         self.assertIsNotNone(state)
 
     def test_conversation_write_beyond_the_bounded_wait_reports_a_clear_error(
@@ -536,7 +535,19 @@ class UpgradeOrderingTest(unittest.TestCase):
             "legacy-event",
             {event["idempotency_key"] for event in ledger.events("p1")},
         )
-        self.assertEqual(len(ledger.acceptances("p1")), 1)
+        approvals = ledger.approvals("p1")
+        self.assertEqual(
+            [
+                (
+                    item["scope"],
+                    item["decision"],
+                    item["actor"],
+                    item["notes"],
+                )
+                for item in approvals
+            ],
+            [("task:t1", "accepted", "owner", "ok")],
+        )
 
     def test_conversation_upgrade_runs_before_workers_and_workers_never_upgrade(
         self,
@@ -608,7 +619,9 @@ class UpgradeOrderingTest(unittest.TestCase):
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["idempotency_key"], "legacy-event")
             self.assertTrue(reopened._has_column("events", "generation"))
-            self.assertEqual(reopened.acceptances("p1")[0]["task_id"], "t1")
+            self.assertEqual(
+                reopened.approvals("p1")[0]["scope"], "task:t1"
+            )
         finally:
             reopened.close()
 
@@ -1035,11 +1048,11 @@ class ExistingGuaranteesConcurrentTest(unittest.TestCase):
         self.assertTrue(self.ledger.has_completed(self.project_id, "review", 1))
         self.assertFalse(self.ledger.has_completed(self.project_id, "review", 2))
 
-        # Decision recording and session mapping from several threads.
+        # Event appends and session mapping from several threads.
         def decide(index: int) -> None:
             self.ledger.append_event(
                 self.project_id,
-                "task_accept",
+                "review",
                 idempotency_key=f"accept-{index}",
                 payload={"task_id": f"task-{index}", "actor": "owner"},
                 generation=2,
@@ -1053,14 +1066,15 @@ class ExistingGuaranteesConcurrentTest(unittest.TestCase):
             )
 
         _run_workers(decide, 4)
-        self.assertEqual(len(self.ledger.acceptances(self.project_id, 2)), 4)
         self.assertEqual(
             sorted(
-                item["task_id"]
-                for item in self.ledger.acceptances(self.project_id, 2)
+                event["idempotency_key"]
+                for event in self.ledger.events(self.project_id, 2)
+                if str(event["idempotency_key"]).startswith("accept-")
             ),
-            ["task-0", "task-1", "task-2", "task-3"],
+            ["accept-0", "accept-1", "accept-2", "accept-3"],
         )
+        self.assertEqual(self.ledger.approvals(self.project_id), [])
         for index in range(4):
             self.assertEqual(
                 self.ledger.get_session(1000 + index), self.project_id

@@ -187,7 +187,7 @@ paused instead of describing the project as blocked, idle or waiting for a
 decision. Only an explicit retry, rework or restart lifts the pause by hand, and
 the task then continues from the stage the pause recorded; the runtime never
 lifts a pause on its own. A source task paused pending a handover stays paused
-even after that handover is accepted, and runs again only when it is retried
+even after that handover task finishes, and runs again only when it is retried
 explicitly. A release that still
 holds a paused task is handed to the agent that controls the run for a decision
 instead of waiting silently, and stays unaudited until the task is resumed or
@@ -227,7 +227,7 @@ whose recorded change set owns the file; that task takes the file and continues
 from implementation, regardless of a pause, a block marker or another task's
 state. A file no task owns stays in the escalation and reaches the controlling
 agent; the runtime never creates a task for it. The task that escalated the
-file is accepted as soon as nothing it escalated is unresolved, and the files
+file finishes as soon as nothing it escalated is unresolved, and the files
 are audited with their owner's work. No runtime state holds a file between
 tasks.
 
@@ -401,8 +401,8 @@ confirm each of the following from the text above:
   stands, the project's other queued work keeps running and is reported as it is
   without a pause, the project's state reports the paused task as paused and
   never the project as blocked, idle or waiting because of it, only an explicit
-  retry, rework or restart lifts it by hand, an accepted handover leaves its
-  paused source paused until an explicit retry, and a release that still
+  retry, rework or restart lifts it by hand, a handover task that finishes
+  leaves its paused source paused until an explicit retry, and a release that still
   holds it is handed to the controlling agent and stays unaudited until the task
   is resumed or the release is stopped;
 - the owner can cancel a task, correct its requirements, replan the release
@@ -577,7 +577,7 @@ confirm each of the following from the text above:
 ### Required behaviour
 
 **Nothing publishes unaudited.** A release advances only after every task in it
-is accepted. Its change set is then audited as a whole, and only after that
+is done. Its change set is then audited as a whole, and only after that
 audit may anything be published. A release without its audit is not published:
 publication is refused when no audit verdict exists for the release's change
 set, when the audit did not complete, or when the recorded verdict was made for
@@ -732,7 +732,7 @@ version actually in use.
 Delivery of this area is judged by reading, and is accepted when a reader can
 confirm each of the following from the text above:
 
-- nothing is published before every task in the release is accepted and the
+- nothing is published before every task in the release is done and the
   whole change set has been audited, and a release without its audit is not
   published;
 - publication is refused, naming the missing audit, when no verdict exists for

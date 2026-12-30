@@ -279,6 +279,22 @@ class ControllerNativeTest(unittest.TestCase):
                         action.name,
                     )
 
+    def test_no_stage_offers_accept_and_rework_stays_offered(self) -> None:
+        self.assertNotIn("accept", OPERATIONS)
+        for stage in STAGE_DECISION_OPERATIONS:
+            with self.subTest(stage=stage):
+                self.assertNotIn("accept", decision_operations(stage))
+                self.assertNotIn(
+                    "accept", controller_declaration(stage).names
+                )
+        for stage in (
+            "task_progress",
+            "task_failure",
+            "release_failed_task",
+        ):
+            with self.subTest(stage=stage):
+                self.assertIn("rework", decision_operations(stage))
+
     def test_native_prompt_asks_for_declared_actions_not_json(self) -> None:
         native_client = _ToolClient(
             [

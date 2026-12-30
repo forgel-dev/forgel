@@ -103,25 +103,19 @@ class ConsoleTest(unittest.TestCase):
         return "\n".join(output)
 
     def test_a_finished_release_task_is_reported(self) -> None:
-        def task(status: str, accepted: bool = False) -> dict:
+        def task(status: str) -> dict:
             return {
                 "id": "task",
                 "release_id": "release",
                 "status": status,
-                "result": {
-                    "acceptance": {
-                        "status": "accepted" if accepted else ""
-                    }
-                },
+                "result": {},
             }
 
         self.assertFalse(_report_task_change(task("running")))
         self.assertFalse(_report_task_change(task("review")))
         self.assertFalse(_report_task_change(task("cancelled")))
-        # Review is the last stage: a finished task is reported whether or
-        # not the owner has confirmed it yet.
+        # Review is the last stage: a finished task is reported.
         self.assertTrue(_report_task_change(task("done")))
-        self.assertTrue(_report_task_change(task("done", accepted=True)))
         loose = task("review")
         loose["release_id"] = ""
         self.assertTrue(_report_task_change(loose))
@@ -586,11 +580,11 @@ class ConsoleTest(unittest.TestCase):
         self.assertIn("repeated action loop", prompt)
         self.assertIn("README.md", prompt)
 
-    def test_an_accepted_task_reports_only_the_outcome(self) -> None:
+    def test_a_finished_task_reports_only_the_outcome(self) -> None:
         project_id = create_project(
             self.settings,
             self.ledger,
-            "Accepted",
+            "Finished",
             "A brief.",
             mode="brownfield",
         )
@@ -634,7 +628,7 @@ class ConsoleTest(unittest.TestCase):
             },
         )
         reply = (
-            "Готово: тестовые зависимости объявлены. Работа принята "
+            "Готово: тестовые зависимости объявлены. Работа завершена "
             "локально, но ещё не опубликована — повторю автоматически."
         )
         client = ScriptedModelClient([reply])
@@ -657,6 +651,8 @@ class ConsoleTest(unittest.TestCase):
         self.assertNotIn("Fixed the retry's only remaining failure", prompt)
         self.assertNotIn("QA check failed", prompt)
         self.assertNotIn("task QA failed", prompt)
+        self.assertNotIn('"accepted"', prompt)
+        self.assertNotIn('"outcome"', prompt)
 
     def test_a_release_is_reported_instead_of_its_tasks(self) -> None:
         project_id = create_project(
@@ -793,7 +789,7 @@ class ConsoleTest(unittest.TestCase):
             _release_fallback("ru", stopped),
         )
 
-    def test_an_accepted_task_in_a_release_is_reported(self) -> None:
+    def test_a_finished_task_in_a_release_is_reported(self) -> None:
         project_id = create_project(
             self.settings,
             self.ledger,
@@ -841,6 +837,9 @@ class ConsoleTest(unittest.TestCase):
 
         self.assertEqual(answer, "Виджет добавлен.")
         self.assertTrue(client.requests)
+        prompt = client.requests[0][-1].content
+        self.assertNotIn('"accepted"', prompt)
+        self.assertNotIn('"outcome"', prompt)
 
     def test_a_review_stage_in_a_release_is_not_reported(self) -> None:
         project_id = create_project(
@@ -1096,7 +1095,59 @@ class ConsoleTest(unittest.TestCase):
         text = self._run(["/help", "/quit"])
         self.assertIn("Talk in plain language", text)
         self.assertIn("/adopt", text)
-        self.assertIn("accept the latest task", text)
+        self.assertIn("send it back", text)
+        self.assertNotIn("accept the latest task", text)
+        self.assertNotIn("accept", text.casefold())
+
+    def test_the_console_refuses_a_task_accept_request(self) -> None:
+        project_id = create_project(
+            self.settings,
+            self.ledger,
+            "Console refusal",
+            "A brief.",
+            mode="brownfield",
+        )
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project_id)["workspace"]
+        )
+        task = create_task(
+            layout, "Finished work", ["Add it"], ["It works"], repo_id="main"
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="done",
+            finished_at="2026-01-01T00:00:00+00:00",
+        )
+        before = get_task(layout, str(task["id"]))
+        assert before is not None
+        self.ledger.set_session(0, project_id)
+        text = self._run([f"/task accept {task['id']}", "/quit"])
+        self.assertIn("Usage:", text)
+        self.assertNotIn("accept", text.casefold())
+        after = get_task(layout, str(task["id"]))
+        assert after is not None
+        self.assertEqual(after["status"], "done")
+        self.assertEqual(after["finished_at"], before["finished_at"])
+        self.assertEqual(after.get("result") or {}, before.get("result") or {})
+
+    def test_console_wording_contains_no_task_acceptance(self) -> None:
+        from forgel.i18n import t
+
+        for lang in ("en", "ru"):
+            for key in (
+                "help",
+                "console_greeting",
+                "outcome_question",
+                "outcome_fallback",
+                "outcome_push_failed",
+            ):
+                with self.subTest(lang=lang, key=key):
+                    value = t(lang, key).casefold()
+                    self.assertNotIn("accept", value)
+                    self.assertNotIn("принят", value)
+                    self.assertNotIn("принять", value)
+                    self.assertNotIn("прими", value)
 
     def test_the_e2e_command_toggles_the_project_flag(self) -> None:
         project_id = create_project(

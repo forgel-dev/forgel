@@ -329,8 +329,6 @@ the action cannot run without it):
   owner stated them.
 - status {}: project, milestone and task state.
 - tasks {}: list the task queue.
-- accept {task_id?}: accept the task awaiting review (the runtime picks the
-  latest when omitted).
 - reject {task_id?, notes?}: reject it and send the work back.
 - retry {task_id?}: requeue a failed or blocked task.
 - review {task_id?}: re-run QA and review for a task awaiting a decision,
@@ -392,8 +390,7 @@ the action cannot run without it):
   to keep the rest unchanged, in which case pass replace=false),
   task_cancel (stop a task for good: it is no longer taken for work, its
   requirements document is marked cancelled, and the rest of the release
-  continues), task_process (QA, review and
-  acceptance for a task), task_qa, task_review,
+  continues), task_process (QA and review for a task), task_qa, task_review,
   task_finalize (decide and apply what happens to a task's uncommitted
   files), task_pause (pause a task without cancelling it), task_handover
   (write a requirements document and queue a new task for unrelated work),
@@ -1336,11 +1333,11 @@ user's message.
 
 Rules:
 - Say what was done and where: the repository, the main changes and whether
-  the task is accepted.
-- If the push status is "failed", say that the work is accepted locally but
+  the task finished.
+- If the push status is "failed", say that the work is finished locally but
   could not be published yet, and that the runtime will retry automatically.
   If it is "pushed" or "skipped", no publication detail is needed.
-- If the task is not accepted, state the blocker and what happens next.
+- If the task did not finish, state the blocker and what happens next.
   Never ask the user to choose between internal process options: the runtime
   owns that choice. Ask only for what only the owner can decide: a production
   approval, missing access or a product change.

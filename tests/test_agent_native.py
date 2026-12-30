@@ -203,6 +203,25 @@ class AgentNativeTest(unittest.TestCase):
                 function["name"],
             )
 
+    def test_chat_actions_offer_no_accept_and_keep_rework(self) -> None:
+        from forgel.agent import (
+            CHAT_ACTION_SPECS,
+            NATIVE_AGENT_SYSTEM_PROMPT,
+            SYSTEM_PROMPT,
+        )
+
+        self.assertNotIn("accept", AGENT_ACTIONS)
+        self.assertNotIn("accept", CHAT_ACTION_SPECS)
+        self.assertNotIn(
+            "accept", {action.name for action in chat_declaration().actions}
+        )
+        for prompt in (SYSTEM_PROMPT, NATIVE_AGENT_SYSTEM_PROMPT):
+            self.assertNotIn("- accept {", prompt)
+            self.assertNotIn("accept the task", prompt)
+            self.assertNotIn("accept {task_id", prompt)
+        self.assertIn("task_rework", SYSTEM_PROMPT)
+        self.assertIn("task_process (QA and review for a task)", SYSTEM_PROMPT)
+
     def test_native_prompt_asks_for_tool_calls_not_a_json_shape(self) -> None:
         project = self._project("Native", "A brief.")
         client = _ToolClient([ModelReply("Привет!")])

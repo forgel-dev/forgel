@@ -40,6 +40,12 @@ class DoctorTest(unittest.TestCase):
             self.assertIn("ledger", text)
             self.assertNotIn("telegram", text.lower())
             self.assertIn("model", text)
+            self.assertIn("task pipeline", text)
+            self.assertIn("qa=", text)
+            self.assertIn("review=", text)
+            self.assertNotIn("accept=", text)
+            self.assertNotIn("{accept}", text)
+            self.assertNotIn("acceptance", text.casefold())
 
     def test_doctor_warns_without_model_and_ignores_former_bot_settings(
         self,

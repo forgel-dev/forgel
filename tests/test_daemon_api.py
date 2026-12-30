@@ -44,6 +44,7 @@ from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
 from forgel.program_manifest import set_entries
 from forgel.projects import create_project
+from forgel.tasks import create_task, get_task, update_task
 from tests import http_support
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -452,6 +453,84 @@ class ContractOperationsTest(unittest.TestCase):
             self.assertEqual(result["result"]["kind"], "command")
             self.assertEqual(result["result"]["exit_code"], 0)
             self.assertTrue("".join(data for _s, data in output))
+
+
+class TaskAcceptanceRefusalTest(unittest.TestCase):
+    """The daemon operation surface does not carry task acceptance."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home, self.work, self.userhome = _fixture(self.root)
+        self.project = _project_id(self.home)
+
+    def test_the_daemon_refuses_a_task_accept_and_changes_nothing(self) -> None:
+        settings = _settings(self.home)
+        ledger = Ledger(settings.db_path)
+        project = ledger.get_project(self.project)
+        assert project is not None
+        layout = ProjectLayout.detect(project["workspace"])
+        task = create_task(
+            layout,
+            "Finished work",
+            ["Do it"],
+            ["It is done"],
+            repo_id="main",
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="done",
+            started_at="2026-01-01T00:00:00+00:00",
+            finished_at="2026-01-01T00:00:00+00:00",
+        )
+        before = get_task(layout, str(task["id"]))
+        assert before is not None
+        ledger.close()
+
+        with _running_daemon(self.home) as path:
+            result, _frames = http_support.exchange_result(
+                path,
+                _request(
+                    "task",
+                    {
+                        "project": self.project,
+                        "action": "accept",
+                        "task_id": str(task["id"]),
+                        "actor": "owner",
+                    },
+                    {"cwd": str(self.work)},
+                ),
+            )
+        assert result is not None
+        self.assertFalse(result["ok"])
+        self.assertNotEqual(result["exit_code"], 0)
+        self.assertTrue(result["error"]["message"])
+        after = get_task(layout, str(task["id"]))
+        assert after is not None
+        self.assertEqual(after["status"], "done")
+        self.assertEqual(after["finished_at"], before["finished_at"])
+        self.assertEqual(
+            after.get("state_history") or [],
+            before.get("state_history") or [],
+        )
+        self.assertEqual(
+            after.get("result") or {}, before.get("result") or {}
+        )
+        self.assertNotIn("acceptance", after.get("result") or {})
+
+        ledger = Ledger(settings.db_path)
+        try:
+            self.assertEqual(
+                ledger.approvals(self.project, f"task:{task['id']}"), []
+            )
+            self.assertNotIn(
+                "task_accept",
+                [event["stage"] for event in ledger.events(self.project)],
+            )
+        finally:
+            ledger.close()
 
 
 class ContractRejectionTest(unittest.TestCase):

@@ -2034,63 +2034,6 @@ def _run_task_review(
     )
 
 
-def confirm_complete(
-    ledger: Ledger,
-    project: Mapping[str, Any],
-    task: Mapping[str, Any],
-    actor: str = "owner",
-    notes: str = "",
-) -> dict[str, Any]:
-    """Record the owner's confirmation that a finished task is complete.
-
-    Review is the last stage, so a finished task stays exactly as it is: the
-    confirmation is a record of the owner's decision, never a new state or a
-    gate the task must pass.
-    """
-
-    layout = ProjectLayout.detect(str(project["workspace"]))
-    current = get_task(layout, str(task["id"])) or dict(task)
-    task_id = str(current["id"])
-    if str(current.get("status") or "") == "cancelled" or specs.cancelled(
-        layout, current
-    ):
-        raise ValueError(f"task {task_id} is cancelled")
-    status = str(current.get("status") or "")
-    if status != "done":
-        raise ValueError(
-            f"task {task_id} is not complete ({status or 'unknown status'}); "
-            "its state is unchanged"
-        )
-    result = dict(current.get("result") or {})
-    result["acceptance"] = {
-        "status": "accepted",
-        "actor": actor,
-        "at": _now(),
-        "notes": notes.strip(),
-    }
-    updated = update_task(layout, task_id, result=result)
-    ledger.append_event(
-        str(project["id"]),
-        "task_accept",
-        status="completed",
-        idempotency_key=(
-            f"{project['id']}:accept:{task_id}:accepted:{actor}:"
-            f"r{attempt_number(current)}"
-        ),
-        artifact_refs=[],
-        payload={
-            "task": task_id,
-            "status": "accepted",
-            "actor": actor,
-            "notes": notes.strip(),
-            "confirmation": True,
-            "rework": attempt_number(current),
-        },
-        generation=ledger.current_generation(str(project["id"])),
-    )
-    return updated
-
-
 def finish_reviewed(
     settings: Settings,
     ledger: Ledger,
@@ -2112,7 +2055,6 @@ def finish_reviewed(
     review = dict(result.get("review") or {})
     if str(review.get("status") or "") not in {"pass", "skipped"}:
         return current
-    result.pop("acceptance", None)
     updated = update_task(
         layout,
         str(current["id"]),
@@ -2120,17 +2062,17 @@ def finish_reviewed(
         finished_at=_now(),
         result=result,
     )
-    _push_accepted_reported(settings, ledger, project, updated)
+    _push_finished_reported(settings, ledger, project, updated)
     return updated
 
 
-def _push_accepted_reported(
+def _push_finished_reported(
     settings: Settings,
     ledger: Ledger,
     project: Mapping[str, Any],
     task: Mapping[str, Any],
 ) -> None:
-    """Push the accepted task while reporting the step as it runs."""
+    """Push the finished task while reporting the step as it runs."""
 
     layout = ProjectLayout.detect(str(project["workspace"]))
     task_id = str(task.get("id") or "")
@@ -2139,14 +2081,14 @@ def _push_accepted_reported(
         layout,
         actor=activity.ACTOR_RUNTIME,
         stage="review",
-        action="push the accepted task",
+        action="push the finished task",
         target=title,
         work="task",
         work_id=task_id,
         title=title,
     )
     try:
-        _push_accepted(settings, ledger, project, task)
+        _push_finished(settings, ledger, project, task)
     except BaseException as exc:  # noqa: BLE001 - the report is the cause
         step.finish(activity.STATE_FAILED, str(exc) or type(exc).__name__)
         raise
@@ -2161,13 +2103,13 @@ def _push_accepted_reported(
     )
 
 
-def _push_accepted(
+def _push_finished(
     settings: Settings,
     ledger: Ledger,
     project: Mapping[str, Any],
     task: Mapping[str, Any],
 ) -> None:
-    """Push the accepted task's branch and the control repository."""
+    """Push the finished task's branch and the control repository."""
 
     layout = ProjectLayout.detect(str(project["workspace"]))
     task_id = str(task["id"])
@@ -2243,10 +2185,10 @@ def _push_accepted(
         try:
             commit_control(
                 layout,
-                f"Accept task {task_id}",
+                f"Complete task {task_id}",
                 task_control_paths(layout, task),
             )
-        except Exception:  # noqa: BLE001 - a commit must not undo acceptance
+        except Exception:  # noqa: BLE001 - a commit must not undo completion
             pass
         control_result = push_one(control)
     data = dict(task.get("result") or {})
@@ -2309,75 +2251,12 @@ def retry_failed_pushes(
             continue
         task_id = str(task["id"])
         fresh = get_task(layout, task_id) or task
-        _push_accepted_reported(settings, ledger, project, fresh)
+        _push_finished_reported(settings, ledger, project, fresh)
         updated = get_task(layout, task_id) or fresh
         current = (updated.get("result") or {}).get("push") or {}
         if str(current.get("status") or "") == "pushed":
             pushed.append(task_id)
     return pushed
-
-
-def reject_task(
-    settings: Settings,
-    ledger: Ledger,
-    project: Mapping[str, Any],
-    task: Mapping[str, Any],
-    actor: str = "owner",
-    notes: str = "",
-) -> dict[str, Any]:
-    """Record that the delivered work is not what was asked for.
-
-    A rejection is an explicit decision that returns the work to
-    implementation. Review is the last stage, so it never gates completion and
-    never leaves a finished task waiting for a decision.
-    """
-
-    layout = ProjectLayout.detect(str(project["workspace"]))
-    task = get_task(layout, str(task["id"])) or task
-    if str(task.get("status") or "") == "cancelled" or specs.cancelled(
-        layout, task
-    ):
-        raise ValueError(
-            f"task {task['id']} is cancelled; its requirements document "
-            "is not accepted for work"
-        )
-    notes = notes.strip()
-    data = dict(task.get("result") or {})
-    data["acceptance"] = {
-        "status": "rejected",
-        "actor": actor,
-        "at": _now(),
-        "notes": notes,
-    }
-    summary = str(data.get("summary") or "").strip()
-    data["summary"] = (
-        (summary + "; " if summary else "")
-        + "rejected"
-        + (f": {notes}" if notes else "")
-    )
-    updated = update_task(
-        layout, str(task["id"]), status="failed", result=data
-    )
-    attempt = attempt_number(task)
-    ledger.append_event(
-        str(project["id"]),
-        "task_reject",
-        status="completed",
-        idempotency_key=(
-            f"{project['id']}:accept:{task['id']}:rejected:{actor}:"
-            f"r{attempt}"
-        ),
-        artifact_refs=[],
-        payload={
-            "task": task["id"],
-            "status": "rejected",
-            "actor": actor,
-            "notes": notes,
-            "rework": attempt,
-        },
-        generation=ledger.current_generation(str(project["id"])),
-    )
-    return updated
 
 
 def _assign_prerelease(
@@ -2530,7 +2409,7 @@ def process_task_result(
     if review_status in {"pass", "skipped"}:
         # Review is the last stage of the work. A green review completes the
         # task; an escalated file is routed separately and never turns the
-        # finished task back into an acceptance wait.
+        # finished task back into a wait.
         finish_reviewed(settings, ledger, project, task)
         return
     # A failed or errored review already failed the task in run_task_review.
@@ -2593,28 +2472,3 @@ def rerun_review(
         )
         stored = get_task(layout, str(task_id)) or stored
     return stored
-
-
-def accept_parked_green_tasks(
-    settings: Settings,
-    ledger: Ledger,
-    project: Mapping[str, Any],
-    layout: ProjectLayout,
-) -> list[str]:
-    """Complete review-green tasks still left in review.
-
-    Review is the last stage; a green task is done. This also settles tasks
-    recorded before acceptance was removed.
-    """
-
-    accepted: list[str] = []
-    for task in list_tasks(layout):
-        if task.get("status") != "review":
-            continue
-        result = dict(task.get("result") or {})
-        review = dict(result.get("review") or {})
-        if str(review.get("status") or "") not in {"pass", "skipped"}:
-            continue
-        finish_reviewed(settings, ledger, project, task)
-        accepted.append(str(task["id"]))
-    return accepted

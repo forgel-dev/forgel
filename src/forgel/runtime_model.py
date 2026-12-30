@@ -193,8 +193,7 @@ ROLES: dict[str, tuple[str, ...]] = {
         "You audit the whole change set, assign one version per repository, "
         "publish the release and re-plan a release whose plan is blocked or "
         "superseded, carrying its partially done work into the new plan.",
-        "You do not edit code, write requirements or accept a task for the "
-        "owner.",
+        "You do not edit code or write requirements.",
     ),
     "human gate": (
         "You decide staging and production approvals and the compliance "
