@@ -26,9 +26,9 @@ Prepare Forgel Code and the engine for a public launch: a complete, working comm
 
 ## Tasks
 
-- `20261230214302_remove-task-acceptance-completely-from-t` — Remove task acceptance completely from the engine and re-point the declared real-terminal acceptance scenario (main, pending)
+- `20261230214302_remove-task-acceptance-completely-from-t` — Remove task acceptance completely from the engine and re-point the declared real-terminal acceptance scenario (main, done)
 - `20261230214302_remove-the-accept-command-from-forgel-co` — Remove the accept command from Forgel Code and keep rework (code, pending)
-- `20261230214302_tighten-the-declared-real-terminal-scena` — Tighten the declared real-terminal scenario to prove the client refuses a task-accept request itself (main, pending)
+- `20261230214302_tighten-the-declared-real-terminal-scena` — Tighten the declared real-terminal scenario to prove the client refuses a task-accept request itself (main, done)
 
 ## Audit
 
