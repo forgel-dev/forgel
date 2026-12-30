@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -188,11 +188,15 @@
     {
       "status": "running",
       "at": "2026-12-30T16:34:53+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T16:45:06+00:00"
     }
   ],
   "created_at": "2026-12-29T19:34:13+00:00",
   "started_at": "2026-12-30T15:26:20+00:00",
-  "finished_at": "2026-12-30T16:34:53+00:00",
+  "finished_at": "2026-12-30T16:45:06+00:00",
   "result": {
     "summary": "Fixed the remaining failure in the remote/interrupted daemon session path and kept the client repository's checks fully green.\n\nFindings and changes this attempt:\n- Root cause of the intermittent whole-session failure: the stream runner only learned the request identifier after the daemon began answering, so an interrupt issued while the answer had not started arriving (or while the daemon was still silent) never reached the running request. The daemon kept running the work in the background after the client had settled on the interrupted outcome, and subsequent idle state reads re-reported the still-running task, replacing \"interrupted: <task>\" with \"in progress: <task>\". `forgel_code/stream.py` now names each streamed request before opening the stream (with an identifier the SDK accepts) and passes it to the daemon stream, so an early interrupt addresses the exact running request. Interrupting is now prompt and the interrupted state stays deterministically on the settled outcome naming the task it was doing.\n- `tests/fake_daemon.py`: the interrupt hook failures are no longer swallowed; a failing hook is reported to the caller as an error result and recorded, and surfaces (raises) when the fixture daemon closes, so a scenario that asserts a stopped state knows the hook produced it. The live-work \"hang on\" fixture now stops and clears its running task when its request is interrupted, matching the engine.\n- `tests/test_live_work.py`: strengthened the interrupted-work test to assert the stop reached the daemon request that was running and that the interrupted outcome is shown promptly.\n- `tests/test_work_feed.py`: added checks that a runner names its request before the daemon answers it and that an interrupt issued before the answer starts arrives at the running request; added a check that a failing interrupt hook surfaces when the fixture daemon closes; updated the `_CompletedDaemon` test double to the real daemon's optional `request_id` parameter.\n\nVerification: the task test modules (tests.test_work_feed, tests.test_live_work, tests.test_release_audit_session, tests.test_remote_target, tests.test_install.SourceCheckToolsetTest) passed (98 tests), the whole-session proof passed on three consecutive runs (15.1s, 16.2s, 14.9s; previously 34–65s and flaky), and the repository's full check set (`python3 -m unittest discover -s tests`) ended with 1374 tests passing, none failing, erroring, skipped or expected-failure. No existing check was removed, disabled, skipped or weakened.",
     "files_changed": [
