@@ -94,7 +94,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -183,11 +183,15 @@
     {
       "status": "running",
       "at": "2026-12-30T14:06:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T14:14:23+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-30T13:59:39+00:00",
-  "finished_at": "2026-12-30T14:06:38+00:00",
+  "finished_at": "2026-12-30T14:14:23+00:00",
   "result": {
     "summary": "Addressed the reviewer's blocking defect in `src/forgel/work_state.py`: `_planning_release` no longer turns a stale, unrecorded planning record into a phantom current release.\n\n- Planning-release detection now picks only the latest release-planning action in the journal (latest state per action, not any historical record), and rejects it when it failed, its owning process is no longer alive, or its release id is already recorded (a replan of a real release). A recorded open release is therefore never hidden by a stale planning record.\n- Continuation of planning is bound to the chosen release: open or trailing planning records count only when they carry that release id, belong to a task whose record carries that release id (covering the task-recording window after the last specification closes, where the tail is the runtime \"queue the planned task\" step), or are planning-role actions in the same live planning process that are not rewriting the requirements of an existing task of another release. The dependency scout is included as a planning role.\n- Added regression tests in `tests/test_work_state.py` covering: a stale planning record with a running release, task and requirements-writer respec; a replan planning record plus release requirements gate; the task-recording window after the planner action closes; and an open planning action after a stopped planning process.\n- Verification: `python3 -m unittest tests.test_work_state tests.test_owner_message_interruption` (62 tests) passes; related suites (`tests.test_live_work_reporting`, `tests.test_progress`, `tests.test_activity_stream`, `tests.test_pipeline_settle`, 69 tests) pass; `compileall` is clean; the affected real-session scenarios `owner_message_step_boundary`, `owner_message_planning` in `tests/e2e/run_release_session_e2e.py` and the real-terminal `status_answers` scenario in `tests/e2e/run_client_terminal_e2e.py` pass unchanged.",
     "files_changed": [
@@ -1587,7 +1591,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 2,
+      "attempts": 3,
       "next_at": ""
     },
     "attempts": 0,
