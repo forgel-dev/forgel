@@ -79,7 +79,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -112,13 +112,25 @@
     {
       "status": "done",
       "at": "2026-12-30T00:02:24+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-30T00:02:24+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-30T00:02:31+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-30T00:03:19+00:00"
     }
   ],
   "created_at": "2026-12-29T19:34:13+00:00",
-  "started_at": "2026-12-30T00:01:00+00:00",
-  "finished_at": "2026-12-30T00:02:24+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Reworked the test change to address the reviewer's blocking defect (unjustified test removal). The existing test `test_refuses_non_loopback_recorded_address_without_connecting` is no longer deleted: it is kept under its original name at its original position and rewritten for the new expected behaviour — it now checks that recorded non-local/unusable interfaces (`0.0.0.0`, `192.0.2.10`, `\"\"`, `bad/host`) are refused with the existing local-access refusal that also reports the daemon as unavailable and states the address is not local to the machine, with no connection made and no credential disclosed, while the local-name case (`localhost`) moved to the new success test `test_connects_to_local_daemon_recorded_under_a_local_name`. The duplicate newly added refusal test was merged into this one so no test is removed relative to the base revision. The implementation (sdk/connection.py) and documentation (README.md) from the previous attempt are unchanged: a recorded local host name that resolves only to addresses on this machine is reached on the same machine with the same safeguards, and a recorded address or name not on this machine is refused before anything is contacted. Verified by running the connection test module (34 tests OK) and the full library suite (145 tests OK, none skipped).",
+    "summary": "Reworked the test change to address the reviewer's blocking defect (unjustified test removal). The existing test `test_refuses_non_loopback_recorded_address_without_connecting` is no longer deleted: it is kept under its original name at its original position and rewritten for the new expected behaviour — it now checks that recorded non-local/unusable interfaces (`0.0.0.0`, `192.0.2.10`, `\"\"`, `bad/host`) are refused with the existing local-access refusal that also reports the daemon as unavailable and states the address is not local to the machine, with no connection made and no credential disclosed, while the local-name case (`localhost`) moved to the new success test `test_connects_to_local_daemon_recorded_under_a_local_name`. The duplicate newly added refusal test was merged into this one so no test is removed relative to the base revision. The implementation (sdk/connection.py) and documentation (README.md) from the previous attempt are unchanged: a recorded local host name that resolves only to addresses on this machine is reached on the same machine with the same safeguards, and a recorded address or name not on this machine is refused before anything is contacted. Verified by running the connection test module (34 tests OK) and the full library suite (145 tests OK, none skipped).; task review failed",
     "files_changed": [
       "README.md",
       "sdk/connection.py",
@@ -293,20 +305,19 @@
       "summary": "Tests were deleted without a justification.",
       "requirements": [],
       "blocking": [
-        "Unjustified test removal: line:def test_refuses_non_loopback_recorded_address_without_connecting(self) -> None:"
+        "Unjustified test removal: line:def test_refuses_recorded_address_not_local_to_the_machine_without_connecting("
       ],
       "report": "docs/program/agent/20261229193413_reach-a-local-daemon-addressed-by-a-loca.review.md"
     },
     "feedback": [
-      "Unjustified test removal: line:def test_refuses_non_loopback_recorded_address_without_connecting(self) -> None:"
+      "Unjustified test removal: line:def test_refuses_recorded_address_not_local_to_the_machine_without_connecting("
     ],
-    "rework_count": 1,
+    "rework_count": 2,
     "last_failure": {
       "kind": "review",
       "message": "Tests were deleted without a justification.",
       "retryable": false
-    },
-    "failure": {}
+    }
   },
   "request": ""
 }

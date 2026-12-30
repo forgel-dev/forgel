@@ -3,7 +3,7 @@
 - Task: `20261229193413_reach-a-local-daemon-addressed-by-a-loca`
 - Project: `forgel-1d2bf685`
 - Verdict: **FAIL**
-- Finished: 2026-12-30T00:00:06+00:00
+- Finished: 2026-12-30T00:02:31+00:00
 
 ## Summary
 
@@ -24,7 +24,7 @@ other tasks recorded before it or between its commits is not part of it.
 
 ## Blocking
 
-- Unjustified test removal: line:def test_refuses_non_loopback_recorded_address_without_connecting(self) -> None:
+- Unjustified test removal: line:def test_refuses_recorded_address_not_local_to_the_machine_without_connecting(
 
 ## Verdict Gate
 
@@ -32,6 +32,6 @@ other tasks recorded before it or between its commits is not part of it.
 
 ## Test Removals
 
-- line:def test_refuses_non_loopback_recorded_address_without_connecting(self) -> None:
+- line:def test_refuses_recorded_address_not_local_to_the_machine_without_connecting(
 
 
