@@ -9644,18 +9644,42 @@ class Steps:
             finished = engine_state.get("release_finished")
             if isinstance(total, int) and total > 0:
                 answer_lines.append("%s of %s tasks done" % (finished, total))
-            missing = [line for line in answer_lines if line not in answer]
+            missing = [line for line in answer_lines if not line or line not in answer]
+            running_unaccounted = [
+                label
+                for label, value in (
+                    ("the working agent", str(working.get("actor_words") or "")),
+                    ("its action", str(working.get("action") or "")),
+                )
+                if not value
+            ]
+            contradictions = [
+                phrase
+                for phrase in (
+                    "nobody is working",
+                    "no release is in progress",
+                    "no task is in progress",
+                    "no work is running",
+                )
+                if phrase in answer.casefold()
+            ]
             self._add(
                 "status answers: during work the chat agent's answer names the "
                 "current release and its stage, the current task and its "
                 "concrete stage, the working agent and action, and the "
                 "roadmap, agreeing with the state the engine holds",
-                bool(answer) and not missing,
-                "the answer is missing %s; the engine state is release %r "
-                "stage %r task %r stage %r working %r roadmap %r; the answer "
-                "shown is %r; the screen shows: %s"
+                bool(answer)
+                and not missing
+                and not running_unaccounted
+                and not contradictions,
+                "the answer is missing %s; it contradicts the state with %s; "
+                "the engine state does not name %s; the engine state is "
+                "release %r stage %r task %r stage %r working %r roadmap %r; "
+                "the answer shown is %r; the screen shows: %s"
                 % (
                     missing or "nothing",
+                    contradictions or "nothing",
+                    running_unaccounted or "any gap",
                     release["id"],
                     engine_state["release_stage"],
                     current_task.get("id", ""),
@@ -9689,29 +9713,44 @@ class Steps:
             shown_answer = bool(delivered) and drawn_text(delivered) in drawn_text(
                 answer
             )
+            self._add(
+                "status answers: the answer the chat agent gave is the answer "
+                "the owner reads on the terminal",
+                shown_answer,
+                "the answer the chat agent gave is %r; the answer the "
+                "terminal shows is %r; the screen shows: %s"
+                % (tail(delivered, 400), tail(answer, 400), _text(screen)),
+            )
             labels = internal_answer_labels(delivered, tuple(raw_roles))
             ordinary_words = [
-                str(engine_state.get("release_stage_words") or ""),
-                str(engine_state.get("task_stage_words") or ""),
-                str(working.get("actor_words") or ""),
+                (
+                    "the release stage",
+                    str(engine_state.get("release_stage_words") or ""),
+                ),
+                (
+                    "the task stage",
+                    str(engine_state.get("task_stage_words") or ""),
+                ),
+                (
+                    "the working agent",
+                    str(working.get("actor_words") or ""),
+                ),
             ]
             missing_words = [
-                word
-                for word in ordinary_words
+                "%s %r" % (what, word)
+                for what, word in ordinary_words
                 if not word or word not in delivered
             ]
             self._add(
                 "status answers: the answer is written in ordinary words "
                 "without unexplained internal stage labels",
-                shown_answer and not labels and not missing_words,
-                "the answer shown to the owner is %r; it is shown on the "
-                "terminal: %s; the internal labels it carries are %s; the "
-                "ordinary wording it is missing is %s"
+                not labels and not missing_words,
+                "the answer shown to the owner is %r; the internal labels it "
+                "carries are %s; the ordinary wording it is missing is %s"
                 % (
                     tail(delivered, 400),
-                    shown_answer,
                     ", ".join(labels) or "none",
-                    ", ".join(missing_words) or "nothing",
+                    "; ".join(missing_words) or "nothing",
                 ),
             )
         finally:
