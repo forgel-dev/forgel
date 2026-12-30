@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -183,6 +183,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-30T16:34:53+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-30T16:34:53+00:00"
     }
   ],
@@ -3018,7 +3022,7 @@
       "report": "docs/program/agent/20261229193413_complete-a-remote-daemon-session-in-forg.qa.md",
       "commands": [
         {
-          "command": "python3 -m unittest tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
+          "command": "python3 -m unittest tests.test_work_feed tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
           "exit_code": 0,
           "scope": "task",
           "repo": "code",
@@ -3028,7 +3032,7 @@
       "checks": [
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
+          "command": "python3 -m unittest tests.test_work_feed tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -3054,161 +3058,81 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change in the client repository completes the remote-daemon session and keeps the repository's checks green. New checks drive the real InteractiveSession on a real terminal/screen against a real HTTPS daemon speaking the published contract and prove: the answer appears as it is written before the request ends and the complete answer is there afterwards; the in-flight indication is shown with the sent message visible for the whole request and clears on completion, failure and interruption; single-choice, several-choice and typed questions from the remote daemon are displayed with their words, options and free-text form, the owner's answer is delivered for exactly that question, the work continues and the question leaves the screen; and no request reaches a local daemon. Shared session machinery now stamps feed reports at delivery so a report that arrived before the work settled cannot revive the running indication after the request ends. The two removed live-work checks are replaced by present, equally strong checks for the changed behaviour. The delivery fixture and stand-in daemon were corrected so the whole-session proof stays deterministic without weakening its settled-outcome assertions, and the installer no longer depends on an external grep so the repository's own install checks pass. No temporary or unrelated files, no documentation-reading tests and no weakened checks were found.",
+      "summary": "The client-repository change completes and proves the remote-daemon session and keeps the client checks green. The remote session paths (answer streamed as it arrives, in-flight indicator with the sent message kept visible, question display and answer delivery both during a request and while idle at the prompt, and remote-only operation with no local daemon, local access record or local work) are exercised by new checks that drive the real terminal screen and composition against the client's TLS daemon fixture over the published contract, so they fail when the behaviour is absent. The accompanying fixture and work-state corrections (the delivery engine stops reporting a running task once the work ends; the session distinguishes a report delivered before the work settled from one delivered after it, so a retaken task reads as in progress while a stale pre-settle report keeps the settled outcome) are coherent, documented and covered by the named replacement checks present in the attributed change. QA's deterministic gate (task test command and the environment gate) passed, and no blocking defect, weakened check, unrelated file or secret was found.",
       "requirements": [
         {
           "requirement": "**AC-1**: A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.",
           "verdict": "pass",
-          "note": "test_remote_request_shows_in_flight_and_answer_as_it_arrives drives the real session on a real terminal/screen against the HTTPS stand-in daemon, asserts the first streamed fragment is on screen while the worker still runs, the full text after idle, and the say log shows the message reached the remote daemon."
+          "note": "interactive.answer() streams the say request through stream.Runner over Daemon.stream (the remote path via sdk) and paints each text event. tests/test_remote_target.py::test_remote_request_shows_in_flight_and_answer_as_it_arrives asserts the mid-answer fragment on the real terminal screen while session.active or worker.running(), then both fragments after settle, and that the remote say log holds exactly the typed message."
         },
         {
           "requirement": "**AC-2**: A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.",
           "verdict": "pass",
-          "note": "Three checks cover completion, failure and interruption: the indicator marker is present while the sent message is on screen at every poll, the message never disappears, and after idle the indicator text, marker and composition indicator are gone. interactive.py and work_feed.py stamp feed deliveries so a report observed before the settle cannot reopen the running state after the request ended."
+          "note": "The indicator comes from the shared speak()/begin_indicator()/clear_indicator() path. The new checks assert the indicator marker with the generic label while running, that the sent message is present at every sample until the request ends, and that the indicator and composition.indicator are absent after completion (test_remote_request_shows_in_flight_and_answer_as_it_arrives), after failure (test_remote_failure_removes_the_indicator_and_keeps_the_message) and after interruption (test_remote_interrupt_removes_the_indicator_and_keeps_the_message)."
         },
         {
           "requirement": "**AC-3**: A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.",
           "verdict": "pass",
-          "note": "test_remote_request_question_shows_options_and_typed_form covers a several-choice question with typed text during a request: question words, both option labels, the multiple marking and the free-text form are on screen, the answer log holds exactly q-checks with the picked options and typed text, the work continues with the following text and the question is cleared. test_remote_prompt_questions_are_shown_and_answered_for_each_kind covers single-choice, several-choice and typed questions at rest, the ordered list and its count, delivery per question id and the questions leaving the screen."
+          "note": "Questions arrive on the request stream and from the daemon state read; confirm_question copies the asking request's owner, so the answer is written on that request's input (daemon.answer_input) or through the daemon's answer operation. test_remote_request_question_shows_options_and_typed_form covers a several-choice question while a request runs: words, both option labels, the several-choice marker and the free-text form are shown, ticking two options plus typed words is recorded against that question id, the continuation text 'I have the checks' appears and the question leaves the screen. test_remote_prompt_questions_are_shown_and_answered_for_each_kind covers three pending questions at the prompt with no request running (single-choice by highlight, several-choice with typed words, typed-only answer), asserting the shown words, labels, descriptions and free-text form, the answers recorded against q-single, q-multi and q-text in order, and all questions and the form gone afterwards."
         },
         {
           "requirement": "**AC-4**: A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.",
           "verdict": "pass",
-          "note": "Every new remote check asserts the local stand-in daemon received no request while the remote daemon served the work (say log, answer log, server request list), the existing remote-target checks keep asserting the same, and the session is built with the explicit remote target so no local access record is consulted."
+          "note": "interactive.run() guards the local daemon bring-up with is_remote and Daemon routes every operation through the remote connection. Every new remote check ends by asserting self.local_daemon.requests == [] while the remote fixture served the work; the pre-existing test_readable_engine_version_does_not_decide_the_remote_target additionally asserts the local engine received only its version report after a complete remote run."
         },
         {
           "requirement": "**AC-5**: A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.",
           "verdict": "pass",
-          "note": "The deterministic QA verdict (local + environment gate) and the task test command both pass; the installer change removes the external grep dependency so the repository's own install checks pass in the constrained gate environment."
+          "note": "QA's deterministic verdict on the repository gate and the environment gate is authoritative and passed (task test command exit 0). The change also removes the timing-driven 60-second stall in tests/delivery_engine.py and stops the engine stand-in reporting a finished task as running, which is what kept the release-audit session checks red."
         },
         {
           "requirement": "**AC-6**: A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered.",
           "verdict": "pass",
-          "note": "Only two checks were removed and both carry present replacements in the attributed change (test_a_report_delivered_before_the_work_settled_keeps_the_outcome and test_a_read_of_the_retaken_task_shows_it_in_progress) matching the deliberate settle-point behaviour change; the /resume wait in the whole-session proof was strengthened and its settled-outcome assertions are unchanged. The new remote checks assert on real screen text, remote operation/answer logs and an idle local daemon, so they fail if the streamed answer, the in-flight indication with the visible message, or the question display and delivery regress."
-        },
-        {
-          "requirement": "R0 Remote answer: the message reaches the remote daemon and its answer is shown as written, visible before the request ends and complete at the end",
-          "verdict": "pass",
-          "note": "Covered by the streamed-answer check described for AC-1."
-        },
-        {
-          "requirement": "R1 Remote in-flight visibility: the same running indication as a same-machine session, the sent message visible throughout, and the indication cleared on completion, failure or interruption",
-          "verdict": "pass",
-          "note": "Covered by the three in-flight checks described for AC-2 and the settle/stale-report handling in interactive.py and work_feed.py."
-        },
-        {
-          "requirement": "R2 Remote question: display with words, offered answers and typed form, matching single/several/typed behaviour, delivery to the remote daemon for exactly that question, continuation and removal",
-          "verdict": "pass",
-          "note": "Covered by the two question checks described for AC-3, in-request and at-prompt."
-        },
-        {
-          "requirement": "R3 No local service for a remote target: no local daemon started, no local access record used, no locally recorded work",
-          "verdict": "pass",
-          "note": "Covered by the local-daemon assertions in every remote check described for AC-4."
-        },
-        {
-          "requirement": "R4 Fully green checks: every collected check runs in the repository's gate and passes, none failing, erroring, skipped or expected-failure",
-          "verdict": "pass",
-          "note": "Deterministic QA and task test command pass; the grep-free installer source/profile checks remove the environment-dependent failure."
-        },
-        {
-          "requirement": "R5 Nothing removed or weakened: no existing check deleted, disabled, skipped, expected-failure or rewritten to prove less",
-          "verdict": "pass",
-          "note": "The two removals have present, equally strong replacements; other test edits strengthen assertions or correct fixture timing without relaxing what is proven."
-        },
-        {
-          "requirement": "R6 Remote-session coverage: checks cover the streamed answer, the in-flight request with the visible message, and the display and delivery of a remote question, failing on regression",
-          "verdict": "pass",
-          "note": "Covered by the new checks in tests/test_remote_target.py driving the real client against the real HTTPS stand-in daemon."
-        },
-        {
-          "requirement": "Scope: the change stays in the client repository, changes no engine/daemon contract, remote-target supply, token handling, same-machine screens, stages, gates or version assignment, and contains no unrelated, temporary or generated files",
-          "verdict": "pass",
-          "note": "All attributed files are client code, its installer and its tests; the shared settle logic is required for truthful in-flight visibility and leaves the delivered screen structure intact; no documentation-reading test was added and no temp or generated file was committed."
+          "note": "The two detected removals were replaced and both named replacements exist in the attributed change: test_a_report_delivered_before_the_work_settled_keeps_the_outcome still proves a pre-settle report cannot overturn the settled outcome, and test_a_read_of_the_retaken_task_shows_it_in_progress proves the corrected premise (a read reporting the task running shows it in progress; a read of no work keeps the settled outcome). The corrected premise matches the truthful-live-work requirements, and no other check was removed, skipped or relaxed. Each new remote assertion depends on the behaviour it covers: partial text is only asserted while the worker still runs, a missing indicator or a vanished sent message fails the loop, and a missing question or undelivered answer leaves current_question waiting or the answer log empty, failing the check."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261229193413_complete-a-remote-daemon-session-in-forg.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The attributed change in the client repository completes the remote-daemon session and keeps the repository's checks green. New checks drive the real InteractiveSession on a real terminal/screen against a real HTTPS daemon speaking the published contract and prove: the answer appears as it is written before the request ends and the complete answer is there afterwards; the in-flight indication is shown with the sent message visible for the whole request and clears on completion, failure and interruption; single-choice, several-choice and typed questions from the remote daemon are displayed with their words, options and free-text form, the owner's answer is delivered for exactly that question, the work continues and the question leaves the screen; and no request reaches a local daemon. Shared session machinery now stamps feed reports at delivery so a report that arrived before the work settled cannot revive the running indication after the request ends. The two removed live-work checks are replaced by present, equally strong checks for the changed behaviour. The delivery fixture and stand-in daemon were corrected so the whole-session proof stays deterministic without weakening its settled-outcome assertions, and the installer no longer depends on an external grep so the repository's own install checks pass. No temporary or unrelated files, no documentation-reading tests and no weakened checks were found.",
+        "summary": "The client-repository change completes and proves the remote-daemon session and keeps the client checks green. The remote session paths (answer streamed as it arrives, in-flight indicator with the sent message kept visible, question display and answer delivery both during a request and while idle at the prompt, and remote-only operation with no local daemon, local access record or local work) are exercised by new checks that drive the real terminal screen and composition against the client's TLS daemon fixture over the published contract, so they fail when the behaviour is absent. The accompanying fixture and work-state corrections (the delivery engine stops reporting a running task once the work ends; the session distinguishes a report delivered before the work settled from one delivered after it, so a retaken task reads as in progress while a stale pre-settle report keeps the settled outcome) are coherent, documented and covered by the named replacement checks present in the attributed change. QA's deterministic gate (task test command and the environment gate) passed, and no blocking defect, weakened check, unrelated file or secret was found.",
         "requirements": [
           {
             "requirement": "**AC-1**: A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.",
             "verdict": "pass",
-            "note": "test_remote_request_shows_in_flight_and_answer_as_it_arrives drives the real session on a real terminal/screen against the HTTPS stand-in daemon, asserts the first streamed fragment is on screen while the worker still runs, the full text after idle, and the say log shows the message reached the remote daemon."
+            "note": "interactive.answer() streams the say request through stream.Runner over Daemon.stream (the remote path via sdk) and paints each text event. tests/test_remote_target.py::test_remote_request_shows_in_flight_and_answer_as_it_arrives asserts the mid-answer fragment on the real terminal screen while session.active or worker.running(), then both fragments after settle, and that the remote say log holds exactly the typed message."
           },
           {
             "requirement": "**AC-2**: A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.",
             "verdict": "pass",
-            "note": "Three checks cover completion, failure and interruption: the indicator marker is present while the sent message is on screen at every poll, the message never disappears, and after idle the indicator text, marker and composition indicator are gone. interactive.py and work_feed.py stamp feed deliveries so a report observed before the settle cannot reopen the running state after the request ended."
+            "note": "The indicator comes from the shared speak()/begin_indicator()/clear_indicator() path. The new checks assert the indicator marker with the generic label while running, that the sent message is present at every sample until the request ends, and that the indicator and composition.indicator are absent after completion (test_remote_request_shows_in_flight_and_answer_as_it_arrives), after failure (test_remote_failure_removes_the_indicator_and_keeps_the_message) and after interruption (test_remote_interrupt_removes_the_indicator_and_keeps_the_message)."
           },
           {
             "requirement": "**AC-3**: A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.",
             "verdict": "pass",
-            "note": "test_remote_request_question_shows_options_and_typed_form covers a several-choice question with typed text during a request: question words, both option labels, the multiple marking and the free-text form are on screen, the answer log holds exactly q-checks with the picked options and typed text, the work continues with the following text and the question is cleared. test_remote_prompt_questions_are_shown_and_answered_for_each_kind covers single-choice, several-choice and typed questions at rest, the ordered list and its count, delivery per question id and the questions leaving the screen."
+            "note": "Questions arrive on the request stream and from the daemon state read; confirm_question copies the asking request's owner, so the answer is written on that request's input (daemon.answer_input) or through the daemon's answer operation. test_remote_request_question_shows_options_and_typed_form covers a several-choice question while a request runs: words, both option labels, the several-choice marker and the free-text form are shown, ticking two options plus typed words is recorded against that question id, the continuation text 'I have the checks' appears and the question leaves the screen. test_remote_prompt_questions_are_shown_and_answered_for_each_kind covers three pending questions at the prompt with no request running (single-choice by highlight, several-choice with typed words, typed-only answer), asserting the shown words, labels, descriptions and free-text form, the answers recorded against q-single, q-multi and q-text in order, and all questions and the form gone afterwards."
           },
           {
             "requirement": "**AC-4**: A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.",
             "verdict": "pass",
-            "note": "Every new remote check asserts the local stand-in daemon received no request while the remote daemon served the work (say log, answer log, server request list), the existing remote-target checks keep asserting the same, and the session is built with the explicit remote target so no local access record is consulted."
+            "note": "interactive.run() guards the local daemon bring-up with is_remote and Daemon routes every operation through the remote connection. Every new remote check ends by asserting self.local_daemon.requests == [] while the remote fixture served the work; the pre-existing test_readable_engine_version_does_not_decide_the_remote_target additionally asserts the local engine received only its version report after a complete remote run."
           },
           {
             "requirement": "**AC-5**: A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.",
             "verdict": "pass",
-            "note": "The deterministic QA verdict (local + environment gate) and the task test command both pass; the installer change removes the external grep dependency so the repository's own install checks pass in the constrained gate environment."
+            "note": "QA's deterministic verdict on the repository gate and the environment gate is authoritative and passed (task test command exit 0). The change also removes the timing-driven 60-second stall in tests/delivery_engine.py and stops the engine stand-in reporting a finished task as running, which is what kept the release-audit session checks red."
           },
           {
             "requirement": "**AC-6**: A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered.",
             "verdict": "pass",
-            "note": "Only two checks were removed and both carry present replacements in the attributed change (test_a_report_delivered_before_the_work_settled_keeps_the_outcome and test_a_read_of_the_retaken_task_shows_it_in_progress) matching the deliberate settle-point behaviour change; the /resume wait in the whole-session proof was strengthened and its settled-outcome assertions are unchanged. The new remote checks assert on real screen text, remote operation/answer logs and an idle local daemon, so they fail if the streamed answer, the in-flight indication with the visible message, or the question display and delivery regress."
-          },
-          {
-            "requirement": "R0 Remote answer: the message reaches the remote daemon and its answer is shown as written, visible before the request ends and complete at the end",
-            "verdict": "pass",
-            "note": "Covered by the streamed-answer check described for AC-1."
-          },
-          {
-            "requirement": "R1 Remote in-flight visibility: the same running indication as a same-machine session, the sent message visible throughout, and the indication cleared on completion, failure or interruption",
-            "verdict": "pass",
-            "note": "Covered by the three in-flight checks described for AC-2 and the settle/stale-report handling in interactive.py and work_feed.py."
-          },
-          {
-            "requirement": "R2 Remote question: display with words, offered answers and typed form, matching single/several/typed behaviour, delivery to the remote daemon for exactly that question, continuation and removal",
-            "verdict": "pass",
-            "note": "Covered by the two question checks described for AC-3, in-request and at-prompt."
-          },
-          {
-            "requirement": "R3 No local service for a remote target: no local daemon started, no local access record used, no locally recorded work",
-            "verdict": "pass",
-            "note": "Covered by the local-daemon assertions in every remote check described for AC-4."
-          },
-          {
-            "requirement": "R4 Fully green checks: every collected check runs in the repository's gate and passes, none failing, erroring, skipped or expected-failure",
-            "verdict": "pass",
-            "note": "Deterministic QA and task test command pass; the grep-free installer source/profile checks remove the environment-dependent failure."
-          },
-          {
-            "requirement": "R5 Nothing removed or weakened: no existing check deleted, disabled, skipped, expected-failure or rewritten to prove less",
-            "verdict": "pass",
-            "note": "The two removals have present, equally strong replacements; other test edits strengthen assertions or correct fixture timing without relaxing what is proven."
-          },
-          {
-            "requirement": "R6 Remote-session coverage: checks cover the streamed answer, the in-flight request with the visible message, and the display and delivery of a remote question, failing on regression",
-            "verdict": "pass",
-            "note": "Covered by the new checks in tests/test_remote_target.py driving the real client against the real HTTPS stand-in daemon."
-          },
-          {
-            "requirement": "Scope: the change stays in the client repository, changes no engine/daemon contract, remote-target supply, token handling, same-machine screens, stages, gates or version assignment, and contains no unrelated, temporary or generated files",
-            "verdict": "pass",
-            "note": "All attributed files are client code, its installer and its tests; the shared settle logic is required for truthful in-flight visibility and leaves the delivered screen structure intact; no documentation-reading test was added and no temp or generated file was committed."
+            "note": "The two detected removals were replaced and both named replacements exist in the attributed change: test_a_report_delivered_before_the_work_settled_keeps_the_outcome still proves a pre-settle report cannot overturn the settled outcome, and test_a_read_of_the_retaken_task_shows_it_in_progress proves the corrected premise (a read reporting the task running shows it in progress; a read of no work keeps the settled outcome). The corrected premise matches the truthful-live-work requirements, and no other check was removed, skipped or relaxed. Each new remote assertion depends on the behaviour it covers: partial text is only asserted while the worker still runs, a missing indicator or a vanished sent message fails the loop, and a missing question or undelivered answer leaves current_question waiting or the answer log empty, failing the check."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The recorded QA outcome and task test command both pass, and the attributed diff implements the claimed remote-session behavior and installer fix without contradicting any acceptance criterion; the blocking list is empty and no finding is unsupported.",
+        "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, the deterministic task test command exited 0 covering all named test modules, and each acceptance criterion is backed by checks present in the attributed change with no blocking finding stated.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -3226,7 +3150,7 @@
           "checks": [
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
+              "command": "python3 -m unittest tests.test_work_feed tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -3241,7 +3165,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing \"**AC-1**: A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.\"; '**AC-2**: A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.'; \"**AC-3**: A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.\"; '**AC-4**: A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.'; \"**AC-5**: A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.\"; '**AC-6**: A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered.'"
           ],
-          "at": "2026-12-30T11:51:49+00:00",
+          "at": "2026-12-30T16:44:32+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -3259,7 +3183,38 @@
             "checks": [
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
+                "command": "python3 -m unittest tests.test_work_feed tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.\"; '**AC-2**: A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.'; \"**AC-3**: A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.\"; '**AC-4**: A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.'; \"**AC-5**: A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.\"; '**AC-6**: A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered.'"
+          ],
+          "at": "2026-12-30T16:44:39+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.",
+              "**AC-2**: A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.",
+              "**AC-3**: A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.",
+              "**AC-4**: A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.",
+              "**AC-5**: A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.",
+              "**AC-6**: A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_work_feed tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -3268,9 +3223,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The recorded QA outcome and task test command both pass, and the attributed diff implements the claimed remote-session behavior and installer fix without contradicting any acceptance criterion; the blocking list is empty and no finding is unsupported.",
+          "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, the deterministic task test command exited 0 covering all named test modules, and each acceptance criterion is backed by checks present in the attributed change with no blocking finding stated.",
           "errors": [],
-          "at": "2026-12-30T11:52:00+00:00",
+          "at": "2026-12-30T16:44:54+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -3288,7 +3243,7 @@
             "checks": [
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
+                "command": "python3 -m unittest tests.test_work_feed tests.test_live_work tests.test_release_audit_session tests.test_remote_target tests.test_install.SourceCheckToolsetTest",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -3298,15 +3253,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.16.0-alpha.7",
-      "tag": "v0.16.0-alpha.7",
+      "version": "0.16.0-alpha.10",
+      "tag": "v0.16.0-alpha.10",
       "files": [
         "forgel_code/__init__.py"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.16.0-alpha.7"
+        "tag": "v0.16.0-alpha.10"
       },
       "status": "pushed"
     },
