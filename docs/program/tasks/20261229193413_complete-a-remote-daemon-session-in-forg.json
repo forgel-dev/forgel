@@ -70,7 +70,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -167,11 +167,15 @@
     {
       "status": "running",
       "at": "2026-12-30T11:44:39+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T11:52:07+00:00"
     }
   ],
   "created_at": "2026-12-29T19:34:13+00:00",
   "started_at": "2026-12-30T05:45:22+00:00",
-  "finished_at": "2026-12-30T11:44:39+00:00",
+  "finished_at": "2026-12-30T11:52:07+00:00",
   "result": {
     "summary": "Reworked the settled-work tracking so a late work report is told apart by where it sits relative to the settle point instead of by task-name equality and idle state, and fixed a timing race the fixture change exposed.\n\nProduct changes (client repository):\n- forgel_code/interactive.py: added a session work position (`work_serial`) taken at every settle point (`settle_section` increments it). `note_work_in_progress(name, late=False)` now ignores a report whose delivery position precedes the settle point and otherwise takes the reported task as the work in progress, so a task the engine takes up again after a failure or interruption (D-113 retake, resumed task) is shown as in progress again and clears the settled outcome, while the settled failed/interrupted outcome still names the task. `drain_work_feed` computes `late` from the delivery position carried by each feed item, and `apply_feed_snapshot`/`apply_feed_event`/`apply_feed_display` pass it through. `start_work_feed` stamps the subscription with the session's position.\n- forgel_code/work_feed.py: `WorkFeed` takes an optional `stamp` callable and records the work position with each delivered item; `drain()` returns `(kind, payload, observed)` triples so the session can tell a report observed before its work settled from one observed after it.\n\nTest fixture changes (no product behaviour):\n- tests/fake_daemon.py: a task progress event reports the project's current task list so moved work leaves no stale task; a request lets its handler state the stopped work before the interrupt reply is sent (`on_interrupt`).\n- tests/delivery_engine.py: the failed work stops reporting a running task before the failure reaches the client; the stopped work publishes its ended state through the interrupt hook before the interrupt is answered.\n- tests/test_release_audit_session.py: registered the stopped-work hook for the wait-for-the-lock scenario.\n\nChecks:\n- tests/test_live_work.py: replaced the two earlier attempt-added tests that asserted the defective name-equality late check with tests for the settle-point rule: a report delivered before the settle keeps the interrupted outcome; a report delivered after the settle showing the same task taken up again shows it in progress and a following report of no work ends it; a state read of the retaken task shows it in progress while a read of no work keeps the settled outcome.\n- Also kept from the earlier attempt in this task: `install.sh` source check without `grep` and its tests in `tests/test_install.py` (`SourceCheckToolsetTest`).\n\nVerification: the repository's own check set (`python3 -m unittest discover -s tests`) ran to completion with 1358 tests passing, none failing, erroring, skipped or expected-failure. The task modules (`tests.test_live_work`, `tests.test_remote_target`, `tests.test_release_audit_session`) passed (71 tests).",
     "files_changed": [
