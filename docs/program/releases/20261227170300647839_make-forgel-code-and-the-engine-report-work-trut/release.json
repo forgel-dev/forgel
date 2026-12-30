@@ -17,7 +17,8 @@
     "20261227174240_show-a-two-line-live-project-release-and",
     "20261227174240_show-concrete-work-actions-one-page-diff",
     "20261227174240_answer-any-question-about-the-current-wo",
-    "20261227174240_prove-live-work-visibility-step-level-pi"
+    "20261227174240_prove-live-work-visibility-step-level-pi",
+    "20261230040927_keep-an-arriving-answer-arriving-while-t"
   ],
   "repos": {
     "main": {
@@ -48,9 +49,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
+    "rounds": 3,
     "verdict": "fail",
-    "summary": "The release delivers the owner's five points and proves them in the real stack: the main repository's unit suite is green (2755 passed) and all eight declared end-to-end commands exit 0, including the installed Forgel Code client on a real terminal against the real daemon/engine (59 of 59 scenarios, among them message_visibility, the seven pickup_* stage scenarios, work_block_live, oversized_diff, release_history_actions and status_answers, with full state reset and clean cleanup). The recorded decisions D-156..D-162 match the owner's real message, every recorded owner question is answered, and all changed files are attributed to the seven release tasks.\n\nThe release cannot pass because the required \"every repository unit suite stays green\" check is NOT met, and two further concrete defects sit in the delivered client/e2e work: output:unit:2 (code) exits 1 with 2 failures and 18 errors in tests/test_remote_target.py (a remote session fails to complete a request and never shows the question or the in-flight request; other remote tests cannot reach the loopback test daemon at all), output:unit:3 (sdk) exits 1 with 12 errors because the SDK's connection to a daemon addressed by a local name tries fe80::1 and is refused by the tests' network guard; the new waiting-message rows are drawn in the live region with no bound to the terminal height, so a long queued message overflows the screen and displaces the input window and the two-row block; and the real-terminal acceptance for \"answers in ordinary words without unexplained internal stage labels\" can never fail (it only asserts the presence of \"Task stage:\"), while the answer it accepts is the raw state block carrying internal labels. The coverage matrix inherited from audit round 1 was stale (it reported the real-terminal gate as MET/NOT-MET based on a hung run); it is corrected below against this audit's runs.",
+    "summary": "The release delivers all five owner-requested behaviours and proves them on the real stack: a sent message stays visible (e2e:6 message_visibility PASS), an owner message is taken between single steps of planner, requirements writer, coding agent, quality verification, reviewer, release auditor and release finaliser (pickup_* PASS; e2e:5 and e2e:7 owner_message_* PASS), the two-line block below the input window follows the work with real stages and counts (work_block_live PASS), the main area shows actions, a one-page marked diff with its rest reachable and the release history (oversized_diff, release_history_actions PASS), and the chat agent answers about the live state in plain words including during planning (status_answers, planning status question, e2e:5 status scenarios, e2e:7 questions_and_answers PASS). The plain-language half of the earlier audit finding is now covered. Tasks 7 (remote daemon session in Forgel Code) and 8 (local daemon reached by a local name in the SDK) are work kept from the previous release train; they are attributed to their own release tasks, are reviewed, and are kept. The documentation was updated as prose and is verified by review only.\n\nThe release cannot pass: (1) the declared real-terminal end-to-end run is red (output:e2e:6 exit 1, 58 of 59 scenarios) — the in-force `typing` scenario fails on \"the answer kept arriving progressively on the terminal while the message was typed\"; (2) the client repository's unit suite exits 1 (38 failures of 1355, output:unit:2) — every install-related test fails because install.sh refuses the shared source snapshot as \"not a Forgel Code checkout\"; the previous audit round's coverage row for this already said NOT MET, so the \"all repository suites green\" criterion has now failed two audit runs in a row; (3) the new live work state trusts every journal action still marked running with no process, lease or startup reconciliation, so after an abrupt engine stop it reports a working agent and a never-recorded release being planned indefinitely and hides the project's real current release. Two advisory code remarks are recorded without action. The coverage matrix below corrects the stale claims of the recorded matrix (it claimed output:e2e:6 exit 0 with 59 of 59 green and output:unit:2 with 2 failures and 18 errors; this audit run shows exit 1 in both).",
     "report": "docs/program/releases/20261227170300647839_make-forgel-code-and-the-engine-report-work-trut/audit.md",
     "task_ids": [
       "20261227174240_answer-any-question-about-the-current-wo",
@@ -59,26 +60,30 @@
       "20261227174240_report-the-concrete-task-stage-release-s",
       "20261227174240_show-a-two-line-live-project-release-and",
       "20261227174240_show-concrete-work-actions-one-page-diff",
-      "20261227174240_take-a-queued-owner-message-at-every-sin"
+      "20261227174240_take-a-queued-owner-message-at-every-sin",
+      "20261229193413_complete-a-remote-daemon-session-in-forg",
+      "20261229193413_reach-a-local-daemon-addressed-by-a-loca"
     ],
     "revisions": {
       "20261227174240_answer-any-question-about-the-current-wo": "done|8c644d9db658990469e2ceddfb4c4a1405a58389|0",
-      "20261227174240_keep-a-sent-message-visible-until-the-wo": "done|ed93ce2a1ad06544111d8b1e940f6704e97c2aa7|0",
-      "20261227174240_prove-live-work-visibility-step-level-pi": "done|808a042c407d21b00721c85fe57f860e7982aaf6|0",
+      "20261227174240_keep-a-sent-message-visible-until-the-wo": "done|1eb81bec680d1903833dcefecae8c25a4038b186|0",
+      "20261227174240_prove-live-work-visibility-step-level-pi": "done|a76e4b7c04d29f74a49e79a3c12721230c98858e|0",
       "20261227174240_report-the-concrete-task-stage-release-s": "done|f6eeefaa4e627d588c1627ba61a0c00e282914f3|0",
       "20261227174240_show-a-two-line-live-project-release-and": "done|63465c864d49cd2b05e572126790093497b44dc6|2",
       "20261227174240_show-concrete-work-actions-one-page-diff": "done|8d6671daef0ef831d3406189dbbc78ee7fa7826b|0",
-      "20261227174240_take-a-queued-owner-message-at-every-sin": "done|8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb|0"
+      "20261227174240_take-a-queued-owner-message-at-every-sin": "done|8b71fdee7eebc3aeed9ddb10a80753dc0aaa30eb|0",
+      "20261229193413_complete-a-remote-daemon-session-in-forg": "done|93605b3486af2fded8b39313174d375cd431203f|0",
+      "20261229193413_reach-a-local-daemon-addressed-by-a-loca": "done|3c15c2030e1b73d8b8c179421ee3d366fc26aa53|0"
     },
-    "at": "2026-12-29T19:34:13+00:00",
+    "at": "2026-12-30T04:09:27+00:00",
     "phase": "done",
-    "calls": 47,
+    "calls": 40,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict matches the recorded required checks — the code unit run (output:unit:2) and the sdk unit run (output:unit:3) both exited 1 — and every finding is grounded in those recorded outputs or in the recorded diffs, with a usable action wherever the finding is blocking.",
+        "reason": "The fail verdict matches the recorded evidence: two required checks are red (output:e2e:6 exit 1 with 1 of 59 scenarios failing; output:unit:2 exit 1 with 38 failures), and each blocking finding has a supported basis in the diff and a usable action.",
         "errors": [],
-        "at": "2026-12-29T19:34:13+00:00",
+        "at": "2026-12-30T04:09:26+00:00",
         "verdict": "fail",
         "findings": 6,
         "retained_findings": [
@@ -86,137 +91,126 @@
             "index": 1,
             "finding": {
               "kind": "code_defect",
-              "severity": "major",
+              "severity": "critical",
               "repo_id": "code",
-              "issue": "The code repository's unit suite exits 1: a remote Forgel Code session no longer completes the owner's request, shows the question the remote engine asks, or records the request in flight.",
-              "behavior": "In a Forgel Code session connected to a remote daemon, typing a message produces no in-flight request and the answer is immediately reported as failed ('the engine did not complete the request / the engine said: \"daemon: the request ended without a structured outcome\"'), and a question raised by the remote engine is never shown to the owner (the session holds no current question).",
-              "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code, exit 1) pages 105-106: FAIL test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks at tests/test_remote_target.py:1038 (assertIsNotNone(getattr(session.worker, 'request_id', None)) — unexpectedly None, answer 'failed: the engine did not complete the request. the engine said: \"daemon: the request ended without a structured outcome\"') and FAIL test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer at tests/test_remote_target.py:925 (assertIsNotNone(session.current_question()) — None with the same failed answer); 'Ran 1344 tests ... FAILED (failures=2, errors=18)'. The real-terminal gate shows a remote session does work against the real engine (output:e2e:6 page 24, scenario remote_daemon passed), so the break is confined to the client's remote request path and its unit checks, which this release changed heavily (forgel_code/interactive.py, stream.py, screen.py).",
-              "suggestion": "Make the client's remote request path behave like the local one: a request stays in flight, its answer comes through and a question from the remote engine is shown and answerable; keep the unit checks that prove it green.",
+              "issue": "The declared real-terminal end-to-end run is red: in the in-force typing scenario the answer stops arriving progressively on the terminal while the owner types a message.",
+              "behavior": "While an answer is arriving progressively on the terminal, typing a message into the input window stops the answer from continuing to arrive on the screen. Keystroke latency is still fast (0.0-2.5 ms), but the answer no longer keeps arriving while the owner types, and the release's declared real-terminal set therefore fails.",
+              "evidence": "output:e2e:6 (exit 1), page 9: 'FAIL typing latency: the answer kept arriving progressively on the terminal while the message was typed [screen shows ... current action: answer the owner terminal e2e | forgel> TypingWhileStreaming]'; page 30 summary 'FAIL client terminal e2e is red: typing latency: the answer kept arriving progressively on the terminal while the message was typed' (58 passed, 1 failed). The check is unchanged in diff:main (the typing scenario's hunks cover only the live-work condition and the measured typing); the same 59-scenario set was recorded green in the previous audit round, so the regression came with the changes made since then (code repo interactive.py/screen.py and the engine's live work reporting).",
+              "suggestion": "Reproduce the declared typing scenario against the installed client and restore the behaviour so the answer keeps arriving while the owner types, without regressing keystroke latency.",
               "action": "new_task",
               "task": {
-                "title": "Complete a remote daemon session in Forgel Code and keep the client repository's checks green",
-                "request": "A Forgel Code session opened against a remote daemon completes the owner's request exactly as it does against a local daemon: the answer arrives as it is written, a question the remote engine raises is shown to the owner and can be answered, and the request stays visible as in flight while it runs. The client repository's own checks run to green with no failing, erroring or skipped test.",
+                "title": "Keep an arriving answer arriving while the owner types in Forgel Code",
+                "request": "While an answer is being written to the owner on the Forgel Code terminal, typing a message into the input window must not stop the answer from continuing to arrive on the screen: the answer keeps appearing as it is written at the same time as the typed characters appear promptly, and the previously delivered real-terminal behaviour (typing latency, progressive answer, no stray redraw) stays green.",
                 "acceptance": [
-                  "In a session opened against a remote daemon, a typed message yields the engine's answer, the session shows the request in flight while it runs, and a question raised by the remote engine is displayed and can be answered.",
-                  "The client repository's checks complete with every test green and none skipped or removed."
+                  "With an answer arriving progressively on the terminal, typing a message into the input window leaves the answer text continuing to arrive on the screen while the typing goes on.",
+                  "Every declared real-terminal scenario of the release, including the typing scenario, passes from reset state with no scenario skipped."
                 ],
                 "repo_id": "code"
               }
             },
-            "text": "The code repository's unit suite exits 1: a remote Forgel Code session no longer completes the owner's request, shows the question the remote engine asks, or records the request in flight.",
+            "text": "The declared real-terminal end-to-end run is red: in the in-force typing scenario the answer stops arriving progressively on the terminal while the owner types a message.",
             "supported": true,
-            "reason": "The recorded code unit run exited 1 with two failures that show a remote session not keeping a request in flight, never showing the remote engine's question and ending with 'the request ended without a structured outcome', plus errors where remote tests cannot reach the daemon. The proposed new code task has concrete, observable acceptance.",
-            "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code, exit 1): 'FAIL: test_remote_interrupt_slash_command_projects_and_tasks (test_remote_target.RemoteInteractiveTest...) line 1038 ... getattr(session.worker, \"request_id\", None) — unexpectedly None' with answer 'failed: the engine did not complete the request. the engine said: \"daemon: the request ended without a structured outcome\"'; 'FAIL: test_remote_streamed_reply_and_question_answer ... line 925 ... self.assertIsNotNone(session.current_question()) ... unexpectedly None' with the same failed answer; tail summary 'Ran 1344 tests ... FAILED (failures=2, errors=18)'."
+            "reason": "The declared real-terminal e2e run exits 1 and the in-force typing scenario fails on the progressive-answer-while-typing check, so the claimed code defect and blocking severity stand.",
+            "evidence": "Recorded run_results: e2e index 6 exit_code 1, output:e2e:6 page 9 'FAIL typing latency: the answer kept arriving progressively on the terminal while the message was typed' and page 30 'FAIL client terminal e2e is red ... (58 passed, 1 failed)'; typing is in the release's e2e_scenarios in environment.yaml (diff:main page 2); task 2 A18 requires the whole set green."
           },
           {
             "index": 2,
             "finding": {
               "kind": "code_defect",
               "severity": "major",
-              "repo_id": "sdk",
-              "issue": "The SDK's unit suite exits 1 because connecting to a daemon addressed by a local name on the same machine attempts an address that leaves the machine.",
-              "behavior": "A client connecting to a daemon on the same machine addressed by a local name (for example the machine's own name for the loopback listener) tries to connect to an address outside the machine (fe80::1), so the local daemon is never reached over that attempt and every remote-connection test of the client library errors out.",
-              "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1) pages 1-14: 'Ran 136 tests ... FAILED (errors=12)', e.g. tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls, tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome, tests.test_owner_conversation.AccessAndErrorTests.test_answers_questions_input_and_interruption_match_on_both_paths: sdk/connection.py:740 _open_tcp -> candidate.connect(address) -> sitecustomize.ExternalCallForbidden: external network call is forbidden in tests: connect to ('fe80::1', <port>, 0, 1) leaves this machine. The same cause produces 18 of the errors in the code repository's remote tests (output:unit:2). The release record claims this repository's suite as green ('output:unit:3 (sdk) exit 0 — 136 passed'), which is stale.",
-              "suggestion": "When a daemon is addressed by a name for the local machine, connection candidates should stay on the local machine (loopback), so a local daemon is always reached and no attempt is made to an address outside the machine.",
-              "action": "new_task",
-              "task": {
-                "title": "Reach a local daemon addressed by a local name without leaving the machine",
-                "request": "A client that connects to a daemon on the same machine addressed by a local name reaches that daemon over the local machine, and no connection attempt is made to an address outside the machine. The client library's own remote-connection and streaming checks pass.",
-                "acceptance": [
-                  "Connecting to a daemon addressed by a local name on the same machine completes against the local listener and the daemon answers.",
-                  "No connection attempt goes to an address that is not on the local machine while connecting to a local daemon.",
-                  "The client library's checks complete with every test green and none skipped or removed."
-                ],
-                "repo_id": "sdk"
-              }
+              "repo_id": "code",
+              "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+              "issue": "The client repository's unit suite exits 1: 38 install-related tests fail because install.sh refuses the shared source snapshot as not a Forgel Code checkout.",
+              "behavior": "The Forgel Code repository's own checks do not run green: the installed-copy, install-worker, install-timeout-verdict and whole-release-session proofs cannot install the client and fail, so the guarantee that every check of the client repository ends in a passing outcome is not met.",
+              "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code) exit 1, 'FAILED (failures=38)' of 1355 run; pages 97-102 show the same cause in every failure: 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: /var/folders/.../forgel-code-source-22ncs66o/source' (tests/test_install.py plain_install, tests/test_install_timeout_verdict.py, tests/test_install_worker.py, tests/test_release_audit_installed.py, tests/test_release_audit_session.py). Task 7's requirements R4/A4 demand every check of the client repository end passing and R5/A5 demand no existing check is weakened or skipped.",
+              "suggestion": "Make the client repository's suite run green in a fresh environment; the shared source snapshot the install proofs build must be accepted as a Forgel Code checkout by the installer.",
+              "action": "rework",
+              "feedback": [
+                "The client repository's unit run exits 1 with 38 failures: every install proof (tests/test_install.py plain_install and the install-worker, install-timeout-verdict, release-audit-installed and release-audit-session tests) fails with 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: <temp>/forgel-code-source-*/source'.",
+                "Make the whole client repository check set pass again from a clean state: the installer must accept the source snapshot the install proofs build, and no existing check may be deleted, skipped or weakened to get there."
+              ]
             },
-            "text": "The SDK's unit suite exits 1 because connecting to a daemon addressed by a local name on the same machine attempts an address that leaves the machine.",
+            "text": "The client repository's unit suite exits 1: 38 install-related tests fail because install.sh refuses the shared source snapshot as not a Forgel Code checkout.",
             "supported": true,
-            "reason": "The recorded sdk unit run exited 1 with 12 errors, all from sdk/connection.py _open_tcp calling candidate.connect(address) on an address the test guard refused as leaving the machine (fe80::1), and the same cause accounts for the 18 errors in the code repository's remote tests. The core finding therefore stands on the recorded output; the aside that the release record claimed this suite green is not in the recorded required checks (they show exit 1), but it does not affect the finding. The proposed new sdk task has concrete acceptance.",
-            "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1): 'Ran 136 tests ... FAILED (errors=12)', every traceback 'sdk/connection.py line 740, in _open_tcp candidate.connect(address)' → 'sitecustomize.ExternalCallForbidden: external network call is forbidden in tests: connect to (\\'fe80::1\\', <port>, 0, 1) leaves this machine' (e.g. test_connection.RemoteTlsTests, test_streaming.StreamingAccessTests, test_owner_conversation.AccessAndErrorTests); same fe80::1 refusals in output:unit:2 errors."
+            "reason": "The code repository's unit run exits 1 with 38 install-proof failures citing the installer's rejection of the shared source snapshot, and task 7's acceptance A4/A5 require the whole client suite green with no check weakened.",
+            "evidence": "Recorded run_results: unit index 2 (cwd sites/code) exit_code 1, output:unit:2 page 102 'FAILED (failures=38)' of 1355 and 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: .../forgel-code-source-*/source'; recorded task 20261229193413_complete-a-remote-daemon-session-in-forg acceptance A4 and A5."
           },
           {
             "index": 3,
             "finding": {
               "kind": "code_defect",
               "severity": "major",
-              "repo_id": "code",
-              "issue": "The newly drawn rows of sent messages still waiting for their turn are added to the live screen region with no bound to the terminal height, so a long queued message overflows the screen and pushes the input window and the two-row block out of the layout.",
-              "behavior": "Sending one long message (or several messages) while a request is running makes the composed live region taller than the terminal: the input-window row budget goes negative, the composed region exceeds the window height, the two-line block is no longer drawn as exactly two rows directly below the input frame, and the already delivered clean-redraw guarantee (every frame row within the window height, no stray rows below the block) no longer holds.",
-              "evidence": "diff:code forgel_code/screen.py ScreenPainter._build_region: `waiting = composition.waiting_lines(width)` (unbounded full wrapping of every waiting owner block, Composition.waiting_lines/owner_lines grow with the message text and count), `limit = max(0, height - 1 - BLOCK_ROWS)`, `room = max(0, limit - INPUT_MIN_ROWS - len(waiting))`, the input row count is `min(MAX_INPUT_ROWS + 2, limit - len(running) - len(section) - len(indicator) - len(question) - len(waiting) - len(task_view) - len(suggestions))` (negative once len(waiting) exceeds the limit) and the region is `running + section + indicator + question + waiting + task_view + suggestions + region + composition.block_lines(width)`. On a 24-row terminal with a queued message of ~25 display rows the region is ~35 rows. Existing checks (test_the_block_keeps_its_two_rows_at_every_window_size, the clean-frame readers in run_client_terminal_e2e) never compose with a waiting message, so the bound is untested.",
-              "suggestion": "Bound the waiting-message rows to the room the window leaves for them (keeping the input window framed and the block as exactly two rows directly under it), with a clear indication that older queued rows are not shown, and cover a queued message longer than the window.",
+              "repo_id": "main",
+              "task_id": "20261227174240_answer-any-question-about-the-current-wo",
+              "issue": "The new live work state treats every journal action still marked running as live with no process, lease or startup reconciliation, so after an abrupt stop it reports work that is no longer running and can hide the project's real current release.",
+              "behavior": "If the engine stops abruptly (killed, OOM, power loss) while an action runs and is started again, the chat agent answers that an agent is working when nobody is; and if the killed action was a release-planning action, the answers report the abandoned, never-recorded release as the one being planned and stop reporting the project's actual current release.",
+              "evidence": "src/forgel/work_state.py (diff:main pages 6-8): `_open_actions()` collects every record whose state is running (defaulting to running when absent) and `_working()` / `_planning_release()` treat them as live; `state()` sets `release = None` as soon as `_planning_release` returns a release, and `_planning_release` returns it whenever any open action plans for that never-recorded id. The only closers are `activity.close_open()` in src/forgel/activity.py, reached from daemon.run_daemon's finally (src/forgel/daemon.py hunk) and the atexit hook, which never run on SIGKILL; nothing reconciles already-leaked running records at startup.",
+              "suggestion": "Trust only work that can still be running: reconcile or invalidate running journal records when the engine starts (or tie them to the running process/lease) instead of reporting every running record indefinitely.",
               "action": "rework",
-              "task_id": "20261227174240_keep-a-sent-message-visible-until-the-wo",
               "feedback": [
-                "In forgel_code/screen.py _build_region the rows of waiting owner messages are added in full to the live region, so a queued message (or several) longer than the terminal height makes the region taller than the screen and breaks the fixed place of the input window and the two-line block below it.",
-                "Bound the waiting rows to the room the display actually leaves (never letting the input row count go negative and never letting the composed region exceed the window height), keep the two-line block as exactly two rows directly below the input frame in that case, and prove it with a queued message longer than the window and several queued messages."
+                "The live work state reads every journal action still marked running as work in progress for ever, because its only closers run on a graceful stop (daemon finally / atexit). After an abrupt stop while an action runs, the chat agent reports a working agent indefinitely; after an abrupt stop during release planning it reports that never-recorded release as the current one and suppresses the project's real current release (state() sets release = None when _planning_release finds an open planning action).",
+                "Make the live state ignore work that cannot still be running (for example by reconciling or invalidating stale running records when the engine starts, or tying a running record to the process/lease that owns it), so after an abrupt stop the answers report no working agent and the project's actual current release, or that no release is in progress."
               ]
             },
-            "text": "The newly drawn rows of sent messages still waiting for their turn are added to the live screen region with no bound to the terminal height, so a long queued message overflows the screen and pushes the input window and the two-row block out of the layout.",
+            "text": "The new live work state treats every journal action still marked running as live with no process, lease or startup reconciliation, so after an abrupt stop it reports work that is no longer running and can hide the project's real current release.",
             "supported": true,
-            "reason": "The recorded diff adds waiting messages to the live region without any bound: Composition.waiting_lines returns every owner line in full, ScreenPainter._build_region appends that list unchanged and computes the input row count as min(MAX_INPUT_ROWS + 2, limit - ... - len(waiting) ...), so the count can go negative and the composed region (running + section + indicator + question + waiting + task_view + suggestions + input + block) exceeds the window height when the waiting text is longer than the room. The rework action names the owning task with concrete feedback, so it is usable.",
-            "evidence": "diff:code forgel_code/screen.py: 'def waiting_lines(self, width): ... lines.extend(self.owner_lines(block, width))' (no bound); ScreenPainter._build_region: 'waiting = composition.waiting_lines(width); limit = max(0, height - 1 - BLOCK_ROWS); room = max(0, limit - INPUT_MIN_ROWS - len(waiting))'; 'rows = min(MAX_INPUT_ROWS + 2, limit - len(running) - len(section) - len(indicator) - len(question) - len(waiting) - len(task_view) - len(suggestions))'; 'region = running + section + indicator + question + waiting + task_view + suggestions + region + composition.block_lines(width)'."
+            "reason": "The diff shows live state trusts any journal record still marked running and that the only closers are a graceful daemon finally and an atexit hook, with no startup reconciliation, so after an abrupt stop the state keeps reporting a working agent or an unrecorded planning release and suppresses the real current release.",
+            "evidence": "diff:main pages 2 and 4 (activity.close_open called only from daemon.run_daemon's finally and atexit; no startup call), pages 6-7 (work_state._open_actions treats absent state as running, _working/_planning_release use open actions, state() sets release=None when planning is returned)."
           },
           {
             "index": 4,
             "finding": {
               "kind": "code_defect",
-              "severity": "major",
+              "severity": "minor",
               "repo_id": "main",
-              "issue": "The real-terminal acceptance for plain-language status answers can never fail: it only asserts the presence of the internal label 'Task stage:' that the previous check already requires and that the scripted answer, which is the engine's raw state block, always contains.",
-              "behavior": "The requirement that the chat agent's answers about the work are phrased in ordinary product language without unexplained internal stage labels is not actually verified by the real-terminal run: an answer that is the raw state block — carrying 'Task stage:', 'Current stage: execution — owner: daemon and coding agent', 'Next stage: verification — owner: ...' — passes the check named 'the answer is written in ordinary words without unexplained internal stage labels'.",
-              "evidence": "diff:main tests/e2e/run_client_terminal_e2e.py Steps.status_answers(): `self._add(\"status answers: the answer is written in ordinary words without unexplained internal stage labels\", bool(answer) and \"Task stage:\" in answer, ...)`, while the same scenario's first check requires `\"Task stage: %s\" % engine_state[\"task_stage\"]` in the answer (so the later condition is implied), and terminal_driver.Bridge answers STATUS_QUESTION with `self._state_text(messages)` — the engine's raw 'Live work state (...)' block — so the answer under test is that block. Audit run output:e2e:6 page 29 shows the check passing with that answer.",
-              "suggestion": "Make the scenario's plain-language check an acceptance that can fail: require an answer phrased in product words and reject answers that present internal stage or role labels as the explanation, while keeping the check that the release, task, stage, working agent and roadmap in the answer agree with the engine's live state.",
+              "task_id": "20261227174240_answer-any-question-about-the-current-wo",
+              "issue": "`task_process_stage` in the live work state is now taken from the release-level stage whenever a release is current, instead of from the current task's own stage.",
+              "behavior": "While a release is running and its current task is at a different stage from the release's overall stage, the reported task process stage names the release's stage rather than the task's own, contradicting the field's meaning.",
+              "evidence": "src/forgel/work_state.py state() (diff:main page 7): in the `elif release is not None` branch `process_stage` is derived from the release's concrete stage (`_PROCESS_FOR_CONCRETE[concrete_release]` or `release_stage(...)`) and the returned dict sets `\"task_process_stage\": process_stage if task is not None else \"\"`; before the change it was `_TASK_PIPELINE.get(task_stage(task), \"execution\")`, derived from the task.",
+              "suggestion": "Derive `task_process_stage` from the current task's own concrete stage and keep the release-derived value only for the overall pipeline position.",
               "action": "rework",
-              "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
               "feedback": [
-                "In tests/e2e/run_client_terminal_e2e.py Steps.status_answers() the check 'status answers: the answer is written in ordinary words without unexplained internal stage labels' is `bool(answer) and \"Task stage:\" in answer`, which is already implied by the preceding check and is true for the raw state block the terminal bridge returns as the answer, so it cannot fail.",
-                "Rework the scenario so the plain-language criterion is a real acceptance: the answer it judges must be phrased in ordinary product words, and the check must fail when internal stage or role labels (such as 'Task stage:', 'Current stage: execution — owner: ...', 'Next stage:') appear as the explanation, while the agreement between answer and engine state is still verified."
+                "Compute `task_process_stage` from the current task's own concrete stage (mapping it to its process stage as before) instead of reusing the release-level `process_stage`; keep the release-derived value only for the overall pipeline position used by the control-flow section."
               ]
             },
-            "text": "The real-terminal acceptance for plain-language status answers can never fail: it only asserts the presence of the internal label 'Task stage:' that the previous check already requires and that the scripted answer, which is the engine's raw state block, always contains.",
+            "text": "`task_process_stage` in the live work state is now taken from the release-level stage whenever a release is current, instead of from the current task's own stage.",
             "supported": true,
-            "reason": "The recorded diff shows the plain-language check is the weaker condition 'bool(answer) and \"Task stage:\" in answer', while the same scenario's first check already requires the line 'Task stage: %s' % engine_state[\"task_stage\"] in the answer, and the bridge answers the status question with the engine's raw 'Live work state (...)' block, which always contains 'Task stage:'. The check therefore cannot fail when the earlier check passes, so the plain-language criterion is not actually verified. The rework action on the owning task carries concrete feedback.",
-            "evidence": "diff:main tests/e2e/run_client_terminal_e2e.py Steps.status_answers: earlier check builds expected_lines incl. '\"Task stage: %s\" % engine_state[\"task_stage\"]' and requires not missing; then self._add(\"status answers: the answer is written in ordinary words without unexplained internal stage labels\", bool(answer) and \"Task stage:\" in answer, ...); diff:main tests/e2e/terminal_driver.py Bridge._state_text returns the text from 'Live work state (' through 'Next stage:'; Bridge answers STATUS_QUESTION with that text."
+            "reason": "The diff confirms task_process_stage is now the release-derived process stage whenever a release is current instead of the task's own stage, as the finding states.",
+            "evidence": "diff:main page 7: removed '_TASK_PIPELINE.get(task_stage(task), \"execution\")' and added '\"task_process_stage\": process_stage if task is not None else \"\"' where process_stage comes from _PROCESS_FOR_CONCRETE[concrete_release] while a release current."
           },
           {
             "index": 5,
             "finding": {
               "kind": "code_defect",
               "severity": "minor",
-              "repo_id": "code",
-              "issue": "In the fake daemon used by the client's unit checks the snapshot's stage is stored in a variable the per-task loop overwrites, so the release-progress frame it emits carries the last task's status as the release stage.",
-              "behavior": "The fake daemon used to prove the live two-line block emits a release progress frame whose 'stage' field is a task's coarse status (e.g. running/done) instead of the snapshot's recorded release stage, and caches that task status as the snapshot stage; the release-stage path of the client is therefore exercised against wrong data and a stage mix-up would not be caught by these checks.",
-              "evidence": "diff:code tests/fake_daemon.py DaemonServer._event_snapshots: `- stage = snapshot.get(\"stage\") or \"\"` replaced by `+ status = snapshot.get(\"stage\") or \"\"` plus `+ release_stage = snapshot.get(\"release_stage\") or \"\"`; the unchanged per-task loop already does `status = str(entry.get(\"status\") or entry.get(\"state\") or \"\")`; afterwards the release frame is written with `stage=status,` and `previous[key] = {..., \"stage\": status, ...}` while the change test uses `release_stage`.",
-              "suggestion": "Keep the snapshot's recorded stage under a name the task loop does not overwrite and build the release frame's stage and the cached previous stage from it.",
-              "action": "rework",
-              "task_id": "20261227174240_show-a-two-line-live-project-release-and",
-              "feedback": [
-                "In tests/fake_daemon.py _event_snapshots the snapshot-level stage was renamed to `status`, which the per-task loop also assigns to, so after the loop the release progress frame (`stage=status`) and `previous[key][\"stage\"]` carry the last task's status instead of the snapshot's recorded stage.",
-                "Rename the snapshot-level variable (or the loop variable) so the two do not collide, and build the release frame's `stage` and the cached previous stage from the snapshot's recorded stage; cover it with a check that a snapshot containing tasks reports the release's own recorded stage."
-              ]
+              "repo_id": "main",
+              "issue": "The new state-read fast path starts an unbounded daemon thread for every `status`/`tasks` request while a project's work runs, with no pool or cap.",
+              "behavior": "A terminal client continuously refreshing the project state while work runs causes one new request thread per refresh, each opening the ledger and serving the read beside the running work, so sustained polling accumulates threads and adds contention against the work being carried out.",
+              "evidence": "src/forgel/forwarding.py DaemonRequestServer dispatch (diff:main page 4ff): after `_state_read_project` returns a project the code starts `threading.Thread(target=self._serve_connection, args=item, name=f\"forgel-project-queue-{read_project}-state-read\", daemon=True).start()` per request with no bound or reuse; src/forgel/event_stream.py confirms these state queries are refreshed continuously by the terminal client.",
+              "suggestion": "Serve state reads through a bounded worker pool or coalesce concurrent state reads per project instead of one thread per read.",
+              "action": "none"
             },
-            "text": "In the fake daemon used by the client's unit checks the snapshot's stage is stored in a variable the per-task loop overwrites, so the release-progress frame it emits carries the last task's status as the release stage.",
+            "text": "The new state-read fast path starts an unbounded daemon thread for every `status`/`tasks` request while a project's work runs, with no pool or cap.",
             "supported": true,
-            "reason": "The recorded diff shows the snapshot's stage renamed to 'status', which the per-task loop overwrites with each task's status, and the release frame and cached previous stage then use that same variable instead of the snapshot's recorded stage; the finding is minor and its rework feedback is concrete.",
-            "evidence": "diff:code tests/fake_daemon.py DaemonServer._event_snapshots: '- stage = snapshot.get(\"stage\") or \"\"' → '+ status = snapshot.get(\"stage\") or \"\"' and '+ release_stage = snapshot.get(\"release_stage\") or \"\"'; per-task loop 'status = str(entry.get(\"status\") or entry.get(\"state\") or \"\")'; release frame written with 'stage=status' and previous[key]['stage'] = status while the comparison uses 'if release_stage != old.get(\"release_stage\")'."
+            "reason": "The diff confirms one new unbounded daemon thread per status/tasks state read while a project's work runs; recorded as advisory with no action.",
+            "evidence": "diff:main page 5 (forwarding.py): threading.Thread(target=self._serve_connection, args=item, name=f\"forgel-project-queue-{read_project}-state-read\", daemon=True).start() per request with no pool or cap."
           },
           {
             "index": 6,
             "finding": {
               "kind": "code_defect",
               "severity": "minor",
-              "repo_id": "code",
-              "issue": "stream.classify()/stream._event_of() can drop or mis-type a work-progress report that carries an ok flag or an action-name field.",
-              "behavior": "A task or release progress report that also carries an ok flag is discarded as the engine's closing envelope, and a work report that names its task or release in an action-name field is shown as an action instead of updating the work state; the block then keeps the previous stage.",
-              "evidence": "diff:code forgel_code/stream.py: classify() returns None when 'ok' in payload and not _carries_event(payload), while _carries_event() only recognises TEXT/PROPOSAL/QUESTION/ACTION kinds and ACTION_NAME_FIELDS and never the new work='task'/'release' branch; _event_of() checks `kind not in TEXT_KINDS and _first(payload, ACTION_NAME_FIELDS) is not None` (returns _action_event) before the work branch, and the progress branch explicitly excludes `\"work\" in payload` while the action branch does not. _action_outcome() also treats a falsy boolean error (`error: false`) as a failure (`payload.get(\"error\") not in (None, \"\", {}, [])`).",
-              "suggestion": "Treat work-tagged progress reports as work events regardless of an ok flag or a name field, and treat a falsy error flag as no error.",
+              "repo_id": "main",
+              "issue": "The new `stage` fields documented as ordinary words fall back to the raw internal stage or status token when no phrase is available.",
+              "behavior": "Daemon API clients can receive an internal stage or status identifier in the `stage` field of a task or of the current release instead of the ordinary-language phrase the documentation promises.",
+              "evidence": "src/forgel/client_cli.py `_task_stage`: `return work_state.stage_words(progress.TASK, stage, status) or stage`; `release_view`: `stage = str(info.get(\"stage\") or \"\") or status` followed by `work_state.stage_words(progress.RELEASE, stage, status) or stage`, while docs/daemon-api.md (diff:main) states the task objects and current release carry the concrete stage 'in the project's ordinary words'.",
+              "suggestion": "Return an empty stage instead of the raw internal stage or status identifier when no ordinary phrase exists, so the documented wording contract holds for every state.",
               "action": "none"
             },
-            "text": "stream.classify()/stream._event_of() can drop or mis-type a work-progress report that carries an ok flag or an action-name field.",
+            "text": "The new `stage` fields documented as ordinary words fall back to the raw internal stage or status token when no phrase is available.",
             "supported": true,
-            "reason": "The recorded diff supports each part of the minor code-reading finding: an object with 'ok' whose kind/name is not in the recognised sets is dropped by classify via _carries_event (which has no work branch); the action-name branch in _event_of runs before the work branch and, unlike the identifier-progress branch, does not exclude 'work' in payload; and _action_outcome treats a falsy error as a failure. It carries action 'none', so it is not blocking.",
-            "evidence": "diff:code forgel_code/stream.py: classify: 'if \"ok\" in payload and not _carries_event(payload): return None'; _carries_event checks only kind in (QUESTION_KINDS | PROPOSAL_KINDS | ACTION_KINDS | TEXT_KINDS) and _first(payload, ACTION_NAME_FIELDS); _event_of's action branch '(kind not in TEXT_KINDS and _first(payload, ACTION_NAME_FIELDS) is not None)' precedes the work branch and the progress branch has '\"work\" not in payload'; _action_outcome: 'if payload.get(\"error\") not in (None, \"\", {}, []): return ACTION_FAILED'."
+            "reason": "The diff confirms the stage fields fall back to the raw stage or status token when no ordinary phrase exists, contrary to the documented wording contract; recorded as advisory with no action.",
+            "evidence": "diff:main page 4: client_cli _task_stage 'return work_state.stage_words(...) or stage' and release_view '\"stage\": work_state.stage_words(...) or stage'; diff:main page 1 docs/daemon-api.md states the stage is carried 'in the project's ordinary words'."
           }
         ],
         "rejected_findings": [],
@@ -235,7 +229,7 @@
             {
               "kind": "unit",
               "command": "python3 -m unittest discover -s tests -t . -v",
-              "exit_code": 1
+              "exit_code": 0
             },
             {
               "kind": "e2e",
@@ -265,7 +259,7 @@
             {
               "kind": "e2e",
               "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-              "exit_code": 0
+              "exit_code": 1
             },
             {
               "kind": "e2e",
@@ -296,7 +290,31 @@
             {
               "id": "20261227174240_prove-live-work-visibility-step-level-pi",
               "status": "done",
-              "acceptance": [],
+              "acceptance": [
+                "A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.",
+                "A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.",
+                "A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.",
+                "A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.",
+                "A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.",
+                "A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.",
+                "A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.",
+                "A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.",
+                "A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.",
+                "A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.",
+                "A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.",
+                "A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.",
+                "A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.",
+                "A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.",
+                "A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.",
+                "A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.",
+                "A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.",
+                "A18: The declared real-terminal proof passes its whole set starting from reset state. Judged by the real-terminal proof.",
+                "A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.",
+                "A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.",
+                "A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.",
+                "A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.",
+                "A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review."
+              ],
               "qa_status": "pass",
               "review_status": "pass"
             },
@@ -350,6 +368,36 @@
               "acceptance": [],
               "qa_status": "pass",
               "review_status": "pass"
+            },
+            {
+              "id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+              "status": "done",
+              "acceptance": [
+                "A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.",
+                "A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.",
+                "A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.",
+                "A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.",
+                "A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.",
+                "A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
+              "status": "done",
+              "acceptance": [
+                "A1: Connecting to a local daemon whose recorded interface is a local name completes against the local listener, the daemon answers, and the caller receives the same same-machine connection outcome as for a loopback address record, naming the daemon reached and the port used.",
+                "A2: A local name that resolves to more than one address on the local machine, where only one of them has a listener, still reaches that listener and completes the connection, and the wait for the daemon stays bounded.",
+                "A3: The same-machine safeguards hold for a local name exactly as for an address: material that is not private to the current operating-system user, a listener that is not the daemon of that engine home, an answer that is not a daemon, and a listener that stays silent each produce the existing outcome, the credential is never sent to an unconfirmed listener and never appears in a failure or in a connection's textual form, and no daemon is started.",
+                "A4: While connecting to a same-machine daemon — by a loopback address, by an address not on the machine, by a local name, or by a name resolving outside the machine — no connection attempt is recorded to any address that is not on the local machine.",
+                "A5: A recorded address not on the local machine, or a recorded name that cannot be established as resolving only to addresses on the local machine, is refused with the existing local-access refusal, which also reports the daemon as unavailable, states that the recorded address is not local to the machine and that the connection is refused, leaves every listener untouched and discloses no credential.",
+                "A6: A local name that resolves to an address on the local machine where nothing is listening fails as a daemon that is unavailable within the bounded wait, without the library starting any process or daemon.",
+                "A7: The new behaviour is covered through the real library against a real local listener — success by a local name, success where a name resolves to several local addresses and only one answers, refusal of a name resolving outside the machine, refusal of an address outside the machine, and the absence of any connection attempt outside the machine — and the whole suite of the library completes green with no check skipped, disabled or removed.",
+                "A8: Review of the library's description of same-machine access confirms that it states that a local-name record is reached on the same machine and that a name or address not on the local machine is refused before anything is contacted, and that it no longer claims a local name is refused for not being a literal loopback address."
+              ],
+              "qa_status": "pass",
+              "review_status": "pass"
             }
           ],
           "known_repos": [
@@ -365,19 +413,19 @@
     "findings": [
       {
         "kind": "code_defect",
-        "severity": "major",
+        "severity": "critical",
         "repo_id": "code",
-        "issue": "The code repository's unit suite exits 1: a remote Forgel Code session no longer completes the owner's request, shows the question the remote engine asks, or records the request in flight.",
-        "behavior": "In a Forgel Code session connected to a remote daemon, typing a message produces no in-flight request and the answer is immediately reported as failed ('the engine did not complete the request / the engine said: \"daemon: the request ended without a structured outcome\"'), and a question raised by the remote engine is never shown to the owner (the session holds no current question).",
-        "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code, exit 1) pages 105-106: FAIL test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks at tests/test_remote_target.py:1038 (assertIsNotNone(getattr(session.worker, 'request_id', None)) — unexpectedly None, answer 'failed: the engine did not complete the request. the engine said: \"daemon: the request ended without a structured outcome\"') and FAIL test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer at tests/test_remote_target.py:925 (assertIsNotNone(session.current_question()) — None with the same failed answer); 'Ran 1344 tests ... FAILED (failures=2, errors=18)'. The real-terminal gate shows a remote session does work against the real engine (output:e2e:6 page 24, scenario remote_daemon passed), so the break is confined to the client's remote request path and its unit checks, which this release changed heavily (forgel_code/interactive.py, stream.py, screen.py).",
-        "suggestion": "Make the client's remote request path behave like the local one: a request stays in flight, its answer comes through and a question from the remote engine is shown and answerable; keep the unit checks that prove it green.",
+        "issue": "The declared real-terminal end-to-end run is red: in the in-force typing scenario the answer stops arriving progressively on the terminal while the owner types a message.",
+        "behavior": "While an answer is arriving progressively on the terminal, typing a message into the input window stops the answer from continuing to arrive on the screen. Keystroke latency is still fast (0.0-2.5 ms), but the answer no longer keeps arriving while the owner types, and the release's declared real-terminal set therefore fails.",
+        "evidence": "output:e2e:6 (exit 1), page 9: 'FAIL typing latency: the answer kept arriving progressively on the terminal while the message was typed [screen shows ... current action: answer the owner terminal e2e | forgel> TypingWhileStreaming]'; page 30 summary 'FAIL client terminal e2e is red: typing latency: the answer kept arriving progressively on the terminal while the message was typed' (58 passed, 1 failed). The check is unchanged in diff:main (the typing scenario's hunks cover only the live-work condition and the measured typing); the same 59-scenario set was recorded green in the previous audit round, so the regression came with the changes made since then (code repo interactive.py/screen.py and the engine's live work reporting).",
+        "suggestion": "Reproduce the declared typing scenario against the installed client and restore the behaviour so the answer keeps arriving while the owner types, without regressing keystroke latency.",
         "action": "new_task",
         "task": {
-          "title": "Complete a remote daemon session in Forgel Code and keep the client repository's checks green",
-          "request": "A Forgel Code session opened against a remote daemon completes the owner's request exactly as it does against a local daemon: the answer arrives as it is written, a question the remote engine raises is shown to the owner and can be answered, and the request stays visible as in flight while it runs. The client repository's own checks run to green with no failing, erroring or skipped test.",
+          "title": "Keep an arriving answer arriving while the owner types in Forgel Code",
+          "request": "While an answer is being written to the owner on the Forgel Code terminal, typing a message into the input window must not stop the answer from continuing to arrive on the screen: the answer keeps appearing as it is written at the same time as the typed characters appear promptly, and the previously delivered real-terminal behaviour (typing latency, progressive answer, no stray redraw) stays green.",
           "acceptance": [
-            "In a session opened against a remote daemon, a typed message yields the engine's answer, the session shows the request in flight while it runs, and a question raised by the remote engine is displayed and can be answered.",
-            "The client repository's checks complete with every test green and none skipped or removed."
+            "With an answer arriving progressively on the terminal, typing a message into the input window leaves the answer text continuing to arrive on the screen while the typing goes on.",
+            "Every declared real-terminal scenario of the release, including the typing scenario, passes from reset state with no scenario skipped."
           ],
           "repo_id": "code"
         }
@@ -385,101 +433,92 @@
       {
         "kind": "code_defect",
         "severity": "major",
-        "repo_id": "sdk",
-        "issue": "The SDK's unit suite exits 1 because connecting to a daemon addressed by a local name on the same machine attempts an address that leaves the machine.",
-        "behavior": "A client connecting to a daemon on the same machine addressed by a local name (for example the machine's own name for the loopback listener) tries to connect to an address outside the machine (fe80::1), so the local daemon is never reached over that attempt and every remote-connection test of the client library errors out.",
-        "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1) pages 1-14: 'Ran 136 tests ... FAILED (errors=12)', e.g. tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls, tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome, tests.test_owner_conversation.AccessAndErrorTests.test_answers_questions_input_and_interruption_match_on_both_paths: sdk/connection.py:740 _open_tcp -> candidate.connect(address) -> sitecustomize.ExternalCallForbidden: external network call is forbidden in tests: connect to ('fe80::1', <port>, 0, 1) leaves this machine. The same cause produces 18 of the errors in the code repository's remote tests (output:unit:2). The release record claims this repository's suite as green ('output:unit:3 (sdk) exit 0 — 136 passed'), which is stale.",
-        "suggestion": "When a daemon is addressed by a name for the local machine, connection candidates should stay on the local machine (loopback), so a local daemon is always reached and no attempt is made to an address outside the machine.",
-        "action": "new_task",
-        "task": {
-          "title": "Reach a local daemon addressed by a local name without leaving the machine",
-          "request": "A client that connects to a daemon on the same machine addressed by a local name reaches that daemon over the local machine, and no connection attempt is made to an address outside the machine. The client library's own remote-connection and streaming checks pass.",
-          "acceptance": [
-            "Connecting to a daemon addressed by a local name on the same machine completes against the local listener and the daemon answers.",
-            "No connection attempt goes to an address that is not on the local machine while connecting to a local daemon.",
-            "The client library's checks complete with every test green and none skipped or removed."
-          ],
-          "repo_id": "sdk"
-        }
-      },
-      {
-        "kind": "code_defect",
-        "severity": "major",
         "repo_id": "code",
-        "issue": "The newly drawn rows of sent messages still waiting for their turn are added to the live screen region with no bound to the terminal height, so a long queued message overflows the screen and pushes the input window and the two-row block out of the layout.",
-        "behavior": "Sending one long message (or several messages) while a request is running makes the composed live region taller than the terminal: the input-window row budget goes negative, the composed region exceeds the window height, the two-line block is no longer drawn as exactly two rows directly below the input frame, and the already delivered clean-redraw guarantee (every frame row within the window height, no stray rows below the block) no longer holds.",
-        "evidence": "diff:code forgel_code/screen.py ScreenPainter._build_region: `waiting = composition.waiting_lines(width)` (unbounded full wrapping of every waiting owner block, Composition.waiting_lines/owner_lines grow with the message text and count), `limit = max(0, height - 1 - BLOCK_ROWS)`, `room = max(0, limit - INPUT_MIN_ROWS - len(waiting))`, the input row count is `min(MAX_INPUT_ROWS + 2, limit - len(running) - len(section) - len(indicator) - len(question) - len(waiting) - len(task_view) - len(suggestions))` (negative once len(waiting) exceeds the limit) and the region is `running + section + indicator + question + waiting + task_view + suggestions + region + composition.block_lines(width)`. On a 24-row terminal with a queued message of ~25 display rows the region is ~35 rows. Existing checks (test_the_block_keeps_its_two_rows_at_every_window_size, the clean-frame readers in run_client_terminal_e2e) never compose with a waiting message, so the bound is untested.",
-        "suggestion": "Bound the waiting-message rows to the room the window leaves for them (keeping the input window framed and the block as exactly two rows directly under it), with a clear indication that older queued rows are not shown, and cover a queued message longer than the window.",
+        "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+        "issue": "The client repository's unit suite exits 1: 38 install-related tests fail because install.sh refuses the shared source snapshot as not a Forgel Code checkout.",
+        "behavior": "The Forgel Code repository's own checks do not run green: the installed-copy, install-worker, install-timeout-verdict and whole-release-session proofs cannot install the client and fail, so the guarantee that every check of the client repository ends in a passing outcome is not met.",
+        "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code) exit 1, 'FAILED (failures=38)' of 1355 run; pages 97-102 show the same cause in every failure: 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: /var/folders/.../forgel-code-source-22ncs66o/source' (tests/test_install.py plain_install, tests/test_install_timeout_verdict.py, tests/test_install_worker.py, tests/test_release_audit_installed.py, tests/test_release_audit_session.py). Task 7's requirements R4/A4 demand every check of the client repository end passing and R5/A5 demand no existing check is weakened or skipped.",
+        "suggestion": "Make the client repository's suite run green in a fresh environment; the shared source snapshot the install proofs build must be accepted as a Forgel Code checkout by the installer.",
         "action": "rework",
-        "task_id": "20261227174240_keep-a-sent-message-visible-until-the-wo",
         "feedback": [
-          "In forgel_code/screen.py _build_region the rows of waiting owner messages are added in full to the live region, so a queued message (or several) longer than the terminal height makes the region taller than the screen and breaks the fixed place of the input window and the two-line block below it.",
-          "Bound the waiting rows to the room the display actually leaves (never letting the input row count go negative and never letting the composed region exceed the window height), keep the two-line block as exactly two rows directly below the input frame in that case, and prove it with a queued message longer than the window and several queued messages."
+          "The client repository's unit run exits 1 with 38 failures: every install proof (tests/test_install.py plain_install and the install-worker, install-timeout-verdict, release-audit-installed and release-audit-session tests) fails with 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: <temp>/forgel-code-source-*/source'.",
+          "Make the whole client repository check set pass again from a clean state: the installer must accept the source snapshot the install proofs build, and no existing check may be deleted, skipped or weakened to get there."
         ]
       },
       {
         "kind": "code_defect",
         "severity": "major",
         "repo_id": "main",
-        "issue": "The real-terminal acceptance for plain-language status answers can never fail: it only asserts the presence of the internal label 'Task stage:' that the previous check already requires and that the scripted answer, which is the engine's raw state block, always contains.",
-        "behavior": "The requirement that the chat agent's answers about the work are phrased in ordinary product language without unexplained internal stage labels is not actually verified by the real-terminal run: an answer that is the raw state block — carrying 'Task stage:', 'Current stage: execution — owner: daemon and coding agent', 'Next stage: verification — owner: ...' — passes the check named 'the answer is written in ordinary words without unexplained internal stage labels'.",
-        "evidence": "diff:main tests/e2e/run_client_terminal_e2e.py Steps.status_answers(): `self._add(\"status answers: the answer is written in ordinary words without unexplained internal stage labels\", bool(answer) and \"Task stage:\" in answer, ...)`, while the same scenario's first check requires `\"Task stage: %s\" % engine_state[\"task_stage\"]` in the answer (so the later condition is implied), and terminal_driver.Bridge answers STATUS_QUESTION with `self._state_text(messages)` — the engine's raw 'Live work state (...)' block — so the answer under test is that block. Audit run output:e2e:6 page 29 shows the check passing with that answer.",
-        "suggestion": "Make the scenario's plain-language check an acceptance that can fail: require an answer phrased in product words and reject answers that present internal stage or role labels as the explanation, while keeping the check that the release, task, stage, working agent and roadmap in the answer agree with the engine's live state.",
+        "task_id": "20261227174240_answer-any-question-about-the-current-wo",
+        "issue": "The new live work state treats every journal action still marked running as live with no process, lease or startup reconciliation, so after an abrupt stop it reports work that is no longer running and can hide the project's real current release.",
+        "behavior": "If the engine stops abruptly (killed, OOM, power loss) while an action runs and is started again, the chat agent answers that an agent is working when nobody is; and if the killed action was a release-planning action, the answers report the abandoned, never-recorded release as the one being planned and stop reporting the project's actual current release.",
+        "evidence": "src/forgel/work_state.py (diff:main pages 6-8): `_open_actions()` collects every record whose state is running (defaulting to running when absent) and `_working()` / `_planning_release()` treat them as live; `state()` sets `release = None` as soon as `_planning_release` returns a release, and `_planning_release` returns it whenever any open action plans for that never-recorded id. The only closers are `activity.close_open()` in src/forgel/activity.py, reached from daemon.run_daemon's finally (src/forgel/daemon.py hunk) and the atexit hook, which never run on SIGKILL; nothing reconciles already-leaked running records at startup.",
+        "suggestion": "Trust only work that can still be running: reconcile or invalidate running journal records when the engine starts (or tie them to the running process/lease) instead of reporting every running record indefinitely.",
         "action": "rework",
-        "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
         "feedback": [
-          "In tests/e2e/run_client_terminal_e2e.py Steps.status_answers() the check 'status answers: the answer is written in ordinary words without unexplained internal stage labels' is `bool(answer) and \"Task stage:\" in answer`, which is already implied by the preceding check and is true for the raw state block the terminal bridge returns as the answer, so it cannot fail.",
-          "Rework the scenario so the plain-language criterion is a real acceptance: the answer it judges must be phrased in ordinary product words, and the check must fail when internal stage or role labels (such as 'Task stage:', 'Current stage: execution — owner: ...', 'Next stage:') appear as the explanation, while the agreement between answer and engine state is still verified."
+          "The live work state reads every journal action still marked running as work in progress for ever, because its only closers run on a graceful stop (daemon finally / atexit). After an abrupt stop while an action runs, the chat agent reports a working agent indefinitely; after an abrupt stop during release planning it reports that never-recorded release as the current one and suppresses the project's real current release (state() sets release = None when _planning_release finds an open planning action).",
+          "Make the live state ignore work that cannot still be running (for example by reconciling or invalidating stale running records when the engine starts, or tying a running record to the process/lease that owns it), so after an abrupt stop the answers report no working agent and the project's actual current release, or that no release is in progress."
         ]
       },
       {
         "kind": "code_defect",
         "severity": "minor",
-        "repo_id": "code",
-        "issue": "In the fake daemon used by the client's unit checks the snapshot's stage is stored in a variable the per-task loop overwrites, so the release-progress frame it emits carries the last task's status as the release stage.",
-        "behavior": "The fake daemon used to prove the live two-line block emits a release progress frame whose 'stage' field is a task's coarse status (e.g. running/done) instead of the snapshot's recorded release stage, and caches that task status as the snapshot stage; the release-stage path of the client is therefore exercised against wrong data and a stage mix-up would not be caught by these checks.",
-        "evidence": "diff:code tests/fake_daemon.py DaemonServer._event_snapshots: `- stage = snapshot.get(\"stage\") or \"\"` replaced by `+ status = snapshot.get(\"stage\") or \"\"` plus `+ release_stage = snapshot.get(\"release_stage\") or \"\"`; the unchanged per-task loop already does `status = str(entry.get(\"status\") or entry.get(\"state\") or \"\")`; afterwards the release frame is written with `stage=status,` and `previous[key] = {..., \"stage\": status, ...}` while the change test uses `release_stage`.",
-        "suggestion": "Keep the snapshot's recorded stage under a name the task loop does not overwrite and build the release frame's stage and the cached previous stage from it.",
+        "repo_id": "main",
+        "task_id": "20261227174240_answer-any-question-about-the-current-wo",
+        "issue": "`task_process_stage` in the live work state is now taken from the release-level stage whenever a release is current, instead of from the current task's own stage.",
+        "behavior": "While a release is running and its current task is at a different stage from the release's overall stage, the reported task process stage names the release's stage rather than the task's own, contradicting the field's meaning.",
+        "evidence": "src/forgel/work_state.py state() (diff:main page 7): in the `elif release is not None` branch `process_stage` is derived from the release's concrete stage (`_PROCESS_FOR_CONCRETE[concrete_release]` or `release_stage(...)`) and the returned dict sets `\"task_process_stage\": process_stage if task is not None else \"\"`; before the change it was `_TASK_PIPELINE.get(task_stage(task), \"execution\")`, derived from the task.",
+        "suggestion": "Derive `task_process_stage` from the current task's own concrete stage and keep the release-derived value only for the overall pipeline position.",
         "action": "rework",
-        "task_id": "20261227174240_show-a-two-line-live-project-release-and",
         "feedback": [
-          "In tests/fake_daemon.py _event_snapshots the snapshot-level stage was renamed to `status`, which the per-task loop also assigns to, so after the loop the release progress frame (`stage=status`) and `previous[key][\"stage\"]` carry the last task's status instead of the snapshot's recorded stage.",
-          "Rename the snapshot-level variable (or the loop variable) so the two do not collide, and build the release frame's `stage` and the cached previous stage from the snapshot's recorded stage; cover it with a check that a snapshot containing tasks reports the release's own recorded stage."
+          "Compute `task_process_stage` from the current task's own concrete stage (mapping it to its process stage as before) instead of reusing the release-level `process_stage`; keep the release-derived value only for the overall pipeline position used by the control-flow section."
         ]
       },
       {
         "kind": "code_defect",
         "severity": "minor",
-        "repo_id": "code",
-        "issue": "stream.classify()/stream._event_of() can drop or mis-type a work-progress report that carries an ok flag or an action-name field.",
-        "behavior": "A task or release progress report that also carries an ok flag is discarded as the engine's closing envelope, and a work report that names its task or release in an action-name field is shown as an action instead of updating the work state; the block then keeps the previous stage.",
-        "evidence": "diff:code forgel_code/stream.py: classify() returns None when 'ok' in payload and not _carries_event(payload), while _carries_event() only recognises TEXT/PROPOSAL/QUESTION/ACTION kinds and ACTION_NAME_FIELDS and never the new work='task'/'release' branch; _event_of() checks `kind not in TEXT_KINDS and _first(payload, ACTION_NAME_FIELDS) is not None` (returns _action_event) before the work branch, and the progress branch explicitly excludes `\"work\" in payload` while the action branch does not. _action_outcome() also treats a falsy boolean error (`error: false`) as a failure (`payload.get(\"error\") not in (None, \"\", {}, [])`).",
-        "suggestion": "Treat work-tagged progress reports as work events regardless of an ok flag or a name field, and treat a falsy error flag as no error.",
+        "repo_id": "main",
+        "issue": "The new state-read fast path starts an unbounded daemon thread for every `status`/`tasks` request while a project's work runs, with no pool or cap.",
+        "behavior": "A terminal client continuously refreshing the project state while work runs causes one new request thread per refresh, each opening the ledger and serving the read beside the running work, so sustained polling accumulates threads and adds contention against the work being carried out.",
+        "evidence": "src/forgel/forwarding.py DaemonRequestServer dispatch (diff:main page 4ff): after `_state_read_project` returns a project the code starts `threading.Thread(target=self._serve_connection, args=item, name=f\"forgel-project-queue-{read_project}-state-read\", daemon=True).start()` per request with no bound or reuse; src/forgel/event_stream.py confirms these state queries are refreshed continuously by the terminal client.",
+        "suggestion": "Serve state reads through a bounded worker pool or coalesce concurrent state reads per project instead of one thread per read.",
+        "action": "none"
+      },
+      {
+        "kind": "code_defect",
+        "severity": "minor",
+        "repo_id": "main",
+        "issue": "The new `stage` fields documented as ordinary words fall back to the raw internal stage or status token when no phrase is available.",
+        "behavior": "Daemon API clients can receive an internal stage or status identifier in the `stage` field of a task or of the current release instead of the ordinary-language phrase the documentation promises.",
+        "evidence": "src/forgel/client_cli.py `_task_stage`: `return work_state.stage_words(progress.TASK, stage, status) or stage`; `release_view`: `stage = str(info.get(\"stage\") or \"\") or status` followed by `work_state.stage_words(progress.RELEASE, stage, status) or stage`, while docs/daemon-api.md (diff:main) states the task objects and current release carry the concrete stage 'in the project's ordinary words'.",
+        "suggestion": "Return an empty stage instead of the raw internal stage or status identifier when no ordinary phrase exists, so the documented wording contract holds for every state.",
         "action": "none"
       }
     ],
     "coverage": [
       {
-        "requirement": "A message sent in Forgel Code stays continuously visible from the moment it is sent until the work output for it appears (item 1, D-156, FR-1, AC-1)",
+        "requirement": "A message sent in Forgel Code stays continuously visible from sending until the work output for it appears (item 1, D-156, FR-1, AC-1)",
         "tasks": [
           1,
           2
         ],
         "acceptance": [
-          "Task 1: a sent message is on screen at sending and at every sampled moment until the first work output, including while queued, and the request reaches the engine unchanged; Task 2: the real-terminal message_visibility scenario samples the screen continuously and fails naming the first moment the message is absent"
+          "Task 1: a sent message is on screen at sending and at every sampled moment until the first work output, and the text reaches the engine once and unchanged",
+          "Task 2: the real-terminal message_visibility scenario samples the screen continuously and fails naming the first moment the message is absent"
         ],
-        "evidence": "Task 1 recorded run OK (tests.test_sent_message_visible, 11 tests) and review pass. Audit run output:e2e:6 (exit 0, page 25): 'PASS message visibility: the sent message stays continuously visible from the moment of sending until its work output appears' and 'PASS message visibility: the message reached the engine once with the text the owner typed' (scenario message_visibility passed)."
+        "evidence": "Task 1 recorded run OK (tests.test_sent_message_visible, 13 tests) and review pass; output:e2e:6 page 25: 'PASS message visibility: the sent message stays continuously visible from the moment of sending until its work output appears' and 'PASS ... the message reached the engine once with the text the owner typed' (scenario message_visibility passed)."
       },
       {
-        "requirement": "A queued owner message is taken between individual steps (one model call, one tool call, one command) of every agent at every stage — planning, requirements writing, coding, quality verification, review, release audit, release finalization (item 2, D-157, FR-2..FR-4, AC-2)",
+        "requirement": "A queued owner message is taken between individual steps (one model call, one tool call, one command) of every agent at every stage — planning, requirements writing, coding, quality verification, review, release audit, release finalisation (item 2, D-157, FR-2..FR-4, AC-2)",
         "tasks": [
           6,
           2
         ],
         "acceptance": [
-          "Task 6: the message is taken after the single step in progress and before the stage's next step at every stage, the resumed work repeats no step, two projects do not steal each other's message; Task 2: a message that waits for a handover, task end, stage end or release end fails naming that boundary"
+          "Task 6: the message is taken after the single step in progress and before the next step at every stage, the resumed work repeats no step, two projects do not steal each other's message",
+          "Task 2: a message that waits for a handover, task end, stage end or release end fails naming that boundary"
         ],
-        "evidence": "Task 6 recorded run OK (tests.test_every_stage_owner_message_uptake, tests.test_owner_message_interruption) and review pass. Audit runs: output:e2e:6 pages 25-28 'PASS stage pickup evidence' for planning, requirements writing, coding, quality verification, review, release audit and release finalization (pickup_planning..pickup_finalization all passed); output:e2e:5 (exit 0, 61 checks) green for the owner_message_* scenarios and 'a message written while a task is worked is taken up after the single step in progress'; output:e2e:7 (exit 0) parallel_invariants green ('owner message preempts background work after one completed step and the task resumes from the step it reached')."
+        "evidence": "Task 6 recorded run OK (tests.test_every_stage_owner_message_uptake, tests.test_owner_message_interruption) and review pass; output:e2e:6 pages 25-28 stage pickup evidence PASS for planning, requirements writing, coding, quality verification, review, release audit and release finalisation; output:e2e:5 (61 checks, exit 0) owner_message_* scenarios green; output:e2e:7 (exit 0) parallel_invariants green."
       },
       {
         "requirement": "A separate two-line block directly below the input window shows the current project, the release with its stage and finished/total task counts and the current task with its concrete stage, updating live (item 3, D-158, D-159, FR-5..FR-8, AC-3)",
@@ -489,21 +528,25 @@
           2
         ],
         "acceptance": [
-          "Task 3: the daemon stream and live session carry the concrete release stage from planning through audit and finalization with counts and the concrete task stage; Task 4: the client draws exactly two rows directly below the input frame with those values, plain wording when nothing is under way, and no other project's values; Task 2: the real-terminal work_block_live scenario proves the block agrees with the engine's recorded state while the session stays open"
+          "Task 3: the daemon stream and live session carry the concrete release stage from planning through audit and finalisation with counts and the concrete task stage",
+          "Task 4: the client draws exactly two rows directly below the input frame with those values and no other project's values",
+          "Task 2: the real-terminal work_block_live scenario proves the block agrees with the engine's recorded state while the session stays open"
         ],
-        "evidence": "Task 3 and task 4 recorded runs OK (tests.test_client_terminal_live_work, tests.test_live_work_reporting, tests.test_work_block) and reviews pass; output:e2e:7 live_delivery green. Audit run output:e2e:6 page 28: 'PASS work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts' and 'PASS work block: the block changes by itself while the session stays open through planning, execution, verification, review, audit and finalization...' (scenario work_block_live passed in 11.039s). Caveat: see finding on unbounded waiting-message rows in the same live region."
+        "evidence": "Tasks 3 and 4 recorded runs OK (tests.test_client_terminal_live_work, tests.test_live_work_reporting, tests.test_work_block) and reviews pass; output:e2e:6 page 28: 'PASS work block: two lines directly below the input window name the current project, release and task with the engine's stages and task counts' and 'PASS work block: the block changes by itself while the session stays open through planning, execution, verification, review, audit and finalization' (scenario work_block_live passed); output:e2e:7 live_delivery green."
       },
       {
-        "requirement": "The main area shows the concrete actions of the work, code diffs shortened to at most one page with a truncation marker, and the history of work on the release (item 4, D-160, FR-9..FR-11, AC-4)",
+        "requirement": "The main area shows the concrete actions of the work, code diffs shortened to at most one page with a truncation marker and the rest reachable, and the history of work on the release (item 4, D-160, FR-9..FR-11, AC-4)",
         "tasks": [
           3,
           5,
           2
         ],
         "acceptance": [
-          "Task 3: actions begin and end live at every stage and the release's stages, tasks and actions arrive as an ordered history; Task 5: one entry per action with target, state and result; a diff at most one page with a visible 'N more line(s) not shown' marker and the rest reachable on request; release stage and task-stage history kept in the main area; Task 2: the real-terminal oversized_diff and release_history_actions scenarios prove a one-page marked diff with its remainder reachable and the release work history"
+          "Task 3: actions begin and end live at every stage and the release's stages, tasks and actions arrive as an ordered history",
+          "Task 5: one entry per action with target, state and result; a diff at most one page with a visible truncation marker and the rest reachable on request; release and task stage history kept",
+          "Task 2: the oversized_diff and release_history_actions scenarios prove the marked one-page diff with its remainder reachable and the release work history"
         ],
-        "evidence": "Task 3 and task 5 recorded runs OK (tests.test_work_history_and_diffs, tests.test_actions, tests.test_proposal, tests.test_live_work_reporting) and reviews pass. Audit run output:e2e:6 pages 28-29: 'PASS oversized diff: a change larger than one page is drawn as at most one page with a visible truncation marker', 'PASS oversized diff: the owner reaches the remaining part without the change being worked out a second time', 'PASS release history: the main area keeps the history of work on the release — its stages and its tasks — not only task transitions', 'PASS release history: the concrete actions of the work are shown individually and appear successively' (scenarios oversized_diff and release_history_actions passed)."
+        "evidence": "Tasks 3 and 5 recorded runs OK (tests.test_work_history_and_diffs, tests.test_actions, tests.test_live_work_reporting) and reviews pass; output:e2e:6 pages 28-29: oversized_diff (one-page marked diff, rest reached without re-running the work) and release_history_actions (release stages and tasks, actions shown individually and successively) both passed."
       },
       {
         "requirement": "The chat agent answers any question about the current state of the work accurately and in plain language, including while a release is chosen and being planned (item 5, D-161, FR-12, FR-13, AC-5, AC-6)",
@@ -512,35 +555,49 @@
           2
         ],
         "acceptance": [
-          "Task 0: the answer names the current release (also while only chosen and being planned) with its stage and counts, the current task and its concrete stage, the working agent and what it is doing, and the roadmap, in ordinary words and contradicting nothing in the state; Task 2: status_answers and the planning scenario compare the answer with the engine's records in the real terminal"
+          "Task 0: the answer names the current release (also while only chosen and being planned) with its stage and counts, the current task and its concrete stage, the working agent and what it is doing, and the roadmap, in ordinary words and contradicting nothing in the state",
+          "Task 2: status_answers and the planning scenario compare the answer with the engine's records in the real terminal; the answer carries no internal stage or role label"
         ],
-        "evidence": "Task 0 recorded run OK (tests.test_work_state, tests.test_owner_message_interruption) and review pass; output:e2e:5 (exit 0) green for 'a status question with no work in progress says so plainly and changes nothing', 'a status question is answered with the release, the task and the roadmap the engine held at that moment', 'a roadmap change requested in the session appears on the roadmap of a later status answer'; output:e2e:7 questions_and_answers green. Audit run output:e2e:6 page 29: scenario status_answers passed ('the answer names the current release and its stage, the current task and its concrete stage, the working agent and action, and the roadmap, agreeing with the state the engine holds'; 'the state the chat agent was given at that moment agreed with the engine's live state'); pickup_planning shows a status question answered while a release is planned. NOT adequately verified for the plain-language half: the status_answers check labelled 'the answer is written in ordinary words without unexplained internal stage labels' only asserts \"Task stage:\" in answer (see finding)."
+        "evidence": "Task 0 recorded run OK (tests.test_work_state, tests.test_owner_message_interruption) and review pass; output:e2e:6 page 29: 'PASS status answers: the answer is written in ordinary words without unexplained internal stage labels ... the internal labels it carries are none; the ordinary wording it is missing is nothing' and the state-given check agreed with live state; output:e2e:5 status-question scenarios and the planning status question passed; output:e2e:7 questions_and_answers green."
       },
       {
-        "requirement": "A real-terminal end-to-end verification proves all five behaviours on the real product stack, with deterministic outcomes, full state reset and failure on regression (AC-7, D-112, D-019, D-020)",
+        "requirement": "A real-terminal end-to-end verification of all five behaviours on the real product stack, deterministic, with full state reset and failing on regression (AC-7)",
         "tasks": [
           2
         ],
         "acceptance": [
-          "Every declared real-terminal scenario passes, alone and in the full set, resets state fully and ends deterministically; a regression in any of the five behaviours makes the run fail naming the behaviour"
+          "Task 2 A18: the declared real-terminal proof passes its whole set starting from reset state",
+          "Every declared real-terminal scenario passes alone and in the full set and fails naming the broken behaviour"
         ],
-        "evidence": "Audit run output:e2e:6 (exit 0): 59 of 59 scenarios started and reported their finished outcome (page 30), all green including the 12 new scenarios (message_visibility, 7 pickup_*, work_block_live, oversized_diff, release_history_actions, status_answers), 'PASS state reset: the 59 scenario(s) ran in 876.0s of the 1800s budget and the state reset between them took 53.67s (limit 219.01s)', 'PASS cleanup: no terminal, display or engine process ... remains'. The suite is declared in environment.yaml with the new scenarios. (Round 1's NOT MET claim of a hung work_block_live is superseded by this run.)"
+        "evidence": "NOT MET. output:e2e:6 exit 1: 58 of 59 scenarios passed; scenario typing failed ('FAIL client terminal e2e is red: typing latency: the answer kept arriving progressively on the terminal while the message was typed'). The recorded matrix's claim of 'output:e2e:6 (exit 0): 59 of 59 scenarios ... all green' is stale. All 12 scenarios added by this release did pass."
       },
       {
-        "requirement": "Existing behaviour of the engine, client and SDK is preserved and every repository unit suite stays green, with no weakened or deleted tests",
+        "requirement": "Previously delivered real-terminal requirements stay in force (typing latency within 100 ms and the answer arriving progressively while typing)",
+        "tasks": [
+          2,
+          1
+        ],
+        "acceptance": [
+          "The real-terminal typing scenario passes: keystrokes appear within 100 ms and the answer keeps arriving progressively on the terminal while the owner types"
+        ],
+        "evidence": "NOT MET. output:e2e:6 page 9: keystroke latency checks pass (slowest 2.5 ms of the run), but 'FAIL typing latency: the answer kept arriving progressively on the terminal while the message was typed'; the check is unchanged in diff:main and the same 59-scenario set was green in the previous audit run."
+      },
+      {
+        "requirement": "Existing behaviour is preserved and every repository unit suite stays green, with no weakened or deleted tests",
         "tasks": [
           1,
           2,
           4,
-          5
+          5,
+          7
         ],
         "acceptance": [
-          "python3 -m unittest discover -s tests exits 0 in each repository; no existing test is deleted, skipped or weakened to pass"
+          "The unit test run of each repository exits 0 and no existing test is deleted, skipped or weakened"
         ],
-        "evidence": "NOT MET. output:unit:1 (main) exit 0 — 2755 passed, 0 failed, 0 skipped. output:unit:2 (code) exit 1 — FAILED (failures=2, errors=18) of 1344 run: tests/test_remote_target.py RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer (line 925, current_question() None, answer 'failed: the engine did not complete the request ... daemon: the request ended without a structured outcome') and test_remote_interrupt_slash_command_projects_and_tasks (line 1038, worker.request_id None), plus 18 errors where the SDK's connect tries 'fe80::1' and the runtime's test guard refuses it. output:unit:3 (sdk) exit 1 — FAILED (errors=12) of 136 run, all ExternalCallForbidden on connect to ('fe80::1', ...) from sdk/connection.py _open_tcp (candidate.connect(address)). No existing test was skipped; the existing real-terminal scenarios were strengthened to expect the block below the frame, and the one changed engine test (test_daemon_event_stream) reflects the deliberate change that passive state reads are not reported as work actions."
+        "evidence": "NOT MET. output:unit:1 (main) exit 0 — 2762 passed. output:unit:3 (sdk) exit 0 — 146 passed. output:unit:2 (code) exit 1 — FAILED (failures=38) of 1355 run, all install-related tests rejecting the shared source snapshot ('install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: .../forgel-code-source-22ncs66o/source'). The recorded matrix's figures for output:unit:2 (2 failures, 18 errors) and output:unit:3 (12 errors) are stale."
       },
       {
-        "requirement": "Documentation describes the delivered behaviour truthfully and is verified by review, never by a test that reads it (D-106, D-109)",
+        "requirement": "Documentation describes the delivered behaviour truthfully and is verified by review, never by a test that reads it",
         "tasks": [
           0,
           1,
@@ -553,151 +610,140 @@
         "acceptance": [
           "Documentation states the delivered behaviour as text and is verified by review; no test, guard or assertion reads a documentation file"
         ],
-        "evidence": "docs/engine-behaviour.md, docs/daemon-api.md, tests/e2e/README.md, README.md and CHANGELOG.md were updated as prose (diff:main, diff:code); the task reviews state the documentation is accurate and that no test reads it; the main unit suite is green with the documentation files in the change set."
+        "evidence": "docs/engine-behaviour.md, docs/daemon-api.md, tests/e2e/README.md, README.md and CHANGELOG.md were updated as prose (diff:main, diff:code); the task reviews state the documentation is accurate and that no test reads it."
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict matches the recorded required checks — the code unit run (output:unit:2) and the sdk unit run (output:unit:3) both exited 1 — and every finding is grounded in those recorded outputs or in the recorded diffs, with a usable action wherever the finding is blocking.",
+      "reason": "The fail verdict matches the recorded evidence: two required checks are red (output:e2e:6 exit 1 with 1 of 59 scenarios failing; output:unit:2 exit 1 with 38 failures), and each blocking finding has a supported basis in the diff and a usable action.",
       "errors": [],
-      "at": "2026-12-29T19:34:13+00:00",
-      "calls": 9,
+      "at": "2026-12-30T04:09:26+00:00",
+      "calls": 12,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "critical",
             "repo_id": "code",
-            "issue": "The code repository's unit suite exits 1: a remote Forgel Code session no longer completes the owner's request, shows the question the remote engine asks, or records the request in flight.",
-            "behavior": "In a Forgel Code session connected to a remote daemon, typing a message produces no in-flight request and the answer is immediately reported as failed ('the engine did not complete the request / the engine said: \"daemon: the request ended without a structured outcome\"'), and a question raised by the remote engine is never shown to the owner (the session holds no current question).",
-            "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code, exit 1) pages 105-106: FAIL test_remote_target.RemoteInteractiveTest.test_remote_interrupt_slash_command_projects_and_tasks at tests/test_remote_target.py:1038 (assertIsNotNone(getattr(session.worker, 'request_id', None)) — unexpectedly None, answer 'failed: the engine did not complete the request. the engine said: \"daemon: the request ended without a structured outcome\"') and FAIL test_remote_target.RemoteInteractiveTest.test_remote_streamed_reply_and_question_answer at tests/test_remote_target.py:925 (assertIsNotNone(session.current_question()) — None with the same failed answer); 'Ran 1344 tests ... FAILED (failures=2, errors=18)'. The real-terminal gate shows a remote session does work against the real engine (output:e2e:6 page 24, scenario remote_daemon passed), so the break is confined to the client's remote request path and its unit checks, which this release changed heavily (forgel_code/interactive.py, stream.py, screen.py).",
-            "suggestion": "Make the client's remote request path behave like the local one: a request stays in flight, its answer comes through and a question from the remote engine is shown and answerable; keep the unit checks that prove it green.",
+            "issue": "The declared real-terminal end-to-end run is red: in the in-force typing scenario the answer stops arriving progressively on the terminal while the owner types a message.",
+            "behavior": "While an answer is arriving progressively on the terminal, typing a message into the input window stops the answer from continuing to arrive on the screen. Keystroke latency is still fast (0.0-2.5 ms), but the answer no longer keeps arriving while the owner types, and the release's declared real-terminal set therefore fails.",
+            "evidence": "output:e2e:6 (exit 1), page 9: 'FAIL typing latency: the answer kept arriving progressively on the terminal while the message was typed [screen shows ... current action: answer the owner terminal e2e | forgel> TypingWhileStreaming]'; page 30 summary 'FAIL client terminal e2e is red: typing latency: the answer kept arriving progressively on the terminal while the message was typed' (58 passed, 1 failed). The check is unchanged in diff:main (the typing scenario's hunks cover only the live-work condition and the measured typing); the same 59-scenario set was recorded green in the previous audit round, so the regression came with the changes made since then (code repo interactive.py/screen.py and the engine's live work reporting).",
+            "suggestion": "Reproduce the declared typing scenario against the installed client and restore the behaviour so the answer keeps arriving while the owner types, without regressing keystroke latency.",
             "action": "new_task",
             "task": {
-              "title": "Complete a remote daemon session in Forgel Code and keep the client repository's checks green",
-              "request": "A Forgel Code session opened against a remote daemon completes the owner's request exactly as it does against a local daemon: the answer arrives as it is written, a question the remote engine raises is shown to the owner and can be answered, and the request stays visible as in flight while it runs. The client repository's own checks run to green with no failing, erroring or skipped test.",
+              "title": "Keep an arriving answer arriving while the owner types in Forgel Code",
+              "request": "While an answer is being written to the owner on the Forgel Code terminal, typing a message into the input window must not stop the answer from continuing to arrive on the screen: the answer keeps appearing as it is written at the same time as the typed characters appear promptly, and the previously delivered real-terminal behaviour (typing latency, progressive answer, no stray redraw) stays green.",
               "acceptance": [
-                "In a session opened against a remote daemon, a typed message yields the engine's answer, the session shows the request in flight while it runs, and a question raised by the remote engine is displayed and can be answered.",
-                "The client repository's checks complete with every test green and none skipped or removed."
+                "With an answer arriving progressively on the terminal, typing a message into the input window leaves the answer text continuing to arrive on the screen while the typing goes on.",
+                "Every declared real-terminal scenario of the release, including the typing scenario, passes from reset state with no scenario skipped."
               ],
               "repo_id": "code"
             }
           },
-          "text": "The code repository's unit suite exits 1: a remote Forgel Code session no longer completes the owner's request, shows the question the remote engine asks, or records the request in flight.",
+          "text": "The declared real-terminal end-to-end run is red: in the in-force typing scenario the answer stops arriving progressively on the terminal while the owner types a message.",
           "supported": true,
-          "reason": "The recorded code unit run exited 1 with two failures that show a remote session not keeping a request in flight, never showing the remote engine's question and ending with 'the request ended without a structured outcome', plus errors where remote tests cannot reach the daemon. The proposed new code task has concrete, observable acceptance.",
-          "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code, exit 1): 'FAIL: test_remote_interrupt_slash_command_projects_and_tasks (test_remote_target.RemoteInteractiveTest...) line 1038 ... getattr(session.worker, \"request_id\", None) — unexpectedly None' with answer 'failed: the engine did not complete the request. the engine said: \"daemon: the request ended without a structured outcome\"'; 'FAIL: test_remote_streamed_reply_and_question_answer ... line 925 ... self.assertIsNotNone(session.current_question()) ... unexpectedly None' with the same failed answer; tail summary 'Ran 1344 tests ... FAILED (failures=2, errors=18)'."
+          "reason": "The declared real-terminal e2e run exits 1 and the in-force typing scenario fails on the progressive-answer-while-typing check, so the claimed code defect and blocking severity stand.",
+          "evidence": "Recorded run_results: e2e index 6 exit_code 1, output:e2e:6 page 9 'FAIL typing latency: the answer kept arriving progressively on the terminal while the message was typed' and page 30 'FAIL client terminal e2e is red ... (58 passed, 1 failed)'; typing is in the release's e2e_scenarios in environment.yaml (diff:main page 2); task 2 A18 requires the whole set green."
         },
         {
           "index": 2,
           "finding": {
             "kind": "code_defect",
             "severity": "major",
-            "repo_id": "sdk",
-            "issue": "The SDK's unit suite exits 1 because connecting to a daemon addressed by a local name on the same machine attempts an address that leaves the machine.",
-            "behavior": "A client connecting to a daemon on the same machine addressed by a local name (for example the machine's own name for the loopback listener) tries to connect to an address outside the machine (fe80::1), so the local daemon is never reached over that attempt and every remote-connection test of the client library errors out.",
-            "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1) pages 1-14: 'Ran 136 tests ... FAILED (errors=12)', e.g. tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls, tests.test_streaming.StreamingAccessTests.test_local_and_remote_streams_yield_the_same_pieces_and_outcome, tests.test_owner_conversation.AccessAndErrorTests.test_answers_questions_input_and_interruption_match_on_both_paths: sdk/connection.py:740 _open_tcp -> candidate.connect(address) -> sitecustomize.ExternalCallForbidden: external network call is forbidden in tests: connect to ('fe80::1', <port>, 0, 1) leaves this machine. The same cause produces 18 of the errors in the code repository's remote tests (output:unit:2). The release record claims this repository's suite as green ('output:unit:3 (sdk) exit 0 — 136 passed'), which is stale.",
-            "suggestion": "When a daemon is addressed by a name for the local machine, connection candidates should stay on the local machine (loopback), so a local daemon is always reached and no attempt is made to an address outside the machine.",
-            "action": "new_task",
-            "task": {
-              "title": "Reach a local daemon addressed by a local name without leaving the machine",
-              "request": "A client that connects to a daemon on the same machine addressed by a local name reaches that daemon over the local machine, and no connection attempt is made to an address outside the machine. The client library's own remote-connection and streaming checks pass.",
-              "acceptance": [
-                "Connecting to a daemon addressed by a local name on the same machine completes against the local listener and the daemon answers.",
-                "No connection attempt goes to an address that is not on the local machine while connecting to a local daemon.",
-                "The client library's checks complete with every test green and none skipped or removed."
-              ],
-              "repo_id": "sdk"
-            }
+            "repo_id": "code",
+            "task_id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+            "issue": "The client repository's unit suite exits 1: 38 install-related tests fail because install.sh refuses the shared source snapshot as not a Forgel Code checkout.",
+            "behavior": "The Forgel Code repository's own checks do not run green: the installed-copy, install-worker, install-timeout-verdict and whole-release-session proofs cannot install the client and fail, so the guarantee that every check of the client repository ends in a passing outcome is not met.",
+            "evidence": "output:unit:2 (cwd /Users/okalistratov/Documents/sites/code) exit 1, 'FAILED (failures=38)' of 1355 run; pages 97-102 show the same cause in every failure: 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: /var/folders/.../forgel-code-source-22ncs66o/source' (tests/test_install.py plain_install, tests/test_install_timeout_verdict.py, tests/test_install_worker.py, tests/test_release_audit_installed.py, tests/test_release_audit_session.py). Task 7's requirements R4/A4 demand every check of the client repository end passing and R5/A5 demand no existing check is weakened or skipped.",
+            "suggestion": "Make the client repository's suite run green in a fresh environment; the shared source snapshot the install proofs build must be accepted as a Forgel Code checkout by the installer.",
+            "action": "rework",
+            "feedback": [
+              "The client repository's unit run exits 1 with 38 failures: every install proof (tests/test_install.py plain_install and the install-worker, install-timeout-verdict, release-audit-installed and release-audit-session tests) fails with 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: <temp>/forgel-code-source-*/source'.",
+              "Make the whole client repository check set pass again from a clean state: the installer must accept the source snapshot the install proofs build, and no existing check may be deleted, skipped or weakened to get there."
+            ]
           },
-          "text": "The SDK's unit suite exits 1 because connecting to a daemon addressed by a local name on the same machine attempts an address that leaves the machine.",
+          "text": "The client repository's unit suite exits 1: 38 install-related tests fail because install.sh refuses the shared source snapshot as not a Forgel Code checkout.",
           "supported": true,
-          "reason": "The recorded sdk unit run exited 1 with 12 errors, all from sdk/connection.py _open_tcp calling candidate.connect(address) on an address the test guard refused as leaving the machine (fe80::1), and the same cause accounts for the 18 errors in the code repository's remote tests. The core finding therefore stands on the recorded output; the aside that the release record claimed this suite green is not in the recorded required checks (they show exit 1), but it does not affect the finding. The proposed new sdk task has concrete acceptance.",
-          "evidence": "output:unit:3 (cwd /Users/okalistratov/Documents/sites/sdk, exit 1): 'Ran 136 tests ... FAILED (errors=12)', every traceback 'sdk/connection.py line 740, in _open_tcp candidate.connect(address)' → 'sitecustomize.ExternalCallForbidden: external network call is forbidden in tests: connect to (\\'fe80::1\\', <port>, 0, 1) leaves this machine' (e.g. test_connection.RemoteTlsTests, test_streaming.StreamingAccessTests, test_owner_conversation.AccessAndErrorTests); same fe80::1 refusals in output:unit:2 errors."
+          "reason": "The code repository's unit run exits 1 with 38 install-proof failures citing the installer's rejection of the shared source snapshot, and task 7's acceptance A4/A5 require the whole client suite green with no check weakened.",
+          "evidence": "Recorded run_results: unit index 2 (cwd sites/code) exit_code 1, output:unit:2 page 102 'FAILED (failures=38)' of 1355 and 'install.sh: FORGEL_CODE_SOURCE is not a Forgel Code checkout: .../forgel-code-source-*/source'; recorded task 20261229193413_complete-a-remote-daemon-session-in-forg acceptance A4 and A5."
         },
         {
           "index": 3,
           "finding": {
             "kind": "code_defect",
             "severity": "major",
-            "repo_id": "code",
-            "issue": "The newly drawn rows of sent messages still waiting for their turn are added to the live screen region with no bound to the terminal height, so a long queued message overflows the screen and pushes the input window and the two-row block out of the layout.",
-            "behavior": "Sending one long message (or several messages) while a request is running makes the composed live region taller than the terminal: the input-window row budget goes negative, the composed region exceeds the window height, the two-line block is no longer drawn as exactly two rows directly below the input frame, and the already delivered clean-redraw guarantee (every frame row within the window height, no stray rows below the block) no longer holds.",
-            "evidence": "diff:code forgel_code/screen.py ScreenPainter._build_region: `waiting = composition.waiting_lines(width)` (unbounded full wrapping of every waiting owner block, Composition.waiting_lines/owner_lines grow with the message text and count), `limit = max(0, height - 1 - BLOCK_ROWS)`, `room = max(0, limit - INPUT_MIN_ROWS - len(waiting))`, the input row count is `min(MAX_INPUT_ROWS + 2, limit - len(running) - len(section) - len(indicator) - len(question) - len(waiting) - len(task_view) - len(suggestions))` (negative once len(waiting) exceeds the limit) and the region is `running + section + indicator + question + waiting + task_view + suggestions + region + composition.block_lines(width)`. On a 24-row terminal with a queued message of ~25 display rows the region is ~35 rows. Existing checks (test_the_block_keeps_its_two_rows_at_every_window_size, the clean-frame readers in run_client_terminal_e2e) never compose with a waiting message, so the bound is untested.",
-            "suggestion": "Bound the waiting-message rows to the room the window leaves for them (keeping the input window framed and the block as exactly two rows directly under it), with a clear indication that older queued rows are not shown, and cover a queued message longer than the window.",
+            "repo_id": "main",
+            "task_id": "20261227174240_answer-any-question-about-the-current-wo",
+            "issue": "The new live work state treats every journal action still marked running as live with no process, lease or startup reconciliation, so after an abrupt stop it reports work that is no longer running and can hide the project's real current release.",
+            "behavior": "If the engine stops abruptly (killed, OOM, power loss) while an action runs and is started again, the chat agent answers that an agent is working when nobody is; and if the killed action was a release-planning action, the answers report the abandoned, never-recorded release as the one being planned and stop reporting the project's actual current release.",
+            "evidence": "src/forgel/work_state.py (diff:main pages 6-8): `_open_actions()` collects every record whose state is running (defaulting to running when absent) and `_working()` / `_planning_release()` treat them as live; `state()` sets `release = None` as soon as `_planning_release` returns a release, and `_planning_release` returns it whenever any open action plans for that never-recorded id. The only closers are `activity.close_open()` in src/forgel/activity.py, reached from daemon.run_daemon's finally (src/forgel/daemon.py hunk) and the atexit hook, which never run on SIGKILL; nothing reconciles already-leaked running records at startup.",
+            "suggestion": "Trust only work that can still be running: reconcile or invalidate running journal records when the engine starts (or tie them to the running process/lease) instead of reporting every running record indefinitely.",
             "action": "rework",
-            "task_id": "20261227174240_keep-a-sent-message-visible-until-the-wo",
             "feedback": [
-              "In forgel_code/screen.py _build_region the rows of waiting owner messages are added in full to the live region, so a queued message (or several) longer than the terminal height makes the region taller than the screen and breaks the fixed place of the input window and the two-line block below it.",
-              "Bound the waiting rows to the room the display actually leaves (never letting the input row count go negative and never letting the composed region exceed the window height), keep the two-line block as exactly two rows directly below the input frame in that case, and prove it with a queued message longer than the window and several queued messages."
+              "The live work state reads every journal action still marked running as work in progress for ever, because its only closers run on a graceful stop (daemon finally / atexit). After an abrupt stop while an action runs, the chat agent reports a working agent indefinitely; after an abrupt stop during release planning it reports that never-recorded release as the current one and suppresses the project's real current release (state() sets release = None when _planning_release finds an open planning action).",
+              "Make the live state ignore work that cannot still be running (for example by reconciling or invalidating stale running records when the engine starts, or tying a running record to the process/lease that owns it), so after an abrupt stop the answers report no working agent and the project's actual current release, or that no release is in progress."
             ]
           },
-          "text": "The newly drawn rows of sent messages still waiting for their turn are added to the live screen region with no bound to the terminal height, so a long queued message overflows the screen and pushes the input window and the two-row block out of the layout.",
+          "text": "The new live work state treats every journal action still marked running as live with no process, lease or startup reconciliation, so after an abrupt stop it reports work that is no longer running and can hide the project's real current release.",
           "supported": true,
-          "reason": "The recorded diff adds waiting messages to the live region without any bound: Composition.waiting_lines returns every owner line in full, ScreenPainter._build_region appends that list unchanged and computes the input row count as min(MAX_INPUT_ROWS + 2, limit - ... - len(waiting) ...), so the count can go negative and the composed region (running + section + indicator + question + waiting + task_view + suggestions + input + block) exceeds the window height when the waiting text is longer than the room. The rework action names the owning task with concrete feedback, so it is usable.",
-          "evidence": "diff:code forgel_code/screen.py: 'def waiting_lines(self, width): ... lines.extend(self.owner_lines(block, width))' (no bound); ScreenPainter._build_region: 'waiting = composition.waiting_lines(width); limit = max(0, height - 1 - BLOCK_ROWS); room = max(0, limit - INPUT_MIN_ROWS - len(waiting))'; 'rows = min(MAX_INPUT_ROWS + 2, limit - len(running) - len(section) - len(indicator) - len(question) - len(waiting) - len(task_view) - len(suggestions))'; 'region = running + section + indicator + question + waiting + task_view + suggestions + region + composition.block_lines(width)'."
+          "reason": "The diff shows live state trusts any journal record still marked running and that the only closers are a graceful daemon finally and an atexit hook, with no startup reconciliation, so after an abrupt stop the state keeps reporting a working agent or an unrecorded planning release and suppresses the real current release.",
+          "evidence": "diff:main pages 2 and 4 (activity.close_open called only from daemon.run_daemon's finally and atexit; no startup call), pages 6-7 (work_state._open_actions treats absent state as running, _working/_planning_release use open actions, state() sets release=None when planning is returned)."
         },
         {
           "index": 4,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "minor",
             "repo_id": "main",
-            "issue": "The real-terminal acceptance for plain-language status answers can never fail: it only asserts the presence of the internal label 'Task stage:' that the previous check already requires and that the scripted answer, which is the engine's raw state block, always contains.",
-            "behavior": "The requirement that the chat agent's answers about the work are phrased in ordinary product language without unexplained internal stage labels is not actually verified by the real-terminal run: an answer that is the raw state block — carrying 'Task stage:', 'Current stage: execution — owner: daemon and coding agent', 'Next stage: verification — owner: ...' — passes the check named 'the answer is written in ordinary words without unexplained internal stage labels'.",
-            "evidence": "diff:main tests/e2e/run_client_terminal_e2e.py Steps.status_answers(): `self._add(\"status answers: the answer is written in ordinary words without unexplained internal stage labels\", bool(answer) and \"Task stage:\" in answer, ...)`, while the same scenario's first check requires `\"Task stage: %s\" % engine_state[\"task_stage\"]` in the answer (so the later condition is implied), and terminal_driver.Bridge answers STATUS_QUESTION with `self._state_text(messages)` — the engine's raw 'Live work state (...)' block — so the answer under test is that block. Audit run output:e2e:6 page 29 shows the check passing with that answer.",
-            "suggestion": "Make the scenario's plain-language check an acceptance that can fail: require an answer phrased in product words and reject answers that present internal stage or role labels as the explanation, while keeping the check that the release, task, stage, working agent and roadmap in the answer agree with the engine's live state.",
+            "task_id": "20261227174240_answer-any-question-about-the-current-wo",
+            "issue": "`task_process_stage` in the live work state is now taken from the release-level stage whenever a release is current, instead of from the current task's own stage.",
+            "behavior": "While a release is running and its current task is at a different stage from the release's overall stage, the reported task process stage names the release's stage rather than the task's own, contradicting the field's meaning.",
+            "evidence": "src/forgel/work_state.py state() (diff:main page 7): in the `elif release is not None` branch `process_stage` is derived from the release's concrete stage (`_PROCESS_FOR_CONCRETE[concrete_release]` or `release_stage(...)`) and the returned dict sets `\"task_process_stage\": process_stage if task is not None else \"\"`; before the change it was `_TASK_PIPELINE.get(task_stage(task), \"execution\")`, derived from the task.",
+            "suggestion": "Derive `task_process_stage` from the current task's own concrete stage and keep the release-derived value only for the overall pipeline position.",
             "action": "rework",
-            "task_id": "20261227174240_prove-live-work-visibility-step-level-pi",
             "feedback": [
-              "In tests/e2e/run_client_terminal_e2e.py Steps.status_answers() the check 'status answers: the answer is written in ordinary words without unexplained internal stage labels' is `bool(answer) and \"Task stage:\" in answer`, which is already implied by the preceding check and is true for the raw state block the terminal bridge returns as the answer, so it cannot fail.",
-              "Rework the scenario so the plain-language criterion is a real acceptance: the answer it judges must be phrased in ordinary product words, and the check must fail when internal stage or role labels (such as 'Task stage:', 'Current stage: execution — owner: ...', 'Next stage:') appear as the explanation, while the agreement between answer and engine state is still verified."
+              "Compute `task_process_stage` from the current task's own concrete stage (mapping it to its process stage as before) instead of reusing the release-level `process_stage`; keep the release-derived value only for the overall pipeline position used by the control-flow section."
             ]
           },
-          "text": "The real-terminal acceptance for plain-language status answers can never fail: it only asserts the presence of the internal label 'Task stage:' that the previous check already requires and that the scripted answer, which is the engine's raw state block, always contains.",
+          "text": "`task_process_stage` in the live work state is now taken from the release-level stage whenever a release is current, instead of from the current task's own stage.",
           "supported": true,
-          "reason": "The recorded diff shows the plain-language check is the weaker condition 'bool(answer) and \"Task stage:\" in answer', while the same scenario's first check already requires the line 'Task stage: %s' % engine_state[\"task_stage\"] in the answer, and the bridge answers the status question with the engine's raw 'Live work state (...)' block, which always contains 'Task stage:'. The check therefore cannot fail when the earlier check passes, so the plain-language criterion is not actually verified. The rework action on the owning task carries concrete feedback.",
-          "evidence": "diff:main tests/e2e/run_client_terminal_e2e.py Steps.status_answers: earlier check builds expected_lines incl. '\"Task stage: %s\" % engine_state[\"task_stage\"]' and requires not missing; then self._add(\"status answers: the answer is written in ordinary words without unexplained internal stage labels\", bool(answer) and \"Task stage:\" in answer, ...); diff:main tests/e2e/terminal_driver.py Bridge._state_text returns the text from 'Live work state (' through 'Next stage:'; Bridge answers STATUS_QUESTION with that text."
+          "reason": "The diff confirms task_process_stage is now the release-derived process stage whenever a release is current instead of the task's own stage, as the finding states.",
+          "evidence": "diff:main page 7: removed '_TASK_PIPELINE.get(task_stage(task), \"execution\")' and added '\"task_process_stage\": process_stage if task is not None else \"\"' where process_stage comes from _PROCESS_FOR_CONCRETE[concrete_release] while a release current."
         },
         {
           "index": 5,
           "finding": {
             "kind": "code_defect",
             "severity": "minor",
-            "repo_id": "code",
-            "issue": "In the fake daemon used by the client's unit checks the snapshot's stage is stored in a variable the per-task loop overwrites, so the release-progress frame it emits carries the last task's status as the release stage.",
-            "behavior": "The fake daemon used to prove the live two-line block emits a release progress frame whose 'stage' field is a task's coarse status (e.g. running/done) instead of the snapshot's recorded release stage, and caches that task status as the snapshot stage; the release-stage path of the client is therefore exercised against wrong data and a stage mix-up would not be caught by these checks.",
-            "evidence": "diff:code tests/fake_daemon.py DaemonServer._event_snapshots: `- stage = snapshot.get(\"stage\") or \"\"` replaced by `+ status = snapshot.get(\"stage\") or \"\"` plus `+ release_stage = snapshot.get(\"release_stage\") or \"\"`; the unchanged per-task loop already does `status = str(entry.get(\"status\") or entry.get(\"state\") or \"\")`; afterwards the release frame is written with `stage=status,` and `previous[key] = {..., \"stage\": status, ...}` while the change test uses `release_stage`.",
-            "suggestion": "Keep the snapshot's recorded stage under a name the task loop does not overwrite and build the release frame's stage and the cached previous stage from it.",
-            "action": "rework",
-            "task_id": "20261227174240_show-a-two-line-live-project-release-and",
-            "feedback": [
-              "In tests/fake_daemon.py _event_snapshots the snapshot-level stage was renamed to `status`, which the per-task loop also assigns to, so after the loop the release progress frame (`stage=status`) and `previous[key][\"stage\"]` carry the last task's status instead of the snapshot's recorded stage.",
-              "Rename the snapshot-level variable (or the loop variable) so the two do not collide, and build the release frame's `stage` and the cached previous stage from the snapshot's recorded stage; cover it with a check that a snapshot containing tasks reports the release's own recorded stage."
-            ]
+            "repo_id": "main",
+            "issue": "The new state-read fast path starts an unbounded daemon thread for every `status`/`tasks` request while a project's work runs, with no pool or cap.",
+            "behavior": "A terminal client continuously refreshing the project state while work runs causes one new request thread per refresh, each opening the ledger and serving the read beside the running work, so sustained polling accumulates threads and adds contention against the work being carried out.",
+            "evidence": "src/forgel/forwarding.py DaemonRequestServer dispatch (diff:main page 4ff): after `_state_read_project` returns a project the code starts `threading.Thread(target=self._serve_connection, args=item, name=f\"forgel-project-queue-{read_project}-state-read\", daemon=True).start()` per request with no bound or reuse; src/forgel/event_stream.py confirms these state queries are refreshed continuously by the terminal client.",
+            "suggestion": "Serve state reads through a bounded worker pool or coalesce concurrent state reads per project instead of one thread per read.",
+            "action": "none"
           },
-          "text": "In the fake daemon used by the client's unit checks the snapshot's stage is stored in a variable the per-task loop overwrites, so the release-progress frame it emits carries the last task's status as the release stage.",
+          "text": "The new state-read fast path starts an unbounded daemon thread for every `status`/`tasks` request while a project's work runs, with no pool or cap.",
           "supported": true,
-          "reason": "The recorded diff shows the snapshot's stage renamed to 'status', which the per-task loop overwrites with each task's status, and the release frame and cached previous stage then use that same variable instead of the snapshot's recorded stage; the finding is minor and its rework feedback is concrete.",
-          "evidence": "diff:code tests/fake_daemon.py DaemonServer._event_snapshots: '- stage = snapshot.get(\"stage\") or \"\"' → '+ status = snapshot.get(\"stage\") or \"\"' and '+ release_stage = snapshot.get(\"release_stage\") or \"\"'; per-task loop 'status = str(entry.get(\"status\") or entry.get(\"state\") or \"\")'; release frame written with 'stage=status' and previous[key]['stage'] = status while the comparison uses 'if release_stage != old.get(\"release_stage\")'."
+          "reason": "The diff confirms one new unbounded daemon thread per status/tasks state read while a project's work runs; recorded as advisory with no action.",
+          "evidence": "diff:main page 5 (forwarding.py): threading.Thread(target=self._serve_connection, args=item, name=f\"forgel-project-queue-{read_project}-state-read\", daemon=True).start() per request with no pool or cap."
         },
         {
           "index": 6,
           "finding": {
             "kind": "code_defect",
             "severity": "minor",
-            "repo_id": "code",
-            "issue": "stream.classify()/stream._event_of() can drop or mis-type a work-progress report that carries an ok flag or an action-name field.",
-            "behavior": "A task or release progress report that also carries an ok flag is discarded as the engine's closing envelope, and a work report that names its task or release in an action-name field is shown as an action instead of updating the work state; the block then keeps the previous stage.",
-            "evidence": "diff:code forgel_code/stream.py: classify() returns None when 'ok' in payload and not _carries_event(payload), while _carries_event() only recognises TEXT/PROPOSAL/QUESTION/ACTION kinds and ACTION_NAME_FIELDS and never the new work='task'/'release' branch; _event_of() checks `kind not in TEXT_KINDS and _first(payload, ACTION_NAME_FIELDS) is not None` (returns _action_event) before the work branch, and the progress branch explicitly excludes `\"work\" in payload` while the action branch does not. _action_outcome() also treats a falsy boolean error (`error: false`) as a failure (`payload.get(\"error\") not in (None, \"\", {}, [])`).",
-            "suggestion": "Treat work-tagged progress reports as work events regardless of an ok flag or a name field, and treat a falsy error flag as no error.",
+            "repo_id": "main",
+            "issue": "The new `stage` fields documented as ordinary words fall back to the raw internal stage or status token when no phrase is available.",
+            "behavior": "Daemon API clients can receive an internal stage or status identifier in the `stage` field of a task or of the current release instead of the ordinary-language phrase the documentation promises.",
+            "evidence": "src/forgel/client_cli.py `_task_stage`: `return work_state.stage_words(progress.TASK, stage, status) or stage`; `release_view`: `stage = str(info.get(\"stage\") or \"\") or status` followed by `work_state.stage_words(progress.RELEASE, stage, status) or stage`, while docs/daemon-api.md (diff:main) states the task objects and current release carry the concrete stage 'in the project's ordinary words'.",
+            "suggestion": "Return an empty stage instead of the raw internal stage or status identifier when no ordinary phrase exists, so the documented wording contract holds for every state.",
             "action": "none"
           },
-          "text": "stream.classify()/stream._event_of() can drop or mis-type a work-progress report that carries an ok flag or an action-name field.",
+          "text": "The new `stage` fields documented as ordinary words fall back to the raw internal stage or status token when no phrase is available.",
           "supported": true,
-          "reason": "The recorded diff supports each part of the minor code-reading finding: an object with 'ok' whose kind/name is not in the recognised sets is dropped by classify via _carries_event (which has no work branch); the action-name branch in _event_of runs before the work branch and, unlike the identifier-progress branch, does not exclude 'work' in payload; and _action_outcome treats a falsy error as a failure. It carries action 'none', so it is not blocking.",
-          "evidence": "diff:code forgel_code/stream.py: classify: 'if \"ok\" in payload and not _carries_event(payload): return None'; _carries_event checks only kind in (QUESTION_KINDS | PROPOSAL_KINDS | ACTION_KINDS | TEXT_KINDS) and _first(payload, ACTION_NAME_FIELDS); _event_of's action branch '(kind not in TEXT_KINDS and _first(payload, ACTION_NAME_FIELDS) is not None)' precedes the work branch and the progress branch has '\"work\" not in payload'; _action_outcome: 'if payload.get(\"error\") not in (None, \"\", {}, []): return ACTION_FAILED'."
+          "reason": "The diff confirms the stage fields fall back to the raw stage or status token when no ordinary phrase exists, contrary to the documented wording contract; recorded as advisory with no action.",
+          "evidence": "diff:main page 4: client_cli _task_stage 'return work_state.stage_words(...) or stage' and release_view '\"stage\": work_state.stage_words(...) or stage'; diff:main page 1 docs/daemon-api.md states the stage is carried 'in the project's ordinary words'."
         }
       ],
       "rejected_findings": [],
@@ -716,7 +762,7 @@
           {
             "kind": "unit",
             "command": "python3 -m unittest discover -s tests -t . -v",
-            "exit_code": 1
+            "exit_code": 0
           },
           {
             "kind": "e2e",
@@ -746,7 +792,7 @@
           {
             "kind": "e2e",
             "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
-            "exit_code": 0
+            "exit_code": 1
           },
           {
             "kind": "e2e",
@@ -777,7 +823,31 @@
           {
             "id": "20261227174240_prove-live-work-visibility-step-level-pi",
             "status": "done",
-            "acceptance": [],
+            "acceptance": [
+              "A1: The declared real-terminal proof reports the sent message staying on the screen at every sampled moment from sending until its work output appears, and reaching the engine once with the typed text. Judged by the real-terminal proof.",
+              "A2: That proof fails, naming the offending moment and what it observed, when the sent message is absent at any sampled moment or its work output never appears. Judged by review.",
+              "A3: The declared real-terminal proof reports the message taken at the next single step of the planner, the requirements writer, the coding agent, the verification step, the reviewer, the release auditor and the release finalizer, each in its own run. Judged by the real-terminal proof.",
+              "A4: Each of those seven runs proves the pickup from the client's own input window and screen against a real engine, with the agent's remaining steps waiting until the message is handled and the work then carrying on to its own outcome, and none proves a stage through a substitute for the terminal. Judged by review.",
+              "A5: The declared real-terminal proof reports the two-line block directly below the input window following the work by itself through planning, execution, verification, review, release audit and release finalization, showing the current project, the release with its concrete stage, the finished and total task counts and the current task with its concrete stage, while keeping exactly two lines directly below the input frame with no artefacts elsewhere on the screen. Judged by the real-terminal proof.",
+              "A6: In that proof the values shown are the ones the engine holds at the sampled moment, the counts are those of the release named on the same line, and no other project's work appears. Judged by the real-terminal proof.",
+              "A7: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and never another project's work. Judged by the project's checks.",
+              "A8: The declared real-terminal proof reports the concrete actions of the work shown individually and in succession, each with its object, outcome and attribution, rather than only the change from one task to the next. Judged by the real-terminal proof.",
+              "A9: The declared real-terminal proof reports a change larger than one page drawn as one page with a visible marker stating how many changed lines are not shown, with the rest reached without the change being worked out again. Judged by the real-terminal proof.",
+              "A10: The declared real-terminal proof reports the main area keeping the history of work on the release, naming its stages and its tasks and not only task transitions. Judged by the real-terminal proof.",
+              "A11: The declared real-terminal proof reports the chat agent, asked from the terminal while a task is at a concrete stage, answering with the current release and its stage, the current task and its concrete stage, the working agent and its action, and what is recorded for later releases, all agreeing with the engine's live state at that moment. Judged by the real-terminal proof.",
+              "A12: The declared real-terminal proof reports that with a release chosen and its planning under way, the chat agent names that release and says planning is under way and never reports that no release is in progress. Judged by the real-terminal proof.",
+              "A13: The answer read from the terminal carries no internal stage label, raw record field label or raw role identifier of the engine's state record and uses the ordinary words the owner meets on the screen. Judged by the real-terminal proof.",
+              "A14: The project's checks confirm the state and live reports the client reads carry the concrete task stage, the concrete release stage with its finished and total task counts, and the project's identity, and that a report never carries another project's work. Judged by the project's checks.",
+              "A15: The project's checks confirm state queries are answered from the state as it stands, are never reported as actions of the work, and never wait behind the work running for the project they read. Judged by the project's checks.",
+              "A16: The project's checks confirm one ordinary wording per stage and role, the same stage reading the same way on the screen and in the answers, with the review stage reading its own ordinary word and no stage or role reading as an internal identifier. Judged by the project's checks.",
+              "A17: Each scenario of the proof settles an observable condition read from the screen and the records rather than a timing guess, and state is reset before each scenario or related group so execution order cannot change any outcome, at a cost proportionate to what it serves. Judged by review.",
+              "A18: The declared real-terminal proof passes its whole set starting from reset state. Judged by the real-terminal proof.",
+              "A19: Each scenario of the proof turns red, naming the broken property and what it observed, when the behaviour it proves regresses: a disappearing message, a message waiting for a handover or a task end, a block that stops following the work or loses its place, a diff not shortened or its rest unreachable, an answer contradicting the live state or carrying internal labels. Judged by review.",
+              "A20: The real-terminal checks already in force remain in force; any changed check is one that contradicted a recorded owner decision and is justified in the record of what was changed and why. Judged by review.",
+              "A21: The record of what the task delivered names each engine-side change made and the proof that required it. Judged by review.",
+              "A22: The record of what the task delivered names every scenario removed from the declared proof together with its justification, and no scenario is dropped silently. Judged by review.",
+              "A23: The change stays within the owner-facing state, live reports, state answers and wording, with the work's stages, gates, owners and release policy unchanged and the terminal client's own behaviour unchanged here. Judged by review."
+            ],
             "qa_status": "pass",
             "review_status": "pass"
           },
@@ -831,6 +901,36 @@
             "acceptance": [],
             "qa_status": "pass",
             "review_status": "pass"
+          },
+          {
+            "id": "20261229193413_complete-a-remote-daemon-session-in-forg",
+            "status": "done",
+            "acceptance": [
+              "A0 In a session opened against a remote daemon, a typed message produces that daemon's answer and part of the answer text is on the screen before the request has ended, with the complete answer present once it has ended.",
+              "A1 While a request runs in a session opened against a remote daemon, the session shows the request as in flight and the sent message remains on the screen from sending until the request ends; after the request ends the running indication is gone.",
+              "A2 A question raised by the remote daemon — while a request runs and while the session waits at the prompt — is displayed with its own words, its offered answers and a typed-answer form, its single-choice, several-choice and typed-answer behaviour matches that of a same-machine question, the owner's answer takes effect on the remote daemon for that question, the asking work continues, and the question leaves the screen.",
+              "A3 A session opened against a remote daemon yields no locally started daemon, no local access record used and no locally recorded work, while the remote daemon performs the work.",
+              "A4 The client repository's own set of checks runs to completion with every check passing and no check reported as failing, erroring, skipped or an expected failure.",
+              "A5 No existing check of the client repository has been deleted, disabled, skipped, marked as an expected failure or weakened, and the checks covering the remote-session behaviour fail against a remote session in which the answer is not shown as it arrives, the request is not shown as in flight with the sent message visible, or a raised question is not displayed or its answer not delivered."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
+            "status": "done",
+            "acceptance": [
+              "A1: Connecting to a local daemon whose recorded interface is a local name completes against the local listener, the daemon answers, and the caller receives the same same-machine connection outcome as for a loopback address record, naming the daemon reached and the port used.",
+              "A2: A local name that resolves to more than one address on the local machine, where only one of them has a listener, still reaches that listener and completes the connection, and the wait for the daemon stays bounded.",
+              "A3: The same-machine safeguards hold for a local name exactly as for an address: material that is not private to the current operating-system user, a listener that is not the daemon of that engine home, an answer that is not a daemon, and a listener that stays silent each produce the existing outcome, the credential is never sent to an unconfirmed listener and never appears in a failure or in a connection's textual form, and no daemon is started.",
+              "A4: While connecting to a same-machine daemon — by a loopback address, by an address not on the machine, by a local name, or by a name resolving outside the machine — no connection attempt is recorded to any address that is not on the local machine.",
+              "A5: A recorded address not on the local machine, or a recorded name that cannot be established as resolving only to addresses on the local machine, is refused with the existing local-access refusal, which also reports the daemon as unavailable, states that the recorded address is not local to the machine and that the connection is refused, leaves every listener untouched and discloses no credential.",
+              "A6: A local name that resolves to an address on the local machine where nothing is listening fails as a daemon that is unavailable within the bounded wait, without the library starting any process or daemon.",
+              "A7: The new behaviour is covered through the real library against a real local listener — success by a local name, success where a name resolves to several local addresses and only one answers, refusal of a name resolving outside the machine, refusal of an address outside the machine, and the absence of any connection attempt outside the machine — and the whole suite of the library completes green with no check skipped, disabled or removed.",
+              "A8: Review of the library's description of same-machine access confirms that it states that a local-name record is reached on the same machine and that a name or address not on the local machine is refused before anything is contacted, and that it no longer claims a local name is refused for not being a literal loopback address."
+            ],
+            "qa_status": "pass",
+            "review_status": "pass"
           }
         ],
         "known_repos": [
@@ -844,7 +944,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 15,
+  "revision": 20,
   "state_history": [
     {
       "status": "planned",
