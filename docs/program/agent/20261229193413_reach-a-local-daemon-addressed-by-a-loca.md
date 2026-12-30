@@ -3,8 +3,8 @@
 - Task: `20261229193413_reach-a-local-daemon-addressed-by-a-loca`
 - Status: `done`
 - Repository: `sdk`
-- Steps: 33
-- Finished: 2026-12-30T00:00:00+00:00
+- Steps: 51
+- Finished: 2026-12-30T00:02:24+00:00
 
 ## Requirements
 
@@ -20,9 +20,7 @@
 
 ## Assumptions
 
-- A local name is resolved once while connecting within the bounded wait; the verified local address that accepted is used for later transports so subsequent requests never leave the machine.
-- On the local machine means loopback addresses and addresses bindable on this machine's own interfaces; unspecified and multicast addresses are not treated as local.
-- Resolved targets are ordered stably so link-local addresses are tried after loopback and assigned addresses; all resolved addresses must be local before any connection attempt.
+- none
 
 ## Test Removals
 
@@ -33,11 +31,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 33
-- Estimated input tokens (all calls): 1844558
-- Provider input/output tokens: 2433138 / 37559
-- Provider cache hit/miss tokens: 2367488 / 65650
-- Estimated prompt at the end: 77915 tokens
+- Model calls: 51
+- Estimated input tokens (all calls): 2592279
+- Provider input/output tokens: 3285093 / 44749
+- Provider cache hit/miss tokens: 3178240 / 106853
+- Estimated prompt at the end: 55535 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261229193413_reach-a-local-daemon-addressed-by-a-loca.md`)
@@ -214,7 +212,7 @@ An application that uses the library to talk to the daemon on the same machine s
 
 ## Summary
 
-Implemented same-machine daemon reachability when the recorded local interface is a local host name. The connection layer now accepts a recorded address or host name, resolves it within the bounded wait, refuses any recorded interface that is not on the local machine (including names resolving outside it, mixed local/non-local resolutions, unresolvable names, unspecified/multicast addresses and unusable host strings) with the existing RefusedLocalAccessFailure before any connection is attempted, and connects only to confirmed local targets. The listener identity handshake, private-material checks, credential handling, bounded waits and never-start-a-daemon behaviour are unchanged. A local connection records the verified local address that accepted for later transports, so requests never re-resolve the name. Resolution targets are stably ordered so scoped link-local addresses are tried after loopback and assigned addresses. README and the connection module description now state that a local-name record is reached on the same machine and that a non-local name or address is refused before anything is contacted. Tests replace the old local-name refusal expectation with local-name success and add coverage for multi-address local-name failover, refusal of outside addresses/names/mixed/unresolvable names, bounded refusal with nothing listening, local-name safeguards and recorded absence of any connection attempt outside the machine. The full suite (145 tests) passes.
+Reworked the test change to address the reviewer's blocking defect (unjustified test removal). The existing test `test_refuses_non_loopback_recorded_address_without_connecting` is no longer deleted: it is kept under its original name at its original position and rewritten for the new expected behaviour — it now checks that recorded non-local/unusable interfaces (`0.0.0.0`, `192.0.2.10`, `""`, `bad/host`) are refused with the existing local-access refusal that also reports the daemon as unavailable and states the address is not local to the machine, with no connection made and no credential disclosed, while the local-name case (`localhost`) moved to the new success test `test_connects_to_local_daemon_recorded_under_a_local_name`. The duplicate newly added refusal test was merged into this one so no test is removed relative to the base revision. The implementation (sdk/connection.py) and documentation (README.md) from the previous attempt are unchanged: a recorded local host name that resolves only to addresses on this machine is reached on the same machine with the same safeguards, and a recorded address or name not on this machine is refused before anything is contacted. Verified by running the connection test module (34 tests OK) and the full library suite (145 tests OK, none skipped).
 
 ## Files Changed
 
@@ -233,149 +231,152 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_connection", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_connection", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_connection", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_connection", "-v"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 0.000142, "status": "passed", "test": "tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000173, "status": "passed", "test": "tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command", "type": "test_start"}
 passed tests.test_connection.BoundaryTests.test_categories_are_distinguishable_and_stable (0.000s)
 running tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command
-passed tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command (0.111s)
-FORGEL_TEST_EVENT {"duration": 0.110512, "status": "passed", "test": "tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command", "type": "test_finish"}
+passed tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command (0.110s)
+FORGEL_TEST_EVENT {"duration": 0.110144, "status": "passed", "test": "tests.test_connection.BoundaryTests.test_connections_need_no_engine_and_invoke_no_command", "type": "test_finish"}
 running tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder", "type": "test_start"}
 passed tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053292, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053478, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_accepts_private_access_files_inside_a_private_folder", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default
 passed tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.05278, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name
-passed tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name (0.055s)
-FORGEL_TEST_EVENT {"duration": 0.055454, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name", "type": "test_finish"}
-running tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token
+FORGEL_TEST_EVENT {"duration": 0.053266, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_configured_engine_home_environment_is_used_by_default", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.0538, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_recorded_under_a_local_name", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token", "type": "test_start"}
-passed tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token (0.053s)
-running tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home
-FORGEL_TEST_EVENT {"duration": 0.053119, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token", "type": "test_finish"}
+running tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token
+passed tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053886, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_connects_to_local_daemon_without_configuring_a_token", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home", "type": "test_start"}
-passed tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home (0.054s)
+running tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home
+passed tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home (0.053s)
 running tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default
-FORGEL_TEST_EVENT {"duration": 0.053974, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053391, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_default_engine_home_is_the_users_engine_home", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default", "type": "test_start"}
-passed tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.052546, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default (0.059s)
 running tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent
-passed tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent (0.207s)
-FORGEL_TEST_EVENT {"duration": 0.206954, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.058513, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_explicit_engine_home_overrides_the_default", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent (0.206s)
+FORGEL_TEST_EVENT {"duration": 0.205697, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_identity_is_confirmed_before_the_credential_is_ever_sent", "type": "test_finish"}
 running tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential
-passed tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential (0.105s)
-FORGEL_TEST_EVENT {"duration": 0.105451, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential (0.110s)
+FORGEL_TEST_EVENT {"duration": 0.110151, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_confirms_the_listener_before_sending_the_credential", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_refuses_non_private_material_before_connecting", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_local_name_refuses_non_private_material_before_connecting
 passed tests.test_connection.LocalConnectionTests.test_local_name_refuses_non_private_material_before_connecting (0.152s)
-FORGEL_TEST_EVENT {"duration": 0.151578, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_refuses_non_private_material_before_connecting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.151807, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_refuses_non_private_material_before_connecting", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_silent_listener_fails_within_the_bounded_wait", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_local_name_silent_listener_fails_within_the_bounded_wait
 passed tests.test_connection.LocalConnectionTests.test_local_name_silent_listener_fails_within_the_bounded_wait (0.256s)
-FORGEL_TEST_EVENT {"duration": 0.256394, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_silent_listener_fails_within_the_bounded_wait", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_nothing_listening_reports_unavailable_without_starting_one", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_local_name_with_nothing_listening_reports_unavailable_without_starting_one
+FORGEL_TEST_EVENT {"duration": 0.255878, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_silent_listener_fails_within_the_bounded_wait", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_nothing_listening_reports_unavailable_without_starting_one", "type": "test_start"}
 passed tests.test_connection.LocalConnectionTests.test_local_name_with_nothing_listening_reports_unavailable_without_starting_one (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.002993, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_nothing_listening_reports_unavailable_without_starting_one", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_several_local_addresses_reaches_the_listening_one", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_local_name_with_several_local_addresses_reaches_the_listening_one
+FORGEL_TEST_EVENT {"duration": 0.002591, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_nothing_listening_reports_unavailable_without_starting_one", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_several_local_addresses_reaches_the_listening_one", "type": "test_start"}
 passed tests.test_connection.LocalConnectionTests.test_local_name_with_several_local_addresses_reaches_the_listening_one (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053823, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_several_local_addresses_reaches_the_listening_one", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable", "type": "test_start"}
 running tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable
-passed tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable (0.255s)
-running tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine
-FORGEL_TEST_EVENT {"duration": 0.254532, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.05371, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_local_name_with_several_local_addresses_reaches_the_listening_one", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable (0.257s)
+FORGEL_TEST_EVENT {"duration": 0.257486, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_missing_or_unusable_local_material_reports_unavailable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine", "type": "test_start"}
-passed tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine (0.562s)
+running tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine
+passed tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine (0.561s)
 running tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one
-FORGEL_TEST_EVENT {"duration": 0.562181, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.56132, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_never_attempts_a_connection_outside_the_machine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one", "type": "test_start"}
 passed tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one (0.001s)
-running tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user
-FORGEL_TEST_EVENT {"duration": 0.00136, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00147, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_no_daemon_reports_unavailable_without_starting_one", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user", "type": "test_start"}
-passed tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user (0.459s)
-running tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting
-FORGEL_TEST_EVENT {"duration": 0.458816, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user", "type": "test_finish"}
+running tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user
+passed tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user (0.458s)
+FORGEL_TEST_EVENT {"duration": 0.457618, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_local_material_not_private_to_the_current_user", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting", "type": "test_start"}
-passed tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting (0.153s)
-FORGEL_TEST_EVENT {"duration": 0.153376, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting", "type": "test_start"}
+running tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting
+passed tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting (0.154s)
 running tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting
-passed tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting (0.304s)
-FORGEL_TEST_EVENT {"duration": 0.304325, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_refuses_recorded_address_not_local_to_the_machine_without_connecting", "type": "test_start"}
-running tests.test_connection.LocalConnectionTests.test_refuses_recorded_address_not_local_to_the_machine_without_connecting
-passed tests.test_connection.LocalConnectionTests.test_refuses_recorded_address_not_local_to_the_machine_without_connecting (0.611s)
-FORGEL_TEST_EVENT {"duration": 0.611056, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_recorded_address_not_local_to_the_machine_without_connecting", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.153995, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_local_name_that_cannot_be_resolved_before_connecting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting (0.306s)
+running tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting
+FORGEL_TEST_EVENT {"duration": 0.305803, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_name_resolving_outside_the_machine_before_connecting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting (0.611s)
 running tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait
-passed tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait (0.254s)
+FORGEL_TEST_EVENT {"duration": 0.611042, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_refuses_non_loopback_recorded_address_without_connecting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait", "type": "test_start"}
+passed tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait (0.256s)
 running tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number
-FORGEL_TEST_EVENT {"duration": 0.254167, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.256403, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_silent_listener_fails_within_the_bounded_wait", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number", "type": "test_start"}
 passed tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001733, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001563, "status": "passed", "test": "tests.test_connection.LocalConnectionTests.test_timeout_must_be_a_positive_finite_number", "type": "test_finish"}
 running tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token", "type": "test_start"}
 passed tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053057, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token", "type": "test_finish"}
 running tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message
-FORGEL_TEST_EVENT {"duration": 0.053161, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_daemon_message_cannot_disclose_the_access_token", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message", "type": "test_start"}
-passed tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message (0.207s)
-running tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token
-FORGEL_TEST_EVENT {"duration": 0.206648, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message", "type": "test_finish"}
+passed tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message (0.205s)
+FORGEL_TEST_EVENT {"duration": 0.204835, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_daemon_refusals_report_the_daemons_own_code_and_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token", "type": "test_start"}
+running tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token
 passed tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token (0.104s)
-FORGEL_TEST_EVENT {"duration": 0.104475, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token", "type": "test_finish"}
-running tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token
+FORGEL_TEST_EVENT {"duration": 0.104264, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_hostname_mismatch_refuses_without_sending_the_token", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token", "type": "test_start"}
-passed tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token (0.052s)
+running tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token
+passed tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token (0.053s)
 running tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon
-FORGEL_TEST_EVENT {"duration": 0.051789, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053082, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_plaintext_peer_is_never_given_the_token", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon", "type": "test_start"}
-passed tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon (0.205s)
-FORGEL_TEST_EVENT {"duration": 0.205439, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls", "type": "test_start"}
+passed tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon (0.203s)
 running tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls
-passed tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls (0.054s)
-FORGEL_TEST_EVENT {"duration": 0.053586, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.203385, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_remote_attempt_never_reads_local_material_or_addresses_a_local_daemon", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls", "type": "test_start"}
+passed tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.053131, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_remote_connection_verifies_peer_and_sends_token_over_tls", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait", "type": "test_start"}
 running tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait
-passed tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait (0.255s)
-FORGEL_TEST_EVENT {"duration": 0.255166, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait", "type": "test_finish"}
-running tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token
+passed tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait (0.254s)
+FORGEL_TEST_EVENT {"duration": 0.253997, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_silent_tls_peer_fails_within_the_bounded_wait", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token", "type": "test_start"}
-passed tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token (0.061s)
-FORGEL_TEST_EVENT {"duration": 0.06144, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token", "type": "test_finish"}
+running tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token
+passed tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token (0.062s)
+FORGEL_TEST_EVENT {"duration": 0.061756, "status": "passed", "test": "tests.test_connection.RemoteTlsTests.test_untrusted_peer_certificate_refuses_without_sending_the_token", "type": "test_finish"}
 running tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting", "type": "test_start"}
-passed tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting (0.152s)
-FORGEL_TEST_EVENT {"duration": 0.152115, "status": "passed", "test": "tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection", "type": "test_start"}
+passed tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting (0.153s)
 running tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection
-passed tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection (0.305s)
-FORGEL_TEST_EVENT {"duration": 0.305153, "status": "passed", "test": "tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.153286, "status": "passed", "test": "tests.test_connection.RemoteValidationTests.test_malformed_remote_addresses_refused_before_connecting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection", "type": "test_start"}
+passed tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection (0.304s)
+FORGEL_TEST_EVENT {"duration": 0.303968, "status": "passed", "test": "tests.test_connection.RemoteValidationTests.test_missing_remote_settings_refused_without_any_connection", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting", "type": "test_start"}
 running tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting
 passed tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting (0.152s)
-FORGEL_TEST_EVENT {"duration": 0.15224, "status": "passed", "test": "tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.152269, "status": "passed", "test": "tests.test_connection.RemoteValidationTests.test_unusable_token_refused_before_connecting", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 34 tests in 5.421s
+Ran 34 tests in 5.429s
 
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 34, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
@@ -384,51 +385,22 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 34, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- read_file: sdk/connection.py — read connection logic for local daemon access
-- read_file: README.md — read documentation about same-machine access
-- search_files: loopback|is_loopback|getaddrinfo|gethostbyname|_open_tcp|resolve @ sdk/connection.py — locate local interface parsing and TCP connect logic
-- search_files: loopback|localhost|hostname|local name @ tests/test_connection.py — find the existing expectation that a local name is refused
-- read_files: 2 file(s) — read local access material validation and connect paths
-- read_file: sdk/connection.py — read host/endpoint parsing and resolve helpers
-- context_page: obs-5 page 2 — read local connect implementation from the paged observation
-- read_file: tests/test_connection.py — read connection test harness and existing local tests
-- read_file: tests/test_connection.py — read remaining local connection tests
-- read_file: tests/test_connection.py — read the existing local-name refusal test in detail
-- read_file: sdk/__init__.py — check public API exports
-- search_files: def test_ @ tests/test_connection.py — list existing connection tests
-- read_file: tests/test_connection.py — read unavailable and silent listener local tests
-- search_files: _host|_port|base_url|_open_transport|_host_header @ sdk/client.py — see how connection fields are used by the client
-- search_files: _host|_open_transport|host_header|base_url @ sdk/connection.py — list remaining places connection host is used
-- search_files: _read_local_access|_open_tcp|_resolve\(|_establish_local|_is_loopback @ . — find all callers and tests referencing internals
-- read_file: sdk/connection.py — read transport opening for connection reuse
-- search_files: loopback|loop-back|non-loopback|local name|host name @ README.md — find all documentation statements about loopback-only acceptance
-- search_files: loopback @ . — find any other doc or code statements about loopback-only acceptance
-- read_file: tests/test_connection.py — read test case helpers and imports
-- edit_file: sdk/connection.py — update module description of same-machine access
-- edit_file: sdk/connection.py — replace loopback-only check with local-machine address checks
-- edit_file: sdk/connection.py — accept a usable local host instead of only a loopback literal
-- edit_file: sdk/connection.py — connect only to verified local targets and refuse non-local names
-- edit_file: sdk/connection.py — connect the local daemon only through its verified local addresses
-- edit_file: sdk/connection.py — keep later transports on the verified local address
-- run: ['python3', '-c', "import socket; print(socket.getaddrinfo('localhost', 80, type=socket.SOCK_STREAM)); print(socket.getaddrinfo('127.0.0.1', 80, type=socket.SOCK_STREAM)); import sdk.connection as c; print([c._address_on_this_machine(a) for a in ['127.0.0.1','::1','0.0.0.0','192.0.2.10','::ffff:127.0.0.1']])"] — check local name resolution and local-address detection in this sandbox
-- run: ['python3', '-c', "import socket\nfor addr in [('fe80::1', 0, 0, 1), ('::1', 0, 0, 0), ('fe80::1', 0, 0, 0)]:\n    s=socket.socket(socket.AF_INET6, socket.SOCK_STREAM)\n    try:\n        s.bind(addr); print(addr, 'ok')\n    except OSError as e:\n        print(addr, 'fail', e)\n    finally:\n        s.close()\n"] — verify binding probe works for scoped link-local local address
-- edit_file: sdk/connection.py — support scoped local addresses in the local-machine probe
-- edit_file: sdk/connection.py — pass the resolved scope id when confirming a local address
-- edit_file: tests/test_connection.py — replace local-name refusal test with new local-name behaviour tests
-- edit_file: tests/test_connection.py — import ipaddress for the loopback-attempt assertion
-- edit_file: tests/test_connection.py — add deterministic local-name resolution helper for tests
-- run: ['python3', '-m', 'unittest', 'tests.test_connection', '-v'] — run the connection test module to validate the change
-- context_page: obs-33 page 2 — inspect the new test failures from the long test output
-- context_page: obs-33 page 5 — read the failure summary section of the test output
-- run: ['python3', '-c', "import socket\nfor flags in (0, socket.AI_ADDRCONFIG):\n    print(flags, socket.getaddrinfo('localhost', 80, type=socket.SOCK_STREAM, flags=flags))\n"] — check whether address-config flag removes the scoped link-local target
-- edit_file: sdk/connection.py — try loopback and assigned addresses before scoped link-local targets
-- edit_file: README.md — update README description of same-machine access
-- edit_file: README.md — update README refusal description for non-local interfaces
-- edit_file: README.md — update refusal summary row in README
-- run: ['python3', '-m', 'unittest', 'tests.test_connection', '-v'] — rerun connection tests after ordering and doc updates
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.', '-v'] — verify the whole repository test suite stays green
-- search_files: loopback|non-loopback @ README.md — confirm no stale loopback-only claims remain in README
-- search_files: loopback @ sdk — confirm no stale loopback-only claims remain in library code
-- read_file: sdk/connection.py — review the new local address checks
-- read_file: sdk/connection.py — review target resolution and local-only connection
-- read_file: pyproject.toml — check for repository lint or formatting configuration
+- search_files: def test_ @ tests/test_connection.py
+- search_files: not local|not on the local machine|local name|localhost|_address_on_this_machine @ sdk/connection.py
+- recall: from 10 — check the original expectation that was removed
+- bash: grep -o 'test_refuses_non_loopback_recorded_address_without_connecting.\{0,1800\}' .forgel/agent/20261229193413_reach-a-local-daemon-addressed-by-a-loca.transcript.jsonl | head -c 4000 — find the original body of the removed test to restore or replace it properly
+- search_files: test_refuses_non_loopback_recorded_address_without_connecting @ .forgel
+- recall: from 7 — locate the removed test body in the earlier read of the test file
+- read_file: tests/test_connection.py
+- recall: from 5 — find the original removed test body in the earlier reads
+- context_page: obs-11 page 2 — see the original removed test lines in the earlier read
+- recall: from 5 — read the middle pages of the earlier test file read
+- recall: from 5 — read the original test that was removed
+- read_file: tests/test_connection.py
+- read_file: sdk/connection.py
+- search_files: loopback|local name|not local|localhost @ README.md
+- read_file: README.md
+- edit_file: tests/test_connection.py
+- edit_file: tests/test_connection.py
+- run: ['python3', '-m', 'unittest', 'tests.test_connection', '-v'] — verify the updated test module passes
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.', '-v'] — confirm the whole library suite stays green with none skipped
