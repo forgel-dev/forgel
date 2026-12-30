@@ -252,12 +252,8 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
-    {
-      "status": "failed",
-      "at": "2026-12-28T10:18:42+00:00"
-    },
     {
       "status": "pending",
       "at": "2026-12-28T10:19:10+00:00"
@@ -453,11 +449,15 @@
     {
       "status": "running",
       "at": "2026-12-30T15:04:26+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T15:26:11+00:00"
     }
   ],
   "created_at": "2026-12-27T17:42:41+00:00",
   "started_at": "2026-12-30T15:01:13+00:00",
-  "finished_at": "2026-12-30T15:04:25+00:00",
+  "finished_at": "2026-12-30T15:26:11+00:00",
   "result": {
     "summary": "Addressed the remaining review defect on AC-21 (R20): the record of what the task delivered now exists in the repository's readable content. Added a subsection \"Engine-side changes required by these proofs\" to the client-terminal gate documentation in tests/e2e/README.md, directly after the description of the twelve new real-terminal scenarios. It names each engine-side change made for the proofs together with the proof that required it: (1) the concrete stage of the current task in the owner-facing state — required by work_block_live and status_answers; (2) the concrete stage of the current release with its finished and total task counts — required by work_block_live and status_answers; (3) the project's name on every live report — required by work_block_live and release_history_actions; (4) state reads answered without being reported as work or queued behind running work — required by work_block_live, status_answers and release_history_actions; (5) one shared ordinary wording of stages and roles, with the review stage reading its own ordinary word — required by work_block_live and status_answers. The record also states that no scenario was removed from the declared set and points to the recorded justification of the two no-project scenarios retired earlier in the same section. No code, test or declared scenario was changed in this attempt; all previously delivered engine-side support and proof scenarios remain in place unchanged. Verification: documentation-only change, so no test was added (documentation is judged by review); no existing test reads the gate documentation (searched tests for references to it). The task unit test command passed on the same code in the previous attempt (183 tests, 0 failures), and the whole declared real-terminal scenario set passed from reset state (59 of 59 scenarios).",
     "files_changed": [
@@ -5095,7 +5095,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 3,
+      "attempts": 4,
       "next_at": ""
     },
     "spec_rework_count": 1,
