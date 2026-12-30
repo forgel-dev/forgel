@@ -23,7 +23,7 @@ Make Forgel Code and the engine report work truthfully and pick up owner message
 
 ## Tasks
 
-- `20261227174240_answer-any-question-about-the-current-wo` — Answer any question about the current work state accurately and in plain language (main, pending)
+- `20261227174240_answer-any-question-about-the-current-wo` — Answer any question about the current work state accurately and in plain language (main, done)
 - `20261227174240_keep-a-sent-message-visible-until-the-wo` — Keep a sent message visible until the work output for it appears (code, done)
 - `20261227174240_prove-live-work-visibility-step-level-pi` — Prove live work visibility, step-level pickup and status answers in a real-terminal end-to-end run (main, done)
 - `20261227174240_report-the-concrete-task-stage-release-s` — Report the concrete task stage, release stage with counts, work actions and release history on the live work stream (main, done)
@@ -33,6 +33,7 @@ Make Forgel Code and the engine report work truthfully and pick up owner message
 - `20261229193413_complete-a-remote-daemon-session-in-forg` — Complete a remote daemon session in Forgel Code and keep the client repository's checks green (code, pending)
 - `20261229193413_reach-a-local-daemon-addressed-by-a-loca` — Reach a local daemon addressed by a local name without leaving the machine (sdk, done)
 - `20261230040927_keep-an-arriving-answer-arriving-while-t` — Keep an arriving answer arriving while the owner types in Forgel Code (code, pending)
+- `20261230054521_install-forgel-code-from-its-source-snap` — Install Forgel Code from its source snapshot without relying on an external text-search utility (code, pending)
 
 ## Audit
 

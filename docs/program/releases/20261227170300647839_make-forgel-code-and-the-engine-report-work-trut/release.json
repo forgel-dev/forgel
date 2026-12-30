@@ -11,14 +11,14 @@
   "tasks": [
     "20261229193413_complete-a-remote-daemon-session-in-forg",
     "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
+    "20261230040927_keep-an-arriving-answer-arriving-while-t",
     "20261227174240_report-the-concrete-task-stage-release-s",
     "20261227174240_take-a-queued-owner-message-at-every-sin",
     "20261227174240_keep-a-sent-message-visible-until-the-wo",
     "20261227174240_show-a-two-line-live-project-release-and",
     "20261227174240_show-concrete-work-actions-one-page-diff",
     "20261227174240_answer-any-question-about-the-current-wo",
-    "20261227174240_prove-live-work-visibility-step-level-pi",
-    "20261230040927_keep-an-arriving-answer-arriving-while-t"
+    "20261227174240_prove-live-work-visibility-step-level-pi"
   ],
   "repos": {
     "main": {
@@ -944,7 +944,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 20,
+  "revision": 22,
   "state_history": [
     {
       "status": "planned",
