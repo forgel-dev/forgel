@@ -28,7 +28,7 @@
     ]
   },
   "created_at": "2026-12-30T21:43:03+00:00",
-  "status": "planned",
+  "status": "running",
   "tasks": [
     "20261230214302_remove-task-acceptance-completely-from-t",
     "20261230214302_remove-the-accept-command-from-forgel-co",
@@ -40,8 +40,8 @@
       "base_version": "0.24.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.25.0",
+      "version": "0.25.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -53,8 +53,8 @@
       "base_version": "0.16.0",
       "base_source": "changelog 0.1.0",
       "preset": "python",
-      "planned_version": "",
-      "version": "",
+      "planned_version": "0.17.0",
+      "version": "0.17.0",
       "status": "pending",
       "tag": "",
       "sha": "",
@@ -72,11 +72,16 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 1,
+  "revision": 2,
   "state_history": [
     {
       "status": "planned",
       "at": "2026-12-30T21:43:03+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-30T21:44:06+00:00"
     }
-  ]
+  ],
+  "next_at": ""
 }
