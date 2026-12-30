@@ -369,7 +369,12 @@ class EscalationRoutingTest(unittest.TestCase):
         stored = get_task(self.layout, str(owner["id"]))
         assert stored is not None
         self.assertEqual(stored["status"], "pending")
-        self.assertNotIn("acceptance", stored["result"])
+        # Task acceptance is gone: an old acceptance record is neither used
+        # nor rewritten nor deleted when the owner resumes at implementation.
+        self.assertEqual(
+            stored["result"]["acceptance"],
+            {"status": "pending", "reason": "waiting"},
+        )
         self.assertEqual(stored["result"]["resume_stage"], "developer")
 
     def test_a_finished_source_stays_finished_while_its_file_is_routed(

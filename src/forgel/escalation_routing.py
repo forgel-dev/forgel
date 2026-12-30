@@ -3,7 +3,7 @@
 The completion step commits the task's own change and escalates every dirty
 file it does not own. An escalated file is not a dead end: it belongs to one
 task that changed it, or it needs a task of its own. The runtime decides that
-immediately, before review acceptance or a controlling-agent decision, so the
+immediately, before review or a controlling-agent decision, so the
 same paths are not passed from task to task.
 
 Ownership is evidence, not a guess: a task owns a path when its recorded
@@ -225,8 +225,6 @@ def _resume_owner(
         data["last_failure"] = data["failure"]
     data.pop("failure", None)
     data.pop("retry_after", None)
-    if status == "review":
-        data.pop("acceptance", None)
     data["resume_stage"] = "developer"
     data["attempts"] = 0
     data["manual_retries"] = int(data.get("manual_retries", 0)) + 1
