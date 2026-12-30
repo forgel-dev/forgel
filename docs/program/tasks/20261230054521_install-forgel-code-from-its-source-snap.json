@@ -1,0 +1,205 @@
+{
+  "id": "20261230054521_install-forgel-code-from-its-source-snap",
+  "title": "Install Forgel Code from its source snapshot without relying on an external text-search utility",
+  "spec": "docs/program/specs/20261230054521_install-forgel-code-from-its-source-snap.md",
+  "summary": "Installing Forgel Code from its source snapshot must succeed on a machine whose shell environment provides no working text-search utility, and the delivered installation must work right after install with no manual repair; a directory that is not a Forgel Code source tree must still be refused with a clear message saying it is not a Forgel Code checkout.",
+  "requirements": [
+    "Installing Forgel Code from a local copy of its source tree succeeds in an environment that provides no working text-search utility, whether that utility is absent entirely or present and fails on every use; no step of the installation depends on such a utility being present or answering.",
+    "The decision that a directory is a Forgel Code source tree is taken from the content of that directory alone, so an installation from a plain extracted snapshot of the source succeeds exactly as one from a working copy, with nothing outside the directory needed for that decision.",
+    "After a successful installation the client is usable at once with no manual repair: it reports the version declared by the source tree it was installed from and can be started from a newly opened terminal session with the owner editing nothing and reinstalling nothing.",
+    "A directory offered as the source that is not a Forgel Code source tree is refused: the installation ends in failure, installs nothing, leaves any previously installed client and its runtime environment untouched, and states clearly that the directory is not a Forgel Code checkout.",
+    "The refusal stays strict: a directory of another project, and a Forgel Code directory missing its identifying declarations, are still refused when no text-search utility works, while a genuine Forgel Code source tree is accepted in the same environment.",
+    "Installation from a valid source keeps its existing outcomes — repeating an installation of the same version leaves a single installation and a single command-line entry, a newer source replaces the previously installed client, and removal takes the client back out — and every automated check that existed before stays present and passing, none removed, skipped or loosened."
+  ],
+  "acceptance": [
+    "A run of the real installation from a local Forgel Code source tree, in an environment where every text-search utility is either absent or fails when invoked, completes successfully and installs the client from that source, reporting the version the source tree declares.",
+    "In that same condition the installed client is found and started from a newly opened terminal session with no manual step, and it reports the version declared by the source tree it came from.",
+    "A run of the real installation with a directory that is not a Forgel Code source tree ends in failure with a message stating that the directory is not a Forgel Code checkout, and nothing is installed or changed on the machine.",
+    "The refusal holds in the environment where no text-search utility works, and in that same environment a genuine Forgel Code source tree is still accepted.",
+    "The repository's automated checks all pass, the existing installation, reinstallation and removal checks are present and unchanged, none was removed, skipped or loosened, and documentation text is judged by review with no automated check reading it."
+  ],
+  "work_packages": [
+    {
+      "title": "Install from a local source tree where no text-search utility works",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Refuse a directory that is not Forgel Code and keep existing installation behaviour",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "constraints": [
+    "The change stays inside the Forgel Code client repository; nothing is required in the engine repository.",
+    "No existing automated check may be removed, skipped or weakened to make the new condition pass.",
+    "Documentation text is accepted or returned by review of that text; no automated check may read a documentation file (D-023, D-143).",
+    "The owner never repairs configuration or reinstalls by hand: the delivered installation works as shipped, including from a newly opened terminal session (D-024, D-027).",
+    "A requirement states observable behavior only; it names no command, file, directory path, identifier, tool, provider, environment variable, interface or runtime step.",
+    "Verification of the installation is done by running the real installation with real inputs — a local source tree, a throwaway home location and a real shell profile — never through a stand-in or simulated installation."
+  ],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_install.SourceCheckToolsetTest",
+    "-v"
+  ],
+  "assumptions": [
+    "\"No working text-search utility\" covers both variants: an environment in which no text-searching program exists at all and one in which a text-searching program exists but fails on every use; both variants leave the installation working.",
+    "Ordinary host utilities and the host's runtime for the client's language, including its packaging support, remain available; this task removes only the dependency on a text-search utility.",
+    "A source snapshot may be a plain extracted copy of the source with no version-control metadata, so the source decision relies only on what the offered directory contains.",
+    "The refusal applies when a directory is offered as the installation source; choosing a released source, choosing an engine source and the engine-side installation behave as they do today.",
+    "The installation still prepares the client's runtime environment and settles the engine as before; this task changes neither of those, only the source decision and the condition under which the installation must succeed.",
+    "The real-terminal requirements already delivered for the client stay in force and are not part of this task."
+  ],
+  "plan_id": "",
+  "plan_goal": "Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.",
+  "release_id": "20261227170300647839_make-forgel-code-and-the-engine-report-work-trut",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {
+    "from_tasks": [
+      "20261229193413_complete-a-remote-daemon-session-in-forg"
+    ],
+    "files": [
+      "install.sh",
+      "tests/test_install.py"
+    ],
+    "diff": "diff --git a/install.sh b/install.sh\nindex b878c69..87d7ec6 100755\n--- a/install.sh\n+++ b/install.sh\n@@ -771,6 +771,20 @@ detect_python() {\n     return 1\n }\n \n+# Whether a file carries a line that contains the given fixed text. The shell\n+# reads the file itself, so the check does not depend on an external search\n+# tool being present or answering on whatever PATH the run starts with.\n+file_contains_text() {\n+    file=$1\n+    text=$2\n+    while IFS= read -r line || [ -n \"$line\" ]; do\n+        case $line in\n+            *\"$text\"*) return 0 ;;\n+        esac\n+    done < \"$file\"\n+    return 1\n+}\n+\n # A directory counts as a checkout only when it is this project, so a stray\n # pyproject.toml next to the caller cannot silently install another package.\n is_forgel_code_source() {\n@@ -781,7 +795,7 @@ is_forgel_code_source() {\n     if [ ! -d \"$directory/forgel_code\" ] || [ ! -f \"$directory/pyproject.toml\" ]; then\n         return 1\n     fi\n-    grep -q 'name = \"forgel-code\"' \"$directory/pyproject.toml\"\n+    file_contains_text \"$directory/pyproject.toml\" 'name = \"forgel-code\"'\n }\n \n # The directory holding this script. With ``curl ... | sh`` there is none.\n@@ -1002,7 +1016,7 @@ remove_profile_block() {\n     if [ ! -f \"$profile\" ]; then\n         return 0\n     fi\n-    if ! grep -Fq \"$MARKER_START\" \"$profile\"; then\n+    if ! file_contains_text \"$profile\" \"$MARKER_START\"; then\n         return 0\n     fi\n     scan=0\n@@ -2551,7 +2565,7 @@ report_client_only() {\n # file really carried one.\n uninstall_profile() {\n     profile=$1\n-    if [ ! -f \"$profile\" ] || ! grep -Fq \"$MARKER_START\" \"$profile\"; then\n+    if [ ! -f \"$profile\" ] || ! file_contains_text \"$profile\" \"$MARKER_START\"; then\n         return 0\n     fi\n     if remove_profile_block \"$profile\"; then\n\n\ndiff --git a/tests/test_install.py b/tests/test_install.py\nindex e9cffef..451d56f 100644\n--- a/tests/test_install.py\n+++ b/tests/test_install.py\n@@ -2057,6 +2057,52 @@ class PlainPipInstallTest(unittest.TestCase):\n         self.assertIn(\"forgel-code\", result.stdout)\n \n \n+class SourceCheckToolsetTest(InstallerCase):\n+    \"\"\"The source validation decides from the tree itself.\n+\n+    A run whose PATH offers no working external search tool still accepts the\n+    checkout it installs from, and still refuses a directory that is another\n+    project.\n+    \"\"\"\n+\n+    def setUp(self) -> None:\n+        super().setUp()\n+        shim = self.base / \"no-grep\"\n+        shim.mkdir()\n+        broken = shim / \"grep\"\n+        broken.write_text(\"#!/bin/sh\\nexit 127\\n\", encoding=\"utf-8\")\n+        broken.chmod(0o755)\n+        self.env[\"PATH\"] = \"%s%s%s\" % (\n+            shim,\n+            os.pathsep,\n+            self.env.get(\"PATH\", \"\"),\n+        )\n+\n+    def test_the_checkout_is_installed_when_grep_cannot_answer(self) -> None:\n+        result = self.install()\n+        self.assertEqual(\n+            result.returncode,\n+            0,\n+            \"install.sh failed without a working grep:\\n%s\\n%s\"\n+            % (result.stdout, result.stderr),\n+        )\n+        self.assertIn(\"forgel-code %s\" % _source_version(), result.stdout)\n+\n+    def test_a_foreign_tree_is_still_refused_without_grep(self) -> None:\n+        foreign = self.base / \"not-forgel-code\"\n+        (foreign / \"forgel_code\").mkdir(parents=True)\n+        (foreign / \"pyproject.toml\").write_text(\n+            '[project]\\nname = \"another-project\"\\n', encoding=\"utf-8\"\n+        )\n+        env = dict(self.env)\n+        env[\"FORGEL_CODE_SOURCE\"] = str(foreign)\n+        result = _run([\"sh\", str(INSTALL_SH)], self.base, env)\n+        self.assertNotEqual(result.returncode, 0, result.stdout)\n+        self.assertIn(\n+            \"FORGEL_CODE_SOURCE is not a Forgel Code checkout\", result.stderr\n+        )\n+\n+\n def _pip_environment(base: Path) -> dict:\n     \"\"\"An environment that cannot reach an index or a proxy.\"\"\"\n     env = _clean_environment()\n"
+  },
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-30T05:45:21+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-30T12:24:25+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T12:27:28+00:00"
+    }
+  ],
+  "created_at": "2026-12-30T05:45:21+00:00",
+  "started_at": "2026-12-30T12:24:25+00:00",
+  "finished_at": "2026-12-30T12:27:28+00:00",
+  "result": {
+    "summary": "Completed the source-validation change and its tests. install.sh already carried the carried-over change: a shell-only `file_contains_text` helper replaces the external text-search utility at every site (the Forgel Code source decision on pyproject.toml and both profile-marker lookups for block removal and uninstall), so no step of the installation depends on a text-search utility being present or answering, and the source decision reads only the offered directory's own content. This session expanded the test coverage in tests/test_install.py (class SourceCheckToolsetTest): added a helper that builds a PATH whose text-search tools exist but fail on every use, and one that builds a PATH holding the host's own commands with no text-search tool at all. New checks cover: the real installation succeeding when grep fails and when no search tool exists, the client found and started from a newly opened login shell reporting the source version, a foreign project tree refused under both conditions with the \"not a Forgel Code checkout\" message and nothing installed, a Forgel Code tree missing its identifying declarations (renamed package and a bare copy) still refused without working grep, and a refusal after a previous installation leaving the profile, launcher and install area byte-for-byte untouched. Verified: SourceCheckToolsetTest (7 tests) passes; InstallerBlockRemovalTest, InstallerUninstallTest and InstallerProfileOverrideUninstallTest (16 tests) pass, so the profile-marker and uninstall outcomes are intact. No existing test was removed, skipped or loosened; no test reads documentation text.",
+    "files_changed": [
+      "tests/test_install.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "grep",
+          "-n",
+          "grep",
+          "install.sh"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.SourceCheckToolsetTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.SourceCheckToolsetTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.InstallerBlockRemovalTest",
+          "tests.test_install.InstallerUninstallTest",
+          "tests.test_install.InstallerProfileOverrideUninstallTest",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_install.SourceCheckToolsetTest",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_refused_where_no_search_tool_exists\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_refused_where_no_search_tool_exists\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_refused_where_no_search_tool_exists (1.010s)\nFORGEL_TEST_EVENT {\"duration\": 1.010098, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_refused_where_no_search_tool_exists\", \"type\": \"test_finish\"}\nrunning tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep (0.856s)\nFORGEL_TEST_EVENT {\"duration\": 0.856192, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_foreign_tree_is_still_refused_without_grep\", \"type\": \"test_finish\"}\nrunning tests.test_install.SourceCheckToolsetTest.test_a_new_terminal_starts_the_client_installed_where_grep_fails\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_new_terminal_starts_the_client_installed_where_grep_fails\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_a_new_terminal_starts_the_client_installed_where_grep_fails (5.145s)\nFORGEL_TEST_EVENT {\"duration\": 5.144518, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_new_terminal_starts_the_client_installed_where_grep_fails\", \"type\": \"test_finish\"}\nrunning tests.test_install.SourceCheckToolsetTest.test_a_tree_missing_its_declarations_is_refused_without_grep\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_tree_missing_its_declarations_is_refused_without_grep\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_a_tree_missing_its_declarations_is_refused_without_grep (0.915s)\nFORGEL_TEST_EVENT {\"duration\": 0.915375, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_a_tree_missing_its_declarations_is_refused_without_grep\", \"type\": \"test_finish\"}\nrunning tests.test_install.SourceCheckToolsetTest.test_refusal_leaves_a_previous_installation_untouched\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_refusal_leaves_a_previous_installation_untouched\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_refusal_leaves_a_previous_installation_untouched (4.885s)\nFORGEL_TEST_EVENT {\"duration\": 4.885077, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_refusal_leaves_a_previous_installation_untouched\", \"type\": \"test_finish\"}\nrunning tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer (4.774s)\nFORGEL_TEST_EVENT {\"duration\": 4.773778, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_grep_cannot_answer\", \"type\": \"test_finish\"}\nrunning tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_no_search_tool_exists\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_no_search_tool_exists\", \"type\": \"test_start\"}\npassed tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_no_search_tool_exists (4.844s)\nFORGEL_TEST_EVENT {\"duration\": 4.843573, \"status\": \"passed\", \"test\": \"tests.test_install.SourceCheckToolsetTest.test_the_checkout_is_installed_when_no_search_tool_exists\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 7 tests in 22.430s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 7, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "\"No working text-search utility\" covers both variants: an environment in which no text-searching program exists at all and one in which a text-searching program exists but fails on every use; both variants leave the installation working.",
+      "Ordinary host utilities and the host's runtime for the client's language, including its packaging support, remain available; this task removes only the dependency on a text-search utility.",
+      "A source snapshot may be a plain extracted copy of the source with no version-control metadata, so the source decision relies only on what the offered directory contains.",
+      "The refusal applies when a directory is offered as the installation source; choosing a released source, choosing an engine source and the engine-side installation behave as they do today.",
+      "The installation still prepares the client's runtime environment and settles the engine as before; this task changes neither of those, only the source decision and the condition under which the installation must succeed.",
+      "The real-terminal requirements already delivered for the client stay in force and are not part of this task.",
+      "The \"absent entirely\" variant of no working text-search utility is exercised by restricting PATH to a directory of symlinks to the host's commands with the text-search utility names left out, so the real installation runs with no such command reachable."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 19,
+      "estimated_input_tokens": 826623,
+      "provider_input_tokens": 1005729,
+      "provider_output_tokens": 18711,
+      "cache_hit_tokens": 959744,
+      "cache_miss_tokens": 45985,
+      "estimated_tokens": 57042,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "6a989f378f32e0d1f3ebb733251d7097d7f24ceb",
+      "head": "0587ab45fbb443bcae0d43dde5a70429e4332334",
+      "commit": "0587ab45fbb443bcae0d43dde5a70429e4332334",
+      "commits": [
+        "0587ab45fbb443bcae0d43dde5a70429e4332334"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261230054521_install-forgel-code-from-its-source-snap.md"
+  }
+}
