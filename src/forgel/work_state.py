@@ -49,7 +49,12 @@ _PROCESS_FOR_CONCRETE = {
 }
 # The roles whose actions write a release's plan and its task requirements.
 _PLANNING_ACTORS = frozenset(
-    {"planner", "requirements writer", "release requirements gate"}
+    {
+        "planner",
+        "requirements writer",
+        "release requirements gate",
+        "dependency scout",
+    }
 )
 # How a working role is named in ordinary product language.
 _ACTOR_WORDS = {
@@ -296,14 +301,76 @@ def _is_planning_action(record: Mapping[str, Any]) -> bool:
     )
 
 
-def _is_planning_for(
-    record: Mapping[str, Any], release_id: str, known: set[str]
+def _latest_actions(
+    journal: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The latest record of each action, in the order each action last ran."""
+
+    latest: dict[str, dict[str, Any]] = {}
+    for record in journal:
+        if str(record.get("kind") or "") != activity.KIND_ACTION:
+            continue
+        action_id = str(record.get("id") or "")
+        if not action_id:
+            continue
+        latest.pop(action_id, None)
+        latest[action_id] = record
+    return list(latest.values())
+
+
+def _belongs_to_release_task(
+    record: Mapping[str, Any],
+    release_id: str,
+    task_list: list[dict[str, Any]],
 ) -> bool:
+    """Whether a journal record is about a task of the release being planned."""
+
+    if str(record.get("work") or "") != progress.TASK:
+        return False
+    if str(record.get("kind") or "") not in {
+        activity.KIND_ACTION,
+        activity.KIND_TASK_STATUS,
+    }:
+        return False
+    task_id = str(record.get("work_id") or "")
+    if not task_id:
+        return False
+    for task in task_list:
+        if str(task.get("id") or "") != task_id:
+            continue
+        return str(task.get("release_id") or "") == release_id
+    return False
+
+
+def _belongs_to_planning(
+    record: Mapping[str, Any],
+    chosen: Mapping[str, Any],
+    release_id: str,
+    task_list: list[dict[str, Any]],
+) -> bool:
+    """Whether a journal record continues the planning of this release."""
+
+    if str(record.get("work") or "") == progress.TASK:
+        return _belongs_to_release_task(record, release_id, task_list)
     if not _is_planning_action(record):
         return False
     work_id = str(record.get("work_id") or "")
     if work_id:
-        return work_id == release_id and work_id not in known
+        return work_id == release_id
+    if str(record.get("actor") or "") not in _PLANNING_ACTORS:
+        return False
+    # A planning role working without a release id belongs to this plan only
+    # when it runs in the planning process and is not rewriting the
+    # requirements of an existing task of another release.
+    if str(record.get("process") or "") != str(chosen.get("process") or ""):
+        return False
+    target = str(record.get("target") or "").strip()
+    if target:
+        for task in task_list:
+            if str(task.get("title") or "").strip() != target:
+                continue
+            if str(task.get("release_id") or "") != release_id:
+                return False
     return True
 
 
@@ -334,33 +401,42 @@ def _planning_release(
     releases: list[dict[str, Any]],
     journal: list[dict[str, Any]],
     open_actions: list[dict[str, Any]],
+    task_list: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
     """The release chosen for planning that has no record yet, if planning runs.
 
     A release is recorded only once its plan is written, so while it is being
-    planned the project's activity journal is the live record that names it:
-    the release-planning action carries the release's id and the goal being
-    planned, and the planning roles carry the plan's steps.
+    planned the project's activity journal is the live record that names it.
+    Only the latest release-planning action can name it: a planning attempt
+    that ended without a recorded release (a question to the owner, a failed
+    call, a stopped process) or a replan of a recorded release leaves no
+    current planning release behind.
     """
 
     known = {str(item.get("id") or "") for item in releases}
     chosen: dict[str, Any] | None = None
-    for record in journal:
-        if str(record.get("kind") or "") != activity.KIND_ACTION:
-            continue
+    for record in reversed(_latest_actions(journal)):
         if str(record.get("stage") or "") != "planning":
             continue
         if str(record.get("work") or "") != progress.RELEASE:
             continue
-        work_id = str(record.get("work_id") or "")
-        if not work_id or work_id in known:
+        if not str(record.get("work_id") or "").strip():
             continue
         chosen = record
+        break
     if chosen is None:
         return None
+    if str(chosen.get("state") or "") == activity.STATE_FAILED:
+        return None
+    if not activity.owner_alive(layout, chosen):
+        return None
     release_id = str(chosen.get("work_id") or "")
+    if release_id in known:
+        # The latest release planning belongs to a release that is already
+        # recorded; its own record carries its state, not the journal.
+        return None
     if any(
-        _is_planning_for(record, release_id, known)
+        _belongs_to_planning(record, chosen, release_id, task_list)
         for record in open_actions
     ):
         return _planned_release(layout, chosen)
@@ -372,7 +448,9 @@ def _planning_release(
         return None
     if not activity.owner_alive(layout, last):
         return None
-    if last is chosen or _is_planning_for(last, release_id, known):
+    if str(last.get("id") or "") == str(chosen.get("id") or ""):
+        return _planned_release(layout, chosen)
+    if _belongs_to_planning(last, chosen, release_id, task_list):
         return _planned_release(layout, chosen)
     return None
 
@@ -442,7 +520,9 @@ def state(
         hints.observe(record)
     live = progress.LiveState(all_tasks, releases, hints)
     open_actions = _open_actions(journal)
-    planning = _planning_release(layout, releases, journal, open_actions)
+    planning = _planning_release(
+        layout, releases, journal, open_actions, all_tasks
+    )
     release = (
         None if planning is not None else current_release(layout, initialized)
     )

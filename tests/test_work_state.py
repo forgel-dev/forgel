@@ -585,6 +585,181 @@ class WorkStateTest(unittest.TestCase):
         self.assertIn("Current release: no release is in progress.", text)
         self.assertIn("Working now: nobody is working at this moment.", text)
 
+    def test_a_stale_planning_record_does_not_hide_the_running_release(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        stale = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="show the ten most recent commands above the palette list",
+            work="release",
+            work_id="20261227_stale",
+            title="show the ten most recent commands above the palette list",
+        )
+        stale.finish()
+        self._release(status="running")
+        task = self._task(status="running")
+        respec = activity.begin(
+            self.layout,
+            actor="requirements writer",
+            stage="planning",
+            action="write the task specification",
+            target=str(task["title"]),
+        )
+        self.addCleanup(respec.finish)
+
+        text = work_state.render(self.layout)
+
+        self.assertIn("Current release: r1 — Release one", text)
+        self.assertNotIn("20261227_stale", text)
+        self.assertNotIn("not recorded yet", text)
+        self.assertIn(f"Current task: {task['id']} — The current task", text)
+        self.assertIn("Task status: running", text)
+        self.assertIn(
+            "Task stage: planning — writing the task requirements", text
+        )
+        self.assertIn(
+            "Working now: the requirements writer — write the task "
+            "specification",
+            text,
+        )
+
+    def test_a_replan_planning_record_leaves_no_phantom_release(self) -> None:
+        self._roadmap_entry()
+        stale = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="show the ten most recent commands above the palette list",
+            work="release",
+            work_id="20261227_stale",
+            title="show the ten most recent commands above the palette list",
+        )
+        stale.finish()
+        self._release(status="running")
+        self._task(status="running")
+        replan = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="Release one with the added requirement",
+            work="release",
+            work_id="r1",
+            title="Release one",
+        )
+        replan.finish()
+        gate = activity.begin(
+            self.layout,
+            actor="release requirements gate",
+            stage="planning",
+            action="review the release requirements",
+            target="Release one with the added requirement",
+        )
+        self.addCleanup(gate.finish)
+
+        text = work_state.render(self.layout)
+
+        self.assertIn("Current release: r1 — Release one", text)
+        self.assertNotIn("20261227_stale", text)
+        self.assertNotIn("not recorded yet", text)
+        self.assertIn(
+            "Working now: the plan reviewer — review the release requirements",
+            text,
+        )
+
+    def test_planning_stays_visible_while_the_planned_tasks_are_recorded(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        planning = activity.begin(
+            self.layout,
+            actor="planner",
+            stage="planning",
+            action="plan the release tasks",
+            target="show the ten most recent commands above the palette list",
+            work="release",
+            work_id="20261227_show-recent",
+            title="show the ten most recent commands above the palette list",
+        )
+        planning.finish()
+        queued = tasks.create_task(
+            self.layout,
+            "Show the recent commands",
+            ["The recent commands are shown"],
+            ["The recent commands listing is verified"],
+            repo_id="main",
+            release_id="20261227_show-recent",
+        )
+        activity.step(
+            self.layout,
+            actor=activity.ACTOR_RUNTIME,
+            stage="planning",
+            action="queue the planned task",
+            target=str(queued["title"]),
+            work="task",
+            work_id=str(queued["id"]),
+            title=str(queued["title"]),
+        )
+
+        text = work_state.render(self.layout)
+
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            text,
+        )
+        self.assertIn(
+            "Release stage: planning — planning the release "
+            "(the plan and its tasks are not recorded yet)",
+            text,
+        )
+        self.assertNotIn("no release is in progress", text)
+
+    def test_an_open_planning_action_does_not_revive_a_stopped_plan(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        script = (
+            "import sys\n"
+            "from forgel import activity\n"
+            "from forgel.layout import ProjectLayout\n"
+            "layout = ProjectLayout.detect(sys.argv[1])\n"
+            "handle = activity.begin(\n"
+            "    layout,\n"
+            "    actor='planner',\n"
+            "    stage='planning',\n"
+            "    action='plan the release tasks',\n"
+            "    target='show the ten most recent commands above the "
+            "palette list',\n"
+            "    work='release',\n"
+            "    work_id='20261227_stopped',\n"
+            "    title='show the ten most recent commands above the "
+            "palette list',\n"
+            ")\n"
+            "handle.finish()\n"
+            "print('ready', flush=True)\n"
+        )
+        process = self._spawn_activity(script, str(self.layout.root))
+        self._await_begun(process)
+        process.wait(timeout=10)
+        respec = activity.begin(
+            self.layout,
+            actor="requirements writer",
+            stage="planning",
+            action="write the task specification",
+            target="An existing task of another release",
+        )
+        self.addCleanup(respec.finish)
+
+        text = work_state.render(self.layout)
+
+        self.assertIn("Current release: no release is in progress.", text)
+        self.assertNotIn("20261227_stopped", text)
+
     def test_the_release_stage_follows_the_whole_release_life(self) -> None:
         release_id = "r1"
         self._release(status="planned", release_id=release_id)
