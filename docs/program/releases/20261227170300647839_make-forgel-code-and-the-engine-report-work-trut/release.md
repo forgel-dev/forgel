@@ -3,14 +3,14 @@
 - Project: `forgel-1d2bf685`
 - Request: Make Forgel Code and the engine report work truthfully and pick up owner messages between steps: a sent message never disappears, a queued message is taken between individual steps of every agent at every stage, the screen shows a live two-line project/release/task block with real stages beneath the input plus concrete actions, code diffs and release history in the main area, and the chat agent answers any question about the current state accurately and in plain language.
 - Class: minor
-- Status: tagged
+- Status: released
 - Finalized: 2026-12-30T18:06:17+00:00
 
 ## Repositories
 
 | Repository | Preset | Base | Version | Tag | Commit | GitHub release | Detail |
 |---|---|---|---|---|---|---|---|
-| `main` | python | 0.23.0 | 0.24.0 | v0.24.0 | 8717dcd4f0fe9d19e8e19ae2ac5959d9af2d0d5b | — | no API token for a GitHub release: no usable GitHub credentials; GitHub auth request failed: <urlopen error _ssl.c:1063: The handshake operation timed out>; no PAT; no GitHub CLI session |
+| `main` | python | 0.23.0 | 0.24.0 | v0.24.0 | 8717dcd4f0fe9d19e8e19ae2ac5959d9af2d0d5b | https://github.com/forgel-dev/forgel/releases/tag/v0.24.0 | — |
 | `code` | python | 0.15.0 | 0.16.0 | v0.16.0 | cd81653b25780547448b269e4626ae3b7f060fbc | https://github.com/forgel-dev/code/releases/tag/v0.16.0 | — |
 | `sdk` | python | 0.1.0 | 0.2.0 | v0.2.0 | 630cda4b1eba0dfd49182a29aa480b086fe7e209 | https://github.com/forgel-dev/sdk/releases/tag/v0.2.0 | — |
 

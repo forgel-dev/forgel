@@ -7,7 +7,7 @@
   "plan_id": "20261227170451_make-forgel-code-and-the-engine-report-w",
   "scope": {},
   "created_at": "2026-12-27T17:42:41+00:00",
-  "status": "tagged",
+  "status": "released",
   "tasks": [
     "20261229193413_complete-a-remote-daemon-session-in-forg",
     "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
@@ -29,11 +29,11 @@
       "preset": "python",
       "planned_version": "0.24.0",
       "version": "0.24.0",
-      "status": "tagged",
+      "status": "released",
       "tag": "v0.24.0",
       "sha": "8717dcd4f0fe9d19e8e19ae2ac5959d9af2d0d5b",
-      "release": "",
-      "detail": "no API token for a GitHub release: no usable GitHub credentials; GitHub auth request failed: <urlopen error _ssl.c:1063: The handshake operation timed out>; no PAT; no GitHub CLI session",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.24.0",
+      "detail": "",
       "version_files": [],
       "release_refs": []
     },
@@ -772,7 +772,7 @@
   "control_push": {},
   "finalized_at": "2026-12-30T18:06:17+00:00",
   "detail": "",
-  "revision": 40,
+  "revision": 41,
   "state_history": [
     {
       "status": "planned",
@@ -793,6 +793,10 @@
     {
       "status": "tagged",
       "at": "2026-12-30T18:06:17+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-30T18:06:38+00:00"
     }
   ],
   "next_at": "",
