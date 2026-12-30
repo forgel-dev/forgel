@@ -71,7 +71,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -88,11 +88,15 @@
     {
       "status": "running",
       "at": "2026-12-30T12:20:00+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-30T12:24:14+00:00"
     }
   ],
   "created_at": "2026-12-30T04:09:27+00:00",
   "started_at": "2026-12-30T11:52:20+00:00",
-  "finished_at": "2026-12-30T12:20:00+00:00",
+  "finished_at": "2026-12-30T12:24:14+00:00",
   "result": {
     "summary": "Kept an arriving answer arriving while the owner types in Forgel Code.\n\nThe client's existing screen path already satisfies the functional requirements: typed keystrokes take the echo paint path and the answer arrives on its own stream thread and full-paint path, so both keep moving while the owner types, the typed text stays intact, and journal rows above the input window are not rewritten. I proved this with new tests and made the real-terminal verification actually cover the situation and catch regressions.\n\nChanges:\n- Added tests/test_answer_while_typing.py: real input-loop tests (real pipe keyboard, display screen, HTTP daemon stream) covering an answer arriving in many pieces with a running action and work-progress events while the owner types every character within 100 ms; a one-piece answer arriving during typing; editing keys (left/right/backspace) and a pasted block during the answer; a small full screen where the answer scrolls while typing; continuous fast typing with no pause; and a coloured marked-up streamed answer. They assert that answer rows produced after typing began reach the screen while typing is still going on, each answer row appears exactly once, the input frame holds exactly the typed text and stays clean, the answer ends with the complete text and the typed text still standing, nothing is sent by typing, and sending afterwards delivers the typed message unchanged.\n- Strengthened the installed-client real-terminal scenario in tests/test_release_audit_session.py (test_one_session_shows_every_owner_visible_behaviour) so the owner types continuously across the arriving answer: every character must be visible in the input window within 100 ms of its keystroke, the late part of the answer must appear while the owner is still typing (not only after typing stops), no already-shown answer/action row may be repeated, the complete answer and typed text must stand together with the work state and the block below the input window still shown, and the typed message must reach the agent unchanged after the answer ends. The scenario fails on either regression and kept its existing place and name.\n\nNo product code change was required: the existing client behaviour passed every new check, including the strengthened real-terminal scenario. Tests run: the new test module and the strengthened scenario (9 tests, all passing).",
     "files_changed": [
