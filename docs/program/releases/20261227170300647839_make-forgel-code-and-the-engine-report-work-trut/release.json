@@ -12,6 +12,7 @@
     "20261229193413_complete-a-remote-daemon-session-in-forg",
     "20261229193413_reach-a-local-daemon-addressed-by-a-loca",
     "20261230040927_keep-an-arriving-answer-arriving-while-t",
+    "20261230054521_install-forgel-code-from-its-source-snap",
     "20261227174240_report-the-concrete-task-stage-release-s",
     "20261227174240_take-a-queued-owner-message-at-every-sin",
     "20261227174240_keep-a-sent-message-visible-until-the-wo",
@@ -944,7 +945,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 22,
+  "revision": 23,
   "state_history": [
     {
       "status": "planned",

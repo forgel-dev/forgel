@@ -30,7 +30,7 @@ Make Forgel Code and the engine report work truthfully and pick up owner message
 - `20261227174240_show-a-two-line-live-project-release-and` — Show a two-line live project, release and task block below the input window (code, done)
 - `20261227174240_show-concrete-work-actions-one-page-diff` — Show concrete work actions, one-page diffs with a truncation marker and release history in the main area (code, done)
 - `20261227174240_take-a-queued-owner-message-at-every-sin` — Take a queued owner message at every single step of every agent at every stage (main, done)
-- `20261229193413_complete-a-remote-daemon-session-in-forg` — Complete a remote daemon session in Forgel Code and keep the client repository's checks green (code, pending)
+- `20261229193413_complete-a-remote-daemon-session-in-forg` — Complete a remote daemon session in Forgel Code and keep the client repository's checks green (code, done)
 - `20261229193413_reach-a-local-daemon-addressed-by-a-loca` — Reach a local daemon addressed by a local name without leaving the machine (sdk, done)
 - `20261230040927_keep-an-arriving-answer-arriving-while-t` — Keep an arriving answer arriving while the owner types in Forgel Code (code, pending)
 - `20261230054521_install-forgel-code-from-its-source-snap` — Install Forgel Code from its source snapshot without relying on an external text-search utility (code, pending)
