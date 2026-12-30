@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -726,6 +729,229 @@ class WorkStateTest(unittest.TestCase):
             and item.get("state") == "failed"
         )
         self.assertIn("stopped", str(closed_record.get("detail") or ""))
+
+    def _spawn_activity(self, script: str, *args: str) -> subprocess.Popen[str]:
+        env = dict(os.environ)
+        source = str(REPO_ROOT / "src")
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = source + (
+            os.pathsep + existing if existing else ""
+        )
+        process = subprocess.Popen(
+            [sys.executable, "-c", script, *args],
+            cwd=str(REPO_ROOT),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(self._stop_activity_process, process)
+        return process
+
+    @staticmethod
+    def _stop_activity_process(process: subprocess.Popen[str]) -> None:
+        if process.poll() is None:
+            process.kill()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        for stream in (process.stdout, process.stderr):
+            if stream is not None:
+                stream.close()
+
+    def _await_begun(self, process: subprocess.Popen[str]) -> str:
+        line = process.stdout.readline() if process.stdout else ""
+        if line.startswith("ready"):
+            return line[len("ready"):].strip()
+        process.kill()
+        process.wait(timeout=10)
+        self.fail(
+            "the activity process did not begin its action: "
+            + (process.stderr.read() if process.stderr else "")
+        )
+        return ""
+
+    def test_work_of_a_killed_process_is_not_reported_as_running(self) -> None:
+        self._release(status="running")
+        task = self._task(status="running")
+        script = (
+            "import sys, time\n"
+            "from forgel import activity\n"
+            "from forgel.layout import ProjectLayout\n"
+            "layout = ProjectLayout.detect(sys.argv[1])\n"
+            "activity.begin(\n"
+            "    layout,\n"
+            "    actor='coding agent',\n"
+            "    stage='execution',\n"
+            "    action='decide the next implementation step',\n"
+            "    work='task',\n"
+            "    work_id=sys.argv[2],\n"
+            "    title='The current task',\n"
+            ")\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(120)\n"
+        )
+        process = self._spawn_activity(
+            script, str(self.layout.root), str(task["id"])
+        )
+        self._await_begun(process)
+
+        running = work_state.render(self.layout)
+        self.assertIn(
+            "Working now: the coder — decide the next implementation step",
+            running,
+        )
+
+        process.kill()
+        process.wait(timeout=10)
+
+        after = work_state.render(self.layout)
+        self.assertIn("Working now: nobody is working at this moment.", after)
+        self.assertNotIn("the coder", after)
+
+    def test_a_killed_planning_process_hides_no_current_release(self) -> None:
+        self._roadmap_entry()
+        self._release(status="running")
+        self._task(status="running")
+        script = (
+            "import sys, time\n"
+            "from forgel import activity\n"
+            "from forgel.layout import ProjectLayout\n"
+            "layout = ProjectLayout.detect(sys.argv[1])\n"
+            "activity.begin(\n"
+            "    layout,\n"
+            "    actor='planner',\n"
+            "    stage='planning',\n"
+            "    action='plan the release tasks',\n"
+            "    target='show the ten most recent commands above the "
+            "palette list',\n"
+            "    work='release',\n"
+            "    work_id='20261227_show-recent',\n"
+            "    title='show the ten most recent commands above the "
+            "palette list',\n"
+            ")\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(120)\n"
+        )
+        process = self._spawn_activity(script, str(self.layout.root))
+        self._await_begun(process)
+
+        while_running = work_state.render(self.layout)
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            while_running,
+        )
+        self.assertEqual(activity.close_stale(self.layout), 0)
+        self.assertIn(
+            "Working now: the planner — plan the release tasks",
+            work_state.render(self.layout),
+        )
+
+        process.kill()
+        process.wait(timeout=10)
+
+        after = work_state.render(self.layout)
+        self.assertIn("Current release: r1 — Release one", after)
+        self.assertNotIn("Current release: 20261227_show-recent", after)
+        self.assertNotIn("Release stage: planning", after)
+        self.assertIn("Release stage: execution", after)
+        self.assertIn("Working now: nobody is working at this moment.", after)
+        self.assertNotIn("the planner", after)
+
+    def test_a_killed_process_between_planning_steps_hides_no_release(
+        self,
+    ) -> None:
+        self._roadmap_entry()
+        self._release(status="running")
+        self._task(status="running")
+        script = (
+            "import sys, time\n"
+            "from forgel import activity\n"
+            "from forgel.layout import ProjectLayout\n"
+            "layout = ProjectLayout.detect(sys.argv[1])\n"
+            "handle = activity.begin(\n"
+            "    layout,\n"
+            "    actor='planner',\n"
+            "    stage='planning',\n"
+            "    action='plan the release tasks',\n"
+            "    target='show the ten most recent commands above the "
+            "palette list',\n"
+            "    work='release',\n"
+            "    work_id='20261227_show-recent',\n"
+            "    title='show the ten most recent commands above the "
+            "palette list',\n"
+            ")\n"
+            "handle.finish()\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(120)\n"
+        )
+        process = self._spawn_activity(script, str(self.layout.root))
+        self._await_begun(process)
+
+        between = work_state.render(self.layout)
+        self.assertIn(
+            "Current release: 20261227_show-recent — Show the recent commands",
+            between,
+        )
+
+        process.kill()
+        process.wait(timeout=10)
+
+        after = work_state.render(self.layout)
+        self.assertIn("Current release: r1 — Release one", after)
+        self.assertNotIn("Current release: 20261227_show-recent", after)
+        self.assertIn("Release stage: execution", after)
+        self.assertIn("Working now: nobody is working at this moment.", after)
+
+    def test_reconciling_closes_actions_a_killed_process_left_running(
+        self,
+    ) -> None:
+        self._release(status="running")
+        task = self._task(status="running")
+        script = (
+            "import sys, time\n"
+            "from forgel import activity\n"
+            "from forgel.layout import ProjectLayout\n"
+            "layout = ProjectLayout.detect(sys.argv[1])\n"
+            "handle = activity.begin(\n"
+            "    layout,\n"
+            "    actor='coding agent',\n"
+            "    stage='execution',\n"
+            "    action='decide the next implementation step',\n"
+            "    work='task',\n"
+            "    work_id=sys.argv[2],\n"
+            "    title='The current task',\n"
+            ")\n"
+            "print('ready ' + handle.id, flush=True)\n"
+            "time.sleep(120)\n"
+        )
+        process = self._spawn_activity(
+            script, str(self.layout.root), str(task["id"])
+        )
+        action_id = self._await_begun(process)
+        self.assertTrue(action_id)
+        process.kill()
+        process.wait(timeout=10)
+
+        closed = activity.close_stale(self.layout)
+
+        self.assertGreaterEqual(closed, 1)
+        journal_path = activity.journal_path(self.layout)
+        lines = [
+            json.loads(line)
+            for line in journal_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        matching = [item for item in lines if item.get("id") == action_id]
+        self.assertGreaterEqual(len(matching), 2)
+        closed_record = matching[-1]
+        self.assertEqual(closed_record["state"], "failed")
+        self.assertIn("stopped", str(closed_record.get("detail") or ""))
+        after = work_state.render(self.layout)
+        self.assertIn("Working now: nobody is working at this moment.", after)
+        self.assertEqual(activity.close_stale(self.layout), 0)
 
     def test_a_running_task_without_an_active_step_claims_no_working_agent(
         self,

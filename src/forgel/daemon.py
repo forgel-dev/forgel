@@ -2724,6 +2724,31 @@ class _DaemonStopped(BaseException):
 _ABANDONED_SERVERS: list[Any] = []
 
 
+def close_stale_activity(
+    ledger: Ledger, log: Callable[[str], None] = print
+) -> int:
+    """Close the actions a previous process left running in each journal.
+
+    The daemon holds the single runtime slot, so no other process is working
+    on these projects: a running record whose owner is gone stopped with it
+    and must not be reported as work still in progress.
+    """
+
+    closed = 0
+    for project in ledger.list_projects():
+        workspace = str(project.get("workspace") or "").strip()
+        if not workspace:
+            continue
+        try:
+            layout = ProjectLayout.detect(Path(workspace))
+            closed += activity.close_stale(layout)
+        except Exception:  # noqa: BLE001 - one journal never stops the loop
+            continue
+    if closed:
+        log(f"[daemon] closed {closed} stale activity record(s)")
+    return closed
+
+
 def run_daemon(
     settings: Settings,
     ledger: Ledger,
@@ -2763,6 +2788,10 @@ def run_daemon(
     stopped_by_signal = False
     network_access = False
     try:
+        try:
+            close_stale_activity(ledger, log)
+        except Exception as exc:  # noqa: BLE001 - startup never stops on it
+            log(f"[daemon] stale activity could not be closed: {exc}")
         try:
             network_access = bool(
                 daemon_config.get_value(

@@ -375,9 +375,11 @@ next, never using the engine's internal stage names or agent role names as the
 explanation unless the owner asks for them, and it contradicts nothing in the
 state: no stage, task, working agent or release is presented as current when
 the state says otherwise, and no next step is promised that the state does not
-hold. When nothing is in progress the answer says so plainly and names no
-release or task; when the roadmap holds no later release or is not recorded
-the answer says so and names no entry.
+hold. Work left unfinished by a process that stopped is never reported as a
+working agent or as a release still being planned, and the engine's own actual
+current release stands instead. When nothing is in progress the answer says so
+plainly and names no release or task; when the roadmap holds no later release
+or is not recorded the answer says so and names no entry.
 
 **Held work awaiting a decision.** Work the engine cannot place is not dropped
 silently: the controlling agent receives it together with the reason and
@@ -492,7 +494,9 @@ confirm each of the following from the text above:
   language about what is happening, what has happened and what comes next,
   without internal stage names or role names as the explanation, contradicting
   nothing in the state, with a change showing up in the next answer without a
-  restart and with the answer changing no record of the work.
+  restart and with the answer changing no record of the work, and with no work
+  of a stopped process reported as a working agent or as a release still being
+  planned.
 
 ## 3. Model communication
 

@@ -229,6 +229,27 @@ def _next_stage(
     return None
 
 
+def _live_records(
+    layout: ProjectLayout, journal: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The journal with an action whose process is gone treated as ended."""
+
+    records: list[dict[str, Any]] = []
+    for record in journal:
+        if (
+            str(record.get("kind") or "") == activity.KIND_ACTION
+            and str(record.get("state") or "") == activity.STATE_RUNNING
+            and not activity.owner_alive(layout, record)
+        ):
+            ended = dict(record)
+            ended["state"] = activity.STATE_FAILED
+            ended["detail"] = "the process stopped while the action ran"
+            records.append(ended)
+            continue
+        records.append(record)
+    return records
+
+
 def _open_actions(
     journal: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
@@ -349,6 +370,8 @@ def _planning_release(
     last = background[-1]
     if str(last.get("state") or "") == activity.STATE_FAILED:
         return None
+    if not activity.owner_alive(layout, last):
+        return None
     if last is chosen or _is_planning_for(last, release_id, known):
         return _planned_release(layout, chosen)
     return None
@@ -413,7 +436,7 @@ def state(
 
     releases = list_releases(layout)
     all_tasks = tasks.listed_tasks(layout)
-    journal = progress.read_journal(layout)
+    journal = _live_records(layout, progress.read_journal(layout))
     hints = progress.JournalHints()
     for record in journal:
         hints.observe(record)

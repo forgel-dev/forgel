@@ -15,15 +15,23 @@ source of truth; the journal only records the actions taken on the way.
 from __future__ import annotations
 
 import atexit
+import errno
 import itertools
 import json
 import os
+import socket
 import threading
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Mapping
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - the lease falls back to the pid
+    fcntl = None  # type: ignore[assignment]
 
 from .layout import ProjectLayout
 
@@ -50,11 +58,188 @@ _write_lock = threading.Lock()
 _open_handles: dict[int, "ActivityHandle"] = {}
 _open_lock = threading.Lock()
 
+# The process that wrote an action is recorded with it, and each process holds
+# an exclusive lease file for as long as it lives. A lease the operating system
+# released means its process is gone, even when it stopped without closing its
+# actions: a journal record left running then cannot still be running.
+_HOST = socket.gethostname()
+_owner_lock = threading.Lock()
+_owner_pid = os.getpid()
+_process_token = uuid.uuid4().hex
+_lease_fds: dict[str, int] = {}
+
 
 def journal_path(layout: ProjectLayout) -> Path:
     """The activity journal of one project, kept beside its runtime state."""
 
     return layout.root / JOURNAL_DIR / JOURNAL_NAME
+
+
+def _processes_dir(layout: ProjectLayout) -> Path:
+    return journal_path(layout).parent / "processes"
+
+
+def _lease_path(layout: ProjectLayout, token: str) -> Path:
+    return _processes_dir(layout) / f"{token}.lock"
+
+
+def _current_token() -> str:
+    """This process's identity, renewed when a fork changed the process."""
+
+    global _owner_pid, _process_token
+    pid = os.getpid()
+    if pid == _owner_pid:
+        return _process_token
+    with _owner_lock:
+        if pid != _owner_pid:
+            for fd in _lease_fds.values():
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            _lease_fds.clear()
+            _owner_pid = pid
+            _process_token = uuid.uuid4().hex
+    return _process_token
+
+
+def _owner_fields() -> dict[str, Any]:
+    return {
+        "pid": os.getpid(),
+        "host": _HOST,
+        "process": _current_token(),
+    }
+
+
+def _drop_gone_leases() -> None:
+    """Release leases of projects whose directory no longer exists."""
+
+    for key in list(_lease_fds):
+        if Path(key).exists():
+            continue
+        fd = _lease_fds.pop(key)
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _hold_lease(layout: ProjectLayout) -> None:
+    """Hold this process's lease file for one project while it runs."""
+
+    token = _current_token()
+    key = str(journal_path(layout).parent)
+    with _owner_lock:
+        _drop_gone_leases()
+        if key in _lease_fds:
+            return
+        fd = -1
+        try:
+            directory = _processes_dir(layout)
+            directory.mkdir(parents=True, exist_ok=True)
+            fd = os.open(
+                str(_lease_path(layout, token)),
+                os.O_RDWR | os.O_CREAT,
+                0o644,
+            )
+            if fcntl is not None:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _lease_fds[key] = fd
+        except Exception:  # noqa: BLE001 - the record is still written
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            return
+    _prune_leases(layout, token)
+
+
+def _prune_leases(layout: ProjectLayout, token: str) -> None:
+    """Remove lease files of processes that are no longer running."""
+
+    if fcntl is None:
+        return
+    directory = _processes_dir(layout)
+    try:
+        paths = list(directory.glob("*.lock"))
+    except OSError:
+        return
+    for path in paths:
+        if path.name == f"{token}.lock":
+            continue
+        try:
+            fd = os.open(str(path), os.O_RDWR)
+        except OSError:
+            continue
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                continue
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            path.unlink()
+        except OSError:
+            continue
+        finally:
+            os.close(fd)
+
+
+def _pid_alive(value: Any) -> bool:
+    try:
+        pid = int(value or 0)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def owner_alive(
+    layout: ProjectLayout, record: Mapping[str, Any]
+) -> bool:
+    """Whether the process that wrote a journal record is still running."""
+
+    host = str(record.get("host") or "")
+    if host and host != _HOST:
+        return False
+    token = str(record.get("process") or "")
+    if token:
+        if token == _current_token():
+            return True
+        if fcntl is not None:
+            path = _lease_path(layout, token)
+            if path.is_file():
+                try:
+                    fd = os.open(str(path), os.O_RDWR)
+                except OSError:
+                    return _pid_alive(record.get("pid"))
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError as exc:
+                    if exc.errno in (
+                        errno.EACCES,
+                        errno.EAGAIN,
+                        errno.EWOULDBLOCK,
+                    ):
+                        return True
+                    return _pid_alive(record.get("pid"))
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                    return False
+                finally:
+                    os.close(fd)
+    return _pid_alive(record.get("pid"))
 
 
 def _now_iso() -> str:
@@ -77,6 +262,10 @@ def _new_id() -> str:
 def _append(layout: ProjectLayout, record: dict[str, Any]) -> None:
     """Append one record to the project's journal without ever raising."""
 
+    try:
+        _hold_lease(layout)
+    except Exception:  # noqa: BLE001 - a lease never stops a report
+        pass
     try:
         path = journal_path(layout)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,6 +311,7 @@ def _base_record(
         "state": STATE_RUNNING,
         "detail": _trim(detail, 1200),
     }
+    record.update(_owner_fields())
     if work:
         record["work"] = str(work)
     if work_id:
@@ -200,6 +390,67 @@ def begin(
     with _open_lock:
         _open_handles[id(handle)] = handle
     return handle
+
+
+def _read_journal(layout: ProjectLayout) -> list[dict[str, Any]]:
+    path = journal_path(layout)
+    records: list[dict[str, Any]] = []
+    try:
+        with path.open("rb") as handle:
+            for raw in handle:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                try:
+                    item = json.loads(raw.decode("utf-8"))
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                if isinstance(item, dict) and item.get("kind"):
+                    records.append(item)
+    except OSError:
+        return records
+    return records
+
+
+def close_stale(
+    layout: ProjectLayout, detail: str = ""
+) -> int:
+    """Close actions whose owning process is gone and left them running.
+
+    An abrupt stop writes no closing record; the running entry it left in the
+    journal belongs to a process whose lease the operating system released.
+    Closing it keeps every reader of the journal from reporting that action as
+    still running. Returns how many actions were closed.
+    """
+
+    open_by_id: dict[str, dict[str, Any]] = {}
+    for record in _read_journal(layout):
+        if str(record.get("kind") or "") != KIND_ACTION:
+            continue
+        action_id = str(record.get("id") or "")
+        if not action_id:
+            continue
+        if (
+            str(record.get("state") or STATE_RUNNING)
+            == STATE_RUNNING
+        ):
+            open_by_id[action_id] = record
+        else:
+            open_by_id.pop(action_id, None)
+    closed = 0
+    for record in open_by_id.values():
+        if owner_alive(layout, record):
+            continue
+        finished = dict(record)
+        finished["time"] = time.time()
+        finished["at"] = _now_iso()
+        finished["state"] = STATE_FAILED
+        finished["detail"] = _trim(
+            detail or "the process stopped while the action ran", 1200
+        )
+        _append(layout, finished)
+        closed += 1
+    return closed
 
 
 def close_open(detail: str = "") -> int:
@@ -335,6 +586,7 @@ def transition(
         "work_id": str(work_id),
         "title": _trim(title, 200),
     }
+    record.update(_owner_fields())
     if index:
         record["index"] = int(index)
     _append(layout, record)
