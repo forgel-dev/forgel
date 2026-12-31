@@ -66,6 +66,7 @@ makes the gate red.
 
 from __future__ import annotations
 
+import http.server
 import ipaddress
 import json
 import os
@@ -75,6 +76,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,6 +97,7 @@ from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
 from forgel import conversation  # noqa: E402
 from forgel import daemon_config, daemon_http  # noqa: E402
+from forgel import settings as settings_store  # noqa: E402
 from forgel import project_resolution  # noqa: E402
 from forgel import questions as question_store  # noqa: E402
 from forgel import session as session_store  # noqa: E402
@@ -469,9 +472,38 @@ REMOTE_PROJECT_NAME = "remote prospect"
 REMOTE_PROJECT_PREFIX = "202601030001"
 REMOTE_TOKEN_NAME = "laptop"
 REMOTE_WRONG_TOKEN = "wrong-remote-token-value-0123456789"
-# Scenarios that run a daemon of their own in an isolated home, started by the
-# scenario rather than by the client's first operation, and open the installed
-# client on a real terminal against it.
+# The placeholder model key the shared run gives its engine so the scenarios
+# whose subject is not the unconfigured state run against an engine that counts
+# as configured; the answers still come from outside the stack through the
+# bridge. The pick-up scenarios store their own key in their fresh engine homes
+# and the remote-daemon scenario sets one for its remote engine.
+RUN_MODEL_KEY = "sk-terminal-e2e-configured-run-key"
+PICKUP_MODEL_KEY = "sk-terminal-e2e-pickup-key"
+REMOTE_MODEL_KEY = "sk-terminal-e2e-remote-key"
+# The configuration-lifecycle scenario: a distinctive model key entered from
+# the client without echo, the message that reaches the model once the engine
+# is configured, and the non-secret setting whose stored value, outside value,
+# restored stored value and reset to default are proven.
+CONFIG_SECRET = "Q7X2V9M4K1P5R8T3"
+CONFIG_MESSAGE = "Describe the configured fixture in one sentence."
+CONFIG_ANSWER = "The configured engine reached the model and answered."
+CONFIG_FREE_TEXT = "Describe the fixture before the key is set."
+CONFIG_SETTING = "models.retries"
+CONFIG_STORED = "7"
+CONFIG_OVERRIDDEN_STORED = "8"
+CONFIG_ENV_VALUE = "3"
+CONFIG_ENV_ALIAS = "FORGEL_MODEL_RETRIES"
+CONFIG_MASK = "********"
+CONFIG_OVERLAY_FILE = "configuration-outside-env.json"
+# The broken key/endpoint scenario: the secret it configures and the message
+# whose model call the locally reachable endpoint really answers with a refusal.
+BROKEN_SECRET = "M4K9T2V7X3Q8P5R1"
+BROKEN_MESSAGE = "Describe the fixture with a key that does not work."
+# Scenarios that manage their engine daemon themselves rather than leaving the
+# whole scenario to the client's single start: the pick-up scenarios start a
+# daemon of their own in an isolated home, the configuration-lifecycle scenario
+# restarts its daemon to put an outside value in force and release it again, and
+# every one of them leaves no daemon serving the run's home behind.
 ISOLATED_DAEMON_SCENARIOS: frozenset[str] = frozenset(
     {
         "pickup_planning",
@@ -481,6 +513,7 @@ ISOLATED_DAEMON_SCENARIOS: frozenset[str] = frozenset(
         "pickup_review",
         "pickup_audit",
         "pickup_finalization",
+        "configuration_lifecycle",
     }
 )
 # The declared real-terminal scenarios, in the order the gate runs them. Every
@@ -547,6 +580,8 @@ SCENARIOS: tuple[str, ...] = (
     "oversized_diff",
     "release_history_actions",
     "status_answers",
+    "configuration_lifecycle",
+    "broken_key_endpoint",
 )
 # The gate's stated duration budget and the share of it the state reset may
 # take; a reset that dominates the run would have to be replaced by a cheaper
@@ -2581,6 +2616,11 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
             "FORGEL_HOME": str(home),
             "FORGEL_MODEL_MODE": "bridge",
             "FORGEL_MODEL_BRIDGE_DIR": str(home / "bridge"),
+            # The run's engine counts as configured for the scenarios whose
+            # subject is not the unconfigured state; every model answer still
+            # comes from outside the stack through the bridge, never from the
+            # provider behind this placeholder key.
+            "FORGEL_MODEL_API_KEY": RUN_MODEL_KEY,
             "FORGEL_CODE_HOME": str(home / "client-home"),
             # The same-machine client reaches the daemon with nothing
             # configured for access: no address and no token are supplied.
@@ -2795,6 +2835,62 @@ def restore_projects(
             if attempt == attempts - 1:
                 raise
             time.sleep(0.2)
+
+
+class RefusingModelEndpoint:
+    """A locally reachable endpoint that really answers and refuses the key.
+
+    It stands in for the genuinely external model service: the engine makes its
+    real HTTP request to the loopback address and receives a real refusal, so
+    the engine's own request path and diagnosis run unchanged.
+    """
+
+    def __init__(self) -> None:
+        self.requests: list[dict[str, Any]] = []
+        endpoint = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_args: Any) -> None:
+                return
+
+            def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length) if length > 0 else b""
+                endpoint.requests.append(
+                    {
+                        "method": self.command,
+                        "path": self.path,
+                        "authorization": str(
+                            self.headers.get("Authorization") or ""
+                        ),
+                        "bytes": len(body),
+                        "answered": 401,
+                    }
+                )
+                payload = b'{"error": {"message": "invalid credential"}}'
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = int(self.server.server_address[1])
+        self.thread = threading.Thread(
+            target=self.server.serve_forever, daemon=True
+        )
+
+    @property
+    def address(self) -> str:
+        return "http://127.0.0.1:%d/v1" % self.port
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5.0)
 
 
 # --------------------------------------------------------------------------
@@ -9031,6 +9127,15 @@ class Steps:
                 set_paused(self.home, True)
                 self.bridge.hold_after_answer()
                 state["bridge"] = self.bridge
+                # This scenario's terminal session is not about the
+                # unconfigured state, so its fresh engine home carries a stored
+                # model key and counts as configured; the answers still come
+                # from the bridge outside the product.
+                settings_store.write_secret(
+                    Path(self.home),
+                    settings_store.MODEL_KEY_SETTING,
+                    PICKUP_MODEL_KEY,
+                )
                 process = super().start_daemon(once=False)
                 open_terminal(self.home, self.repo)
                 set_paused(self.home, False)
@@ -10262,6 +10367,974 @@ class Steps:
                 return value
         return {}
 
+    # -- configuration from the client and the broken-pair explanation -----
+    def _configuration_values(
+        self,
+        name: str,
+        drop: Iterable[str] = (),
+    ) -> dict[str, str]:
+        """The run's values with a fresh client home and the named variables gone."""
+
+        client_home = Path(self.values["FORGEL_CODE_HOME"]).parent / name
+        if client_home.exists():
+            shutil.rmtree(client_home, ignore_errors=True)
+        client_home.mkdir(parents=True, exist_ok=True)
+        excluded = set(drop)
+        values = {
+            key: value
+            for key, value in self.values.items()
+            if key not in excluded
+        }
+        return dict(values, FORGEL_CODE_HOME=str(client_home))
+
+    @staticmethod
+    def _latest_window(screen: str, needle: str, after: int = 4) -> str:
+        """The latest rows around the last row naming one setting."""
+
+        rows = screen_lines(screen)
+        found = [index for index, row in enumerate(rows) if needle in row]
+        if not found:
+            return ""
+        last = found[-1]
+        return " ".join(rows[max(0, last - 4) : last + after])
+
+    def _wait_latest(
+        self,
+        terminal: Terminal,
+        needle: str,
+        terms: Sequence[str],
+        timeout: float = 40.0,
+    ) -> str:
+        """Wait until the latest answer naming a setting shows every term."""
+
+        return terminal.wait_for(
+            lambda value: all(
+                term.casefold()
+                in self._latest_window(value, needle).casefold()
+                for term in terms
+            ),
+            timeout=timeout,
+        )
+
+    def _submit_typed(self, terminal: Terminal, text: str) -> None:
+        """Type one command into the input window and confirm it."""
+
+        terminal.kill_line()
+        time.sleep(0.2)
+        terminal.type(text, delay=0.008)
+        time.sleep(0.5)
+        if self._suggestions(terminal.screen()):
+            terminal.press("Escape")
+            time.sleep(0.3)
+        terminal.press("Return")
+
+    def _enter_secret(
+        self,
+        terminal: Terminal,
+        key: str,
+        secret: str,
+        screens: list[str],
+    ) -> list[str]:
+        """Give a secret setting its value on the client's hidden prompt."""
+
+        screens.append(terminal.screen())
+        self._submit_typed(terminal, "/config set " + key)
+        modal = terminal.wait_for(
+            lambda value: PROMPT not in value, timeout=8.0
+        )
+        time.sleep(0.3)
+        modal = terminal.screen()
+        screens.append(modal)
+        typed = ""
+        echoes: list[str] = []
+        for character in secret:
+            terminal.type(character, delay=0.01)
+            typed += character
+            time.sleep(0.05)
+            sample = terminal.screen()
+            screens.append(sample)
+            if len(typed) >= 2 and typed in sample:
+                echoes.append(typed)
+        terminal.press("Return")
+        return echoes
+
+    @staticmethod
+    def _tree_texts(path: Path) -> list[str]:
+        """Every text a directory tree holds, for a secret-leak inspection."""
+
+        if not path.exists():
+            return []
+        texts: list[str] = []
+        for item in sorted(path.rglob("*")):
+            if not item.is_file():
+                continue
+            try:
+                texts.append(item.read_bytes().decode("utf-8", errors="ignore"))
+            except OSError:
+                continue
+        return texts
+
+    def _stop_daemon_and_wait(
+        self, values: Mapping[str, str], home: Path
+    ) -> None:
+        """Stop the daemon serving one engine home and wait until it is gone."""
+
+        stop_engine_daemon(
+            Path(self.values["FORGEL_ENGINE"]), dict(values)
+        )
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline and daemon_pids(home):
+            time.sleep(0.2)
+        if daemon_pids(home):
+            raise GateError(
+                "the daemon serving %s did not stop" % home
+            )
+
+    def _refresh_daemon(
+        self, values: Mapping[str, str], home: Path
+    ) -> None:
+        """Let the client start a fresh daemon under the current environment.
+
+        The running daemon is stopped; the client's own reconnection or the
+        next client operation starts a new one through the scenario's launcher,
+        which reads the current outside environment.
+        """
+
+        before = set(daemon_pids(home))
+        stop_engine_daemon(
+            Path(self.values["FORGEL_ENGINE"]), dict(values)
+        )
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            now = set(daemon_pids(home))
+            if not (now & before):
+                return
+            time.sleep(0.1)
+        raise GateError(
+            "the daemon serving %s did not stop" % home
+        )
+
+    def _configuration_engine_wrapper(self, home: Path) -> Path:
+        """The logged engine launcher that supplies the outside environment.
+
+        The client starts and restarts its daemon through this launcher exactly
+        as it does through the run's wrapper; the scenario supplies the engine's
+        runtime environment from outside the client by updating the overlay
+        file the launcher reads at start.
+        """
+
+        directory = home / "configuration-engine"
+        if directory.exists():
+            shutil.rmtree(directory, ignore_errors=True)
+        directory.mkdir(parents=True, exist_ok=True)
+        launcher = write_engine_wrapper(directory, ROOT)
+        script = directory / "forgel_engine_wrapper.py"
+        text = script.read_text(encoding="utf-8")
+        # The launcher lives beside the run's engine home but always serves
+        # that same engine home, exactly as the run's own wrapper does.
+        text = text.replace(
+            "HOME = Path(%r)" % str(directory),
+            "HOME = Path(%r)" % str(home),
+            1,
+        )
+        marker = "    environment = dict(os.environ)\n"
+        overlay = home / CONFIG_OVERLAY_FILE
+        addition = marker + (
+            "    _overlay = Path(%r)\n" % str(overlay)
+            + "    if _overlay.is_file():\n"
+            + "        try:\n"
+            + "            import json as _json\n"
+            + "            _loaded = _json.loads(_overlay.read_text(encoding='utf-8'))\n"
+            + "            if isinstance(_loaded, dict):\n"
+            + "                for _key, _value in _loaded.items():\n"
+            + "                    if str(_value).strip():\n"
+            + "                        environment[str(_key)] = str(_value)\n"
+            + "        except Exception:\n"
+            + "            pass\n"
+        )
+        if marker not in text:
+            raise GateError(
+                "the engine wrapper no longer carries the environment line"
+            )
+        script.write_text(text.replace(marker, addition, 1), encoding="utf-8")
+        return launcher
+
+    def configuration_lifecycle(self) -> None:
+        """The client configures a fresh engine and shows every setting origin.
+
+        One continuous interactive session starts against a fresh engine with
+        no model key: it shows the unconfigured state and its actions, lists the
+        session's actions and exercises one of them, explains free text as not
+        sent to the model and stays usable, enters the model key without echo
+        and reports the engine as configured, sends a message that reaches the
+        model, and shows the stored source, the outside source in force, the
+        stored value again once that outside value is gone, and a reset of a
+        stored setting to its default. The secret appears nowhere on the
+        terminal, in an answer, in the stored conversation or in the input
+        history.
+        """
+
+        home = Path(self.values["FORGEL_HOME"])
+        values = self._configuration_values(
+            "configuration-lifecycle",
+            drop={
+                "FORGEL_MODEL_API_KEY",
+                "FORGEL_MODEL_BASE_URL",
+                "FORGEL_MODEL_RETRIES",
+                "FORGEL_MODEL_NAME",
+            },
+        )
+        overlay = home / CONFIG_OVERLAY_FILE
+        if overlay.exists():
+            overlay.unlink()
+        values["FORGEL_ENGINE"] = str(self._configuration_engine_wrapper(home))
+        client_home = Path(values["FORGEL_CODE_HOME"])
+        self.bridge.answers[CONFIG_MESSAGE] = {
+            "kind": "answer",
+            "reply": CONFIG_ANSWER,
+        }
+        screens: list[str] = []
+        terminal: Terminal | None = None
+        try:
+            fresh = settings_store.configuration_report(
+                home=home, environ={}
+            )
+            self._add(
+                "configuration lifecycle: the fresh engine holds no model key "
+                "and reports itself unconfigured",
+                not fresh.configured
+                and list(fresh.missing) == [settings_store.MODEL_KEY_SETTING],
+                "expected the fresh engine home to hold no model key and to "
+                "report %r as missing; the report says configured=%s, missing=%s"
+                % (
+                    settings_store.MODEL_KEY_SETTING,
+                    fresh.configured,
+                    ", ".join(fresh.missing) or "none",
+                ),
+            )
+            terminal = self._session(values, self.repo, rows=40, columns=120)
+            screen = self._still(terminal)
+            screens.append(screen)
+            opened = _text(screen).casefold()
+            self._add(
+                "configuration lifecycle: the unconfigured state names the "
+                "missing model key and the actions to use",
+                "not configured" in opened
+                and settings_store.MODEL_KEY_SETTING in opened
+                and "/config" in opened
+                and "/help" in opened
+                and "/exit" in opened,
+                "expected the opening screen to say the engine is not "
+                "configured, name %r and the /config, /help and /exit actions; "
+                "the screen shows: %s"
+                % (settings_store.MODEL_KEY_SETTING, tail(screen, 1200)),
+            )
+
+            self._submit_typed(terminal, "/help")
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and "/config" in value
+                and "/help" in value
+                and "/exit" in value
+                and "/status" in value
+                and "/tasks" in value,
+                timeout=40.0,
+            )
+            screens.append(screen)
+            help_rows = [
+                row.strip() for row in screen_lines(screen) if row.strip()
+            ]
+            listed = ("/config", "/help", "/exit", "/status", "/tasks", "/use")
+            described: list[str] = []
+            for command in listed:
+                row = next(
+                    (item for item in help_rows if command in item), ""
+                )
+                rest = row.split(command, 1)[1].strip() if command in row else ""
+                described.append(command if rest else "")
+            self._add(
+                "configuration lifecycle: the help action lists the actions "
+                "the session offers with what each does",
+                all(described),
+                "expected the help listing to name %s and describe what each "
+                "one does; the rows it drew are: %s"
+                % (", ".join(listed), " | ".join(help_rows[:24]) or "none"),
+            )
+            self._submit_typed(
+                terminal, "/config get " + settings_store.MODEL_ADDRESS_SETTING
+            )
+            screen = self._wait_latest(
+                terminal,
+                settings_store.MODEL_ADDRESS_SETTING,
+                ["default"],
+            )
+            screens.append(screen)
+            self._add(
+                "configuration lifecycle: an action listed by help is exercised "
+                "successfully in the same session",
+                settings_store.MODEL_ADDRESS_SETTING in screen
+                and "default"
+                in self._latest_window(
+                    screen, settings_store.MODEL_ADDRESS_SETTING
+                ).casefold(),
+                "expected the listed settings action to answer with %r and its "
+                "source; the screen shows: %s"
+                % (
+                    settings_store.MODEL_ADDRESS_SETTING,
+                    tail(screen, 1000),
+                ),
+            )
+
+            before_requests = self.bridge.requests
+            before_prompts = len(self.bridge.prompts)
+            terminal.kill_line()
+            terminal.type(CONFIG_FREE_TEXT, delay=0.005)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and "not sent" in _text(value).casefold()
+                and "model" in _text(value).casefold()
+                and CONFIG_FREE_TEXT in value
+                and CONFIG_FREE_TEXT not in input_window_text(value),
+                timeout=40.0,
+            )
+            screen = self._still(terminal)
+            screens.append(screen)
+            refusal = _text(screen).casefold()
+            self._add(
+                "configuration lifecycle: free text on the unconfigured engine "
+                "is explained as not sent to the model",
+                "not sent" in refusal
+                and "model" in refusal
+                and not self.bridge.carried(CONFIG_FREE_TEXT)
+                and self.bridge.requests == before_requests
+                and len(self.bridge.prompts) == before_prompts,
+                "expected a clear explanation that the free text was not sent "
+                "to the model and no model request; the model requests went "
+                "from %d to %d, the message reached the model service: %s, and "
+                "the screen shows: %s"
+                % (
+                    before_requests,
+                    self.bridge.requests,
+                    self.bridge.carried(CONFIG_FREE_TEXT),
+                    tail(screen, 1000),
+                ),
+            )
+            before_usable = _text(terminal.screen())
+            self._submit_typed(terminal, "/help")
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and _text(value) != before_usable
+                and "/tasks" in value,
+                timeout=40.0,
+            )
+            screens.append(screen)
+            self._add(
+                "configuration lifecycle: after the explanation the client has "
+                "not crashed and the session stays usable",
+                PROMPT in screen and "/tasks" in screen and not terminal.ended(timeout=0.2),
+                "expected the session to keep its prompt and answer the next "
+                "action; the screen shows: %s" % tail(screen, 900),
+            )
+
+            before_commands = self.bridge.requests
+            self._submit_typed(terminal, "/tasks")
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and "unavailable until the engine is configured"
+                in " ".join(_text(value).split()).casefold()
+                and "nothing was sent to the engine"
+                in " ".join(_text(value).split()).casefold(),
+                timeout=30.0,
+            )
+            screen = self._still(terminal)
+            screens.append(screen)
+            unavailable = " ".join(_text(screen).split()).casefold()
+            self._add(
+                "configuration lifecycle: a forwarded action is unavailable on "
+                "the unconfigured engine and sends nothing to it",
+                "unavailable until the engine is configured" in unavailable
+                and "nothing was sent to the engine" in unavailable
+                and self.bridge.requests == before_commands,
+                "expected the forwarded /tasks action to be refused as "
+                "unavailable with nothing sent to the engine; the model "
+                "requests went from %d to %d and the screen shows: %s"
+                % (
+                    before_commands,
+                    self.bridge.requests,
+                    tail(screen, 1000),
+                ),
+            )
+
+            exit_probe = self._session(
+                dict(values), self.repo, rows=40, columns=120
+            )
+            try:
+                screens.append(self._still(exit_probe))
+                self._submit_typed(exit_probe, "/exit")
+                exited = exit_probe.ended(timeout=30.0)
+            finally:
+                exit_probe.close()
+            self._add(
+                "configuration lifecycle: the session-ending action ends an "
+                "unconfigured session",
+                exited,
+                "expected the /exit action to end a session on the unconfigured "
+                "engine; the installed client ended its terminal: %s" % exited,
+            )
+
+            echoes = self._enter_secret(
+                terminal,
+                settings_store.MODEL_KEY_SETTING,
+                CONFIG_SECRET,
+                screens,
+            )
+            self._add(
+                "configuration lifecycle: entering the model key draws none of "
+                "its characters on the terminal",
+                not echoes and not secret_appears(screens, CONFIG_SECRET),
+                "expected no character of the typed model key to be drawn while "
+                "it is entered; echoed fragments: %s; screens observed: %d; the "
+                "last screen shows: %s"
+                % (
+                    ", ".join(echoes) or "none",
+                    len(screens),
+                    tail(screens[-1] if screens else "", 700),
+                ),
+            )
+            screen = self._wait_latest(
+                terminal,
+                settings_store.MODEL_KEY_SETTING,
+                [CONFIG_MASK, "stored"],
+            )
+            screen = self._still(terminal)
+            screens.append(screen)
+            configured = settings_store.configuration_report(
+                home=home, environ={}
+            )
+            notice_gone = "not configured" not in _text(screen).casefold()
+            self._add(
+                "configuration lifecycle: after the key is accepted the client "
+                "reports the engine as configured and the engine's own state "
+                "holds the stored key",
+                configured.configured
+                and CONFIG_MASK
+                in self._latest_window(
+                    screen, settings_store.MODEL_KEY_SETTING
+                )
+                and "stored"
+                in self._latest_window(
+                    screen, settings_store.MODEL_KEY_SETTING
+                ).casefold()
+                and notice_gone,
+                "expected the accepted key to be stored in the engine, the "
+                "client to report the engine configured and its unconfigured "
+                "notice to be gone; the engine report says configured=%s "
+                "missing=%s, the notice is gone: %s, and the screen shows: %s"
+                % (
+                    configured.configured,
+                    ", ".join(configured.missing) or "none",
+                    notice_gone,
+                    tail(screen, 1100),
+                ),
+            )
+
+            terminal.kill_line()
+            terminal.type(CONFIG_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                lambda value: CONFIG_ANSWER in value and PROMPT in value,
+                timeout=SEND_TIMEOUT,
+            )
+            screens.append(screen)
+            self._add(
+                "configuration lifecycle: once configured, an ordinary message "
+                "reaches the model and its answer appears",
+                CONFIG_ANSWER in screen
+                and self.bridge.carried(CONFIG_MESSAGE)
+                and bool(self.bridge.said(CONFIG_MESSAGE)),
+                "expected %r to reach the model and its answer %r to appear; "
+                "the message reached the model service %d time(s), it was "
+                "carried unchanged: %s, and the screen shows: %s"
+                % (
+                    CONFIG_MESSAGE,
+                    CONFIG_ANSWER,
+                    len(self.bridge.said(CONFIG_MESSAGE)),
+                    self.bridge.carried(CONFIG_MESSAGE),
+                    tail(screen, 900),
+                ),
+            )
+
+            stored_key = settings_store.resolve(
+                settings_store.MODEL_KEY_SETTING, home=home, environ={}
+            )
+            client_files = self._tree_texts(client_home)
+            client_config = [
+                item
+                for item in client_home.rglob("*")
+                if item.is_file()
+                and item.name in {"config.toml", "secrets.toml"}
+            ]
+            self._add(
+                "configuration lifecycle: the change is in the engine's own "
+                "configuration state while the client holds no stored copy",
+                stored_key.source == settings_store.STORED
+                and str(stored_key.value) == CONFIG_SECRET
+                and (home / "secrets.toml").is_file()
+                and not client_config
+                and not secret_appears(client_files, CONFIG_SECRET),
+                "expected the model key to live in the engine's own secret "
+                "store with the stored source, the client home to hold no "
+                "configuration copy and no secret; the engine source is %r, "
+                "the secret store exists: %s, the client configuration files "
+                "are %s, the client home holds the secret: %s"
+                % (
+                    stored_key.source,
+                    (home / "secrets.toml").is_file(),
+                    ", ".join(str(item) for item in client_config) or "none",
+                    secret_appears(client_files, CONFIG_SECRET),
+                ),
+            )
+
+            self._submit_typed(
+                terminal,
+                "/config set %s %s" % (CONFIG_SETTING, CONFIG_STORED),
+            )
+            screen = self._wait_latest(
+                terminal, CONFIG_SETTING, [CONFIG_STORED, "stored"]
+            )
+            screens.append(screen)
+            stored_entry = settings_store.entry(
+                CONFIG_SETTING, home=home, environ={}
+            )
+            self._add(
+                "configuration lifecycle: a value set from the client is stored "
+                "in the engine and shown with the stored source",
+                stored_entry.source == settings_store.STORED
+                and str(stored_entry.value) == CONFIG_STORED
+                and CONFIG_STORED
+                in self._latest_window(screen, CONFIG_SETTING)
+                and "stored"
+                in self._latest_window(screen, CONFIG_SETTING).casefold(),
+                "expected %s to be stored with the stored source; the engine "
+                "reports value %r source %r and the screen shows: %s"
+                % (
+                    CONFIG_SETTING,
+                    stored_entry.value,
+                    stored_entry.source,
+                    tail(screen, 900),
+                ),
+            )
+
+            overlay.write_text(
+                json.dumps({CONFIG_ENV_ALIAS: CONFIG_ENV_VALUE}),
+                encoding="utf-8",
+            )
+            self._refresh_daemon(values, home)
+            self._submit_typed(terminal, "/config get " + CONFIG_SETTING)
+            screen = self._wait_latest(
+                terminal,
+                CONFIG_SETTING,
+                [CONFIG_ENV_VALUE, "environment"],
+            )
+            screens.append(screen)
+            overridden = settings_store.entry(
+                CONFIG_SETTING,
+                home=home,
+                environ={CONFIG_ENV_ALIAS: CONFIG_ENV_VALUE},
+            )
+            self._add(
+                "configuration lifecycle: an outside value in force is shown "
+                "as the effective value and its source",
+                overridden.source == settings_store.ENVIRONMENT
+                and str(overridden.value) == CONFIG_ENV_VALUE
+                and overridden.override
+                and CONFIG_ENV_VALUE
+                in self._latest_window(screen, CONFIG_SETTING)
+                and "environment"
+                in self._latest_window(screen, CONFIG_SETTING).casefold(),
+                "expected the outside value %r to be in force and shown with "
+                "the environment source above the stored value; the engine "
+                "reports value %r source %r override %s; the rows around the "
+                "setting are %r and the screen shows: %s"
+                % (
+                    CONFIG_ENV_VALUE,
+                    overridden.value,
+                    overridden.source,
+                    overridden.override,
+                    self._latest_window(screen, CONFIG_SETTING),
+                    tail(screen, 2200),
+                ),
+            )
+
+            self._submit_typed(
+                terminal,
+                "/config set %s %s"
+                % (CONFIG_SETTING, CONFIG_OVERRIDDEN_STORED),
+            )
+            deadline = time.monotonic() + 40.0
+            kept = settings_store.entry(
+                CONFIG_SETTING,
+                home=home,
+                environ={CONFIG_ENV_ALIAS: CONFIG_ENV_VALUE},
+            )
+            while (
+                str(kept.stored_value) != CONFIG_OVERRIDDEN_STORED
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.2)
+                kept = settings_store.entry(
+                    CONFIG_SETTING,
+                    home=home,
+                    environ={CONFIG_ENV_ALIAS: CONFIG_ENV_VALUE},
+                )
+            time.sleep(0.5)
+            screen = self._still(terminal)
+            screens.append(screen)
+            self._add(
+                "configuration lifecycle: while the outside value is in force "
+                "it keeps precedence over the stored value",
+                kept.source == settings_store.ENVIRONMENT
+                and str(kept.value) == CONFIG_ENV_VALUE
+                and str(kept.stored_value) == CONFIG_OVERRIDDEN_STORED
+                and CONFIG_ENV_VALUE
+                in self._latest_window(screen, CONFIG_SETTING)
+                and "environment"
+                in self._latest_window(screen, CONFIG_SETTING).casefold(),
+                "expected the environment source to stay the effective value "
+                "with %r stored beneath it; the engine reports value %r source "
+                "%r stored %r; the rows around the setting are %r and the "
+                "screen shows: %s"
+                % (
+                    CONFIG_OVERRIDDEN_STORED,
+                    kept.value,
+                    kept.source,
+                    kept.stored_value,
+                    self._latest_window(screen, CONFIG_SETTING),
+                    tail(screen, 2200),
+                ),
+            )
+
+            overlay.unlink()
+            self._refresh_daemon(values, home)
+            self._submit_typed(terminal, "/config get " + CONFIG_SETTING)
+            screen = self._wait_latest(
+                terminal,
+                CONFIG_SETTING,
+                [CONFIG_OVERRIDDEN_STORED, "stored"],
+            )
+            screens.append(screen)
+            restored = settings_store.entry(
+                CONFIG_SETTING, home=home, environ={}
+            )
+            self._add(
+                "configuration lifecycle: once the outside value is no longer "
+                "in force the stored value and its source show again",
+                restored.source == settings_store.STORED
+                and str(restored.value) == CONFIG_OVERRIDDEN_STORED
+                and CONFIG_OVERRIDDEN_STORED
+                in self._latest_window(screen, CONFIG_SETTING)
+                and "stored"
+                in self._latest_window(screen, CONFIG_SETTING).casefold(),
+                "expected the stored value %r with the stored source once the "
+                "outside value is gone; the engine reports value %r source %r "
+                "and the screen shows: %s"
+                % (
+                    CONFIG_OVERRIDDEN_STORED,
+                    restored.value,
+                    restored.source,
+                    tail(screen, 900),
+                ),
+            )
+
+            default_value = str(
+                settings_store.find(CONFIG_SETTING).default
+            )
+            self._submit_typed(terminal, "/config unset " + CONFIG_SETTING)
+            screen = self._wait_latest(
+                terminal, CONFIG_SETTING, [default_value, "default"]
+            )
+            screens.append(screen)
+            reset = settings_store.entry(
+                CONFIG_SETTING, home=home, environ={}
+            )
+            self._add(
+                "configuration lifecycle: resetting a stored setting returns "
+                "its effective value and source to the default",
+                reset.source == settings_store.DEFAULT
+                and str(reset.value) == default_value
+                and not reset.stored
+                and default_value
+                in self._latest_window(screen, CONFIG_SETTING)
+                and "default"
+                in self._latest_window(screen, CONFIG_SETTING).casefold(),
+                "expected the reset setting to show the default %r with the "
+                "default source; the engine reports value %r source %r stored "
+                "%s; the rows around the setting are %r and the screen shows: %s"
+                % (
+                    default_value,
+                    reset.value,
+                    reset.source,
+                    reset.stored,
+                    self._latest_window(screen, CONFIG_SETTING),
+                    tail(screen, 2200),
+                ),
+            )
+            self._add(
+                "configuration lifecycle: the reset changes the engine's own "
+                "configuration state and no longer stores the old value",
+                not reset.stored
+                and reset.stored_value is None
+                and str(reset.value) != CONFIG_OVERRIDDEN_STORED
+                and CONFIG_OVERRIDDEN_STORED
+                not in str(reset.value),
+                "expected the engine's own state to no longer carry the "
+                "previously stored value; it reports stored %s, stored value "
+                "%r and effective value %r"
+                % (reset.stored, reset.stored_value, reset.value),
+            )
+
+            final_screen = self._still(terminal)
+            screens.append(final_screen)
+            conversation_layout = self.fixture.selected_layout
+            conversation_texts = self._tree_texts(conversation_layout.root)
+            conversation_texts += self._tree_texts(self.repo)
+            answer_texts = [
+                CONFIG_ANSWER,
+                *[
+                    str(item)
+                    for item in self.bridge.answers.values()
+                ],
+            ]
+            client_texts = self._tree_texts(client_home)
+            self._add(
+                "configuration lifecycle: the secret appears on no terminal "
+                "screen, in no answer, in no stored conversation transcript "
+                "and in no input history",
+                not secret_appears(screens, CONFIG_SECRET)
+                and not secret_appears(
+                    self.bridge.prompts, CONFIG_SECRET
+                )
+                and not secret_appears(answer_texts, CONFIG_SECRET)
+                and not secret_appears(client_texts, CONFIG_SECRET)
+                and not secret_appears(
+                    conversation_texts, CONFIG_SECRET
+                ),
+                "expected the secret to appear nowhere; the terminal screens "
+                "observed: %d; the model prompts: %d; the client home files: "
+                "%d; the project files: %d"
+                % (
+                    len(screens),
+                    len(self.bridge.prompts),
+                    len(client_texts),
+                    len(conversation_texts),
+                ),
+            )
+            self._submit_typed(terminal, "/exit")
+            ended = terminal.ended(timeout=30.0)
+            self._add(
+                "configuration lifecycle: the session-ending action listed by "
+                "help ends the session",
+                ended,
+                "expected /exit to end the session; the installed client ended "
+                "its terminal: %s" % ended,
+            )
+        finally:
+            self.bridge.answers.pop(CONFIG_MESSAGE, None)
+            if terminal is not None:
+                terminal.close()
+            if overlay.exists():
+                overlay.unlink()
+            self._stop_daemon_and_wait(values, home)
+            for stored_name in ("config.toml", "secrets.toml"):
+                stored = home / stored_name
+                if stored.exists():
+                    stored.unlink()
+            shutil.rmtree(client_home, ignore_errors=True)
+            shutil.rmtree(home / "configuration-engine", ignore_errors=True)
+
+    def broken_key_endpoint(self) -> None:
+        """A real failing model call explains a broken key/endpoint pair.
+
+        The client configures a model key and a model service address that
+        really answers the engine's request and refuses the presented
+        credential, sends an ordinary message, and shows the engine's
+        explanation that the pair does not work and that one of the two is
+        specified incorrectly instead of a generic failure. The recorded
+        requests show the address really received and answered the call, and a
+        following action in the same session still works.
+        """
+
+        home = Path(self.values["FORGEL_HOME"])
+        values = self._configuration_values(
+            "broken-key-endpoint",
+            drop={
+                "FORGEL_MODEL_API_KEY",
+                "FORGEL_MODEL_BASE_URL",
+                "FORGEL_MODEL_MODE",
+                "FORGEL_MODEL_BRIDGE_DIR",
+                "FORGEL_MODEL_RETRIES",
+                "FORGEL_MODEL_NAME",
+            },
+        )
+        # The failing call goes to the provider path, not the local bridge, so
+        # the provider's peak-hour pause must not hold the request.
+        values["FORGEL_PEAK_POLICY"] = "always"
+        client_home = Path(values["FORGEL_CODE_HOME"])
+        endpoint = RefusingModelEndpoint()
+        endpoint.start()
+        screens: list[str] = []
+        terminal: Terminal | None = None
+        try:
+            terminal = self._session(values, self.repo, rows=40, columns=120)
+            screens.append(self._still(terminal))
+            self._submit_typed(
+                terminal,
+                "/config set "
+                + settings_store.MODEL_ADDRESS_SETTING
+                + " "
+                + endpoint.address,
+            )
+            screen = self._wait_latest(
+                terminal,
+                settings_store.MODEL_ADDRESS_SETTING,
+                ["stored", endpoint.address],
+            )
+            screens.append(screen)
+            self._enter_secret(
+                terminal,
+                settings_store.MODEL_KEY_SETTING,
+                BROKEN_SECRET,
+                screens,
+            )
+            screen = self._wait_latest(
+                terminal,
+                settings_store.MODEL_KEY_SETTING,
+                [CONFIG_MASK, "stored"],
+            )
+            screens.append(screen)
+            configured = settings_store.configuration_report(
+                home=home, environ={}
+            )
+            self._add(
+                "broken key/endpoint: the client configures the model key and "
+                "a model service address that really answers and refuses the "
+                "credential",
+                configured.configured
+                and settings_store.MODEL_ADDRESS_SETTING in screen
+                and not secret_appears(screens, BROKEN_SECRET),
+                "expected the client to configure %r and %r and the engine to "
+                "count as configured; the engine report says configured=%s "
+                "missing=%s, the last screen shows: %s"
+                % (
+                    settings_store.MODEL_KEY_SETTING,
+                    settings_store.MODEL_ADDRESS_SETTING,
+                    configured.configured,
+                    ", ".join(configured.missing) or "none",
+                    tail(screen, 1000),
+                ),
+            )
+
+            def broken_explained(value: str) -> bool:
+                collapsed = " ".join(_text(value).split()).casefold()
+                return (
+                    "does not work" in collapsed
+                    and "specified incorrectly" in collapsed
+                    and settings_store.MODEL_KEY_SETTING.casefold()
+                    in collapsed
+                    and settings_store.MODEL_ADDRESS_SETTING.casefold()
+                    in collapsed
+                    and endpoint.address.casefold() in collapsed
+                )
+
+            before_requests = len(endpoint.requests)
+            terminal.kill_line()
+            terminal.type(BROKEN_MESSAGE, delay=0.005)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                broken_explained, timeout=SEND_TIMEOUT + 30.0
+            )
+            screens.append(screen)
+            explained = " ".join(_text(screen).split()).casefold()
+            generic = "model request failed" in explained
+            self._add(
+                "broken key/endpoint: the owner sees a clear explanation that "
+                "the key and address pair does not work and that one of the two "
+                "is specified incorrectly",
+                "does not work" in explained
+                and "specified incorrectly" in explained
+                and settings_store.MODEL_KEY_SETTING in explained
+                and settings_store.MODEL_ADDRESS_SETTING in explained
+                and endpoint.address.casefold() in explained
+                and not generic,
+                "expected the engine's explanation naming the broken pair and "
+                "the address, and no generic model failure; the screen shows: %s"
+                % tail(screen, 1400),
+            )
+
+            received = [
+                item
+                for item in endpoint.requests[before_requests:]
+                if str(item.get("method")) == "POST"
+                and str(item.get("path")).endswith("/chat/completions")
+            ]
+            presented = [
+                item
+                for item in received
+                if str(item.get("authorization"))
+                == "Bearer " + BROKEN_SECRET
+            ]
+            self._add(
+                "broken key/endpoint: the configured address really received "
+                "the engine's model request and really answered it with the "
+                "credential refusal",
+                bool(received)
+                and bool(presented)
+                and all(int(item.get("answered") or 0) == 401 for item in received),
+                "expected the engine to send its real request to %s and "
+                "receive the credential refusal; %d request(s) arrived, %d "
+                "carried the configured credential, and every one was answered "
+                "with HTTP 401: %s"
+                % (
+                    endpoint.address,
+                    len(received),
+                    len(presented),
+                    all(
+                        int(item.get("answered") or 0) == 401
+                        for item in received
+                    ),
+                ),
+            )
+
+            before_text = _text(terminal.screen())
+            self._submit_typed(terminal, "/help")
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and "/tasks" in value
+                and "/config" in value
+                and _text(value) != before_text,
+                timeout=40.0,
+            )
+            screens.append(screen)
+            self._add(
+                "broken key/endpoint: after the explanation the client has not "
+                "crashed and the session stays usable",
+                PROMPT in screen
+                and "/tasks" in screen
+                and not terminal.ended(timeout=0.2),
+                "expected the session to keep its prompt and answer the next "
+                "action; the screen shows: %s" % tail(screen, 1000),
+            )
+        finally:
+            if terminal is not None:
+                terminal.close()
+            endpoint.stop()
+            for stored_name in ("config.toml", "secrets.toml"):
+                stored = home / stored_name
+                if stored.exists():
+                    stored.unlink()
+            shutil.rmtree(client_home, ignore_errors=True)
+
     def remote_daemon(self) -> None:
         """The installed client on a real terminal reaches a daemon addressed
         remotely through its protected channel and performs work there.
@@ -10304,6 +11377,11 @@ class Steps:
                 "PYTHONPATH": str(ROOT / "src"),
                 "FORGEL_MODEL_MODE": "bridge",
                 "FORGEL_MODEL_BRIDGE_DIR": str(bridge_dir),
+                # The remote-daemon scenario's terminal session is not about
+                # the unconfigured state, so its engine counts as configured;
+                # the model answers still come from the bridge outside the
+                # product.
+                "FORGEL_MODEL_API_KEY": REMOTE_MODEL_KEY,
                 "FORGEL_PEAK_POLICY": "off_peak",
                 "FORGEL_PEAK_HOURS": "0-24",
                 "PYTHONIOENCODING": "utf-8",
@@ -11414,6 +12492,14 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 restore_projects(client_snapshot, client_home)
                 if work_home.exists():
                     shutil.rmtree(work_home)
+                for stored_name in (
+                    "config.toml",
+                    "secrets.toml",
+                    CONFIG_OVERLAY_FILE,
+                ):
+                    stored = home / stored_name
+                    if stored.exists():
+                        stored.unlink()
                 fixture.ledger.set_session(0, fixture.selected)
                 bridge.reset()
                 configure_bridge(bridge)

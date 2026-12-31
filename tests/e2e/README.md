@@ -619,6 +619,40 @@ on any terminal screen and nowhere in the run's recorded observations. The
 scenario starts from freshly reset state of its own and is a named scenario of
 the gate, runnable on its own or as part of the whole set.
 
+The run also proves configuration from the client and the broken key/endpoint
+explanation on the real terminal against a real engine. The
+`configuration_lifecycle` scenario starts one continuous interactive session
+against a fresh engine holding no model key: the opening screen states that the
+engine is not configured, names the model key to set and the configuration,
+help and exit actions; the help action lists every action the session offers
+with what each does and a listed settings action is exercised successfully;
+free text is explained as not sent to the model with no model request and the
+session stays usable; the model key is entered through the client's settings
+with no character of the value drawn while it is typed, after which the client
+reports the engine configured; an ordinary message then reaches the model and
+its answer appears; the secret appears on no terminal screen, in no answer, in
+no stored conversation transcript and in no input history; and one setting
+shows its stored source, an outside value from the engine's own runtime
+environment in force with the environment source and precedence over the stored
+value, the stored value and source again once that outside value is gone, and
+the default value and source after a reset from the client, with the engine's
+own state holding no old stored value afterwards. The `broken_key_endpoint`
+scenario configures a model key and a model service address from the client,
+where the address is a locally reachable stand-in for the external model
+service that really answers the engine's request and refuses the presented
+credential; an ordinary message makes the engine's real model call and the
+terminal shows the clear explanation that the key and address pair does not
+work and that one of the two is specified incorrectly, naming the pair and the
+address instead of a generic model failure, while the recorded requests show
+the request really arrived and was refused, and a following action in the same
+session still works. Both start from fully reset state of their own, run on the
+installed client in a real terminal against a real engine, give the same
+outcome alone or in any order with the other scenarios, and fail naming the
+broken property on regression. The shared run's engine carries a model key so
+the scenarios whose subject is not the unconfigured state still run against an
+engine that counts as configured, while the model answers of the run still come
+from outside the stack through the file bridge.
+
 Every declared scenario runs in isolation: the prepared fixture projects are
 restored to their recorded state, the daemon serving the run's home is stopped
 so each scenario begins with no daemon, and the scenario opens its own real
@@ -626,9 +660,12 @@ terminal session; for the same-machine scenarios its first client operation
 starts exactly one local daemon through the engine's own direct life-cycle
 operation and that daemon serves the whole scenario, while the remote-daemon
 scenario starts its own remote daemon and protected-channel entry point from
-fresh state and leaves no local daemon or local access record behind, so running
-the set in any order, or a single scenario on its own, gives the same outcome
-for that scenario, and the reset stays proportionate to the gate run. The
+fresh state and leaves no local daemon or local access record behind, and the
+configuration-lifecycle scenario restarts its engine daemon to put the outside
+value in force and release it again and leaves no daemon serving the run's home
+behind, so running the set in any order, or a single scenario on its own, gives
+the same outcome for that scenario, and the reset stays proportionate to the
+gate run. The
 working-state steps start sessions of their own: one in which the owner selects
 a project and leaves it open from the first screen through the work moving, one
 on the second project, one started inside a project's repository while the
@@ -640,7 +677,10 @@ step reads the first screen of a session before any typed input, and the region
 step judges that live screen. The `e2e_scenarios` entry in `environment.yaml`
 names each scenario, so a task can run only the scenarios its change affects,
 and a selection is executed in the order it names so the same set can be
-exercised in a different order. A step that reads output it would otherwise
+exercised in a different order; the driver selects scenarios by the
+comma-separated `FORGEL_E2E_SCENARIOS` variable, including the two new
+scenarios by their names `configuration_lifecycle` and `broken_key_endpoint`,
+and refuses an unknown name instead of skipping it. A step that reads output it would otherwise
 depend on opens that output through the session's own interface first, so it is
 exercised on a real terminal even when it runs alone. A step that cannot be
 exercised, an unknown scenario, and a required terminal capability that is
