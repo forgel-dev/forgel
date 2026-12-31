@@ -1097,7 +1097,9 @@ class ConsoleTest(unittest.TestCase):
         self.assertIn("/adopt", text)
         self.assertIn("send it back", text)
         self.assertNotIn("accept the latest task", text)
-        self.assertNotIn("accept", text.casefold())
+        self.assertNotIn("/accept", text)
+        self.assertNotIn("task acceptance", text.casefold())
+        self.assertNotIn("deploy", text.casefold())
 
     def test_the_console_refuses_a_task_accept_request(self) -> None:
         project_id = create_project(
@@ -1151,10 +1153,16 @@ class ConsoleTest(unittest.TestCase):
             ):
                 with self.subTest(lang=lang, key=key):
                     value = t(lang, key).casefold()
-                    self.assertNotIn("accept", value)
-                    self.assertNotIn("принят", value)
-                    self.assertNotIn("принять", value)
-                    self.assertNotIn("прими", value)
+                    self.assertNotIn("task acceptance", value)
+                    self.assertNotIn("принятие задачи", value)
+                    self.assertNotIn("/accept", value)
+                    self.assertNotIn("accept the latest task", value)
+                    self.assertNotIn("deploy", value)
+                    if key != "help":
+                        self.assertNotIn("accept", value)
+                        self.assertNotIn("принят", value)
+                        self.assertNotIn("принять", value)
+                        self.assertNotIn("прими", value)
 
     def test_the_e2e_command_toggles_the_project_flag(self) -> None:
         project_id = create_project(

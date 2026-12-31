@@ -105,6 +105,37 @@ SECRET_PATTERNS = (
 
 HELP = _t("en", "help")
 
+# Every slash command the router handles, mapped to its handler method.
+COMMAND_METHODS = {
+    "/start": "_help",
+    "/help": "_help",
+    "/new": "_new",
+    "/adopt": "_adopt",
+    "/repo": "_repo",
+    "/control": "_control",
+    "/github": "_github",
+    "/release": "_release",
+    "/plan": "_plan",
+    "/tasks": "_tasks",
+    "/task": "_task",
+    "/projects": "_projects",
+    "/list": "_projects",
+    "/use": "_use",
+    "/status": "_status",
+    "/run": "_run",
+    "/sync": "_sync",
+    "/reconcile": "_reconcile",
+    "/proposals": "_proposals",
+    "/approve": "_approve",
+    "/reject": "_reject",
+    "/config": "_config",
+    "/e2e": "_e2e",
+    "/peak": "_peak",
+    "/secret": "_secret",
+    "/pause": "_pause",
+    "/resume": "_resume",
+}
+
 
 @dataclass(frozen=True)
 class Reply:
@@ -194,10 +225,13 @@ class CommandRouter:
     def _text(self, chat_id: int, text_key: str, **values: Any) -> str:
         return _t(self._language(chat_id), text_key, **values)
 
-    def _error(self, chat_id: int, key: str, **values: Any) -> Reply:
+    def _error(
+        self, chat_id: int, key: str, *, explain: bool = True, **values: Any
+    ) -> Reply:
         return Reply(
             self._text(chat_id, key, **values),
             failed=True,
+            explain=explain,
         )
 
     def _review_client(self) -> Any:
@@ -310,53 +344,24 @@ class CommandRouter:
         command = command_token.split("@", 1)[0].lower()
         rest = rest.strip()
 
-        handlers: dict[str, Callable[[int, str, str], Reply]] = {
-            "/start": lambda chat, _rest, _actor: Reply(
-                self._text(chat, "help")
-            ),
-            "/help": lambda chat, _rest, _actor: Reply(
-                self._text(chat, "help")
-            ),
-            "/new": self._new,
-            "/adopt": self._adopt,
-            "/repo": self._repo,
-            "/control": self._control,
-            "/github": self._github,
-            "/release": self._release,
-            "/plan": self._plan,
-            "/tasks": self._tasks,
-            "/task": self._task,
-            "/projects": self._projects,
-            "/list": self._projects,
-            "/use": self._use,
-            "/status": self._status,
-            "/run": self._run,
-            "/sync": self._sync,
-            "/reconcile": self._reconcile,
-            "/proposals": self._proposals,
-            "/approve": self._approve,
-            "/reject": self._reject,
-            "/config": self._config,
-            "/e2e": self._e2e,
-            "/peak": self._peak,
-            "/secret": self._secret,
-            "/pause": self._pause,
-            "/resume": self._resume,
-        }
-        handler = handlers.get(command)
-        if handler is None:
+        method = COMMAND_METHODS.get(command)
+        if method is None:
             return self._error(
                 chat_id,
                 "chat_unknown_command",
+                explain=False,
                 command=command,
             )
-        return handler(chat_id, rest, actor)
+        return getattr(self, method)(chat_id, rest, actor)
+
+    def _help(self, chat_id: int, _rest: str, _actor: str) -> Reply:
+        return Reply(self._text(chat_id, "help"))
 
     # ------------------------------------------------------------- projects
 
     def _new(self, chat_id: int, rest: str, _actor: str) -> Reply:
         if not rest:
-            return self._error(chat_id, "chat_new_usage")
+            return self._error(chat_id, "chat_new_usage", explain=False)
         if "|" in rest:
             name, brief = rest.split("|", 1)
         else:
@@ -366,7 +371,9 @@ class CommandRouter:
                 self.settings, self.ledger, name, brief
             )
         except ProjectError as exc:
-            return self._error(chat_id, "chat_error", error=exc)
+            return self._error(
+                chat_id, "chat_error", explain=False, error=exc
+            )
         self.ledger.set_session(chat_id, project_id)
         return Reply(
             self._text(
@@ -376,7 +383,7 @@ class CommandRouter:
 
     def _adopt(self, chat_id: int, rest: str, _actor: str) -> Reply:
         if not rest:
-            return self._error(chat_id, "chat_adopt_usage")
+            return self._error(chat_id, "chat_adopt_usage", explain=False)
         url, _, brief = rest.partition("|")
         try:
             result = adopt_repository(
@@ -473,6 +480,30 @@ class CommandRouter:
     def _repo(self, chat_id: int, rest: str, _actor: str) -> Reply:
         tokens = rest.split(maxsplit=1)
         action = tokens[0].lower() if tokens else "list"
+        if action not in {"list", "add", "link", "create", "publish"}:
+            return self._error(chat_id, "chat_repo_usage", explain=False)
+        if action == "link":
+            parts = tokens[1].split() if len(tokens) > 1 else []
+            if len(parts) < 2 or not any(
+                token.startswith("depends_on=") for token in parts[1:]
+            ):
+                return self._error(
+                    chat_id, "chat_repo_link_usage", explain=False
+                )
+        if action == "add":
+            parts = tokens[1].split() if len(tokens) > 1 else []
+            if not parts:
+                return self._error(
+                    chat_id, "chat_repo_add_usage", explain=False
+                )
+        if action == "create":
+            payload = (
+                tokens[1].partition("|")[0].split() if len(tokens) > 1 else []
+            )
+            if not payload:
+                return self._error(
+                    chat_id, "chat_repo_create_usage", explain=False
+                )
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project
@@ -505,10 +536,14 @@ class CommandRouter:
             return Reply("\n".join(lines))
         if action == "link":
             if len(tokens) < 2:
-                return self._error(chat_id, "chat_repo_link_usage")
+                return self._error(
+                    chat_id, "chat_repo_link_usage", explain=False
+                )
             parts = tokens[1].split()
             if not parts:
-                return self._error(chat_id, "chat_repo_link_usage")
+                return self._error(
+                    chat_id, "chat_repo_link_usage", explain=False
+                )
             repo_id = parts[0]
             depends_on: list[str] = []
             found = False
@@ -521,7 +556,9 @@ class CommandRouter:
                         if item
                     ]
             if not found:
-                return self._error(chat_id, "chat_repo_link_usage")
+                return self._error(
+                    chat_id, "chat_repo_link_usage", explain=False
+                )
             try:
                 entry = set_dependencies(
                     self.settings,
@@ -531,7 +568,13 @@ class CommandRouter:
                     depends_on,
                 )
             except (AdoptError, ValueError) as exc:
-                return self._error(chat_id, "chat_error", error=exc)
+                return Reply(
+                    self._text(chat_id, "chat_error", error=exc)
+                    + "\n"
+                    + self._text(chat_id, "chat_repo_link_usage"),
+                    failed=True,
+                    explain=False,
+                )
             edges = (
                 ", ".join(entry["depends_on"])
                 or self._text(chat_id, "chat_none")
@@ -545,10 +588,6 @@ class CommandRouter:
                 )
             )
         if action in {"create", "publish"}:
-            if len(tokens) < 2 and action == "create":
-                return self._error(
-                    chat_id, "chat_repo_create_usage"
-                )
             payload, _, description = (
                 tokens[1] if len(tokens) > 1 else ""
             ).partition("|")
@@ -585,10 +624,16 @@ class CommandRouter:
                         if item
                     ]
                 else:
-                    return self._error(
-                        chat_id,
-                        "chat_unexpected_argument",
-                        token=token,
+                    return Reply(
+                        self._text(
+                            chat_id,
+                            "chat_unexpected_argument",
+                            token=token,
+                        )
+                        + "\n"
+                        + self._text(chat_id, "chat_repo_usage"),
+                        failed=True,
+                        explain=False,
                     )
             description = description.strip()
             try:
@@ -666,12 +711,16 @@ class CommandRouter:
                     hint=hint,
                 )
         if action != "add":
-            return self._error(chat_id, "chat_repo_usage")
+            return self._error(chat_id, "chat_repo_usage", explain=False)
         if len(tokens) < 2:
-            return self._error(chat_id, "chat_repo_add_usage")
+            return self._error(
+                chat_id, "chat_repo_add_usage", explain=False
+            )
         parts = tokens[1].split()
         if not parts:
-            return self._error(chat_id, "chat_repo_add_usage")
+            return self._error(
+                chat_id, "chat_repo_add_usage", explain=False
+            )
         url = parts[0]
         repo_id = ""
         depends_on: list[str] = []
@@ -685,10 +734,16 @@ class CommandRouter:
             elif not repo_id:
                 repo_id = token
             else:
-                return self._error(
-                    chat_id,
-                    "chat_unexpected_argument",
-                    token=token,
+                return Reply(
+                    self._text(
+                        chat_id,
+                        "chat_unexpected_argument",
+                        token=token,
+                    )
+                    + "\n"
+                    + self._text(chat_id, "chat_repo_add_usage"),
+                    failed=True,
+                    explain=False,
                 )
         try:
             result = add_repository(
@@ -767,7 +822,7 @@ class CommandRouter:
         if action not in {"cancel", "retry", "review"}:
             return Reply(usage, failed=True, explain=False)
         if len(tokens) < 2:
-            return Reply(usage, failed=True)
+            return Reply(usage, failed=True, explain=False)
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project
@@ -787,7 +842,13 @@ class CommandRouter:
                     client,
                 )
             except ValueError as exc:
-                return self._error(chat_id, "chat_error", error=exc)
+                return Reply(
+                    self._text(chat_id, "chat_error", error=exc)
+                    + "\n"
+                    + usage,
+                    failed=True,
+                    explain=False,
+                )
             commit_task(
                 layout,
                 updated["id"],
@@ -813,7 +874,13 @@ class CommandRouter:
                 else:
                     task = retry_task(layout, task_id)
             except ValueError as exc:
-                return self._error(chat_id, "chat_error", error=exc)
+                return Reply(
+                    self._text(chat_id, "chat_error", error=exc)
+                    + "\n"
+                    + usage,
+                    failed=True,
+                    explain=False,
+                )
             commit_task(
                 layout,
                 task["id"],
@@ -838,7 +905,9 @@ class CommandRouter:
         tokens = rest.split(maxsplit=1)
         action = tokens[0].lower() if tokens else ""
         if action != "extract":
-            return self._error(chat_id, "chat_control_usage")
+            return self._error(
+                chat_id, "chat_control_usage", explain=False
+            )
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project
@@ -856,11 +925,15 @@ class CommandRouter:
         )
 
     def _github(self, chat_id: int, rest: str, _actor: str) -> Reply:
+        tokens = rest.split(maxsplit=1)
+        action = tokens[0].lower() if tokens else "status"
+        if action not in {"status", "publish", "merge"}:
+            return self._error(
+                chat_id, "chat_github_usage", explain=False
+            )
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project
-        tokens = rest.split(maxsplit=1)
-        action = tokens[0].lower() if tokens else "status"
         if action == "status":
             return Reply(
                 status_text(
@@ -869,8 +942,6 @@ class CommandRouter:
                     lang=self._language(chat_id),
                 )
             )
-        if action not in {"publish", "merge"}:
-            return self._error(chat_id, "chat_github_usage")
         payload = tokens[1].strip() if len(tokens) > 1 else ""
         known = {entry["id"] for entry in manifest_entries(
             ProjectLayout.detect(project["workspace"])
@@ -900,6 +971,7 @@ class CommandRouter:
                         return self._error(
                             chat_id,
                             "chat_github_merge_arg",
+                            explain=False,
                             token=part,
                         )
                 result = merge_pr(
@@ -962,13 +1034,12 @@ class CommandRouter:
         return Reply("\n".join(lines))
 
     def _release(self, chat_id: int, rest: str, _actor: str) -> Reply:
-        project = self._selected(chat_id)
-        if isinstance(project, Reply):
-            return project
         try:
             tokens = shlex.split(rest)
-        except ValueError as exc:
-            return self._error(chat_id, "chat_error", error=exc)
+        except ValueError:
+            return self._error(
+                chat_id, "chat_release_usage", explain=False
+            )
         version = ""
         notes = ""
         repo_id = ""
@@ -979,7 +1050,9 @@ class CommandRouter:
             token = tokens[index]
             if token in {"--version", "--notes", "--repo"}:
                 if index + 1 >= len(tokens):
-                    return self._error(chat_id, "chat_release_usage")
+                    return self._error(
+                        chat_id, "chat_release_usage", explain=False
+                    )
                 value = tokens[index + 1]
                 if token == "--version":
                     version = value
@@ -994,8 +1067,13 @@ class CommandRouter:
             elif token == "--generate-notes":
                 generate_notes = True
             else:
-                return self._error(chat_id, "chat_release_usage")
+                return self._error(
+                    chat_id, "chat_release_usage", explain=False
+                )
             index += 1
+        project = self._selected(chat_id)
+        if isinstance(project, Reply):
+            return project
         try:
             result = release_project(
                 self.settings,
@@ -1069,7 +1147,7 @@ class CommandRouter:
 
     def _use(self, chat_id: int, rest: str, _actor: str) -> Reply:
         if not rest:
-            return self._error(chat_id, "chat_use_usage")
+            return self._error(chat_id, "chat_use_usage", explain=False)
         project = self._resolve(chat_id, rest.split()[0])
         if isinstance(project, Reply):
             return project
@@ -1341,7 +1419,9 @@ class CommandRouter:
             return project
         tokens = remainder.split(maxsplit=1)
         if not tokens or tokens[0].lower() not in DECISIONS:
-            return self._error(chat_id, "chat_reconcile_usage")
+            return self._error(
+                chat_id, "chat_reconcile_usage", explain=False
+            )
         decision = tokens[0].lower()
         notes = tokens[1] if len(tokens) > 1 else ""
         try:
@@ -1482,14 +1562,16 @@ class CommandRouter:
         request_path: str = "",
         title: str = "",
     ) -> Reply:
-        project = self._selected(chat_id)
-        if isinstance(project, Reply):
-            return project
         goal = rest.strip()
         dry_run = False
         if goal.startswith("--dry-run"):
             dry_run = True
             goal = goal[len("--dry-run") :].strip()
+        if not goal:
+            return self._error(chat_id, "chat_plan_usage", explain=False)
+        project = self._selected(chat_id)
+        if isinstance(project, Reply):
+            return project
         if goal.lower() in {"status", "list"}:
             layout = ProjectLayout.detect(project["workspace"])
             summary = plan_status(layout)
@@ -1536,8 +1618,6 @@ class CommandRouter:
                     )
                 )
             return Reply("\n".join(lines))
-        if not goal:
-            return self._error(chat_id, "chat_plan_usage")
         layout = ProjectLayout.detect(project["workspace"])
         from . import selection as release_selection
 
@@ -1663,7 +1743,7 @@ class CommandRouter:
     def _e2e(self, chat_id: int, rest: str, _actor: str) -> Reply:
         state = rest.strip().lower()
         if state not in {"on", "off", "status"}:
-            return self._error(chat_id, "chat_e2e_usage")
+            return self._error(chat_id, "chat_e2e_usage", explain=False)
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project
@@ -1708,11 +1788,15 @@ class CommandRouter:
         )
 
     def _peak(self, chat_id: int, rest: str, _actor: str) -> Reply:
+        argument = rest.strip().lower()
+        if argument not in {"always", "off_peak", "", "status"}:
+            return self._error(
+                chat_id, "chat_peak_usage", explain=False
+            )
         project = self._selected(chat_id)
         if isinstance(project, Reply):
             return project
         layout = ProjectLayout.detect(project["workspace"])
-        argument = rest.strip().lower()
         if argument in {"always", "off_peak"}:
             try:
                 config_store.set_project_value(
@@ -1721,12 +1805,10 @@ class CommandRouter:
             except ConfigError as exc:
                 return self._error(chat_id, "chat_error", error=exc)
             policy = argument
-        elif argument in {"", "status"}:
+        else:
             policy = model_adapters.project_policy(
                 self.settings, layout.control
             )
-        else:
-            return self._error(chat_id, "chat_peak_usage")
         from .model import project_model_name
 
         adapter = adapter_for(
@@ -1765,7 +1847,9 @@ class CommandRouter:
                 lines.append(f"  {key}: {state}")
             return Reply("\n".join(lines))
         if tokens[0] != "set" or len(tokens) < 3:
-            return self._error(chat_id, "chat_config_usage")
+            return self._error(
+                chat_id, "chat_config_usage", explain=False
+            )
         key, value = tokens[1], tokens[2]
 
         if key in daemon_config.SCHEMA:
@@ -1840,10 +1924,14 @@ class CommandRouter:
         action = tokens[0].lower()
         if action == "set":
             if len(tokens) < 2:
-                return self._error(chat_id, "chat_secret_set_usage")
+                return self._error(
+                    chat_id, "chat_secret_set_usage", explain=False
+                )
             parts = tokens[1].split(maxsplit=1)
             if len(parts) < 2:
-                return self._error(chat_id, "chat_secret_set_usage")
+                return self._error(
+                    chat_id, "chat_secret_set_usage", explain=False
+                )
             key, value = parts
             try:
                 path = set_secret(self.settings.home, key, value)
@@ -1860,7 +1948,9 @@ class CommandRouter:
             )
         if action == "delete":
             if len(tokens) < 2:
-                return self._error(chat_id, "chat_secret_delete_usage")
+                return self._error(
+                    chat_id, "chat_secret_delete_usage", explain=False
+                )
             key = tokens[1].strip()
             try:
                 removed = delete_secret(self.settings.home, key)
@@ -1878,7 +1968,9 @@ class CommandRouter:
             return Reply(
                 self._text(chat_id, "chat_secret_missing", key=key)
             )
-        return self._error(chat_id, "chat_secret_usage")
+        return self._error(
+            chat_id, "chat_secret_usage", explain=False
+        )
 
     # ----------------------------------------------------------- daemon
 
@@ -2408,18 +2500,24 @@ class CommandRouter:
     def _selected(self, chat_id: int) -> dict[str, Any] | Reply:
         project_id = self.ledger.get_session(chat_id)
         if project_id is None:
-            return self._error(chat_id, "chat_no_project_selected")
+            return self._error(
+                chat_id, "chat_no_project_selected", explain=False
+            )
         project = self.ledger.get_project(project_id)
         if project is None:
             self.ledger.clear_session(chat_id)
-            return self._error(chat_id, "chat_project_gone")
+            return self._error(
+                chat_id, "chat_project_gone", explain=False
+            )
         return project
 
     def _resolve(self, chat_id: int, token: str) -> dict[str, Any] | Reply:
         try:
             return resolve_project(self.ledger, token)
         except ProjectError as exc:
-            return self._error(chat_id, "chat_error", error=exc)
+            return self._error(
+                chat_id, "chat_error", explain=False, error=exc
+            )
 
     def _target(
         self, chat_id: int, rest: str

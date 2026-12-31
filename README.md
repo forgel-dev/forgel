@@ -466,23 +466,40 @@ message without a command goes to the agent of the selected project. The agent
 receives only that project's files, configuration and conversation history.
 
 ```text
-/new <name> | <brief>     create a project and select it
-/projects                 projects, state and the selected one
+/help                     show this help
+/start                    show this help
+/new <name> | <brief>     create a template project and select it
+/adopt <url> [| brief]    adopt a repository and select it
+/repo [list | add <url> [id] [depends_on=<id,id>] | create <id> [org=<name>] [public] [depends_on=<id,id>] [| description] | publish [id] [org=<name>] [public] | link <id> depends_on=<id,id>]
+                          manage project repositories
+/control extract [path]   move project state to a separate control repository
+/github [status | publish [repo] <title> | merge [repo] [pr]]
+                          GitHub status, publish and merge
+/release [--version X] [--notes ...] [--repo ID] [--draft] [--generate-notes]
+                          tag and publish a release
+/plan [--dry-run] <goal> | status  plan a milestone or show the current plan
+/tasks                    list the project's tasks
+/task cancel | retry | review <task-id>  act on a task
+/projects                 list projects and the selected one
+/list                     list projects and the selected one
 /use <id>                 select the current project
-/status [id]              state, staging, approvals, recent stages
-
-/run [id]                 ask the daemon to run it now
+/status [id]              show state, staging, approvals and recent stages
+/run [id]                 ask the daemon to run the project now
 /sync [id]                detect external changes
-/reconcile [id] decide    accept|fix|rollback|ignore
-/proposals [id]           post-release proposals
-/approve [id] [scope]     staging (default) or production
-/reject [id] [scope]      reject and stay at the gate
-
-/config                   effective daemon and project settings
-/config set <key> <value>
-/e2e on|off|status        real end-to-end verification (on by default)
-/secret [set|delete] ...  local secret store
-/pause, /resume           control the daemon
+/reconcile [id] accept | fix | rollback | ignore [notes]  decide on external changes
+/proposals [id]           list post-release proposals
+/approve [id] [staging | production] [--accept-compliance-responsibility] [notes]
+                          approve a release gate
+/reject [id] [staging | production] [notes]  reject a release gate and stay at it
+/config [set <key> <value>]  show effective settings or change one
+/e2e on | off | status    show or set real end-to-end verification
+/peak [always | off_peak | status]  show or set the model schedule
+/secret [set <key> <value> | delete <key>]  list, store or delete local secrets
+/pause                    pause the daemon
+/resume                   resume the daemon
+/cost [project]           show spend by stage and generation
+/quit                     exit the console
+/exit                     exit the console
 ```
 
 Production approval asks for an explicit compliance acknowledgement
@@ -890,7 +907,7 @@ and remain readable.
 - `forgel config <project-id>` — show the effective project config.
 - `forgel e2e <project-id> on|off` — enable or disable the real end-to-end verification; it is on by default.
 - `forgel context <project-id> [--raw]` — show the resolved context files and their priority.
-- `forgel doctor` — check the home, registry, ledger, model, GitHub and tools.
+- `forgel doctor` — check the local installation: home, registry, jurisdictions, templates, SQLite, ledger, control state, context window, tokenizer, task pipeline, model schedule, sandbox, model, GitHub auth and tools.
 
 ## Edit Outside Forgel
 
