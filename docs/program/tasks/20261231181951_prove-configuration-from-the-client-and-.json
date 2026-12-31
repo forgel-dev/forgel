@@ -151,7 +151,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -164,6 +164,10 @@
     {
       "status": "done",
       "at": "2026-12-31T22:44:10+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T22:44:11+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
@@ -641,6 +645,431 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261231181951_prove-configuration-from-the-client-and-.md"
+    "report": "docs/program/agent/20261231181951_prove-configuration-from-the-client-and-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261231181951_prove-configuration-from-the-client-and-.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle,broken_key_endpoint,remote_daemon,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_client_terminal_configuration tests.test_client_terminal_gate tests.test_client_terminal_remote",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle,broken_key_endpoint,remote_daemon,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_client_terminal_configuration tests.test_client_terminal_gate tests.test_client_terminal_remote",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds the two required named real-terminal scenarios to the engine's declared client-terminal gate. `configuration_lifecycle` drives the installed client on a real terminal against a fresh, keyless engine and proves the unconfigured state, its limited action set (/config, /help, /exit work; /tasks refused; free text explained as not sent to the model with the session still usable), the model key entered through the client's settings with no character drawn, the engine reporting the stored key with the masked row and the unconfigured notice gone, a real message reaching the model with its answer drawn, the secret absent from every screen, answer, client file and stored conversation and input history, an outside environment value injected through the engine launcher overlay and shown as the effective environment source with precedence over the stored value, the stored value and source restored once the outside value is gone, and a reset from the client to the default that also clears the engine's own stored state. `broken_key_endpoint` configures a key and a loopback address that really answers the engine's request with HTTP 401, asserts the recorded request carried the configured credential and was refused, asserts the terminal shows the engine's real broken-pair explanation naming the pair and the address with no generic failure, and confirms a following action still works. Both are declared in order as individually selectable members of the declared set, start from the run's reset state and leave none behind, and fail naming the broken property. Existing scenarios that ran against a keyless engine are brought into line by a shared placeholder key, keys in the pick-up scenarios' own homes and the remote daemon's own key, with no existing check removed or weakened. The end-to-end README and the environment contract describe both scenarios accurately, and the new unit test keeps them declared, selectable and executable and checks the stand-in endpoint's real refusal without reading any documentation file. The change stays in scope, contains no real secret, and both QA and the declared scenario gate pass.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: [0] Running the new configuration scenario alone on a real terminal against a fresh engine with no model key shows the unconfigured state together with the minimal information to set and the actions to use.",
+          "verdict": "pass",
+          "note": "`configuration_lifecycle` drops FORGEL_MODEL_API_KEY and related variables, verifies the engine reports itself unconfigured with model.api_key missing, and opens the installed client on a real terminal asserting 'not configured', the model key name and the /config, /help and /exit actions on screen."
+        },
+        {
+          "requirement": "**AC-2**: [1] In that session the help action lists the actions the session offers with what each does, and one of the listed actions is exercised successfully.",
+          "verdict": "pass",
+          "note": "The scenario types /help and requires descriptive rows for /config, /help, /exit, /status, /tasks and /use, then exercises `/config get models.base_url` successfully in the same session with a judged result."
+        },
+        {
+          "requirement": "**AC-3**: [2] In that session only the settings, help and session-ending actions work, and free text receives a clear explanation that it was not sent to the model.",
+          "verdict": "pass",
+          "note": "A forwarded /tasks is refused as unavailable with nothing sent to the engine; free text produces the 'not sent ... model' explanation, no bridge request is made, and a separate probe confirms /exit ends an unconfigured session."
+        },
+        {
+          "requirement": "**AC-4**: [3] After that explanation the client has not crashed and a following action in the same session still works.",
+          "verdict": "pass",
+          "note": "A following /help must answer with its prompt and listing while the terminal has not ended, reported under its own check name."
+        },
+        {
+          "requirement": "**AC-5**: [4] Typing a model key in the client's settings draws no character of the value on the terminal, and after the value is accepted the client reports the engine as configured.",
+          "verdict": "pass",
+          "note": "Character-by-character screen sampling asserts no typed prefix is drawn and the full secret appears on no screen; afterwards the masked row shows the stored source, the engine's own report is configured and the 'not configured' notice is gone."
+        },
+        {
+          "requirement": "**AC-6**: [5] After the key is set, an ordinary message reaches the model and the model's answer is drawn on the terminal.",
+          "verdict": "pass",
+          "note": "The scenario sends a free-text message, waits for the bridge's answer on the terminal and verifies the message actually reached the model service unchanged."
+        },
+        {
+          "requirement": "**AC-7**: [6] Inspecting every terminal screen drawn, every answer, the stored conversation transcript and the input history of that run finds no occurrence of the secret value.",
+          "verdict": "pass",
+          "note": "Every captured screen, every bridge prompt, every answer, the client-home tree and the project and conversation trees (conversation.jsonl lives under the project layout root) are scanned for the secret."
+        },
+        {
+          "requirement": "**AC-8**: [7] After the change the engine reports the new effective value and where it comes from, the client holds no stored copy of the value of its own, and the client configures the engine only through the engine's own settings behaviour.",
+          "verdict": "pass",
+          "note": "The scenario asserts the engine's own resolve reports the stored source and value, the engine secret store exists, and the client home holds no config or secrets files and no secret value."
+        },
+        {
+          "requirement": "**AC-9**: [8] When a setting's effective value comes from outside the client — the engine's own runtime environment — rather than from the value stored through the client, the client shows that outside source, distinguishable from the stored source shown before.",
+          "verdict": "pass",
+          "note": "A launcher overlay injects FORGEL_MODEL_RETRIES into the engine's runtime environment; after a daemon restart the terminal and the engine entry both show the environment source and value, distinct from the stored source shown earlier."
+        },
+        {
+          "requirement": "**AC-10**: [9] Once that outside value is no longer in force, the setting's effective value and its shown source are the value stored through the client, or the setting's default when no value is stored.",
+          "verdict": "pass",
+          "note": "While the outside value is in force another value is stored and proven not to win; once the overlay is removed and the daemon restarted, the stored value and its stored source reappear on the terminal and in the engine entry."
+        },
+        {
+          "requirement": "**AC-11**: [10] After resetting, from the client, a stored setting with no outside value in force, the effective value and the shown source are the setting's default again.",
+          "verdict": "pass",
+          "note": "`/config unset models.retries` is asserted to show the setting's default value and the default source on the terminal, with the engine entry matching."
+        },
+        {
+          "requirement": "**AC-12**: [11] After the reset the engine's own configuration state no longer carries the previously stored value.",
+          "verdict": "pass",
+          "note": "The engine entry after the reset reports no stored value, the default source and an effective value differing from the previously stored one."
+        },
+        {
+          "requirement": "**AC-13**: [12] Configuring a model key together with a model service address that really answers the engine's model request and refuses the presented credential, or answers that no model is served there, and sending a message draws on the terminal a clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, not a generic model failure.",
+          "verdict": "pass",
+          "note": "`broken_key_endpoint` configures the key and a loopback stand-in address from the client, sends a message, and asserts the explanation phrases, both setting names, the address and the absence of the generic 'model request failed'."
+        },
+        {
+          "requirement": "**AC-14**: [13] The same run shows that the configured address really received the engine's model request and really answered it with that refusal, so the explanation follows a real failing model call.",
+          "verdict": "pass",
+          "note": "The stand-in records each POST; the scenario asserts requests arrived on /chat/completions carrying the configured Bearer credential and that every one was answered HTTP 401."
+        },
+        {
+          "requirement": "**AC-15**: [14] After the explanation the client has not crashed and a following action in the same session still works.",
+          "verdict": "pass",
+          "note": "A following /help in the same session must answer with its prompt and listing while the terminal has not ended."
+        },
+        {
+          "requirement": "**AC-16**: [15] Each new scenario run on its own gives the same result as when the declared set runs in another order, and each starts from a state carrying nothing from an earlier scenario.",
+          "verdict": "pass",
+          "note": "Both names are in the declared set in order and selected through FORGEL_E2E_SCENARIOS in requested order; the per-scenario reset stops the daemon, restores projects and the client home and removes config.toml, secrets.toml and the overlay, and each scenario's own finally cleans its daemon, fresh client home, wrapper directory and overlay."
+        },
+        {
+          "requirement": "**AC-17**: [16] When either new scenario's behaviour is broken, the check fails and names the broken property instead of passing, skipping or recording a substitute path.",
+          "verdict": "pass",
+          "note": "Every property is recorded under its own check name with a detailed observation; a scenario error becomes a named failed check, and an unknown scenario name is refused instead of skipped."
+        },
+        {
+          "requirement": "**AC-18**: [17] Both scenarios drive the installed client on a real terminal against a real engine; the external model service's answer is the only thing supplied from outside the product, and no substitute screen, recorded transcript or simulated input is used as evidence.",
+          "verdict": "pass",
+          "note": "The scenarios use the installed client launcher on a real terminal display against the real engine daemon; the bridge and the refusing loopback endpoint stand only for the genuinely external model service, and the engine's own request path and diagnosis run unchanged."
+        },
+        {
+          "requirement": "**AC-19**: [18] The existing declared real-terminal scenarios named in this task's declared end-to-end scope still pass with their other checks intact, none removed or weakened.",
+          "verdict": "pass",
+          "note": "The shared run environment now carries a placeholder model key, the pick-up scenarios store a key in their own fresh homes and the remote daemon gets its own, so those sessions count as configured; no existing scenario or check was removed or weakened and the gate passes."
+        },
+        {
+          "requirement": "**AC-20**: [19] Review of the project's end-to-end documentation confirms that both new scenarios are described, what each proves and how they are selected.",
+          "verdict": "pass",
+          "note": "tests/e2e/README.md and the environment.yaml commentary describe configuration_lifecycle and broken_key_endpoint, what each proves, their isolation and the FORGEL_E2E_SCENARIOS selection, matching the implemented checks and carrying no volatile detail."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261231181951_prove-configuration-from-the-client-and-.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds the two required named real-terminal scenarios to the engine's declared client-terminal gate. `configuration_lifecycle` drives the installed client on a real terminal against a fresh, keyless engine and proves the unconfigured state, its limited action set (/config, /help, /exit work; /tasks refused; free text explained as not sent to the model with the session still usable), the model key entered through the client's settings with no character drawn, the engine reporting the stored key with the masked row and the unconfigured notice gone, a real message reaching the model with its answer drawn, the secret absent from every screen, answer, client file and stored conversation and input history, an outside environment value injected through the engine launcher overlay and shown as the effective environment source with precedence over the stored value, the stored value and source restored once the outside value is gone, and a reset from the client to the default that also clears the engine's own stored state. `broken_key_endpoint` configures a key and a loopback address that really answers the engine's request with HTTP 401, asserts the recorded request carried the configured credential and was refused, asserts the terminal shows the engine's real broken-pair explanation naming the pair and the address with no generic failure, and confirms a following action still works. Both are declared in order as individually selectable members of the declared set, start from the run's reset state and leave none behind, and fail naming the broken property. Existing scenarios that ran against a keyless engine are brought into line by a shared placeholder key, keys in the pick-up scenarios' own homes and the remote daemon's own key, with no existing check removed or weakened. The end-to-end README and the environment contract describe both scenarios accurately, and the new unit test keeps them declared, selectable and executable and checks the stand-in endpoint's real refusal without reading any documentation file. The change stays in scope, contains no real secret, and both QA and the declared scenario gate pass.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: [0] Running the new configuration scenario alone on a real terminal against a fresh engine with no model key shows the unconfigured state together with the minimal information to set and the actions to use.",
+            "verdict": "pass",
+            "note": "`configuration_lifecycle` drops FORGEL_MODEL_API_KEY and related variables, verifies the engine reports itself unconfigured with model.api_key missing, and opens the installed client on a real terminal asserting 'not configured', the model key name and the /config, /help and /exit actions on screen."
+          },
+          {
+            "requirement": "**AC-2**: [1] In that session the help action lists the actions the session offers with what each does, and one of the listed actions is exercised successfully.",
+            "verdict": "pass",
+            "note": "The scenario types /help and requires descriptive rows for /config, /help, /exit, /status, /tasks and /use, then exercises `/config get models.base_url` successfully in the same session with a judged result."
+          },
+          {
+            "requirement": "**AC-3**: [2] In that session only the settings, help and session-ending actions work, and free text receives a clear explanation that it was not sent to the model.",
+            "verdict": "pass",
+            "note": "A forwarded /tasks is refused as unavailable with nothing sent to the engine; free text produces the 'not sent ... model' explanation, no bridge request is made, and a separate probe confirms /exit ends an unconfigured session."
+          },
+          {
+            "requirement": "**AC-4**: [3] After that explanation the client has not crashed and a following action in the same session still works.",
+            "verdict": "pass",
+            "note": "A following /help must answer with its prompt and listing while the terminal has not ended, reported under its own check name."
+          },
+          {
+            "requirement": "**AC-5**: [4] Typing a model key in the client's settings draws no character of the value on the terminal, and after the value is accepted the client reports the engine as configured.",
+            "verdict": "pass",
+            "note": "Character-by-character screen sampling asserts no typed prefix is drawn and the full secret appears on no screen; afterwards the masked row shows the stored source, the engine's own report is configured and the 'not configured' notice is gone."
+          },
+          {
+            "requirement": "**AC-6**: [5] After the key is set, an ordinary message reaches the model and the model's answer is drawn on the terminal.",
+            "verdict": "pass",
+            "note": "The scenario sends a free-text message, waits for the bridge's answer on the terminal and verifies the message actually reached the model service unchanged."
+          },
+          {
+            "requirement": "**AC-7**: [6] Inspecting every terminal screen drawn, every answer, the stored conversation transcript and the input history of that run finds no occurrence of the secret value.",
+            "verdict": "pass",
+            "note": "Every captured screen, every bridge prompt, every answer, the client-home tree and the project and conversation trees (conversation.jsonl lives under the project layout root) are scanned for the secret."
+          },
+          {
+            "requirement": "**AC-8**: [7] After the change the engine reports the new effective value and where it comes from, the client holds no stored copy of the value of its own, and the client configures the engine only through the engine's own settings behaviour.",
+            "verdict": "pass",
+            "note": "The scenario asserts the engine's own resolve reports the stored source and value, the engine secret store exists, and the client home holds no config or secrets files and no secret value."
+          },
+          {
+            "requirement": "**AC-9**: [8] When a setting's effective value comes from outside the client — the engine's own runtime environment — rather than from the value stored through the client, the client shows that outside source, distinguishable from the stored source shown before.",
+            "verdict": "pass",
+            "note": "A launcher overlay injects FORGEL_MODEL_RETRIES into the engine's runtime environment; after a daemon restart the terminal and the engine entry both show the environment source and value, distinct from the stored source shown earlier."
+          },
+          {
+            "requirement": "**AC-10**: [9] Once that outside value is no longer in force, the setting's effective value and its shown source are the value stored through the client, or the setting's default when no value is stored.",
+            "verdict": "pass",
+            "note": "While the outside value is in force another value is stored and proven not to win; once the overlay is removed and the daemon restarted, the stored value and its stored source reappear on the terminal and in the engine entry."
+          },
+          {
+            "requirement": "**AC-11**: [10] After resetting, from the client, a stored setting with no outside value in force, the effective value and the shown source are the setting's default again.",
+            "verdict": "pass",
+            "note": "`/config unset models.retries` is asserted to show the setting's default value and the default source on the terminal, with the engine entry matching."
+          },
+          {
+            "requirement": "**AC-12**: [11] After the reset the engine's own configuration state no longer carries the previously stored value.",
+            "verdict": "pass",
+            "note": "The engine entry after the reset reports no stored value, the default source and an effective value differing from the previously stored one."
+          },
+          {
+            "requirement": "**AC-13**: [12] Configuring a model key together with a model service address that really answers the engine's model request and refuses the presented credential, or answers that no model is served there, and sending a message draws on the terminal a clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, not a generic model failure.",
+            "verdict": "pass",
+            "note": "`broken_key_endpoint` configures the key and a loopback stand-in address from the client, sends a message, and asserts the explanation phrases, both setting names, the address and the absence of the generic 'model request failed'."
+          },
+          {
+            "requirement": "**AC-14**: [13] The same run shows that the configured address really received the engine's model request and really answered it with that refusal, so the explanation follows a real failing model call.",
+            "verdict": "pass",
+            "note": "The stand-in records each POST; the scenario asserts requests arrived on /chat/completions carrying the configured Bearer credential and that every one was answered HTTP 401."
+          },
+          {
+            "requirement": "**AC-15**: [14] After the explanation the client has not crashed and a following action in the same session still works.",
+            "verdict": "pass",
+            "note": "A following /help in the same session must answer with its prompt and listing while the terminal has not ended."
+          },
+          {
+            "requirement": "**AC-16**: [15] Each new scenario run on its own gives the same result as when the declared set runs in another order, and each starts from a state carrying nothing from an earlier scenario.",
+            "verdict": "pass",
+            "note": "Both names are in the declared set in order and selected through FORGEL_E2E_SCENARIOS in requested order; the per-scenario reset stops the daemon, restores projects and the client home and removes config.toml, secrets.toml and the overlay, and each scenario's own finally cleans its daemon, fresh client home, wrapper directory and overlay."
+          },
+          {
+            "requirement": "**AC-17**: [16] When either new scenario's behaviour is broken, the check fails and names the broken property instead of passing, skipping or recording a substitute path.",
+            "verdict": "pass",
+            "note": "Every property is recorded under its own check name with a detailed observation; a scenario error becomes a named failed check, and an unknown scenario name is refused instead of skipped."
+          },
+          {
+            "requirement": "**AC-18**: [17] Both scenarios drive the installed client on a real terminal against a real engine; the external model service's answer is the only thing supplied from outside the product, and no substitute screen, recorded transcript or simulated input is used as evidence.",
+            "verdict": "pass",
+            "note": "The scenarios use the installed client launcher on a real terminal display against the real engine daemon; the bridge and the refusing loopback endpoint stand only for the genuinely external model service, and the engine's own request path and diagnosis run unchanged."
+          },
+          {
+            "requirement": "**AC-19**: [18] The existing declared real-terminal scenarios named in this task's declared end-to-end scope still pass with their other checks intact, none removed or weakened.",
+            "verdict": "pass",
+            "note": "The shared run environment now carries a placeholder model key, the pick-up scenarios store a key in their own fresh homes and the remote daemon gets its own, so those sessions count as configured; no existing scenario or check was removed or weakened and the gate passes."
+          },
+          {
+            "requirement": "**AC-20**: [19] Review of the project's end-to-end documentation confirms that both new scenarios are described, what each proves and how they are selected.",
+            "verdict": "pass",
+            "note": "tests/e2e/README.md and the environment.yaml commentary describe configuration_lifecycle and broken_key_endpoint, what each proves, their isolation and the FORGEL_E2E_SCENARIOS selection, matching the implemented checks and carrying no volatile detail."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned pass is consistent with the recorded evidence: QA passed, both declared checks exited 0, all twenty acceptance criteria are marked met, and the verdict carries no blocking findings.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: [0] Running the new configuration scenario alone on a real terminal against a fresh engine with no model key shows the unconfigured state together with the minimal information to set and the actions to use.",
+            "**AC-2**: [1] In that session the help action lists the actions the session offers with what each does, and one of the listed actions is exercised successfully.",
+            "**AC-3**: [2] In that session only the settings, help and session-ending actions work, and free text receives a clear explanation that it was not sent to the model.",
+            "**AC-4**: [3] After that explanation the client has not crashed and a following action in the same session still works.",
+            "**AC-5**: [4] Typing a model key in the client's settings draws no character of the value on the terminal, and after the value is accepted the client reports the engine as configured.",
+            "**AC-6**: [5] After the key is set, an ordinary message reaches the model and the model's answer is drawn on the terminal.",
+            "**AC-7**: [6] Inspecting every terminal screen drawn, every answer, the stored conversation transcript and the input history of that run finds no occurrence of the secret value.",
+            "**AC-8**: [7] After the change the engine reports the new effective value and where it comes from, the client holds no stored copy of the value of its own, and the client configures the engine only through the engine's own settings behaviour.",
+            "**AC-9**: [8] When a setting's effective value comes from outside the client — the engine's own runtime environment — rather than from the value stored through the client, the client shows that outside source, distinguishable from the stored source shown before.",
+            "**AC-10**: [9] Once that outside value is no longer in force, the setting's effective value and its shown source are the value stored through the client, or the setting's default when no value is stored.",
+            "**AC-11**: [10] After resetting, from the client, a stored setting with no outside value in force, the effective value and the shown source are the setting's default again.",
+            "**AC-12**: [11] After the reset the engine's own configuration state no longer carries the previously stored value.",
+            "**AC-13**: [12] Configuring a model key together with a model service address that really answers the engine's model request and refuses the presented credential, or answers that no model is served there, and sending a message draws on the terminal a clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, not a generic model failure.",
+            "**AC-14**: [13] The same run shows that the configured address really received the engine's model request and really answered it with that refusal, so the explanation follows a real failing model call.",
+            "**AC-15**: [14] After the explanation the client has not crashed and a following action in the same session still works.",
+            "**AC-16**: [15] Each new scenario run on its own gives the same result as when the declared set runs in another order, and each starts from a state carrying nothing from an earlier scenario.",
+            "**AC-17**: [16] When either new scenario's behaviour is broken, the check fails and names the broken property instead of passing, skipping or recording a substitute path.",
+            "**AC-18**: [17] Both scenarios drive the installed client on a real terminal against a real engine; the external model service's answer is the only thing supplied from outside the product, and no substitute screen, recorded transcript or simulated input is used as evidence.",
+            "**AC-19**: [18] The existing declared real-terminal scenarios named in this task's declared end-to-end scope still pass with their other checks intact, none removed or weakened.",
+            "**AC-20**: [19] Review of the project's end-to-end documentation confirms that both new scenarios are described, what each proves and how they are selected."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle,broken_key_endpoint,remote_daemon,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_client_terminal_configuration tests.test_client_terminal_gate tests.test_client_terminal_remote",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: [0] Running the new configuration scenario alone on a real terminal against a fresh engine with no model key shows the unconfigured state together with the minimal information to set and the actions to use.'; '**AC-2**: [1] In that session the help action lists the actions the session offers with what each does, and one of the listed actions is exercised successfully.'; '**AC-3**: [2] In that session only the settings, help and session-ending actions work, and free text receives a clear explanation that it was not sent to the model.'; '**AC-4**: [3] After that explanation the client has not crashed and a following action in the same session still works.'; \"**AC-5**: [4] Typing a model key in the client's settings draws no character of the value on the terminal, and after the value is accepted the client reports the engine as configured.\"; \"**AC-6**: [5] After the key is set, an ordinary message reaches the model and the model's answer is drawn on the terminal.\"; '**AC-7**: [6] Inspecting every terminal screen drawn, every answer, the stored conversation transcript and the input history of that run finds no occurrence of the secret value.'; \"**AC-8**: [7] After the change the engine reports the new effective value and where it comes from, the client holds no stored copy of the value of its own, and the client configures the engine only through the engine's own settings behaviour.\"; \"**AC-9**: [8] When a setting's effective value comes from outside the client — the engine's own runtime environment — rather than from the value stored through the client, the client shows that outside source, distinguishable from the stored source shown before.\"; \"**AC-10**: [9] Once that outside value is no longer in force, the setting's effective value and its shown source are the value stored through the client, or the setting's default when no value is stored.\"; \"**AC-11**: [10] After resetting, from the client, a stored setting with no outside value in force, the effective value and the shown source are the setting's default again.\"; \"**AC-12**: [11] After the reset the engine's own configuration state no longer carries the previously stored value.\"; \"**AC-13**: [12] Configuring a model key together with a model service address that really answers the engine's model request and refuses the presented credential, or answers that no model is served there, and sending a message draws on the terminal a clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, not a generic model failure.\"; \"**AC-14**: [13] The same run shows that the configured address really received the engine's model request and really answered it with that refusal, so the explanation follows a real failing model call.\"; '**AC-15**: [14] After the explanation the client has not crashed and a following action in the same session still works.'; '**AC-16**: [15] Each new scenario run on its own gives the same result as when the declared set runs in another order, and each starts from a state carrying nothing from an earlier scenario.'; \"**AC-17**: [16] When either new scenario's behaviour is broken, the check fails and names the broken property instead of passing, skipping or recording a substitute path.\"; \"**AC-18**: [17] Both scenarios drive the installed client on a real terminal against a real engine; the external model service's answer is the only thing supplied from outside the product, and no substitute screen, recorded transcript or simulated input is used as evidence.\"; \"**AC-19**: [18] The existing declared real-terminal scenarios named in this task's declared end-to-end scope still pass with their other checks intact, none removed or weakened.\"; \"**AC-20**: [19] Review of the project's end-to-end documentation confirms that both new scenarios are described, what each proves and how they are selected.\""
+          ],
+          "at": "2026-12-31T22:51:41+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: [0] Running the new configuration scenario alone on a real terminal against a fresh engine with no model key shows the unconfigured state together with the minimal information to set and the actions to use.",
+              "**AC-2**: [1] In that session the help action lists the actions the session offers with what each does, and one of the listed actions is exercised successfully.",
+              "**AC-3**: [2] In that session only the settings, help and session-ending actions work, and free text receives a clear explanation that it was not sent to the model.",
+              "**AC-4**: [3] After that explanation the client has not crashed and a following action in the same session still works.",
+              "**AC-5**: [4] Typing a model key in the client's settings draws no character of the value on the terminal, and after the value is accepted the client reports the engine as configured.",
+              "**AC-6**: [5] After the key is set, an ordinary message reaches the model and the model's answer is drawn on the terminal.",
+              "**AC-7**: [6] Inspecting every terminal screen drawn, every answer, the stored conversation transcript and the input history of that run finds no occurrence of the secret value.",
+              "**AC-8**: [7] After the change the engine reports the new effective value and where it comes from, the client holds no stored copy of the value of its own, and the client configures the engine only through the engine's own settings behaviour.",
+              "**AC-9**: [8] When a setting's effective value comes from outside the client — the engine's own runtime environment — rather than from the value stored through the client, the client shows that outside source, distinguishable from the stored source shown before.",
+              "**AC-10**: [9] Once that outside value is no longer in force, the setting's effective value and its shown source are the value stored through the client, or the setting's default when no value is stored.",
+              "**AC-11**: [10] After resetting, from the client, a stored setting with no outside value in force, the effective value and the shown source are the setting's default again.",
+              "**AC-12**: [11] After the reset the engine's own configuration state no longer carries the previously stored value.",
+              "**AC-13**: [12] Configuring a model key together with a model service address that really answers the engine's model request and refuses the presented credential, or answers that no model is served there, and sending a message draws on the terminal a clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, not a generic model failure.",
+              "**AC-14**: [13] The same run shows that the configured address really received the engine's model request and really answered it with that refusal, so the explanation follows a real failing model call.",
+              "**AC-15**: [14] After the explanation the client has not crashed and a following action in the same session still works.",
+              "**AC-16**: [15] Each new scenario run on its own gives the same result as when the declared set runs in another order, and each starts from a state carrying nothing from an earlier scenario.",
+              "**AC-17**: [16] When either new scenario's behaviour is broken, the check fails and names the broken property instead of passing, skipping or recording a substitute path.",
+              "**AC-18**: [17] Both scenarios drive the installed client on a real terminal against a real engine; the external model service's answer is the only thing supplied from outside the product, and no substitute screen, recorded transcript or simulated input is used as evidence.",
+              "**AC-19**: [18] The existing declared real-terminal scenarios named in this task's declared end-to-end scope still pass with their other checks intact, none removed or weakened.",
+              "**AC-20**: [19] Review of the project's end-to-end documentation confirms that both new scenarios are described, what each proves and how they are selected."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle,broken_key_endpoint,remote_daemon,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_client_terminal_configuration tests.test_client_terminal_gate tests.test_client_terminal_remote",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned pass is consistent with the recorded evidence: QA passed, both declared checks exited 0, all twenty acceptance criteria are marked met, and the verdict carries no blocking findings.",
+          "errors": [],
+          "at": "2026-12-31T22:51:52+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: [0] Running the new configuration scenario alone on a real terminal against a fresh engine with no model key shows the unconfigured state together with the minimal information to set and the actions to use.",
+              "**AC-2**: [1] In that session the help action lists the actions the session offers with what each does, and one of the listed actions is exercised successfully.",
+              "**AC-3**: [2] In that session only the settings, help and session-ending actions work, and free text receives a clear explanation that it was not sent to the model.",
+              "**AC-4**: [3] After that explanation the client has not crashed and a following action in the same session still works.",
+              "**AC-5**: [4] Typing a model key in the client's settings draws no character of the value on the terminal, and after the value is accepted the client reports the engine as configured.",
+              "**AC-6**: [5] After the key is set, an ordinary message reaches the model and the model's answer is drawn on the terminal.",
+              "**AC-7**: [6] Inspecting every terminal screen drawn, every answer, the stored conversation transcript and the input history of that run finds no occurrence of the secret value.",
+              "**AC-8**: [7] After the change the engine reports the new effective value and where it comes from, the client holds no stored copy of the value of its own, and the client configures the engine only through the engine's own settings behaviour.",
+              "**AC-9**: [8] When a setting's effective value comes from outside the client — the engine's own runtime environment — rather than from the value stored through the client, the client shows that outside source, distinguishable from the stored source shown before.",
+              "**AC-10**: [9] Once that outside value is no longer in force, the setting's effective value and its shown source are the value stored through the client, or the setting's default when no value is stored.",
+              "**AC-11**: [10] After resetting, from the client, a stored setting with no outside value in force, the effective value and the shown source are the setting's default again.",
+              "**AC-12**: [11] After the reset the engine's own configuration state no longer carries the previously stored value.",
+              "**AC-13**: [12] Configuring a model key together with a model service address that really answers the engine's model request and refuses the presented credential, or answers that no model is served there, and sending a message draws on the terminal a clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, not a generic model failure.",
+              "**AC-14**: [13] The same run shows that the configured address really received the engine's model request and really answered it with that refusal, so the explanation follows a real failing model call.",
+              "**AC-15**: [14] After the explanation the client has not crashed and a following action in the same session still works.",
+              "**AC-16**: [15] Each new scenario run on its own gives the same result as when the declared set runs in another order, and each starts from a state carrying nothing from an earlier scenario.",
+              "**AC-17**: [16] When either new scenario's behaviour is broken, the check fails and names the broken property instead of passing, skipping or recording a substitute path.",
+              "**AC-18**: [17] Both scenarios drive the installed client on a real terminal against a real engine; the external model service's answer is the only thing supplied from outside the product, and no substitute screen, recorded transcript or simulated input is used as evidence.",
+              "**AC-19**: [18] The existing declared real-terminal scenarios named in this task's declared end-to-end scope still pass with their other checks intact, none removed or weakened.",
+              "**AC-20**: [19] Review of the project's end-to-end documentation confirms that both new scenarios are described, what each proves and how they are selected."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle,broken_key_endpoint,remote_daemon,pickup_planning,pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_client_terminal_configuration tests.test_client_terminal_gate tests.test_client_terminal_remote",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.27.0-alpha.4",
+      "tag": "v0.27.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.27.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
