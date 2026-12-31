@@ -580,6 +580,98 @@ class CodingAgentTest(unittest.TestCase):
             "no answer could be obtained", str(failure.get("message"))
         )
 
+    def test_a_refused_progress_decision_leaves_the_task_unchanged(
+        self,
+    ) -> None:
+        task = self._task()
+        update_task(self.layout, task["id"], status="running")
+        before = get_task(self.layout, task["id"])
+        assert before is not None
+        events = list(self.ledger.events(self.project["id"]))
+        logs: list[str] = []
+        client = ScriptedModelClient(
+            [json.dumps({"operation": "accept", "reason": "the task is done"})]
+        )
+        decision = CodingAgent(
+            self.settings, self.ledger, client
+        )._progress_checkpoint(
+            self.layout,
+            self.project,
+            before,
+            "main",
+            self.repo,
+            1,
+            0,
+            [],
+            [],
+            [],
+            0,
+            None,
+            logs.append,
+        )
+        self.assertIsNone(decision)
+        after = get_task(self.layout, task["id"])
+        assert after is not None
+        self.assertEqual(after, before)
+        self.assertEqual(list(self.ledger.events(self.project["id"])), events)
+        self.assertTrue(
+            any("accept" in line and "refused" in line for line in logs),
+            logs,
+        )
+
+    def test_a_refused_progress_operation_changes_nothing_and_continues(
+        self,
+    ) -> None:
+        task = create_task(
+            self.layout,
+            "Finish demo",
+            ["Do the work"],
+            ["It is done"],
+            repo_id="main",
+        )
+        with patch("forgel.coding_agent.STEP_CHECKPOINT", 1):
+            client = ScriptedModelClient(
+                [
+                    json.dumps(
+                        {"operation": "accept", "reason": "the task is done"}
+                    ),
+                    json.dumps(
+                        {
+                            "action": "write_file",
+                            "path": "a.txt",
+                            "content": "a",
+                        }
+                    ),
+                    json.dumps(
+                        {"operation": "finish", "reason": "the work is done"}
+                    ),
+                ]
+            )
+            logs: list[str] = []
+            result = CodingAgent(
+                self.settings, self.ledger, client
+            ).run(self.project, task, log=logs.append)
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertIn("the work is done", result.summary)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        self.assertEqual(stored["status"], "done")
+        self.assertEqual((stored.get("result") or {}).get("failure"), {})
+        decisions = []
+        for event in self.ledger.events(self.project["id"]):
+            if str(event.get("stage")) != "controller":
+                continue
+            payload = event.get("payload") or "{}"
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            decisions.append(str((payload or {}).get("operation") or ""))
+        self.assertEqual(decisions, ["finish"])
+        self.assertTrue(
+            any("accept" in line and "refused" in line for line in logs),
+            logs,
+        )
+        self.assertTrue((self.repo / "a.txt").exists())
+
     def test_the_coding_agent_receives_the_process_and_handoffs(self) -> None:
         agent = CodingAgent(
             self.settings, self.ledger, ScriptedModelClient([])

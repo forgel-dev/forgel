@@ -624,6 +624,46 @@ class ControllerTest(unittest.TestCase):
         self.assertIn("finish", OPERATIONS)
         self.assertIn("finish", STAGE_NOTES["task_progress"])
 
+    def test_the_text_prompt_offers_exactly_the_stop_operations(self) -> None:
+        from forgel.controller import (
+            ALL_DECISION_OPERATIONS,
+            STAGE_DECISION_OPERATIONS,
+            decision_operations,
+        )
+
+        for stage in (*STAGE_DECISION_OPERATIONS, ""):
+            with self.subTest(stage=stage or "default"):
+                offered = set(decision_operations(stage))
+                client = ScriptedModelClient(
+                    [
+                        json.dumps(
+                            {
+                                "operation": "stop",
+                                "reason": "report the state",
+                            }
+                        )
+                    ]
+                )
+                decide(
+                    self.settings,
+                    self.ledger,
+                    self.project,
+                    self.layout,
+                    stage,
+                    {"failure": {"kind": "code", "message": "bad"}},
+                    client,
+                    log=lambda _m: None,
+                )
+                system = client.requests[0][0]
+                self.assertEqual(system.role, "system")
+                listed = {
+                    name
+                    for name in ALL_DECISION_OPERATIONS
+                    if f"- {name}:" in system.content
+                }
+                self.assertEqual(listed, offered)
+                self.assertNotIn("- accept:", system.content)
+
     def test_a_review_rework_carries_the_reviewers_blocking(self) -> None:
         from forgel.controller import PERMISSIONS
 

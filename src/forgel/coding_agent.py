@@ -3077,6 +3077,15 @@ class CodingAgent:
                 runner=runner,
                 repo_id=repo_id,
             )
+        except controller.ControllerOperationRefused as exc:
+            # An operation the stop does not offer is refused: nothing about
+            # the task, its findings or its history changes, and the attempt
+            # goes on from the same place.
+            log(
+                f"[agent] {task['id']}: progress checkpoint refused: {exc}; "
+                "the attempt continues unchanged"
+            )
+            return None
         except controller.ControllerError as exc:
             # The controlling agent produced no usable answer. The engine's
             # step does not continue on a decision that cannot be obtained:

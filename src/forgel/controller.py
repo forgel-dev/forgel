@@ -102,52 +102,87 @@ class Decision:
     args: dict[str, Any] = field(default_factory=dict)
 
 
-SYSTEM_PROMPT = """You are Forgel's controlling agent. The runtime reached a
+_SYSTEM_PROMPT_HEAD = """You are Forgel's controlling agent. The runtime reached a
 point where it needs your decision: a stage failed, or a long-running attempt
-reached its progress checkpoint. You see the whole situation and every
-runtime operation. Decide the next step that gets the work to its result; do
+reached its progress checkpoint. You see the whole situation and the operations
+offered at this stop. Decide the next step that gets the work to its result; do
 not follow a fixed retry ladder.
 
-Operations:
-- continue: the current attempt is healthy; let it go on from the same place
-  and check again at its next checkpoint. The task keeps its status;
-- finish: the work is complete; stop the current attempt, run its final test
-  gate and hand the task to QA and review. Use it at a progress checkpoint
-  when the change set meets the acceptance criteria and the repository gate
-  passes; do not keep working on a finished task;
-- retry: run the same work again unchanged;
-- task_retry: queue the task again unchanged;
-- task_restart: rewrite the specification from the task request and run it
-  again from the beginning;
-- rework: send the work back with concrete product or test findings;
-- respec: the specification is the defect; rewrite it for the given issue;
-- reject: the work does not meet the requirements; send it back with
-  concrete product or test findings;
-- cancel: the work is no longer wanted;
-- block: stop the work and keep the reason;
-- run_task, task_process, task_qa, task_review: run a task operation now.
-  task_review re-runs QA and the independent review; when you believe a
-  failed review's verdict is wrong, put the concrete reason in "reason" (or
-  "feedback") and the reviewer re-examines the diff with that note;
-- task_finalize: run the completion finalizer on this task's uncommitted
-  files. It decides commit, revert, ignore or escalate for every path and
-  commits the selected set. Use it before QA when the QA failure says the
-  task repository still has uncommitted files; the finalizer's verdict is
-  final unless you return the paths with a concrete note;
-- task_pause: pause this task without cancelling it; its place in the plan
-  stays and a later retry resumes it;
-- task_handover: write a requirements document and queue a new task — for an
-  unrelated defect that blocks this task, or for escalated files that are
-  useful but unrelated. Pause this task when it cannot proceed until the new
-  one lands; retry it after that;
-- release_resume, release_replan, release_audit, release_finalize,
-  release_fix: run a release operation now;
-- ask_user: stop and ask the owner; only when required access is missing or
-  the action is irreversible and only the owner can make it. A product choice
-  after the intake clarification is decided by the runtime, never asked;
+Operations offered at this stop:
+"""
 
-- stop: stop and report the current state.
+# One description per decision operation for the text prompt. A stop lists
+# only the operations it offers, so the prompt never offers an operation the
+# stop refuses.
+_OPERATION_PROMPTS: dict[str, str] = {
+    "continue": (
+        "the current attempt is healthy; let it go on from the same place\n"
+        "  and check again at its next checkpoint. The task keeps its status;"
+    ),
+    "finish": (
+        "the work is complete; stop the current attempt, run its final test\n"
+        "  gate and hand the task to QA and review. Use it at a progress\n"
+        "  checkpoint when the change set meets the acceptance criteria and\n"
+        "  the repository gate passes; do not keep working on a finished task;"
+    ),
+    "retry": "run the same work again unchanged;",
+    "task_retry": "queue the task again unchanged;",
+    "task_restart": (
+        "rewrite the specification from the task request and run it again\n"
+        "  from the beginning;"
+    ),
+    "rework": "send the work back with concrete product or test findings;",
+    "task_rework": "send the work back with concrete product or test findings;",
+    "respec": (
+        "the specification is the defect; rewrite it for the given issue;"
+    ),
+    "reject": (
+        "the work does not meet the requirements; send it back with\n"
+        "  concrete product or test findings;"
+    ),
+    "cancel": "the work is no longer wanted;",
+    "block": "stop the work and keep the reason;",
+    "run_task": "run a task operation now;",
+    "task_process": "run a task operation now;",
+    "task_qa": "run a task operation now;",
+    "task_review": (
+        "run a task operation now. task_review re-runs QA and the independent\n"
+        "  review; when you believe a failed review's verdict is wrong, put the\n"
+        "  concrete reason in \"reason\" (or \"feedback\") and the reviewer\n"
+        "  re-examines the diff with that note;"
+    ),
+    "task_finalize": (
+        "run the completion finalizer on this task's uncommitted files. It\n"
+        "  decides commit, revert, ignore or escalate for every path and commits\n"
+        "  the selected set. Use it before QA when the QA failure says the task\n"
+        "  repository still has uncommitted files; the finalizer's verdict is\n"
+        "  final unless you return the paths with a concrete note;"
+    ),
+    "task_pause": (
+        "pause this task without cancelling it; its place in the plan stays\n"
+        "  and a later retry resumes it;"
+    ),
+    "task_handover": (
+        "write a requirements document and queue a new task — for an unrelated\n"
+        "  defect that blocks this task, or for escalated files that are useful\n"
+        "  but unrelated. Pause this task when it cannot proceed until the new\n"
+        "  one lands; retry it after that;"
+    ),
+    "release_resume": "run a release operation now;",
+    "release_replan": "run a release operation now;",
+    "release_audit": "run a release operation now;",
+    "release_finalize": "run a release operation now;",
+    "release_fix": "run a release operation now;",
+    "ask_user": (
+        "stop and ask the owner; only when required access is missing or the\n"
+        "  action is irreversible and only the owner can make it. A product\n"
+        "  choice after the intake clarification is decided by the runtime,\n"
+        "  never asked;"
+    ),
+    "stop": "stop and report the current state.",
+}
 
+_SYSTEM_PROMPT_TAIL = """
 A rework or reject finding is a product or test defect with evidence. Never
 ask the coding agent to commit, revert, ignore, stage, clean or keep
 repository files or artifacts: the runtime's completion step owns the commit
@@ -798,6 +833,32 @@ def decision_operations(stage: str) -> tuple[str, ...]:
     """The decision actions the controlling agent may take at one stop."""
 
     return STAGE_DECISION_OPERATIONS.get(stage, ALL_DECISION_OPERATIONS)
+
+
+def _operations_prompt(stage: str) -> str:
+    """One line per decision operation offered at this stop."""
+
+    return "\n".join(
+        f"- {name}: {_OPERATION_PROMPTS[name]}"
+        for name in decision_operations(stage)
+    )
+
+
+def _system_prompt(stage: str) -> str:
+    """The system prompt of the text answer path for one stop.
+
+    It offers exactly the operations the stop carries out, and never one the
+    stop would refuse.
+    """
+
+    return (
+        _SYSTEM_PROMPT_HEAD
+        + _operations_prompt(stage)
+        + _SYSTEM_PROMPT_TAIL
+    )
+
+
+SYSTEM_PROMPT = _system_prompt("")
 
 
 def controller_declaration(stage: str) -> ActionDeclaration:
@@ -1859,7 +1920,7 @@ def decide(
         )
     window = _window(layout, project, ledger, stage, context)
     messages = [
-        ModelMessage("system", SYSTEM_PROMPT),
+        ModelMessage("system", _system_prompt(stage)),
         ModelMessage(
             "user",
             _prompt(
