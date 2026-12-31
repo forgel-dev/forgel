@@ -86,7 +86,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -99,11 +99,15 @@
     {
       "status": "done",
       "at": "2026-12-31T15:15:32+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-31T15:15:36+00:00"
     }
   ],
   "created_at": "2026-12-31T12:28:26+00:00",
-  "started_at": "2026-12-31T14:42:30+00:00",
-  "finished_at": "2026-12-31T15:15:32+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
     "summary": "Added the declared real-terminal `command_surface` end-to-end scenario to `tests/e2e/run_release_session_e2e.py`, which drives the real interactive engine console (`forgel chat`) on a pseudo-terminal and the real engine command line from a real terminal, with fresh isolated engine/project state per run and the external model's answers supplied through the engine's file bridge. Each checked property is reported under its own name: the console session is attached to a real interactive terminal; console help, its suggestion/completion offering and the console's handled commands name exactly the same 30 live commands; every one of those commands works in the session; removed commands `/deploy` and `/accept` are absent from help/completion and refused clearly without changing recorded state; the command line listing, help and `forgel doctor` diagnostic mention no deploy and `forgel deploy` is refused as an unknown command without changing project or task state; the listing, help, diagnostic and refusal names all exist; the chat agent's offered actions match the engine's executable action set, contain no removed action, and a removed action from the model is refused without changing task state; and the controlling agent refuses an unknown operation and the obsolete `accept` operation with a logged refusal, no rework, unchanged task state and unchanged release status. The scenario is registered in `SCENARIO_RUNNERS`/`SCENARIOS`, declared in `environment.yaml` in both the full e2e driver run and the named-scenario selection, and documented in `environment.yaml` comments and `tests/e2e/README.md`. Added `tests/test_command_surface_gate.py` for the declaration and for every property's failure sensitivity, and added a unit test for the console completion binding in `tests/test_command_surface.py`. Running the real-terminal proof exposed that console Tab completion was unreachable on macOS's libedit readline backend because the console only bound GNU-readline syntax; `src/forgel/console.py` now binds `rl_complete` for the editline backend and keeps `tab: complete` for GNU readline. Verified: `python3 -m unittest tests.test_command_surface_gate tests.test_command_surface` (34 passed), a wider related unit set (179 passed), and the declared scenario run twice from fresh state with matching signatures and reset within the proportionate limit (about 7.5s/run, 2.6s reset), plus the scenario run alongside sibling `confined_replan` with both green.",
     "files_changed": [
@@ -389,13 +393,6 @@
       "state": ""
     },
     "test_removals": [],
-    "spec_issues": [
-      {
-        "requirement": "Acceptance Criteria AC-1 and AC-2 and End-to-end Scope",
-        "problem": "AC-1 requires running the declared end-to-end set and AC-2 requires running the scenario twice and alongside siblings, but the specification's End-to-end Scope section is empty ('—'), so the task contract does not declare the affected e2e command/scenario that QA should run.",
-        "proposal": "Name the declared release-session e2e command and the new named scenario `command_surface` in the End-to-end Scope so QA executes the declared scenario on the real terminal."
-      }
-    ],
     "escalated": [],
     "git": {
       "base": "8fbe1bccd3a4aa051e22a4fbd0c16ef1469dc7bd",
@@ -405,7 +402,14 @@
         "2cad3631a8c7689c1dff4c27f98a66cd70d8ac71"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261231122826_prove-the-cleaned-engine-command-surface.md"
+    "report": "docs/program/agent/20261231122826_prove-the-cleaned-engine-command-surface.md",
+    "spec_feedback": [
+      "the planner rejected the deviation; follow the accepted specification: The empty End-to-end Scope section is not a defect in the contract. FR-4 already requires the scenario to belong to the product's declared end-to-end set (so the full declared run executes it and counts its failure as a defect) and to be selectable and runnable alone by name, and the Assumptions state that the new scenario joins the existing declared real-terminal gate that drives the installed engine from a real terminal and supports named-scenario selection. AC-1 and AC-2 are therefore verifiable against the repository's declared e2e configuration without restating the command line or the scenario identifier in the specification. Revision 1.3.0 deliberately removed scenario identifiers and paths from the specification text, so writing `command_surface` and the e2e command name into End-to-end Scope is implementation detail and a wording change, not a fix for a contradiction, unachievable requirement or security/architectural problem. The coder should comply: declare the scenario in the existing declared set and its named-scenario selection and record its observations under AC-1/AC-2 as written."
+    ],
+    "last_failure": {
+      "kind": "spec",
+      "message": "the planner rejected the deviation; follow the accepted specification: The empty End-to-end Scope section is not a defect in the contract. FR-4 already requires the scenario to belong to the product's declared end-to-end set (so the full declared run executes it and counts its failure as a defect) and to be selectable and runnable alone by name, and the Assumptions state that the new scenario joins the existing declared real-terminal gate that drives the installed engine from a real terminal and supports named-scenario selection. AC-1 and AC-2 are therefore verifiable against the repository's declared e2e configuration without restating the command line or the scenario identifier in the specification. Revision 1.3.0 deliberately removed scenario identifiers and paths from the specification text, so writing `command_surface` and the e2e command name into End-to-end Scope is implementation detail and a wording change, not a fix for a contradiction, unachievable requirement or security/architectural problem. The coder should comply: declare the scenario in the existing declared set and its named-scenario selection and record its observations under AC-1/AC-2 as written.",
+      "retryable": false
+    }
   }
 }
