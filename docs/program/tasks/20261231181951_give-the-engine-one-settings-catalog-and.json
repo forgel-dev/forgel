@@ -95,7 +95,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -132,11 +132,15 @@
     {
       "status": "running",
       "at": "2026-12-31T19:06:08+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T19:12:07+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T19:01:15+00:00",
-  "finished_at": "2026-12-31T19:06:07+00:00",
+  "finished_at": "2026-12-31T19:12:07+00:00",
   "result": {
     "summary": "Completed the retry fixes on top of the existing settings catalog work.\n\n- Engine-home resolution for readers without a home now has a process-wide binding (`settings.bind_home`/`use_home`) and falls back to `FORGEL_HOME` or the default engine home, so worker threads created by the daemon resolve stored engine-wide values instead of silently using environment-over-default. `web_tools.provider_for`, `GithubAuth`, and both `adopt._resolve_owner` call sites now pass their own engine home explicitly.\n- Preserved the historical tolerance of existing model environment values: an unrecognised `FORGEL_MODEL_MODE` is read as auto, `FORGEL_MODEL_RETRIES` is clamped to 0..10 with a fallback of 5 on non-numeric input, and malformed or negative `FORGEL_MODEL_RETRY_BACKOFF` items are skipped (empty result falls back to `(1.0,)`), while catalog validation of stored/set values stays strict.\n- Added regression tests: stored engine-wide values resolve in fresh worker threads and through `FORGEL_HOME` when no process home is bound; readers with an explicit home use it; model environment tolerance matches the previous behaviour.\n\nVerified with the task test command (88 tests) plus `tests.test_model`, `tests.test_model_adapters`, `tests.test_web_tools`, `tests.test_github_auth`, `tests.test_tokens`, `tests.test_adopt`, `tests.test_watchdog`, `tests.test_daemon_lock`, `tests.test_parallel_projects`, and `tests.test_daemon`, all passing; `compileall` over src and tests is clean.",
     "files_changed": [
@@ -993,6 +997,15 @@
         "tag": "v0.27.0-alpha.1"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
