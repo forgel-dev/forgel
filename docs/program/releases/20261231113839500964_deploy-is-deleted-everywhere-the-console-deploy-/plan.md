@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Remove deploy and clean the obsolete command layer
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-31T12:28:26+00:00
 - Plan: `20261231114501_deploy-is-deleted-everywhere-the-console`
 
@@ -21,13 +21,13 @@ Deploy is deleted everywhere: the console deploy command, the engine command-lin
 
 ## Tasks
 
-- `20261231122826_bring-the-engine-console-command-help-do` — Bring the engine console, command help, doctor output and command documentation in line with the commands that exist (main, pending)
-- `20261231122826_make-the-agent-action-vocabulary-and-the` — Make the agent action vocabulary and the controlling agent's operations match what is handled (main, pending)
-- `20261231122826_prove-the-cleaned-engine-command-surface` — Prove the cleaned engine command surface in a declared real-terminal end-to-end scenario (main, pending)
-- `20261231122826_remove-the-deploy-capability-from-the-en` — Remove the deploy capability from the engine (main, pending)
+- `20261231122826_bring-the-engine-console-command-help-do` — Bring the engine console, command help, doctor output and command documentation in line with the commands that exist (main, done)
+- `20261231122826_make-the-agent-action-vocabulary-and-the` — Make the agent action vocabulary and the controlling agent's operations match what is handled (main, done)
+- `20261231122826_prove-the-cleaned-engine-command-surface` — Prove the cleaned engine command surface in a declared real-terminal end-to-end scenario (main, done)
+- `20261231122826_remove-the-deploy-capability-from-the-en` — Remove the deploy capability from the engine (main, done)
 
 ## Audit
 
-- Rounds: 0
-- Verdict: not run
-- Report: `—`
+- Rounds: 1
+- Verdict: pass
+- Report: `docs/program/releases/20261231113839500964_deploy-is-deleted-everywhere-the-console-deploy-/audit.md`
