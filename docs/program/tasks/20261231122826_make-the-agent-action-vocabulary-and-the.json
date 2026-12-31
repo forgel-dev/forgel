@@ -47,7 +47,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -84,11 +84,15 @@
     {
       "status": "running",
       "at": "2026-12-31T14:06:50+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T14:21:38+00:00"
     }
   ],
   "created_at": "2026-12-31T12:28:26+00:00",
   "started_at": "2026-12-31T13:44:50+00:00",
-  "finished_at": "2026-12-31T14:06:49+00:00",
+  "finished_at": "2026-12-31T14:21:38+00:00",
   "result": {
     "summary": "Finished the remaining defects of the task on top of the previous attempt.\n\nThis attempt changed two production files and two test files:\n- src/forgel/controller.py: the text (non-native) answer path no longer sends a single system prompt listing the whole operation vocabulary at every stop. The prompt is now built per stop from the operations that stop offers (the same set the native declaration carries), so at task_failure, release_audit, dependency_blocked and every other stop the prompt offers only operations decide() accepts and the engine carries out. The generic role, tool and JSON guidance is unchanged.\n- src/forgel/coding_agent.py: at the progress-checkpoint stop the coding agent now catches ControllerOperationRefused before ControllerError, logs the explicit refusal naming the operation and continues the attempt unchanged instead of turning it into CheckpointUnavailable and failing the task with a new infrastructure failure. A refused operation therefore leaves task state, findings and history untouched on the reachable progress-checkpoint path, not only at the other controller stops.\n- tests/test_controller.py: added a test that for every controller stop (and the default stop) the system prompt of the text answer path lists exactly the stop's decision operations and never accept.\n- tests/test_coding_agent.py: added two tests covering the reachable refusal path: the refusal at a progress checkpoint leaves the stored task, its result and the ledger events unchanged and logs the refusal naming the operation; and a full coding-agent run that receives an unoffered operation at the checkpoint continues from the same place, completes through a legitimate finish decision, records only that decision and never fails the task.\n\nThe earlier-attempt work stays: the unhandled task-reject action and its leftovers are removed from the conversation agent, deploy is no longer named as a control instruction in its guidance, the controlling agent offers only carried-out operations per stop, an unoffered operation (including accept) is refused explicitly instead of becoming rework, and docs/engine-behaviour.md describes the delivered refusal contract, which now matches the behaviour at every stop including the progress checkpoint.\n\nVerified with the task's test modules plus the changed coding-agent tests: 481 tests passed (python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent).",
     "files_changed": [
@@ -622,6 +626,15 @@
         "tag": "v0.26.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
