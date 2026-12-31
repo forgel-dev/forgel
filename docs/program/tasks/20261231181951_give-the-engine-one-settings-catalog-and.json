@@ -95,7 +95,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -108,13 +108,25 @@
     {
       "status": "done",
       "at": "2026-12-31T18:53:02+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T18:53:03+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-31T19:00:44+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-31T19:00:55+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
-  "started_at": "2026-12-31T18:19:57+00:00",
-  "finished_at": "2026-12-31T18:53:02+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Added one engine-owned settings catalog and validated settings store, and moved every runtime reader onto it.\n\nWhat changed:\n- New `src/forgel/settings.py`: a single catalog of 73 runtime settings, each with canonical key, value kind, validation rule, default (or none), scope (engine, project, secret), description, secret flag, immediate-or-restart marker and the environment-variable aliases the engine already honours. It resolves a setting as environment over stored over default and reports the source, whether a stored value stands beneath an environment override, and masks every secret as `********` (secrets are never returned, echoed in a message or written into `config.toml`). It validates and stores only catalog settings into the existing locations (`$FORGEL_HOME/config.toml`, project `forgel.toml`, `$FORGEL_HOME/secrets.toml`), refuses unknown names (including environment-variable-shaped ones) and invalid values with a message naming the setting and the rule, and supports removing a stored value (reporting when nothing was stored). Test-only markers and bootstrap/connection settings (engine home, bundled-data paths, daemon address/token/connect) stay outside the catalog.\n- Readers now resolve through the catalog instead of their own environment parsing: `config.Settings.from_env`, `daemon_config`, `secrets`, `project_config`, `config_store`, `model`, `model_adapters`, `watchdog`, `tokens`, `web_tools`, `providers.github_auth`, `adopt`, `daemon` (timings and the poll cadence), and the context-window readers in `coding_agent`, `task_review` and `release_train`. Existing stored configuration, environment variables, defaults and helpers keep their meaning; the console `/config` command now uses the catalog for lookup and the restart note.\n- `daemon.interval` (declared in the daemon config but never read before) is now actually honoured by the daemon loop, and the CLI `--interval` option is an explicit override only.\n- `README.md` configuration text now describes the catalog, precedence, sources, restart marker, secret handling and the bootstrap boundary.\n- New `tests/test_settings_catalog.py` covers AC-1..AC-15: catalog shape and boundaries (including a scan proving no `FORGEL_*` runtime read is left outside the catalog), refusal of unknown/invalid values without changes, persistence, removal, precedence and override visibility, alias addressing, restart/immediate markers, secret masking and exclusion from errors and files, and unchanged behaviour of configuration already present.\n\nVerification run (unit tests): `tests.test_settings_catalog`, `test_settings`, `test_config`, `test_config_store`, `test_secrets`, plus the modules whose readers moved (`test_model`, `test_model_adapters`, `test_tokens`, `test_web_tools`, `test_watchdog`, `test_daemon`, `test_daemon_lock`, `test_daemon_api`, `test_parallel_projects`, `test_chat_router`, `test_console`, `test_client`, `test_command_forwarding`, `test_task_review`, `test_task_qa`, `test_adopt`, `test_agent`, `test_live`, `test_project_resolution`, `test_release_train`, `test_coding_agent`, `test_doctor`, `test_github_flow`, `test_release`, `test_product`), all green; `compileall` over `src` and `tests` is clean.",
+    "summary": "Added one engine-owned settings catalog and validated settings store, and moved every runtime reader onto it.\n\nWhat changed:\n- New `src/forgel/settings.py`: a single catalog of 73 runtime settings, each with canonical key, value kind, validation rule, default (or none), scope (engine, project, secret), description, secret flag, immediate-or-restart marker and the environment-variable aliases the engine already honours. It resolves a setting as environment over stored over default and reports the source, whether a stored value stands beneath an environment override, and masks every secret as `********` (secrets are never returned, echoed in a message or written into `config.toml`). It validates and stores only catalog settings into the existing locations (`$FORGEL_HOME/config.toml`, project `forgel.toml`, `$FORGEL_HOME/secrets.toml`), refuses unknown names (including environment-variable-shaped ones) and invalid values with a message naming the setting and the rule, and supports removing a stored value (reporting when nothing was stored). Test-only markers and bootstrap/connection settings (engine home, bundled-data paths, daemon address/token/connect) stay outside the catalog.\n- Readers now resolve through the catalog instead of their own environment parsing: `config.Settings.from_env`, `daemon_config`, `secrets`, `project_config`, `config_store`, `model`, `model_adapters`, `watchdog`, `tokens`, `web_tools`, `providers.github_auth`, `adopt`, `daemon` (timings and the poll cadence), and the context-window readers in `coding_agent`, `task_review` and `release_train`. Existing stored configuration, environment variables, defaults and helpers keep their meaning; the console `/config` command now uses the catalog for lookup and the restart note.\n- `daemon.interval` (declared in the daemon config but never read before) is now actually honoured by the daemon loop, and the CLI `--interval` option is an explicit override only.\n- `README.md` configuration text now describes the catalog, precedence, sources, restart marker, secret handling and the bootstrap boundary.\n- New `tests/test_settings_catalog.py` covers AC-1..AC-15: catalog shape and boundaries (including a scan proving no `FORGEL_*` runtime read is left outside the catalog), refusal of unknown/invalid values without changes, persistence, removal, precedence and override visibility, alias addressing, restart/immediate markers, secret masking and exclusion from errors and files, and unchanged behaviour of configuration already present.\n\nVerification run (unit tests): `tests.test_settings_catalog`, `test_settings`, `test_config`, `test_config_store`, `test_secrets`, plus the modules whose readers moved (`test_model`, `test_model_adapters`, `test_tokens`, `test_web_tools`, `test_watchdog`, `test_daemon`, `test_daemon_lock`, `test_daemon_api`, `test_parallel_projects`, `test_chat_router`, `test_console`, `test_client`, `test_command_forwarding`, `test_task_review`, `test_task_qa`, `test_adopt`, `test_agent`, `test_live`, `test_project_resolution`, `test_release_train`, `test_coding_agent`, `test_doctor`, `test_github_flow`, `test_release`, `test_product`), all green; `compileall` over `src` and `tests` is clean.; task review failed",
     "files_changed": [
       "README.md",
       "src/forgel/adopt.py",
@@ -566,7 +578,380 @@
         "8b1ac899b614240de0864158f5ab95a306ada940"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261231181951_give-the-engine-one-settings-catalog-and.md"
+    "report": "docs/program/agent/20261231181951_give-the-engine-one-settings-catalog-and.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261231181951_give-the-engine-one-settings-catalog-and.qa.md",
+      "commands": [
+        {
+          "command": "python -m unittest tests.test_settings_catalog tests.test_settings tests.test_config tests.test_config_store tests.test_secrets",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python -m unittest tests.test_settings_catalog tests.test_settings tests.test_config tests.test_config_store tests.test_secrets",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The change delivers a single catalog (src/forgel/settings.py) with per-setting kind, rule, default, scope, description, secret flag, restart marker and aliases, a validated store that refuses names outside the catalog and invalid values, secret storage in the engine secret store with masking in every view, removal of stored values, and README text brought into line; the unit suite and task test command pass and no tests were weakened or removed. However, the catalog is not the single effective path for stored engine-wide values: the engine home used by readers that take no explicit home is a per-thread ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while all project work runs in threads started with threading.Thread (daemon.py:2131-2136), which start with an empty context. Readers that do have a home also omit it (web_tools.provider_for:425, providers/github_auth.py:93, adopt.py:1470). As a result stored values for watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode (via model.answers_supplied_locally:1158), github.api_base and one github.org path are silently ignored during the engine's real work, even though the catalog advertises them as immediately applied — a direct violation of AC-2 and AC-10. In addition, tightening the model environment values to catalog validation regresses existing behaviour: FORGEL_MODEL_RETRIES out of 0..10 or non-numeric, malformed or negative FORGEL_MODEL_RETRY_BACKOFF items and an unknown FORGEL_MODEL_MODE were previously clamped or tolerated and now make build_model_client return None, so the engine silently loses its model instead of refusing with a clear message naming the setting and rule.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
+          "verdict": "pass",
+          "note": "settings.CATALOG carries key, ValueKind kind/rule, default/has_default, scope, readable description, secret, restart and aliases per entry; tests/test_settings_catalog.py checks the shape, the defaults, and that no key or alias is duplicated."
+        },
+        {
+          "requirement": "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
+          "verdict": "fail",
+          "note": "Stored engine-wide values are not resolved by readers without an explicit home: resolve() falls back to current_home() (settings.py:1371), a ContextVar bound only in Settings.from_env (config.py:72) and run_daemon (daemon.py:2826); worker threads (daemon.py:2131-2136) start with an empty context, so watchdog._number (watchdog.py:60, 706-708), tokens._force_heuristic (tokens.py:31), web_tools.provider_for (web_tools.py:425), model.answers_supplied_locally (model.py:1158) and GithubAuth (providers/github_auth.py:93, which holds self.home but passes only environ) resolve environment-or-default only during task work. Stored watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode and github.api_base therefore have no effect on the running engine."
+        },
+        {
+          "requirement": "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
+          "verdict": "pass",
+          "note": "FORGEL_HOME, FORGEL_REGISTRY, FORGEL_JURISDICTIONS, FORGEL_DAEMON_ADDRESS/TOKEN/CONNECT and the test markers are absent from the catalog and stay outside it in config.py, remote_client.py, forwarding.py and test_wrapper.py."
+        },
+        {
+          "requirement": "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
+          "verdict": "pass",
+          "note": "find() raises UnknownSettingError('unknown setting ...') before any write; set_value refuses before touching the file; secrets.set_secret refuses unknown or non-secret keys; the refusal case and the unchanged file are covered by tests."
+        },
+        {
+          "requirement": "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
+          "verdict": "pass",
+          "note": "set_value/write_secret raise InvalidSettingError(f'{key}: {rule}') before writing; project writes roll back on a read-back mismatch; covered by tests naming the setting and rule."
+        },
+        {
+          "requirement": "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
+          "verdict": "pass",
+          "note": "Values persist in config.toml, forgel.toml and secrets.toml and resolve from a fresh process; the readers that ignore the stored layer are reported under AC-2 and AC-10 rather than here."
+        },
+        {
+          "requirement": "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
+          "verdict": "pass",
+          "note": "unset_value handles engine, project and secret scopes, returns removed=False with 'nothing was stored for <key>' and creates no file for an unstored key."
+        },
+        {
+          "requirement": "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
+          "verdict": "pass",
+          "note": "resolve() implements environment over stored over default and Entry.source reports it; verified in tests for engine, project and secret settings."
+        },
+        {
+          "requirement": "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
+          "verdict": "pass",
+          "note": "Entry.override is set and the change message notes 'an environment value overrides the stored value'; config_store._source_label renders 'environment over project/daemon'."
+        },
+        {
+          "requirement": "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
+          "verdict": "fail",
+          "note": "Restart markers match the readers that pass an explicit home or go through Settings (daemon.*, sandbox.*, task.*, model prices). But settings marked restart=False whose stored layer is ignored in worker threads (watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode through answers_supplied_locally, github.api_base) do not change subsequent work, so their immediate-apply marker is untruthful for stored changes."
+        },
+        {
+          "requirement": "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
+          "verdict": "pass",
+          "note": "find() maps aliases to the canonical Setting and set_value always writes the canonical key; tests cover reads and writes through aliases."
+        },
+        {
+          "requirement": "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
+          "verdict": "pass",
+          "note": "Entry._shown masks to MASK (or None when unset); secret_value() errors state only the rule without quoting the value; entry/list_entries report source and stored; chat /config shows secret presence without values."
+        },
+        {
+          "requirement": "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
+          "verdict": "pass",
+          "note": "The settings API never echoes a secret value and rejects empty or multi-line values without quoting them; secrets.secret_status reports presence and source only. Free-text secret handling is a later task per the non-goals."
+        },
+        {
+          "requirement": "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
+          "verdict": "pass",
+          "note": "secret_value() refuses empty and multi-line values; unset_value/remove_secret report the removal and the resulting source; covered by tests."
+        },
+        {
+          "requirement": "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged.",
+          "verdict": "fail",
+          "note": "Existing checks still pass, but behaviour changes for environment values the old code deliberately tolerated: model._build_model_client clamped FORGEL_MODEL_RETRIES into 0..10 (fallback 5), skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF entries and treated an unknown FORGEL_MODEL_MODE as auto; now each of these raises InvalidSettingError, build_model_client logs only when given a log callback and returns None, so the engine has no model. A stored github.org in config.toml also no longer reaches adopt._resolve_owner in worker threads."
+        }
+      ],
+      "blocking": [
+        "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+        "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error."
+      ],
+      "report": "docs/program/agent/20261231181951_give-the-engine-one-settings-catalog-and.review.md",
+      "returned": {
+        "status": "fail",
+        "summary": "The change delivers a single catalog (src/forgel/settings.py) with per-setting kind, rule, default, scope, description, secret flag, restart marker and aliases, a validated store that refuses names outside the catalog and invalid values, secret storage in the engine secret store with masking in every view, removal of stored values, and README text brought into line; the unit suite and task test command pass and no tests were weakened or removed. However, the catalog is not the single effective path for stored engine-wide values: the engine home used by readers that take no explicit home is a per-thread ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while all project work runs in threads started with threading.Thread (daemon.py:2131-2136), which start with an empty context. Readers that do have a home also omit it (web_tools.provider_for:425, providers/github_auth.py:93, adopt.py:1470). As a result stored values for watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode (via model.answers_supplied_locally:1158), github.api_base and one github.org path are silently ignored during the engine's real work, even though the catalog advertises them as immediately applied — a direct violation of AC-2 and AC-10. In addition, tightening the model environment values to catalog validation regresses existing behaviour: FORGEL_MODEL_RETRIES out of 0..10 or non-numeric, malformed or negative FORGEL_MODEL_RETRY_BACKOFF items and an unknown FORGEL_MODEL_MODE were previously clamped or tolerated and now make build_model_client return None, so the engine silently loses its model instead of refusing with a clear message naming the setting and rule.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
+            "verdict": "pass",
+            "note": "settings.CATALOG carries key, ValueKind kind/rule, default/has_default, scope, readable description, secret, restart and aliases per entry; tests/test_settings_catalog.py checks the shape, the defaults, and that no key or alias is duplicated."
+          },
+          {
+            "requirement": "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
+            "verdict": "fail",
+            "note": "Stored engine-wide values are not resolved by readers without an explicit home: resolve() falls back to current_home() (settings.py:1371), a ContextVar bound only in Settings.from_env (config.py:72) and run_daemon (daemon.py:2826); worker threads (daemon.py:2131-2136) start with an empty context, so watchdog._number (watchdog.py:60, 706-708), tokens._force_heuristic (tokens.py:31), web_tools.provider_for (web_tools.py:425), model.answers_supplied_locally (model.py:1158) and GithubAuth (providers/github_auth.py:93, which holds self.home but passes only environ) resolve environment-or-default only during task work. Stored watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode and github.api_base therefore have no effect on the running engine."
+          },
+          {
+            "requirement": "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
+            "verdict": "pass",
+            "note": "FORGEL_HOME, FORGEL_REGISTRY, FORGEL_JURISDICTIONS, FORGEL_DAEMON_ADDRESS/TOKEN/CONNECT and the test markers are absent from the catalog and stay outside it in config.py, remote_client.py, forwarding.py and test_wrapper.py."
+          },
+          {
+            "requirement": "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
+            "verdict": "pass",
+            "note": "find() raises UnknownSettingError('unknown setting ...') before any write; set_value refuses before touching the file; secrets.set_secret refuses unknown or non-secret keys; the refusal case and the unchanged file are covered by tests."
+          },
+          {
+            "requirement": "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
+            "verdict": "pass",
+            "note": "set_value/write_secret raise InvalidSettingError(f'{key}: {rule}') before writing; project writes roll back on a read-back mismatch; covered by tests naming the setting and rule."
+          },
+          {
+            "requirement": "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
+            "verdict": "pass",
+            "note": "Values persist in config.toml, forgel.toml and secrets.toml and resolve from a fresh process; the readers that ignore the stored layer are reported under AC-2 and AC-10 rather than here."
+          },
+          {
+            "requirement": "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
+            "verdict": "pass",
+            "note": "unset_value handles engine, project and secret scopes, returns removed=False with 'nothing was stored for <key>' and creates no file for an unstored key."
+          },
+          {
+            "requirement": "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
+            "verdict": "pass",
+            "note": "resolve() implements environment over stored over default and Entry.source reports it; verified in tests for engine, project and secret settings."
+          },
+          {
+            "requirement": "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
+            "verdict": "pass",
+            "note": "Entry.override is set and the change message notes 'an environment value overrides the stored value'; config_store._source_label renders 'environment over project/daemon'."
+          },
+          {
+            "requirement": "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
+            "verdict": "fail",
+            "note": "Restart markers match the readers that pass an explicit home or go through Settings (daemon.*, sandbox.*, task.*, model prices). But settings marked restart=False whose stored layer is ignored in worker threads (watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode through answers_supplied_locally, github.api_base) do not change subsequent work, so their immediate-apply marker is untruthful for stored changes."
+          },
+          {
+            "requirement": "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
+            "verdict": "pass",
+            "note": "find() maps aliases to the canonical Setting and set_value always writes the canonical key; tests cover reads and writes through aliases."
+          },
+          {
+            "requirement": "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
+            "verdict": "pass",
+            "note": "Entry._shown masks to MASK (or None when unset); secret_value() errors state only the rule without quoting the value; entry/list_entries report source and stored; chat /config shows secret presence without values."
+          },
+          {
+            "requirement": "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
+            "verdict": "pass",
+            "note": "The settings API never echoes a secret value and rejects empty or multi-line values without quoting them; secrets.secret_status reports presence and source only. Free-text secret handling is a later task per the non-goals."
+          },
+          {
+            "requirement": "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
+            "verdict": "pass",
+            "note": "secret_value() refuses empty and multi-line values; unset_value/remove_secret report the removal and the resulting source; covered by tests."
+          },
+          {
+            "requirement": "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged.",
+            "verdict": "fail",
+            "note": "Existing checks still pass, but behaviour changes for environment values the old code deliberately tolerated: model._build_model_client clamped FORGEL_MODEL_RETRIES into 0..10 (fallback 5), skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF entries and treated an unknown FORGEL_MODEL_MODE as auto; now each of these raises InvalidSettingError, build_model_client logs only when given a log callback and returns None, so the engine has no model. A stored github.org in config.toml also no longer reaches adopt._resolve_owner in worker threads."
+          }
+        ],
+        "blocking": [
+          "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+          "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error."
+        ]
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned fail is consistent with the recorded evidence: both blocking findings are supported and establish violations of AC-2, AC-10 and AC-15.",
+        "errors": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "The change binds the engine home only inside Settings.from_env, while readers without an explicit home fall back to a ContextVar that daemon worker threads do not inherit; the diff itself shows adopt._resolve_owner omitting the home that adopt._maybe_create_remote passes. Stored engine-wide values therefore resolve to environment/default during real work, violating AC-2 and making the immediate-apply marker in AC-10 untrue.",
+            "evidence": "config.py from_env calls settings_store.bind_home(home_path); the adopt.py hunk passes home=settings.home in _maybe_create_remote but calls settings_store.value('github.org') without home in _resolve_owner; the review identifies daemon.py worker threads started with threading.Thread and the affected readers in watchdog.py, tokens.py, web_tools.py, model.py and providers/github_auth.py."
+          },
+          {
+            "index": 2,
+            "supported": true,
+            "reason": "The catalog validation tightens existing model environment parsing without preserving the old clamping/skipping/auto behaviour, and the resulting InvalidSettingError is swallowed into a None model client instead of a clear refusal. That changes existing environment-value behaviour required by AC-15 and defeats the clear-refusal intent of AC-5; the recorded test command does not exercise these environment cases.",
+            "evidence": "The review records models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) replacing the old tolerant handling of FORGEL_MODEL_RETRIES, FORGEL_MODEL_RETRY_BACKOFF and FORGEL_MODEL_MODE, and _build_model_client catching InvalidSettingError and returning None. The recorded QA check only runs tests.test_settings_catalog, tests.test_settings, tests.test_config, tests.test_config_store and tests.test_secrets, so its pass does not cover this regression."
+          }
+        ],
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+            "text": "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+            "supported": true,
+            "reason": "The change binds the engine home only inside Settings.from_env, while readers without an explicit home fall back to a ContextVar that daemon worker threads do not inherit; the diff itself shows adopt._resolve_owner omitting the home that adopt._maybe_create_remote passes. Stored engine-wide values therefore resolve to environment/default during real work, violating AC-2 and making the immediate-apply marker in AC-10 untrue.",
+            "evidence": "config.py from_env calls settings_store.bind_home(home_path); the adopt.py hunk passes home=settings.home in _maybe_create_remote but calls settings_store.value('github.org') without home in _resolve_owner; the review identifies daemon.py worker threads started with threading.Thread and the affected readers in watchdog.py, tokens.py, web_tools.py, model.py and providers/github_auth.py."
+          },
+          {
+            "index": 2,
+            "finding": "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error.",
+            "text": "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error.",
+            "supported": true,
+            "reason": "The catalog validation tightens existing model environment parsing without preserving the old clamping/skipping/auto behaviour, and the resulting InvalidSettingError is swallowed into a None model client instead of a clear refusal. That changes existing environment-value behaviour required by AC-15 and defeats the clear-refusal intent of AC-5; the recorded test command does not exercise these environment cases.",
+            "evidence": "The review records models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) replacing the old tolerant handling of FORGEL_MODEL_RETRIES, FORGEL_MODEL_RETRY_BACKOFF and FORGEL_MODEL_MODE, and _build_model_client catching InvalidSettingError and returning None. The recorded QA check only runs tests.test_settings_catalog, tests.test_settings, tests.test_config, tests.test_config_store and tests.test_secrets, so its pass does not cover this regression."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
+            "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
+            "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
+            "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
+            "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
+            "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
+            "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
+            "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
+            "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
+            "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
+            "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
+            "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
+            "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
+            "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
+            "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python -m unittest tests.test_settings_catalog tests.test_settings tests.test_config tests.test_config_store tests.test_secrets",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.'; \"**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.\"; '**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.'; '**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.'; '**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.'; '**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.'; '**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.'; '**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.'; '**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.'; '**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.'; '**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.'; '**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.'; '**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.'; '**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.'; '**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged.'"
+          ],
+          "at": "2026-12-31T18:59:59+00:00",
+          "verdict": "fail",
+          "findings": 2,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
+              "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
+              "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
+              "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
+              "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
+              "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
+              "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
+              "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
+              "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
+              "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
+              "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
+              "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
+              "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
+              "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
+              "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python -m unittest tests.test_settings_catalog tests.test_settings tests.test_config tests.test_config_store tests.test_secrets",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned fail is consistent with the recorded evidence: both blocking findings are supported and establish violations of AC-2, AC-10 and AC-15.",
+          "errors": [],
+          "at": "2026-12-31T19:00:41+00:00",
+          "verdict": "fail",
+          "findings": 2,
+          "retained_findings": [
+            {
+              "index": 1,
+              "finding": "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+              "text": "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+              "supported": true,
+              "reason": "The change binds the engine home only inside Settings.from_env, while readers without an explicit home fall back to a ContextVar that daemon worker threads do not inherit; the diff itself shows adopt._resolve_owner omitting the home that adopt._maybe_create_remote passes. Stored engine-wide values therefore resolve to environment/default during real work, violating AC-2 and making the immediate-apply marker in AC-10 untrue.",
+              "evidence": "config.py from_env calls settings_store.bind_home(home_path); the adopt.py hunk passes home=settings.home in _maybe_create_remote but calls settings_store.value('github.org') without home in _resolve_owner; the review identifies daemon.py worker threads started with threading.Thread and the affected readers in watchdog.py, tokens.py, web_tools.py, model.py and providers/github_auth.py."
+            },
+            {
+              "index": 2,
+              "finding": "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error.",
+              "text": "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error.",
+              "supported": true,
+              "reason": "The catalog validation tightens existing model environment parsing without preserving the old clamping/skipping/auto behaviour, and the resulting InvalidSettingError is swallowed into a None model client instead of a clear refusal. That changes existing environment-value behaviour required by AC-15 and defeats the clear-refusal intent of AC-5; the recorded test command does not exercise these environment cases.",
+              "evidence": "The review records models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) replacing the old tolerant handling of FORGEL_MODEL_RETRIES, FORGEL_MODEL_RETRY_BACKOFF and FORGEL_MODEL_MODE, and _build_model_client catching InvalidSettingError and returning None. The recorded QA check only runs tests.test_settings_catalog, tests.test_settings, tests.test_config, tests.test_config_store and tests.test_secrets, so its pass does not cover this regression."
+            }
+          ],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
+              "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
+              "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
+              "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
+              "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
+              "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
+              "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
+              "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
+              "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
+              "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
+              "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
+              "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
+              "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
+              "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
+              "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python -m unittest tests.test_settings_catalog tests.test_settings tests.test_config tests.test_config_store tests.test_secrets",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "feedback": [
+      "src/forgel/settings.py, src/forgel/config.py, src/forgel/daemon.py: stored engine-wide values are not resolved during the engine's real work. resolve() falls back to current_home(), a ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while project work runs in threading.Thread workers (daemon.py:2131-2136) that start with an empty context. Stored watchdog.after_seconds/interval_seconds/no_verdict_checks/sample_seconds/samples (watchdog.py:60, 90, 706-708), runtime.tokenizer (tokens.py:31), runtime.research_provider (web_tools.py:425), models.mode in answers_supplied_locally (model.py:1158) and github.api_base (providers/github_auth.py:93, which has self.home but passes only environ) silently fall back to environment or default, so changing them through the catalog does not change the engine's behaviour (AC-2) and their immediate-apply marker is untrue (AC-10). adopt.py:1470 resolves github.org without a home while adopt.py:781 passes settings.home. Fix by resolving the engine home process-wide (or from FORGEL_HOME) when the context has none, and by passing home in the readers that have it.",
+      "src/forgel/settings.py, src/forgel/model.py: catalog validation of existing model environment values changes working behaviour. The previous _build_model_client clamped FORGEL_MODEL_RETRIES into [0,10] with a fallback of 5 on non-numeric input, skipped malformed or negative FORGEL_MODEL_RETRY_BACKOFF items, and treated an unrecognised FORGEL_MODEL_MODE as auto. Now models.retries=integer(0,10), models.retry_backoff=non_negative_numbers() and models.mode=choice(...) turn those values into InvalidSettingError that _build_model_client catches and converts into a None client, so the engine reports no model at all instead of clamping or refusing with a clear message naming the setting and rule (AC-5, AC-15). Either keep the tolerance the old code had or surface the refusal as a clear error."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The change delivers a single catalog (src/forgel/settings.py) with per-setting kind, rule, default, scope, description, secret flag, restart marker and aliases, a validated store that refuses names outside the catalog and invalid values, secret storage in the engine secret store with masking in every view, removal of stored values, and README text brought into line; the unit suite and task test command pass and no tests were weakened or removed. However, the catalog is not the single effective path for stored engine-wide values: the engine home used by readers that take no explicit home is a per-thread ContextVar bound only in Settings.from_env (config.py:72) and around run_daemon (daemon.py:2826), while all project work runs in threads started with threading.Thread (daemon.py:2131-2136), which start with an empty context. Readers that do have a home also omit it (web_tools.provider_for:425, providers/github_auth.py:93, adopt.py:1470). As a result stored values for watchdog.*, runtime.tokenizer, runtime.research_provider, models.mode (via model.answers_supplied_locally:1158), github.api_base and one github.org path are silently ignored during the engine's real work, even though the catalog advertises them as immediately applied — a direct violation of AC-2 and AC-10. In addition, tightening the model environment values to catalog validation regresses existing behaviour: FORGEL_MODEL_RETRIES out of 0..10 or non-numeric, malformed or negative FORGEL_MODEL_RETRY_BACKOFF items and an unknown FORGEL_MODEL_MODE were previously clamped or tolerated and now make build_model_client return None, so the engine silently loses its model instead of refusing with a clear message naming the setting and rule.",
+      "retryable": false
+    }
   }
 }
