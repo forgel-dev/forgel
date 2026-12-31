@@ -3,8 +3,8 @@
 - Task: `20261231181951_give-the-engine-one-settings-catalog-and`
 - Status: `done`
 - Repository: `main`
-- Steps: 186
-- Finished: 2026-12-31T18:53:02+00:00
+- Steps: 226
+- Finished: 2026-12-31T19:06:07+00:00
 
 ## Requirements
 
@@ -20,15 +20,8 @@
 
 ## Assumptions
 
-- Stored engine-wide and per-project configuration stays where it is today (config.toml, forgel.toml, secrets.toml); the catalog only describes, validates and resolves it.
-- Canonical keys reuse existing dotted names where the engine already had one (daemon.*, models.*, qa.runtime, git.*, ...) and introduce matching dotted names for settings that existed only as environment variables (sandbox.*, task.*, runtime.*, watchdog.*, github.*).
-- The restart marker reflects what the running engine really does: a setting cached in the process Settings snapshot needs a restart; a value the engine re-reads per operation (store, project config, secrets, daemon timings, model client, tokenizer, research provider, GitHub endpoint/owner, daemon cadence and project limit) applies immediately.
-- Project-scoped settings resolve as environment over project stored over the engine default; readers that already fell back to the Settings field keep it as the default layer so direct construction and test overrides behave as before.
-- daemon.interval, which was declared but never read, is now read by the daemon loop (immediately applied) and the CLI --interval option is an explicit override only.
-- Readers without a home of their own (watchdog timings, tokenizer, research provider, GitHub owner/API base) resolve stored values from the engine home the process works in (bound by Settings.from_env and the daemon loop); without a bound home they resolve environment over default.
-- git.provider and project name/recipe are project metadata without behavioural effect and are deliberately not catalog settings; the loader still accepts them so existing forgel.toml files keep working.
-- A secret already stored in secrets.toml is read back as stored; validation (non-empty single line) applies when a secret is stored or changed.
-- No test reads a documentation file; the README configuration text is judged by review.
+- Readers without an explicit home resolve stored engine-wide values from the process-bound engine home, falling back to FORGEL_HOME and then the default engine home, so daemon worker threads see the same stored values as the daemon loop.
+- Existing model environment values keep their previous tolerant reading (unknown mode treated as auto, retries clamped with a fallback of 5, malformed or negative backoff items skipped), while the catalog remains strict for stored values and explicit settings changes.
 
 ## Test Removals
 
@@ -39,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 186
-- Estimated input tokens (all calls): 35970702
-- Provider input/output tokens: 49865658 / 152347
-- Provider cache hit/miss tokens: 49588480 / 277178
-- Estimated prompt at the end: 300479 tokens
+- Model calls: 226
+- Estimated input tokens (all calls): 39388816
+- Provider input/output tokens: 54016848 / 183098
+- Provider cache hit/miss tokens: 53644288 / 372560
+- Estimated prompt at the end: 110996 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261231181951_give-the-engine-one-settings-catalog-and.md`)
@@ -268,16 +261,13 @@ The owner gets one consistent answer about the engine's settings: every setting 
 
 ## Summary
 
-Added one engine-owned settings catalog and validated settings store, and moved every runtime reader onto it.
+Completed the retry fixes on top of the existing settings catalog work.
 
-What changed:
-- New `src/forgel/settings.py`: a single catalog of 73 runtime settings, each with canonical key, value kind, validation rule, default (or none), scope (engine, project, secret), description, secret flag, immediate-or-restart marker and the environment-variable aliases the engine already honours. It resolves a setting as environment over stored over default and reports the source, whether a stored value stands beneath an environment override, and masks every secret as `********` (secrets are never returned, echoed in a message or written into `config.toml`). It validates and stores only catalog settings into the existing locations (`$FORGEL_HOME/config.toml`, project `forgel.toml`, `$FORGEL_HOME/secrets.toml`), refuses unknown names (including environment-variable-shaped ones) and invalid values with a message naming the setting and the rule, and supports removing a stored value (reporting when nothing was stored). Test-only markers and bootstrap/connection settings (engine home, bundled-data paths, daemon address/token/connect) stay outside the catalog.
-- Readers now resolve through the catalog instead of their own environment parsing: `config.Settings.from_env`, `daemon_config`, `secrets`, `project_config`, `config_store`, `model`, `model_adapters`, `watchdog`, `tokens`, `web_tools`, `providers.github_auth`, `adopt`, `daemon` (timings and the poll cadence), and the context-window readers in `coding_agent`, `task_review` and `release_train`. Existing stored configuration, environment variables, defaults and helpers keep their meaning; the console `/config` command now uses the catalog for lookup and the restart note.
-- `daemon.interval` (declared in the daemon config but never read before) is now actually honoured by the daemon loop, and the CLI `--interval` option is an explicit override only.
-- `README.md` configuration text now describes the catalog, precedence, sources, restart marker, secret handling and the bootstrap boundary.
-- New `tests/test_settings_catalog.py` covers AC-1..AC-15: catalog shape and boundaries (including a scan proving no `FORGEL_*` runtime read is left outside the catalog), refusal of unknown/invalid values without changes, persistence, removal, precedence and override visibility, alias addressing, restart/immediate markers, secret masking and exclusion from errors and files, and unchanged behaviour of configuration already present.
+- Engine-home resolution for readers without a home now has a process-wide binding (`settings.bind_home`/`use_home`) and falls back to `FORGEL_HOME` or the default engine home, so worker threads created by the daemon resolve stored engine-wide values instead of silently using environment-over-default. `web_tools.provider_for`, `GithubAuth`, and both `adopt._resolve_owner` call sites now pass their own engine home explicitly.
+- Preserved the historical tolerance of existing model environment values: an unrecognised `FORGEL_MODEL_MODE` is read as auto, `FORGEL_MODEL_RETRIES` is clamped to 0..10 with a fallback of 5 on non-numeric input, and malformed or negative `FORGEL_MODEL_RETRY_BACKOFF` items are skipped (empty result falls back to `(1.0,)`), while catalog validation of stored/set values stays strict.
+- Added regression tests: stored engine-wide values resolve in fresh worker threads and through `FORGEL_HOME` when no process home is bound; readers with an explicit home use it; model environment tolerance matches the previous behaviour.
 
-Verification run (unit tests): `tests.test_settings_catalog`, `test_settings`, `test_config`, `test_config_store`, `test_secrets`, plus the modules whose readers moved (`test_model`, `test_model_adapters`, `test_tokens`, `test_web_tools`, `test_watchdog`, `test_daemon`, `test_daemon_lock`, `test_daemon_api`, `test_parallel_projects`, `test_chat_router`, `test_console`, `test_client`, `test_command_forwarding`, `test_task_review`, `test_task_qa`, `test_adopt`, `test_agent`, `test_live`, `test_project_resolution`, `test_release_train`, `test_coding_agent`, `test_doctor`, `test_github_flow`, `test_release`, `test_product`), all green; `compileall` over `src` and `tests` is clean.
+Verified with the task test command (88 tests) plus `tests.test_model`, `tests.test_model_adapters`, `tests.test_web_tools`, `tests.test_github_auth`, `tests.test_tokens`, `tests.test_adopt`, `tests.test_watchdog`, `tests.test_daemon_lock`, `tests.test_parallel_projects`, and `tests.test_daemon`, all passing; `compileall` over src and tests is clean.
 
 ## Files Changed
 
@@ -348,6 +338,12 @@ This task's own work only; work another task recorded is not part of it.
 - `["python", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python", "-m", "unittest", "tests.test_watchdog"]` → exit 0
 - `["python", "-m", "unittest", "tests.test_settings_catalog", "tests.test_settings", "tests.test_config", "tests.test_config_store", "tests.test_secrets"]` → exit 0
+- `["python", "-m", "unittest", "tests.test_settings_catalog", "tests.test_settings", "tests.test_config", "tests.test_config_store", "tests.test_secrets"]` → exit 0
+- `["python", "-m", "unittest", "tests.test_model", "tests.test_model_adapters", "tests.test_web_tools", "tests.test_github_auth", "tests.test_tokens", "tests.test_adopt"]` → exit 0
+- `["python", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python", "-m", "unittest", "tests.test_watchdog", "tests.test_daemon_lock"]` → exit 0
+- `["python", "-m", "unittest", "tests.test_parallel_projects", "tests.test_daemon"]` → exit 0
+- `["python", "-m", "unittest", "tests.test_settings_catalog", "tests.test_settings", "tests.test_config", "tests.test_config_store", "tests.test_secrets"]` → exit 0
 
 ## Final Test Output
 
@@ -355,35 +351,35 @@ This task's own work only; work another task recorded is not part of it.
 running tests.test_settings_catalog.AliasAddressingTest.test_every_alias_resolves_to_its_own_setting
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.AliasAddressingTest.test_every_alias_resolves_to_its_own_setting", "type": "test_start"}
 passed tests.test_settings_catalog.AliasAddressingTest.test_every_alias_resolves_to_its_own_setting (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001549, "status": "passed", "test": "tests.test_settings_catalog.AliasAddressingTest.test_every_alias_resolves_to_its_own_setting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001729, "status": "passed", "test": "tests.test_settings_catalog.AliasAddressingTest.test_every_alias_resolves_to_its_own_setting", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.AliasAddressingTest.test_reading_through_an_alias_yields_the_same_setting", "type": "test_start"}
 running tests.test_settings_catalog.AliasAddressingTest.test_reading_through_an_alias_yields_the_same_setting
 passed tests.test_settings_catalog.AliasAddressingTest.test_reading_through_an_alias_yields_the_same_setting (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000823, "status": "passed", "test": "tests.test_settings_catalog.AliasAddressingTest.test_reading_through_an_alias_yields_the_same_setting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000765, "status": "passed", "test": "tests.test_settings_catalog.AliasAddressingTest.test_reading_through_an_alias_yields_the_same_setting", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.AliasAddressingTest.test_writing_through_an_alias_stores_the_canonical_setting", "type": "test_start"}
 running tests.test_settings_catalog.AliasAddressingTest.test_writing_through_an_alias_stores_the_canonical_setting
 passed tests.test_settings_catalog.AliasAddressingTest.test_writing_through_an_alias_stores_the_canonical_setting (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001577, "status": "passed", "test": "tests.test_settings_catalog.AliasAddressingTest.test_writing_through_an_alias_stores_the_canonical_setting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001513, "status": "passed", "test": "tests.test_settings_catalog.AliasAddressingTest.test_writing_through_an_alias_stores_the_canonical_setting", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_a_restart_setting_says_so_and_the_running_engine_keeps_its_value", "type": "test_start"}
 running tests.test_settings_catalog.ApplyMarkerTest.test_a_restart_setting_says_so_and_the_running_engine_keeps_its_value
-passed tests.test_settings_catalog.ApplyMarkerTest.test_a_restart_setting_says_so_and_the_running_engine_keeps_its_value (0.005s)
+passed tests.test_settings_catalog.ApplyMarkerTest.test_a_restart_setting_says_so_and_the_running_engine_keeps_its_value (0.004s)
+FORGEL_TEST_EVENT {"duration": 0.004471, "status": "passed", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_a_restart_setting_says_so_and_the_running_engine_keeps_its_value", "type": "test_finish"}
 running tests.test_settings_catalog.ApplyMarkerTest.test_an_immediate_setting_changes_the_engine_without_a_restart
-FORGEL_TEST_EVENT {"duration": 0.004876, "status": "passed", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_a_restart_setting_says_so_and_the_running_engine_keeps_its_value", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_an_immediate_setting_changes_the_engine_without_a_restart", "type": "test_start"}
-passed tests.test_settings_catalog.ApplyMarkerTest.test_an_immediate_setting_changes_the_engine_without_a_restart (0.005s)
-FORGEL_TEST_EVENT {"duration": 0.005134, "status": "passed", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_an_immediate_setting_changes_the_engine_without_a_restart", "type": "test_finish"}
+passed tests.test_settings_catalog.ApplyMarkerTest.test_an_immediate_setting_changes_the_engine_without_a_restart (0.006s)
+FORGEL_TEST_EVENT {"duration": 0.005918, "status": "passed", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_an_immediate_setting_changes_the_engine_without_a_restart", "type": "test_finish"}
 running tests.test_settings_catalog.ApplyMarkerTest.test_the_restart_marker_matches_what_the_readers_re_read
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_the_restart_marker_matches_what_the_readers_re_read", "type": "test_start"}
 passed tests.test_settings_catalog.ApplyMarkerTest.test_the_restart_marker_matches_what_the_readers_re_read (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000688, "status": "passed", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_the_restart_marker_matches_what_the_readers_re_read", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000653, "status": "passed", "test": "tests.test_settings_catalog.ApplyMarkerTest.test_the_restart_marker_matches_what_the_readers_re_read", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_bootstrap_and_connection_settings_are_not_settings", "type": "test_start"}
 running tests.test_settings_catalog.CatalogBoundaryTest.test_bootstrap_and_connection_settings_are_not_settings
 passed tests.test_settings_catalog.CatalogBoundaryTest.test_bootstrap_and_connection_settings_are_not_settings (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000149, "status": "passed", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_bootstrap_and_connection_settings_are_not_settings", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00013, "status": "passed", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_bootstrap_and_connection_settings_are_not_settings", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_no_runtime_setting_is_read_outside_the_catalog", "type": "test_start"}
 running tests.test_settings_catalog.CatalogBoundaryTest.test_no_runtime_setting_is_read_outside_the_catalog
-passed tests.test_settings_catalog.CatalogBoundaryTest.test_no_runtime_setting_is_read_outside_the_catalog (0.042s)
-FORGEL_TEST_EVENT {"duration": 0.041748, "status": "passed", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_no_runtime_setting_is_read_outside_the_catalog", "type": "test_finish"}
+passed tests.test_settings_catalog.CatalogBoundaryTest.test_no_runtime_setting_is_read_outside_the_catalog (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.013362, "status": "passed", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_no_runtime_setting_is_read_outside_the_catalog", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogBoundaryTest.test_test_only_markers_are_not_settings", "type": "test_start"}
 running tests.test_settings_catalog.CatalogBoundaryTest.test_test_only_markers_are_not_settings
 passed tests.test_settings_catalog.CatalogBoundaryTest.test_test_only_markers_are_not_settings (0.000s)
@@ -391,572 +387,410 @@ FORGEL_TEST_EVENT {"duration": 0.000125, "status": "passed", "test": "tests.test
 running tests.test_settings_catalog.CatalogShapeTest.test_every_alias_is_a_distinct_environment_name
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_alias_is_a_distinct_environment_name", "type": "test_start"}
 passed tests.test_settings_catalog.CatalogShapeTest.test_every_alias_is_a_distinct_environment_name (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000494, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_alias_is_a_distinct_environment_name", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000463, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_alias_is_a_distinct_environment_name", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_declared_default_satisfies_its_own_rule", "type": "test_start"}
 running tests.test_settings_catalog.CatalogShapeTest.test_every_declared_default_satisfies_its_own_rule
 passed tests.test_settings_catalog.CatalogShapeTest.test_every_declared_default_satisfies_its_own_rule (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000798, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_declared_default_satisfies_its_own_rule", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_entry_carries_its_full_description", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000731, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_declared_default_satisfies_its_own_rule", "type": "test_finish"}
 running tests.test_settings_catalog.CatalogShapeTest.test_every_entry_carries_its_full_description
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_entry_carries_its_full_description", "type": "test_start"}
 passed tests.test_settings_catalog.CatalogShapeTest.test_every_entry_carries_its_full_description (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000678, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_entry_carries_its_full_description", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00063, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_every_entry_carries_its_full_description", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_no_two_entries_describe_the_same_setting", "type": "test_start"}
 running tests.test_settings_catalog.CatalogShapeTest.test_no_two_entries_describe_the_same_setting
 passed tests.test_settings_catalog.CatalogShapeTest.test_no_two_entries_describe_the_same_setting (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000711, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_no_two_entries_describe_the_same_setting", "type": "test_finish"}
 running tests.test_settings_catalog.CatalogShapeTest.test_secret_settings_have_no_default_and_live_in_the_secret_store
-FORGEL_TEST_EVENT {"duration": 0.000754, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_no_two_entries_describe_the_same_setting", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_secret_settings_have_no_default_and_live_in_the_secret_store", "type": "test_start"}
 passed tests.test_settings_catalog.CatalogShapeTest.test_secret_settings_have_no_default_and_live_in_the_secret_store (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000108, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_secret_settings_have_no_default_and_live_in_the_secret_store", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_the_catalog_keeps_the_engine_defaults", "type": "test_start"}
 running tests.test_settings_catalog.CatalogShapeTest.test_the_catalog_keeps_the_engine_defaults
+FORGEL_TEST_EVENT {"duration": 0.000101, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_secret_settings_have_no_default_and_live_in_the_secret_store", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.CatalogShapeTest.test_the_catalog_keeps_the_engine_defaults", "type": "test_start"}
 passed tests.test_settings_catalog.CatalogShapeTest.test_the_catalog_keeps_the_engine_defaults (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000326, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_the_catalog_keeps_the_engine_defaults", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000296, "status": "passed", "test": "tests.test_settings_catalog.CatalogShapeTest.test_the_catalog_keeps_the_engine_defaults", "type": "test_finish"}
 running tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads
-passed tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.002784, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads", "type": "test_start"}
+passed tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002434, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_engine_configuration_written_by_an_older_install_loads", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_environment_values_keep_their_meaning", "type": "test_start"}
 running tests.test_settings_catalog.InstalledConfigurationTest.test_environment_values_keep_their_meaning
 passed tests.test_settings_catalog.InstalledConfigurationTest.test_environment_values_keep_their_meaning (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002163, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_environment_values_keep_their_meaning", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001672, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_environment_values_keep_their_meaning", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_invalid_environment_values_are_still_refused", "type": "test_start"}
 running tests.test_settings_catalog.InstalledConfigurationTest.test_invalid_environment_values_are_still_refused
-passed tests.test_settings_catalog.InstalledConfigurationTest.test_invalid_environment_values_are_still_refused (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.004135, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_invalid_environment_values_are_still_refused", "type": "test_finish"}
+passed tests.test_settings_catalog.InstalledConfigurationTest.test_invalid_environment_values_are_still_refused (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.003437, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_invalid_environment_values_are_still_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_project_configuration_keeps_its_values_and_sources", "type": "test_start"}
 running tests.test_settings_catalog.InstalledConfigurationTest.test_project_configuration_keeps_its_values_and_sources
 passed tests.test_settings_catalog.InstalledConfigurationTest.test_project_configuration_keeps_its_values_and_sources (0.011s)
-FORGEL_TEST_EVENT {"duration": 0.010994, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_project_configuration_keeps_its_values_and_sources", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.011133, "status": "passed", "test": "tests.test_settings_catalog.InstalledConfigurationTest.test_project_configuration_keeps_its_values_and_sources", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_an_unrecognised_mode_is_read_as_auto", "type": "test_start"}
+running tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_an_unrecognised_mode_is_read_as_auto
+passed tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_an_unrecognised_mode_is_read_as_auto (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000767, "status": "passed", "test": "tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_an_unrecognised_mode_is_read_as_auto", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_malformed_or_negative_backoff_items_are_skipped", "type": "test_start"}
+running tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_malformed_or_negative_backoff_items_are_skipped
+passed tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_malformed_or_negative_backoff_items_are_skipped (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000799, "status": "passed", "test": "tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_malformed_or_negative_backoff_items_are_skipped", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_out_of_range_or_malformed_retries_keep_their_reading", "type": "test_start"}
+running tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_out_of_range_or_malformed_retries_keep_their_reading
+passed tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_out_of_range_or_malformed_retries_keep_their_reading (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000927, "status": "passed", "test": "tests.test_settings_catalog.ModelEnvironmentToleranceTest.test_out_of_range_or_malformed_retries_keep_their_reading", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_a_refused_value_never_repeats_the_secret", "type": "test_start"}
 running tests.test_settings_catalog.SecretViewTest.test_a_refused_value_never_repeats_the_secret
 passed tests.test_settings_catalog.SecretViewTest.test_a_refused_value_never_repeats_the_secret (0.001s)
-running tests.test_settings_catalog.SecretViewTest.test_a_secret_lives_in_the_engine_secret_store
-FORGEL_TEST_EVENT {"duration": 0.000723, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_a_refused_value_never_repeats_the_secret", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000599, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_a_refused_value_never_repeats_the_secret", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_a_secret_lives_in_the_engine_secret_store", "type": "test_start"}
+running tests.test_settings_catalog.SecretViewTest.test_a_secret_lives_in_the_engine_secret_store
 passed tests.test_settings_catalog.SecretViewTest.test_a_secret_lives_in_the_engine_secret_store (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.004307, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_a_secret_lives_in_the_engine_secret_store", "type": "test_finish"}
 running tests.test_settings_catalog.SecretViewTest.test_an_empty_or_multiline_secret_is_refused
+FORGEL_TEST_EVENT {"duration": 0.004469, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_a_secret_lives_in_the_engine_secret_store", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_an_empty_or_multiline_secret_is_refused", "type": "test_start"}
 passed tests.test_settings_catalog.SecretViewTest.test_an_empty_or_multiline_secret_is_refused (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000778, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_an_empty_or_multiline_secret_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001452, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_an_empty_or_multiline_secret_is_refused", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_an_environment_secret_overrides_the_stored_one_masked", "type": "test_start"}
 running tests.test_settings_catalog.SecretViewTest.test_an_environment_secret_overrides_the_stored_one_masked
-passed tests.test_settings_catalog.SecretViewTest.test_an_environment_secret_overrides_the_stored_one_masked (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001619, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_an_environment_secret_overrides_the_stored_one_masked", "type": "test_finish"}
+passed tests.test_settings_catalog.SecretViewTest.test_an_environment_secret_overrides_the_stored_one_masked (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.003311, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_an_environment_secret_overrides_the_stored_one_masked", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_no_view_or_message_contains_the_secret_value", "type": "test_start"}
 running tests.test_settings_catalog.SecretViewTest.test_no_view_or_message_contains_the_secret_value
 passed tests.test_settings_catalog.SecretViewTest.test_no_view_or_message_contains_the_secret_value (0.005s)
 FORGEL_TEST_EVENT {"duration": 0.00493, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_no_view_or_message_contains_the_secret_value", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_removing_a_stored_secret_returns_to_environment_or_unset", "type": "test_start"}
 running tests.test_settings_catalog.SecretViewTest.test_removing_a_stored_secret_returns_to_environment_or_unset
-passed tests.test_settings_catalog.SecretViewTest.test_removing_a_stored_secret_returns_to_environment_or_unset (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.002983, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_removing_a_stored_secret_returns_to_environment_or_unset", "type": "test_finish"}
+passed tests.test_settings_catalog.SecretViewTest.test_removing_a_stored_secret_returns_to_environment_or_unset (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002393, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_removing_a_stored_secret_returns_to_environment_or_unset", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SecretViewTest.test_secret_status_reports_presence_and_source_only", "type": "test_start"}
 running tests.test_settings_catalog.SecretViewTest.test_secret_status_reports_presence_and_source_only
 passed tests.test_settings_catalog.SecretViewTest.test_secret_status_reports_presence_and_source_only (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002127, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_secret_status_reports_presence_and_source_only", "type": "test_finish"}
-running tests.test_settings_catalog.SourceVisibilityTest.test_an_environment_override_names_the_stored_value_beneath
+FORGEL_TEST_EVENT {"duration": 0.001849, "status": "passed", "test": "tests.test_settings_catalog.SecretViewTest.test_secret_status_reports_presence_and_source_only", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_an_environment_override_names_the_stored_value_beneath", "type": "test_start"}
+running tests.test_settings_catalog.SourceVisibilityTest.test_an_environment_override_names_the_stored_value_beneath
 passed tests.test_settings_catalog.SourceVisibilityTest.test_an_environment_override_names_the_stored_value_beneath (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.00236, "status": "passed", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_an_environment_override_names_the_stored_value_beneath", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_listing_reports_every_source", "type": "test_start"}
 running tests.test_settings_catalog.SourceVisibilityTest.test_listing_reports_every_source
+FORGEL_TEST_EVENT {"duration": 0.002093, "status": "passed", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_an_environment_override_names_the_stored_value_beneath", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_listing_reports_every_source", "type": "test_start"}
 passed tests.test_settings_catalog.SourceVisibilityTest.test_listing_reports_every_source (0.010s)
-FORGEL_TEST_EVENT {"duration": 0.009729, "status": "passed", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_listing_reports_every_source", "type": "test_finish"}
-running tests.test_settings_catalog.StorePersistenceTest.test_a_project_value_affects_only_its_own_project
+FORGEL_TEST_EVENT {"duration": 0.009824, "status": "passed", "test": "tests.test_settings_catalog.SourceVisibilityTest.test_listing_reports_every_source", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_a_project_value_affects_only_its_own_project", "type": "test_start"}
+running tests.test_settings_catalog.StorePersistenceTest.test_a_project_value_affects_only_its_own_project
 passed tests.test_settings_catalog.StorePersistenceTest.test_a_project_value_affects_only_its_own_project (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002469, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_a_project_value_affects_only_its_own_project", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002178, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_a_project_value_affects_only_its_own_project", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_a_stored_value_survives_a_restart", "type": "test_start"}
 running tests.test_settings_catalog.StorePersistenceTest.test_a_stored_value_survives_a_restart
-passed tests.test_settings_catalog.StorePersistenceTest.test_a_stored_value_survives_a_restart (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.007083, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_a_stored_value_survives_a_restart", "type": "test_finish"}
+passed tests.test_settings_catalog.StorePersistenceTest.test_a_stored_value_survives_a_restart (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.007712, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_a_stored_value_survives_a_restart", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_an_engine_wide_value_affects_the_whole_engine", "type": "test_start"}
 running tests.test_settings_catalog.StorePersistenceTest.test_an_engine_wide_value_affects_the_whole_engine
 passed tests.test_settings_catalog.StorePersistenceTest.test_an_engine_wide_value_affects_the_whole_engine (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002084, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_an_engine_wide_value_affects_the_whole_engine", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_precedence_is_environment_over_stored_over_default", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.002119, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_an_engine_wide_value_affects_the_whole_engine", "type": "test_finish"}
 running tests.test_settings_catalog.StorePersistenceTest.test_precedence_is_environment_over_stored_over_default
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_precedence_is_environment_over_stored_over_default", "type": "test_start"}
 passed tests.test_settings_catalog.StorePersistenceTest.test_precedence_is_environment_over_stored_over_default (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.003779, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_precedence_is_environment_over_stored_over_default", "type": "test_finish"}
-running tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default
+FORGEL_TEST_EVENT {"duration": 0.003576, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_precedence_is_environment_over_stored_over_default", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default", "type": "test_start"}
-passed tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.002786, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default", "type": "test_finish"}
+running tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default
+passed tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.002388, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_removing_a_stored_value_returns_its_default", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StorePersistenceTest.test_removing_a_value_that_is_not_stored_changes_nothing", "type": "test_start"}
 running tests.test_settings_catalog.StorePersistenceTest.test_removing_a_value_that_is_not_stored_changes_nothing
 passed tests.test_settings_catalog.StorePersistenceTest.test_removing_a_value_that_is_not_stored_changes_nothing (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001072, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_removing_a_value_that_is_not_stored_changes_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000965, "status": "passed", "test": "tests.test_settings_catalog.StorePersistenceTest.test_removing_a_value_that_is_not_stored_changes_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StoreRefusalTest.test_an_invalid_value_names_the_setting_and_the_rule", "type": "test_start"}
 running tests.test_settings_catalog.StoreRefusalTest.test_an_invalid_value_names_the_setting_and_the_rule
 passed tests.test_settings_catalog.StoreRefusalTest.test_an_invalid_value_names_the_setting_and_the_rule (0.003s)
-FORGEL_TEST_EVENT {"duration": 0.002594, "status": "passed", "test": "tests.test_settings_catalog.StoreRefusalTest.test_an_invalid_value_names_the_setting_and_the_rule", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0026, "status": "passed", "test": "tests.test_settings_catalog.StoreRefusalTest.test_an_invalid_value_names_the_setting_and_the_rule", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StoreRefusalTest.test_an_unknown_setting_is_refused_and_changes_nothing", "type": "test_start"}
 running tests.test_settings_catalog.StoreRefusalTest.test_an_unknown_setting_is_refused_and_changes_nothing
 passed tests.test_settings_catalog.StoreRefusalTest.test_an_unknown_setting_is_refused_and_changes_nothing (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001889, "status": "passed", "test": "tests.test_settings_catalog.StoreRefusalTest.test_an_unknown_setting_is_refused_and_changes_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001957, "status": "passed", "test": "tests.test_settings_catalog.StoreRefusalTest.test_an_unknown_setting_is_refused_and_changes_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.StoreRefusalTest.test_stored_settings_contain_no_name_outside_the_catalog", "type": "test_start"}
 running tests.test_settings_catalog.StoreRefusalTest.test_stored_settings_contain_no_name_outside_the_catalog
-passed tests.test_settings_catalog.StoreRefusalTest.test_stored_settings_contain_no_name_outside_the_catalog (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002282, "status": "passed", "test": "tests.test_settings_catalog.StoreRefusalTest.test_stored_settings_contain_no_name_outside_the_catalog", "type": "test_finish"}
+passed tests.test_settings_catalog.StoreRefusalTest.test_stored_settings_contain_no_name_outside_the_catalog (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002715, "status": "passed", "test": "tests.test_settings_catalog.StoreRefusalTest.test_stored_settings_contain_no_name_outside_the_catalog", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.WorkerThreadResolutionTest.test_an_unbound_process_reads_the_configured_engine_home", "type": "test_start"}
+running tests.test_settings_catalog.WorkerThreadResolutionTest.test_an_unbound_process_reads_the_configured_engine_home
+passed tests.test_settings_catalog.WorkerThreadResolutionTest.test_an_unbound_process_reads_the_configured_engine_home (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.01209, "status": "passed", "test": "tests.test_settings_catalog.WorkerThreadResolutionTest.test_an_unbound_process_reads_the_configured_engine_home", "type": "test_finish"}
+running tests.test_settings_catalog.WorkerThreadResolutionTest.test_readers_with_a_home_use_their_own_home
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.WorkerThreadResolutionTest.test_readers_with_a_home_use_their_own_home", "type": "test_start"}
+passed tests.test_settings_catalog.WorkerThreadResolutionTest.test_readers_with_a_home_use_their_own_home (0.012s)
+FORGEL_TEST_EVENT {"duration": 0.012218, "status": "passed", "test": "tests.test_settings_catalog.WorkerThreadResolutionTest.test_readers_with_a_home_use_their_own_home", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings_catalog.WorkerThreadResolutionTest.test_stored_engine_wide_values_resolve_in_worker_threads", "type": "test_start"}
+running tests.test_settings_catalog.WorkerThreadResolutionTest.test_stored_engine_wide_values_resolve_in_worker_threads
+passed tests.test_settings_catalog.WorkerThreadResolutionTest.test_stored_engine_wide_values_resolve_in_worker_threads (0.015s)
+FORGEL_TEST_EVENT {"duration": 0.015431, "status": "passed", "test": "tests.test_settings_catalog.WorkerThreadResolutionTest.test_stored_engine_wide_values_resolve_in_worker_threads", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_bundled_registry_and_jurisdictions_are_found", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_bundled_registry_and_jurisdictions_are_found
 passed tests.test_settings.SettingsTest.test_bundled_registry_and_jurisdictions_are_found (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001278, "status": "passed", "test": "tests.test_settings.SettingsTest.test_bundled_registry_and_jurisdictions_are_found", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001267, "status": "passed", "test": "tests.test_settings.SettingsTest.test_bundled_registry_and_jurisdictions_are_found", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_context_window_is_read_from_env", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_context_window_is_read_from_env
 passed tests.test_settings.SettingsTest.test_context_window_is_read_from_env (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001211, "status": "passed", "test": "tests.test_settings.SettingsTest.test_context_window_is_read_from_env", "type": "test_finish"}
-running tests.test_settings.SettingsTest.test_docker_sandbox_is_accepted
+FORGEL_TEST_EVENT {"duration": 0.001196, "status": "passed", "test": "tests.test_settings.SettingsTest.test_context_window_is_read_from_env", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_docker_sandbox_is_accepted", "type": "test_start"}
+running tests.test_settings.SettingsTest.test_docker_sandbox_is_accepted
 passed tests.test_settings.SettingsTest.test_docker_sandbox_is_accepted (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001233, "status": "passed", "test": "tests.test_settings.SettingsTest.test_docker_sandbox_is_accepted", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001382, "status": "passed", "test": "tests.test_settings.SettingsTest.test_docker_sandbox_is_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_free_text_spec_defaults", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_free_text_spec_defaults
 passed tests.test_settings.SettingsTest.test_free_text_spec_defaults (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001211, "status": "passed", "test": "tests.test_settings.SettingsTest.test_free_text_spec_defaults", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001434, "status": "passed", "test": "tests.test_settings.SettingsTest.test_free_text_spec_defaults", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_invalid_context_window_is_rejected", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_invalid_context_window_is_rejected
 passed tests.test_settings.SettingsTest.test_invalid_context_window_is_rejected (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001133, "status": "passed", "test": "tests.test_settings.SettingsTest.test_invalid_context_window_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001186, "status": "passed", "test": "tests.test_settings.SettingsTest.test_invalid_context_window_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_invalid_peak_settings_are_rejected", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_invalid_peak_settings_are_rejected
 passed tests.test_settings.SettingsTest.test_invalid_peak_settings_are_rejected (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.003731, "status": "passed", "test": "tests.test_settings.SettingsTest.test_invalid_peak_settings_are_rejected", "type": "test_finish"}
-running tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected
+FORGEL_TEST_EVENT {"duration": 0.003786, "status": "passed", "test": "tests.test_settings.SettingsTest.test_invalid_peak_settings_are_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected", "type": "test_start"}
-passed tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected (0.006s)
-FORGEL_TEST_EVENT {"duration": 0.006268, "status": "passed", "test": "tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected", "type": "test_finish"}
+running tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected
+passed tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected (0.005s)
+FORGEL_TEST_EVENT {"duration": 0.005276, "status": "passed", "test": "tests.test_settings.SettingsTest.test_invalid_sandbox_limits_are_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_local_sandbox_is_the_default", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_local_sandbox_is_the_default
 passed tests.test_settings.SettingsTest.test_local_sandbox_is_the_default (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00123, "status": "passed", "test": "tests.test_settings.SettingsTest.test_local_sandbox_is_the_default", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001192, "status": "passed", "test": "tests.test_settings.SettingsTest.test_local_sandbox_is_the_default", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_peak_policy_defaults_to_off_peak", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_peak_policy_defaults_to_off_peak
 passed tests.test_settings.SettingsTest.test_peak_policy_defaults_to_off_peak (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001238, "status": "passed", "test": "tests.test_settings.SettingsTest.test_peak_policy_defaults_to_off_peak", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_peak_settings_are_read_from_env", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.001112, "status": "passed", "test": "tests.test_settings.SettingsTest.test_peak_policy_defaults_to_off_peak", "type": "test_finish"}
 running tests.test_settings.SettingsTest.test_peak_settings_are_read_from_env
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_peak_settings_are_read_from_env", "type": "test_start"}
 passed tests.test_settings.SettingsTest.test_peak_settings_are_read_from_env (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001279, "status": "passed", "test": "tests.test_settings.SettingsTest.test_peak_settings_are_read_from_env", "type": "test_finish"}
 running tests.test_settings.SettingsTest.test_retry_backoff_default_and_override
+FORGEL_TEST_EVENT {"duration": 0.001139, "status": "passed", "test": "tests.test_settings.SettingsTest.test_peak_settings_are_read_from_env", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_retry_backoff_default_and_override", "type": "test_start"}
-passed tests.test_settings.SettingsTest.test_retry_backoff_default_and_override (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.007211, "status": "passed", "test": "tests.test_settings.SettingsTest.test_retry_backoff_default_and_override", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_sandbox_limits_and_policy_are_read_from_env", "type": "test_start"}
+passed tests.test_settings.SettingsTest.test_retry_backoff_default_and_override (0.006s)
 running tests.test_settings.SettingsTest.test_sandbox_limits_and_policy_are_read_from_env
+FORGEL_TEST_EVENT {"duration": 0.006197, "status": "passed", "test": "tests.test_settings.SettingsTest.test_retry_backoff_default_and_override", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_sandbox_limits_and_policy_are_read_from_env", "type": "test_start"}
 passed tests.test_settings.SettingsTest.test_sandbox_limits_and_policy_are_read_from_env (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001352, "status": "passed", "test": "tests.test_settings.SettingsTest.test_sandbox_limits_and_policy_are_read_from_env", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_task_pipeline_defaults", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_task_pipeline_defaults
+FORGEL_TEST_EVENT {"duration": 0.001357, "status": "passed", "test": "tests.test_settings.SettingsTest.test_sandbox_limits_and_policy_are_read_from_env", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_task_pipeline_defaults", "type": "test_start"}
 passed tests.test_settings.SettingsTest.test_task_pipeline_defaults (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001249, "status": "passed", "test": "tests.test_settings.SettingsTest.test_task_pipeline_defaults", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_unknown_sandbox_is_rejected", "type": "test_start"}
 running tests.test_settings.SettingsTest.test_unknown_sandbox_is_rejected
+FORGEL_TEST_EVENT {"duration": 0.001164, "status": "passed", "test": "tests.test_settings.SettingsTest.test_task_pipeline_defaults", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_settings.SettingsTest.test_unknown_sandbox_is_rejected", "type": "test_start"}
 passed tests.test_settings.SettingsTest.test_unknown_sandbox_is_rejected (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000823, "status": "passed", "test": "tests.test_settings.SettingsTest.test_unknown_sandbox_is_rejected", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_context_window_is_configurable", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000725, "status": "passed", "test": "tests.test_settings.SettingsTest.test_unknown_sandbox_is_rejected", "type": "test_finish"}
 running tests.test_config.ProjectConfigTest.test_context_window_is_configurable
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_context_window_is_configurable", "type": "test_start"}
 passed tests.test_config.ProjectConfigTest.test_context_window_is_configurable (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001039, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_context_window_is_configurable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001001, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_context_window_is_configurable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_e2e_flag_rejects_a_non_boolean", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_e2e_flag_rejects_a_non_boolean
 passed tests.test_config.ProjectConfigTest.test_e2e_flag_rejects_a_non_boolean (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00074, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_e2e_flag_rejects_a_non_boolean", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_e2e_is_enabled_by_default_and_can_be_disabled", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000684, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_e2e_flag_rejects_a_non_boolean", "type": "test_finish"}
 running tests.test_config.ProjectConfigTest.test_e2e_is_enabled_by_default_and_can_be_disabled
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_e2e_is_enabled_by_default_and_can_be_disabled", "type": "test_start"}
 passed tests.test_config.ProjectConfigTest.test_e2e_is_enabled_by_default_and_can_be_disabled (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001878, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_e2e_is_enabled_by_default_and_can_be_disabled", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001747, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_e2e_is_enabled_by_default_and_can_be_disabled", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_git_defaults_and_overrides", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_git_defaults_and_overrides
 passed tests.test_config.ProjectConfigTest.test_git_defaults_and_overrides (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001311, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_git_defaults_and_overrides", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00119, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_git_defaults_and_overrides", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_invalid_context_window_is_rejected", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_invalid_context_window_is_rejected
 passed tests.test_config.ProjectConfigTest.test_invalid_context_window_is_rejected (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001049, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_context_window_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001003, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_context_window_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_invalid_git_values", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_invalid_git_values
 passed tests.test_config.ProjectConfigTest.test_invalid_git_values (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001035, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_git_values", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_invalid_peak_policy_is_rejected", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_invalid_peak_policy_is_rejected
+FORGEL_TEST_EVENT {"duration": 0.000944, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_git_values", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_invalid_peak_policy_is_rejected", "type": "test_start"}
 passed tests.test_config.ProjectConfigTest.test_invalid_peak_policy_is_rejected (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00071, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_peak_policy_is_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000652, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_peak_policy_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_invalid_runtime", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_invalid_runtime
 passed tests.test_config.ProjectConfigTest.test_invalid_runtime (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000948, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_runtime", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000651, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_runtime", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_invalid_toml", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_invalid_toml
 passed tests.test_config.ProjectConfigTest.test_invalid_toml (0.001s)
 running tests.test_config.ProjectConfigTest.test_missing_file
-FORGEL_TEST_EVENT {"duration": 0.000763, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_toml", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000659, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_invalid_toml", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_missing_file", "type": "test_start"}
 passed tests.test_config.ProjectConfigTest.test_missing_file (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000423, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_missing_file", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000305, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_missing_file", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_negative_budget", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_negative_budget
 passed tests.test_config.ProjectConfigTest.test_negative_budget (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000784, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_negative_budget", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_peak_policy_is_configurable", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000702, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_negative_budget", "type": "test_finish"}
 running tests.test_config.ProjectConfigTest.test_peak_policy_is_configurable
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_peak_policy_is_configurable", "type": "test_start"}
 passed tests.test_config.ProjectConfigTest.test_peak_policy_is_configurable (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001011, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_peak_policy_is_configurable", "type": "test_finish"}
-running tests.test_config.ProjectConfigTest.test_refactoring_overrides
+FORGEL_TEST_EVENT {"duration": 0.001134, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_peak_policy_is_configurable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_refactoring_overrides", "type": "test_start"}
+running tests.test_config.ProjectConfigTest.test_refactoring_overrides
 passed tests.test_config.ProjectConfigTest.test_refactoring_overrides (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000753, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_refactoring_overrides", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_release_flags", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000897, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_refactoring_overrides", "type": "test_finish"}
 running tests.test_config.ProjectConfigTest.test_release_flags
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_release_flags", "type": "test_start"}
 passed tests.test_config.ProjectConfigTest.test_release_flags (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00074, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_release_flags", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000702, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_release_flags", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_release_flags_must_be_boolean", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_release_flags_must_be_boolean
 passed tests.test_config.ProjectConfigTest.test_release_flags_must_be_boolean (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000715, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_release_flags_must_be_boolean", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000679, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_release_flags_must_be_boolean", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_render_and_load", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_render_and_load
 passed tests.test_config.ProjectConfigTest.test_render_and_load (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001005, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_render_and_load", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000914, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_render_and_load", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ProjectConfigTest.test_simplicity_overrides", "type": "test_start"}
 running tests.test_config.ProjectConfigTest.test_simplicity_overrides
 passed tests.test_config.ProjectConfigTest.test_simplicity_overrides (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000882, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_simplicity_overrides", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_daemon_defaults_and_overrides", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000765, "status": "passed", "test": "tests.test_config.ProjectConfigTest.test_simplicity_overrides", "type": "test_finish"}
 running tests.test_config_store.ConfigStoreTest.test_daemon_defaults_and_overrides
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_daemon_defaults_and_overrides", "type": "test_start"}
 passed tests.test_config_store.ConfigStoreTest.test_daemon_defaults_and_overrides (0.002s)
-running tests.test_config_store.ConfigStoreTest.test_e2e_flag_can_be_turned_off
-FORGEL_TEST_EVENT {"duration": 0.001797, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_daemon_defaults_and_overrides", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001655, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_daemon_defaults_and_overrides", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_e2e_flag_can_be_turned_off", "type": "test_start"}
+running tests.test_config_store.ConfigStoreTest.test_e2e_flag_can_be_turned_off
 passed tests.test_config_store.ConfigStoreTest.test_e2e_flag_can_be_turned_off (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002364, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_e2e_flag_can_be_turned_off", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_invalid_value_restores_the_file", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.002117, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_e2e_flag_can_be_turned_off", "type": "test_finish"}
 running tests.test_config_store.ConfigStoreTest.test_invalid_value_restores_the_file
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_invalid_value_restores_the_file", "type": "test_start"}
 passed tests.test_config_store.ConfigStoreTest.test_invalid_value_restores_the_file (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001053, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_invalid_value_restores_the_file", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000925, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_invalid_value_restores_the_file", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_set_valid_project_value", "type": "test_start"}
 running tests.test_config_store.ConfigStoreTest.test_set_valid_project_value
 passed tests.test_config_store.ConfigStoreTest.test_set_valid_project_value (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002284, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_set_valid_project_value", "type": "test_finish"}
-running tests.test_config_store.ConfigStoreTest.test_unknown_key_is_rejected
+FORGEL_TEST_EVENT {"duration": 0.002125, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_set_valid_project_value", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_unknown_key_is_rejected", "type": "test_start"}
+running tests.test_config_store.ConfigStoreTest.test_unknown_key_is_rejected
 passed tests.test_config_store.ConfigStoreTest.test_unknown_key_is_rejected (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000772, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_unknown_key_is_rejected", "type": "test_finish"}
 running tests.test_config_store.ConfigStoreTest.test_view_includes_sources_and_secrets
-FORGEL_TEST_EVENT {"duration": 0.000887, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_unknown_key_is_rejected", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.ConfigStoreTest.test_view_includes_sources_and_secrets", "type": "test_start"}
-passed tests.test_config_store.ConfigStoreTest.test_view_includes_sources_and_secrets (0.009s)
-FORGEL_TEST_EVENT {"duration": 0.008602, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_view_includes_sources_and_secrets", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.TomlEditTest.test_create_missing_section", "type": "test_start"}
+passed tests.test_config_store.ConfigStoreTest.test_view_includes_sources_and_secrets (0.008s)
 running tests.test_config_store.TomlEditTest.test_create_missing_section
+FORGEL_TEST_EVENT {"duration": 0.008048, "status": "passed", "test": "tests.test_config_store.ConfigStoreTest.test_view_includes_sources_and_secrets", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.TomlEditTest.test_create_missing_section", "type": "test_start"}
 passed tests.test_config_store.TomlEditTest.test_create_missing_section (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001197, "status": "passed", "test": "tests.test_config_store.TomlEditTest.test_create_missing_section", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001161, "status": "passed", "test": "tests.test_config_store.TomlEditTest.test_create_missing_section", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.TomlEditTest.test_insert_into_existing_section", "type": "test_start"}
 running tests.test_config_store.TomlEditTest.test_insert_into_existing_section
 passed tests.test_config_store.TomlEditTest.test_insert_into_existing_section (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00116, "status": "passed", "test": "tests.test_config_store.TomlEditTest.test_insert_into_existing_section", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.TomlEditTest.test_replace_keeps_comments_and_other_keys", "type": "test_start"}
 running tests.test_config_store.TomlEditTest.test_replace_keeps_comments_and_other_keys
+FORGEL_TEST_EVENT {"duration": 0.001158, "status": "passed", "test": "tests.test_config_store.TomlEditTest.test_insert_into_existing_section", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config_store.TomlEditTest.test_replace_keeps_comments_and_other_keys", "type": "test_start"}
 passed tests.test_config_store.TomlEditTest.test_replace_keeps_comments_and_other_keys (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001182, "status": "passed", "test": "tests.test_config_store.TomlEditTest.test_replace_keeps_comments_and_other_keys", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001073, "status": "passed", "test": "tests.test_config_store.TomlEditTest.test_replace_keeps_comments_and_other_keys", "type": "test_finish"}
 running tests.test_secrets.SecretsTest.test_delete
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_secrets.SecretsTest.test_delete", "type": "test_start"}
 passed tests.test_secrets.SecretsTest.test_delete (0.002s)
-running tests.test_secrets.SecretsTest.test_environment_wins
-FORGEL_TEST_EVENT {"duration": 0.001807, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_delete", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00164, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_delete", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_secrets.SecretsTest.test_environment_wins", "type": "test_start"}
+running tests.test_secrets.SecretsTest.test_environment_wins
 passed tests.test_secrets.SecretsTest.test_environment_wins (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001662, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_environment_wins", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001514, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_environment_wins", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_secrets.SecretsTest.test_file_is_private_and_persistent", "type": "test_start"}
 running tests.test_secrets.SecretsTest.test_file_is_private_and_persistent
 passed tests.test_secrets.SecretsTest.test_file_is_private_and_persistent (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001073, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_file_is_private_and_persistent", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000973, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_file_is_private_and_persistent", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_secrets.SecretsTest.test_status_reports_file_and_missing", "type": "test_start"}
 running tests.test_secrets.SecretsTest.test_status_reports_file_and_missing
-passed tests.test_secrets.SecretsTest.test_status_reports_file_and_missing (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.002278, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_status_reports_file_and_missing", "type": "test_finish"}
+passed tests.test_secrets.SecretsTest.test_status_reports_file_and_missing (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.00141, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_status_reports_file_and_missing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_secrets.SecretsTest.test_unknown_and_multiline_values_are_rejected", "type": "test_start"}
 running tests.test_secrets.SecretsTest.test_unknown_and_multiline_values_are_rejected
 passed tests.test_secrets.SecretsTest.test_unknown_and_multiline_values_are_rejected (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000387, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_unknown_and_multiline_values_are_rejected", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000333, "status": "passed", "test": "tests.test_secrets.SecretsTest.test_unknown_and_multiline_values_are_rejected", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 82 tests in 0.214s
+Ran 88 tests in 0.222s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 82, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 88, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_files: 3 file(s) — Read the existing configuration and secrets modules
-- run: ['bash', '-c', 'wc -l src/forgel/config.py src/forgel/config_store.py src/forgel/secrets.py src/forgel/project_config.py src/forgel/daemon_config.py src/forgel/local_env.py src/forgel/settings.py'] — Check the sizes of relevant modules
-- read_file: src/forgel/config.py — Read the rest of config.py
-- read_file: src/forgel/config_store.py — Read the config store module
-- read_file: src/forgel/project_config.py — Read the per-project config module
-- read_file: tests/test_settings.py — Check whether a settings test already exists
-- read_file: src/forgel/config_store.py — Read the rest of config_store.py
-- read_file: src/forgel/daemon_config.py — Read the daemon configuration module
-- read_file: tests/test_config_store.py — Read the existing config store tests
-- bash: grep -rhoE 'FORGEL_[A-Z0-9_]+' src/forgel --include='*.py' | sort | uniq -c | sort -rn — Enumerate all FORGEL_* environment variables read in source
-- bash: grep -rn 'os.environ\|environ.get' src/forgel --include='*.py' | grep -v 'FORGEL_' | head -100 — Find non-FORGEL environment reads
-- search_files: FORGEL_[A-Z0-9_]+ @ src/forgel — Enumerate FORGEL_ environment variables used in the source
-- bash: ls docs/program && ls docs/program/specs | head — List program docs
-- run: ['ls', 'docs/program'] — List the program docs directory
-- run: ['ls', 'docs/program/plans'] — List the plans directory
-- run: ['ls', 'docs/program/specs'] — List the specs directory
-- read_file: docs/program/plans/20261231164521_the-engine-owns-one-settings-catalog-cov.md — Read the release plan for the settings catalog
-- read_file: docs/program/specs/20261231181951_expose-settings-list-get-set-and-unset-t.md — Read the sibling spec that exposes settings over the daemon interface
-- read_file: src/forgel/model.py — Read the model configuration env reads
-- read_file: src/forgel/model_adapters.py — Read the model adapters peak settings helpers
-- read_file: src/forgel/watchdog.py — Read watchdog env settings
-- read_file: src/forgel/providers/github_auth.py — Read github auth env settings
-- search_files: settings\.(qa_runtime|sandbox|sandbox_fore|context_window|model_input_price|model_cache_input_price|model_output_price|peak_policy|peak_hours|timezone|task_qa|task_review|free_text_spec|product_agent|retry_backoff)\b @ src/forgel — Find where engine-wide Settings fields are consumed
-- search_files: get_secret\(|secret_status\(|SECRET_KEYS @ src/forgel — Find secret usages
-- run: ['grep', '-rn', 'FORGEL_', 'docs/engine-behaviour.md', 'README.md', 'docs/install.md', 'PLAN.md'] — See documented configuration variables
-- run: ['grep', '-rn', 'FORGEL_', 'docs/daemon-api.md'] — Check daemon API docs for configuration
-- search_files: environ(\.get)?\(|env\.get\( @ src/forgel — Find all env lookups across source
-- read_file: src/forgel/capabilities.py — Read capabilities env lookup
-- read_file: src/forgel/environment.py — Read environment module
-- read_file: src/forgel/scenario.py — Read scenario env handling
-- read_file: src/forgel/sandbox.py — Read sandbox env forwarding
-- read_file: src/forgel/orchestrator.py — Read how engine qa_runtime is used
-- search_files: qa\.runtime|qa_runtime @ src/forgel — Find all uses of qa.runtime setting
-- search_files: daemon_config\.|max_projects\(|network_access @ src/forgel — Find all uses of daemon config settings
-- read_file: src/forgel/chat.py — Read the existing chat /config and /secret handling
-- run: ['sed', '-n', '500,580p', 'README.md'] — Read README configuration section
-- read_file: src/forgel/model_profiles.py — Read model profile defaults
-- read_file: src/forgel/tokens.py — Read tokens env setting
-- read_file: src/forgel/web_tools.py — Read research provider env settings
-- read_file: src/forgel/daemon.py — Read daemon timing settings
-- search_files: daemon\.interval|interval_seconds|DAEMON_STALE_SECONDS|DAEMON_HEARTBEAT_SECONDS|DAEMON_STOP_SECONDS @ src/forgel — Find daemon timing usage
-- read_file: src/forgel/daemon.py — Read daemon seconds helper
-- search_files: interval @ src/forgel/daemon.py — Check whether the daemon reads the interval setting
-- search_files: daemon_config\. @ src/forgel — List daemon_config consumers
-- read_file: src/forgel/daemon.py — Read the daemon main loop interval usage
-- search_files: run_daemon\( @ src/forgel — Find the daemon loop call site
-- search_files: daemon\.interval|daemon_interval|--interval @ src/forgel — Check CLI interval option
-- read_file: src/forgel/cli.py — Read CLI daemon launch
-- read_file: src/forgel/client_cli.py — Read client CLI daemon launch
-- run: ['grep', '-rhoE', 'FORGEL_[A-Z0-9_]+', 'tests'] — List FORGEL_* variables used in tests
-- run: ['grep', '-rhoE', 'FORGEL_[A-Z0-9_]+', 'tests/e2e'] — List FORGEL_* variables used in e2e tests
-- search_files: FORGEL_E2E|FORGEL_SQLITE_VERSION|FORGEL_RUN_REPORT|FORGEL_PROBE @ src/forgel — Check remaining FORGEL env names used in source
-- run: ['grep', '-rn', 'FORGEL_E2E\\b\\|FORGEL_E2E_SCENARIOS\\|FORGEL_SQLITE_VERSION', 'src/forgel'] — Locate usage of e2e and sqlite env vars
-- search_files: models\.context_window|context_window @ src/forgel/project_config.py — Check project context_window usage
-- search_files: context_window @ src/forgel — Find every context_window reader
-- run: ['grep', '-rn', 'daemon_config\\.\\|config_store\\.\\|secrets\\.\\|SECRET_KEYS\\|parse_project_value\\|PROJECT_KINDS\\|SANDBOX_MODES\\|MEMORY_LIMIT', 'tests', '--include=*.py'] — Find existing test references to config APIs
-- read_file: tests/test_secrets.py — Read secrets tests
-- read_file: tests/test_parallel_projects.py — Read daemon config tests in parallel projects
-- read_file: tests/__init__.py — Read test package init
-- search_files: \.git\.(org|provider)|git_org|git_org_name|config\.git\.org @ src/forgel — Check project git.org and git.provider usage
-- read_file: src/forgel/adopt.py — Read adopt github org resolution
-- read_file: src/forgel/adopt.py — Read second github org use
-- run: ["grep", "-rn", "git\\.provider\\|git\\.org\\|\\.provider\\b", "src/forgel", "--include=*.py"] — Check git.provider usage
-- run: ["grep", "-rn", "FORGEL_MODEL_RETRIES\\|FORGEL_MODEL_RETRY_BACKOFF\\|FORGEL_MODEL_MODE\\|FORGEL_TOKENIZER\\|FORGEL_RESEARCH_PROVIDER\\|FORGEL_GITHUB_API_BASE", "tests", "--include=*.py"] — Check test usage of model mode/retry env settings
-- search_files: git\.provider|\.git\.org|provider_for|config\.git\. @ src/forgel — Check git.provider and git.org consumers
-- search_files: FORGEL_MODEL_RETRIES|FORGEL_MODEL_RETRY_BACKOFF|FORGEL_MODEL_MODE|FORGEL_TOKENIZER|FORGEL_RESEARCH_PROVIDER|FORGEL_GITHUB_API_BASE @ tests — Check test usage of model env settings
-- read_file: tests/test_model.py — Read model mode tests
-- search_files: LOCAL_ANSWER_MODES|DEFAULT_MODEL = @ src/forgel/model.py — Find model mode constants
-- search_files: /config|chat_config|effective_view @ tests — Find tests asserting console config output
-- search_files: effective_view|/secret|config_store\. @ src/forgel — Find effective_view consumers
-- read_file: tests/test_chat_router.py — Read chat router config tests
-- read_file: tests/test_chat_router.py — Read unknown setting test in chat router
-- read_file: src/forgel/model_adapters.py — Read the rest of model_adapters.py
-- read_file: src/forgel/config_store.py — Read config_store header to plan edits
-- search_files: FORGEL_DAEMON_(STALE|HEARTBEAT|STOP)|FORGEL_WATCHDOG_ @ tests — Check how tests use daemon and watchdog timing variables
-- search_files: run_daemon @ tests — Check run_daemon call patterns in tests
-- read_file: tests/test_install.py — Read install test source assertions
-- read_file: tests/test_daemon_lock.py — Read daemon lock tests
-- read_file: src/forgel/daemon.py — Read daemon state function
-- read_file: src/forgel/daemon.py — Read daemon stop/state/heartbeat functions
-- read_file: src/forgel/daemon.py — Read daemon stale use near line 2669
-- search_files: self\.path|def __init__\(self, path @ src/forgel/ledger.py — Check Ledger path attribute
-- search_files: cycle_running\(|_live_daemon_owner\(|acquire_daemon\( @ src/forgel — Find callers of daemon helpers without settings
-- run: ["ls", "-la", "/Users/okalistratov/.forgel"] — Check whether a real engine home exists on this machine
-- run: ["python3", "-m", "unittest", "tests.test_settings", "tests.test_config_store", "tests.test_secrets", "-v"] — Run baseline settings/config tests
-- run: ['python', '-m', 'unittest', 'tests.test_secrets', '-v'] — Run the secrets test module as a baseline
-- run: ['which', 'python3'] — Check which python executable is available
-- search_files: hours_from_env|policy_from_env|project_policy|after_seconds\(|interval_seconds\(|no_verdict_checks\(|_force_heuristic|provider_for\( @ src/forgel — Find callers of env-reading helpers
-- search_files: FORGEL_PEAK_POLICY @ tests — Inspect how tests set the peak policy in the environment
-- search_files: off_peak|peak_hours|defer @ tests — Find tests that assert peak deferral behaviour
-- read_file: tests/test_model_adapters.py — Read project_policy tests
-- read_file: tests/test_e2e.py — Read e2e policy resolution tests
-- search_files: peak_policy= @ tests — Find tests that construct settings with an explicit peak policy
-- read_file: src/forgel/coding_agent.py — Read coding agent context window resolution
-- read_file: src/forgel/task_review.py — Read task review context window resolution
-- search_files: context_window @ tests — Find tests using context_window settings
-- read_file: src/forgel/toml_edit.py — Read the TOML edit helper
-- search_files: config\.toml @ tests — Find tests that assert config.toml content
-- read_file: src/forgel/local_env.py — Read the local env loader
-- read_file: src/forgel/cli.py — Read CLI settings construction
-- read_file: src/forgel/daemon.py — Read daemon per-cycle max_projects usage
-- search_files: build_model_client\( @ src/forgel — Find where the model client is built
-- read_file: tests/test_config.py — Read project config tests
-- read_file: src/forgel/project_config.py — Read the rest of project_config.py
-- search_files: must be one of|must be positive|must look like|must be an integer|must be a boolean|must not be empty|must be a number @ tests — Find tests asserting validation messages
-- run: ["sed", "-n", "200,225p", "src/forgel/locales/en.json"] — Read config message strings
-- read_file: src/forgel/chat.py — Read chat config-related commands (peak/e2e)
-- read_file: src/forgel/locales/en.json — Read config locale strings
-- edit_file: src/forgel/toml_edit.py — Support list values when writing a setting into TOML
-- edit_file: src/forgel/toml_edit.py — Adding removal and shared write helper for removing a stored setting
-- write_file: src/forgel/settings.py — Create the engine settings catalog and validated store
-- edit_file: src/forgel/settings.py — Simplify listing to one resolution path
-- edit_file: src/forgel/settings.py — Remove a redundant conditional in the change message
-- run: ['python', '-c', "from forgel import settings as s; print(len(s.CATALOG)); print(s.value('sandbox.mode')); print(s.entry('daemon.max_projects'))"] — Check the catalog builds and resolves defaults
-- search_files: SANDBOX_MODES|SANDBOX_NETWORKS|MEMORY_LIMIT|_env_bool|_env_list|_env_price @ src/forgel — Check helpers used outside config.py
-- search_files: SANDBOX_MODES|SANDBOX_NETWORKS|MEMORY_LIMIT|_env_bool|_env_list|_env_price @ tests — Check helper usage in tests
-- edit_file: src/forgel/config.py — Point the runtime configuration at the settings catalog
-- edit_file: src/forgel/config.py — Resolve every runtime setting through the catalog
-- read_file: Makefile — Check the lint target
-- edit_file: src/forgel/config.py — Drop an import the catalog made unnecessary
-- run: ['python', '-m', 'unittest', 'tests.test_settings', 'tests.test_config', '-v'] — Run settings and config tests after the catalog switch
-- edit_file: src/forgel/settings.py — Reject empty entries in a whole-number list as the engine did before
-- write_file: src/forgel/daemon_config.py — Back the engine-wide configuration with the settings catalog
-- write_file: src/forgel/secrets.py — Back the secret store with the catalog's secret settings
-- edit_file: src/forgel/settings.py — Separate storing and removing a secret so removal reports what happened
-- edit_file: src/forgel/settings.py — Export the secret removal helper
-- edit_file: src/forgel/settings.py — Use the removal helper when unsetting a secret
-- edit_file: src/forgel/secrets.py — Use the catalog removal helper for deleting a secret
-- edit_file: src/forgel/settings.py — Report a refused secret value as a settings error
-- run: ['python', '-m', 'unittest', 'tests.test_secrets', 'tests.test_settings', 'tests.test_config_store', '-v'] — Run secrets, settings and config store tests
-- edit_file: src/forgel/settings.py — Carry the accepted choices on a value kind
-- edit_file: src/forgel/settings.py — Carry the accepted choices on a value kind
-- edit_file: src/forgel/settings.py — Record the accepted choices of a choice setting
-- edit_file: src/forgel/project_config.py — Take project configuration rules from the settings catalog
-- edit_file: src/forgel/project_config.py — Take every project default from the settings catalog
-- read_file: src/forgel/project_config.py — Read the parser helpers to replace
-- read_file: src/forgel/project_config.py — Read the remainder of the project config parser
-- run: ["head", "-n", "206", "src/forgel/project_config.py"] — Keep the top prefix of project_config.py for the rewrite
-- edit_file: src/forgel/project_config.py — Validate project configuration through the settings catalog
-- edit_file: src/forgel/project_config.py — Build the project configuration from catalog-validated values
-- search_files: model_adapters|_DEFAULT_PROFILE|re\. @ src/forgel/project_config.py — Check leftover imports in project_config
-- run: ['python', '-m', 'unittest', 'tests.test_config', 'tests.test_config_store', 'tests.test_settings', 'tests.test_secrets'] — Run configuration tests after the project config switch
-- write_file: src/forgel/config_store.py — Resolve and validate project settings through the catalog store
-- edit_file: src/forgel/config_store.py — Collapse duplicate error handling
-- edit_file: src/forgel/config_store.py — Return the stored value a project edit wrote
-- run: ['python', '-m', 'unittest', 'tests.test_config_store', 'tests.test_chat_router'] — Run config store and chat router tests
-- search_files: ^from \.|^import |^from forgel @ src/forgel/chat.py — Check chat.py imports
-- edit_file: src/forgel/chat.py — Use the settings catalog in the console configuration command
-- edit_file: src/forgel/chat.py — Drive the console configuration command from the catalog
-- read_file: src/forgel/chat.py — Check the secrets import in chat
-- edit_file: src/forgel/chat.py — Drop an import the catalog lookup replaced
-- run: ['python', '-m', 'unittest', 'tests.test_chat_router'] — Check the console config command after the catalog switch
-- search_files: provider_for|DeepSeekProvider|DuckDuckGoProvider @ tests — Check research provider tests
-- read_file: tests/test_web_tools.py — Read the research provider selection test
-- edit_file: src/forgel/model_adapters.py — Resolve the peak schedule through the settings catalog
-- edit_file: src/forgel/model_adapters.py — Resolve the project peak policy through the catalog with its precedence
-- edit_file: src/forgel/model.py — Resolve every model setting through the catalog
-- edit_file: src/forgel/model.py — Read the answering mode from the catalog
-- edit_file: src/forgel/model.py — Read the answering mode from the catalog
-- search_files: ^from \.|^import |daemon_config|load_project_config|ConfigError @ src/forgel/model.py — Check model.py imports and leftover uses
-- edit_file: src/forgel/model.py — Point model.py at the catalog and drop replaced imports
-- run: ['python', '-m', 'unittest', 'tests.test_model', 'tests.test_model_adapters'] — Run model tests after the catalog switch
-- edit_file: src/forgel/watchdog.py — Resolve the liveness judge timings through the settings catalog
-- read_file: src/forgel/watchdog.py — Check the observer sampling settings
-- search_files: \bos\. @ src/forgel/watchdog.py — Check remaining os usage in watchdog
-- edit_file: src/forgel/tokens.py — Read the tokenizer choice from the settings catalog
-- search_files: \bos\. @ src/forgel/tokens.py — Check whether os is still used in tokens.py
-- read_file: src/forgel/web_tools.py — Read web_tools imports
-- edit_file: src/forgel/tokens.py — Drop the os import the catalog replaced
-- edit_file: src/forgel/web_tools.py — Resolve the research provider and endpoint through the catalog
-- search_files: \bos\. @ src/forgel/web_tools.py — Check whether os is still used in web_tools
-- edit_file: src/forgel/providers/github_auth.py — Resolve the GitHub API address through the catalog
-- edit_file: src/forgel/web_tools.py — Drop the os import the catalog replaced
-- read_file: src/forgel/adopt.py — Read the adopt remote creation signature
-- edit_file: src/forgel/adopt.py — Resolve the GitHub organization through the catalog
-- edit_file: src/forgel/adopt.py — Resolve the GitHub organization through the catalog here too
-- edit_file: src/forgel/adopt.py — Resolve the organization setting without a project control path
-- search_files: ^from \.|^import  @ src/forgel/adopt.py — Check adopt.py imports
-- edit_file: src/forgel/adopt.py — Import the settings catalog in adopt.py
-- search_files: Settings\.from_env\( @ src/forgel — Find the engine entry points that build settings
-- edit_file: src/forgel/settings.py — Let the process bind its engine home once
-- edit_file: src/forgel/settings.py — Export the home binding helper
-- edit_file: src/forgel/config.py — Bind the engine home while building the runtime settings
-- edit_file: src/forgel/daemon.py — Resolve daemon timings and the poll cadence through the catalog
-- edit_file: src/forgel/daemon.py — Resolve the daemon stale window from the engine home
-- edit_file: src/forgel/daemon.py — Resolve the daemon stale window from the ledger's engine home
-- edit_file: src/forgel/daemon.py — Resolve the stop timeout from the engine home
-- edit_file: src/forgel/daemon.py — Resolve the stale window from the ledger home
-- edit_file: src/forgel/daemon.py — Resolve the heartbeat interval from the ledger home
-- edit_file: src/forgel/daemon.py — Name the timing helper so a local binding can coexist with it
-- edit_file: src/forgel/daemon.py — Call the timing helper in cycle_running
-- edit_file: src/forgel/daemon.py — Call the timing helper in the live owner lookup
-- edit_file: src/forgel/daemon.py — Call the timing helper for the stop timeout
-- edit_file: src/forgel/daemon.py — Call the timing helper when acquiring the daemon lock
-- edit_file: src/forgel/daemon.py — Call the timing helper for the heartbeat interval
-- edit_file: src/forgel/daemon.py — Keep the engine-home timing resolution in ensure_daemon
-- edit_file: src/forgel/daemon.py — Let the daemon read its poll cadence from the catalog and bind its home
-- edit_file: src/forgel/daemon.py — Validate the configured poll cadence when the daemon starts
-- edit_file: src/forgel/daemon.py — Read the configured poll cadence on every daemon cycle
-- read_file: src/forgel/cli.py — Read the daemon CLI arguments
-- read_file: src/forgel/client.py — Read the client CLI daemon arguments
-- edit_file: src/forgel/cli.py — Let the configured daemon.interval setting apply when no interval is given
-- edit_file: src/forgel/client.py — Let the configured daemon.interval setting apply here too
-- run: ['python', '-m', 'compileall', '-q', 'src/forgel'] — Compile the source after the refactor
-- run: ["python", "-m", "unittest", "tests.test_daemon_lock", "tests.test_tokens", "tests.test_web_tools", "tests.test_github_auth", "tests.test_model_adapters", "tests.test_providers"] — Run the tests of modules whose readers moved to the catalog
-- run: ['python', '-m', 'unittest', 'tests.test_daemon_lock', 'tests.test_tokens', 'tests.test_web_tools'] — Run daemon lock, token and web tool tests
-- run: ['python', '-m', 'unittest', 'tests.test_daemon', 'tests.test_parallel_projects'] — Run daemon and parallel project tests
-- search_files: os\.environ|env\.get\(|environ\.get\( @ src/forgel — Verify no runtime setting is still read outside the catalog
-- read_file: src/forgel/sandbox.py — Check the sandbox host env fallback
-- read_file: src/forgel/daemon.py — Read the daemon spawn environment
-- run: ["python", "-c", "from pathlib import Path; t=Path('src/forgel/daemon.py').read_text(); m='    stale = _daemon_seconds(\"FORGEL_DAEMON_STALE\", DAEMON_STALE_SECONDS)\\n    owner = ledger.daemon_lock_owner(stale)\\n'; print(t.count(m))"] — Confirm the install marker still appears once in daemon.py
-- run: ['python', '-m', 'unittest', 'tests.test_console', 'tests.test_adopt', 'tests.test_agent'] — Run console, adopt and agent tests
-- search_files: _daemon_seconds\("FORGEL_DAEMON_STALE" @ src/forgel — Verify the install marker call appears once
-- run: ["python", "-m", "unittest", "tests.test_live", "tests.test_project_resolution", "tests.test_pending_messages", "tests.test_free_text_spec"] — Run more process-level tests that build settings
-- run: ['python', '-m', 'unittest', 'tests.test_live', 'tests.test_project_resolution'] — Run live and project resolution tests
-- run: ['python', '-c', "import re,pathlib;\ntokens=set();\nfor p in pathlib.Path('src/forgel').glob('*.py'):\n    t=p.read_text();\n    for m in re.findall(r'FORGEL_[A-Z0-9_]+', t):\n        tokens.add(m)\nprint(sorted(tokens))"] — List the FORGEL_ names that appear anywhere in engine source
-- write_file: tests/test_settings_catalog.py — Add tests for the settings catalog and validated store
-- run: ['python', '-m', 'unittest', 'tests.test_settings_catalog', '-v'] — Run the new settings catalog tests
-- edit_file: tests/test_settings_catalog.py — Store the project setting in the project control directory
-- edit_file: tests/test_settings_catalog.py — Remove an empty leftover block from the precedence test
-- read_file: src/forgel/release_train.py — Read the release train context window helper
-- edit_file: src/forgel/coding_agent.py — Resolve the project context window through the catalog
-- edit_file: src/forgel/task_review.py — Resolve the review context window through the catalog
-- edit_file: src/forgel/release_train.py — Resolve the audit context window through the catalog
-- search_files: load_project_config|ConfigError @ src/forgel/coding_agent.py — Check leftover project config imports in coding_agent
-- search_files: load_project_config|ConfigError @ src/forgel/task_review.py — Check leftover imports in task_review
-- search_files: load_project_config|ConfigError @ src/forgel/release_train.py — Check leftover imports in release_train
-- edit_file: src/forgel/coding_agent.py — Drop an import the catalog resolution replaced
-- edit_file: src/forgel/task_review.py — Drop an import the catalog resolution replaced
-- edit_file: src/forgel/release_train.py — Drop an import the catalog resolution replaced
-- edit_file: tests/test_settings_catalog.py — Check the project-scoped value in its own project
-- run: ['python', '-m', 'unittest', 'tests.test_settings_catalog'] — Re-run the settings catalog tests
-- run: ['python', '-m', 'unittest', 'tests.test_task_review', 'tests.test_task_qa', 'tests.test_documents'] — Run task review and QA tests after the context window change
-- search_files: FORGEL_SANDBOX|config\.toml|forgel\.toml|FORGEL_MODEL_BASE_URL|/config @ docs — Find documentation text about configuration
-- search_files: FORGEL_SANDBOX|config\.toml|forgel\.toml|FORGEL_MODEL_BASE_URL|/config @ README.md — Locate README configuration text to update
-- read_file: README.md — Read the README configuration section
-- edit_file: README.md — Bring the README configuration text in line with the delivered behaviour
-- search_files: Config|config|setting|secret|environment @ docs/engine-behaviour.md — Check the engine behaviour doc for configuration text
-- search_files: /config|config\.toml|FORGEL_SANDBOX @ docs/program — Check program command docs for configuration text
-- search_files: project_source|_read_file|_render_secrets|_write\(|secrets\._ @ src/forgel — Check for references to moved secret helpers and project_source
-- search_files: SECRET_KEYS|secret_status|set_secret|delete_secret @ src/forgel — Check secret API consumers still work
-- read_file: src/forgel/cli.py — Read the CLI secret commands
-- run: ['python', '-m', 'unittest', 'tests.test_release_train'] — Run release train tests after the audit window change
-- search_files: _daemon_seconds|_timed_seconds @ src/forgel/daemon.py — Check daemon timing helper usage
-- run: ['python', '-m', 'unittest', 'tests.test_coding_agent'] — Run coding agent tests after the context window change
-- run: ['python', '-m', 'unittest', 'tests.test_doctor', 'tests.test_environment_env_prefix', 'tests.test_github_flow', 'tests.test_release', 'tests.test_product'] — Run doctor, environment and GitHub provider tests
-- read_file: src/forgel/settings.py — Review the store write and unset paths
-- search_files: load_config|raw_config|save_config|parse_value\( @ src/forgel — Check remaining uses of the daemon_config compatibility helpers
-- search_files: load_config|raw_config|save_config|parse_value\( @ tests — Check test uses of the daemon_config compatibility helpers
-- write_file: src/forgel/daemon_config.py — Keep only catalog-validated engine configuration helpers
-- run: ["python", "-m", "unittest", "tests.test_config_store", "tests.test_settings_catalog", "tests.test_chat_router"] — Re-run config and catalog tests after trimming daemon_config
-- run: ["python", "-m", "unittest", "tests.test_config_store", "tests.test_settings_catalog"] — Re-run config store and catalog tests
-- run: ['python', '-m', 'unittest', 'tests.test_config_store', 'tests.test_settings_catalog'] — Re-run config store and settings catalog tests
-- run: ['python', '-m', 'unittest', 'tests.test_daemon_api', 'tests.test_interactive_channel'] — Run daemon API and interactive channel tests
-- read_file: src/forgel/daemon.py — Review the daemon loop entry after the wrapper change
-- search_files: _poll_seconds|configured_interval @ src/forgel/daemon.py — Check the poll interval wiring
-- edit_file: src/forgel/daemon.py — Keep the daemon line length in style
-- run: ['python', '-m', 'unittest', 'tests.test_command_forwarding'] — Run command forwarding tests that spawn the CLI
-- search_files: "config"|Project settings @ tests/fixtures/daemon_command_baseline.json — Check whether the recorded baseline covers the config command
-- read_file: tests/fixtures/daemon_command_baseline.json — Read the recorded config baseline shape
-- search_files: config-missing-project|config-project @ tests/fixtures/daemon_command_baseline.json — Find the recorded config probe outcomes
-- read_file: tests/fixtures/daemon_command_baseline.json — Read the recorded config probe outcome
-- run: ['python', '-m', 'unittest', 'tests.test_client'] — Run client tests that spawn the engine CLI
-- read_file: src/forgel/settings.py — Review the module header and exports
-- run: ['python', '-m', 'unittest', 'tests.test_settings_catalog', 'tests.test_settings', 'tests.test_config', 'tests.test_config_store', 'tests.test_secrets'] — Run the final settings test set
-- edit_file: tests/test_settings_catalog.py — Scan every engine source file for direct environment reads
-- run: ['python', '-m', 'unittest', 'tests.test_settings_catalog.CatalogBoundaryTest', '-v'] — Check the source scan over all engine modules passes
-- run: ['python', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the repository lint target
-- run: ['python', '-m', 'unittest', 'tests.test_watchdog'] — Run liveness judge tests after the watchdog timing change
+- search_files: current_home|_home_var|def resolve|set_home|ContextVar @ src/forgel/settings.py — Locate the home resolution logic in settings.py
+- search_files: _build_model_client|models\.(retries|retry_backoff|mode)|InvalidSettingError @ src/forgel/model.py — Locate model environment validation and client building
+- search_files: current_home|set_home|set_current_home|from forgel import settings|from \. import settings|from \.settings import @ src/forgel — Find where the engine home context is set and used
+- read_file: src/forgel/settings.py — Read the home-context and resolution helpers in settings.py
+- read_file: src/forgel/settings.py — Read resolve and storage helpers in settings.py
+- read_file: src/forgel/model.py — Read model client construction and settings use
+- search_files: models\.(retries|retry_backoff|mode|base_url)|def _integer|def _non_negative_numbers|def _choice|non_negative_numbers|class Choice @ src/forgel/settings.py — Inspect catalog definitions and validation value kinds for model settings
+- search_files: current_home|bind_home|use_home @ src/forgel — Find all callers of the home context helpers
+- read_file: src/forgel/settings.py — Read value kind parsers
+- read_file: src/forgel/settings.py — Read model catalog entries
+- read_file: src/forgel/config.py — Read Settings.from_env and home binding
+- recall: from 38 — Check what the engine home contains in this environment
+- read_file: src/forgel/providers/github_auth.py — Read GithubAuth settings resolution
+- read_file: src/forgel/watchdog.py — Read watchdog settings helpers
+- read_file: src/forgel/tokens.py — Read tokens settings resolution
+- read_file: src/forgel/web_tools.py — Read web_tools research provider resolution
+- bash: ls -la ~/.forgel 2>/dev/null; echo "---"; test -f ~/.forgel/config.toml && cat ~/.forgel/config.toml || echo "no config.toml" — Check whether the developer engine home has a stored config that tests could pick up
+- search_files: FORGEL_MODEL_RETRIES|FORGEL_MODEL_RETRY_BACKOFF|FORGEL_MODEL_MODE @ tests — Find existing tests covering model environment tolerance
+- search_files: FORGEL_MODEL_RETRIES|FORGEL_MODEL_RETRY_BACKOFF|FORGEL_MODEL_MODE|def _build_model_client @ tmp/baseline/src/forgel/model.py — Read the old model configuration parsing to preserve its tolerance
+- read_file: src/forgel/adopt.py — Read adopt github.org usage with settings.home
+- read_file: src/forgel/adopt.py — Read adopt github.org usage without home
+- run: ['python', '-c', "from pathlib import Path; h=Path.home()/'.forgel'; print(h, h.exists()); p=h/'config.toml'; print('config.toml', p.exists()); print(p.read_text() if p.exists() else '')"] — Check whether the developer engine home has stored config
+- read_file: tmp/baseline/src/forgel/model.py — Read old model configuration parsing for tolerance
+- read_file: tests/test_model.py — Read model tests around settings
+- search_files: settings_store\.value\( @ src/forgel — Find every catalog read to check explicit home passing
+- search_files: _resolve_owner\( @ src/forgel/adopt.py — Find callers of _resolve_owner to pass the engine home
+- read_file: src/forgel/adopt.py — Read adopt remote creation callers of _resolve_owner
+- read_file: src/forgel/model_adapters.py — Read model_adapters peak policy settings resolution
+- read_file: src/forgel/chat.py — Check chat settings read passes home
+- read_file: src/forgel/daemon.py — Check daemon settings read passes home
+- search_files: base_url|DEFAULTS|retries|mode @ tmp/baseline/src/forgel/daemon_config.py — Compare old daemon config defaults with the catalog
+- read_file: src/forgel/adopt.py — Read publish_repository _resolve_owner call
+- read_file: src/forgel/daemon_config.py — Read current daemon_config implementation
+- search_files: bind_home|current_home|use_home @ tests — Check tests depending on the home context helpers
+- search_files: settings_store\.(resolve|value|set_value|unset|entry|list_entries)\( @ tests/test_settings_catalog.py — Read catalog test expectations about resolution
+- read_file: src/forgel/settings.py — Read settings exports before editing home helpers
+- read_file: src/forgel/daemon.py — Read run_daemon use_home binding
+- edit_file: src/forgel/settings.py — Resolve the engine home process-wide and from FORGEL_HOME so worker threads see stored values
+- edit_file: src/forgel/web_tools.py — Pass the settings home when resolving the research provider
+- edit_file: src/forgel/providers/github_auth.py — Pass the auth home when resolving the GitHub API base
+- edit_file: src/forgel/adopt.py — Resolve github.org from the engine home in _resolve_owner
+- edit_file: src/forgel/adopt.py — Pass the engine home when creating a repository
+- edit_file: src/forgel/adopt.py — Pass the engine home when publishing a repository
+- edit_file: src/forgel/model.py — Preserve the historical tolerance of existing model environment values
+- read_file: src/forgel/settings.py — Verify ValueKind exposes choices and check parser method
+- read_file: src/forgel/web_tools.py — Verify web_tools provider_for home handling after edit
+- read_file: tests/test_settings_catalog.py — Read catalog tests structure
+- search_files: class |def test_ @ tests/test_settings_catalog.py — List test classes and tests in the catalog suite
+- search_files: build_model_client|OpenAICompatibleClient|ModelConfig @ tests/test_model.py — Find existing model client tests to mirror setup
+- read_file: tests/test_settings_catalog.py — Read installed-configuration and invalid-env tests
+- read_file: tests/test_settings_catalog.py — Read the apply-marker tests
+- search_files: runtime\.research_provider|runtime\.tokenizer|watchdog\.(after_seconds|interval_seconds|no_verdict_checks|sample_seconds|samples) @ src/forgel/settings.py — Read catalog entries for runtime and watchdog settings
+- search_files: def (sample_seconds|samples)|settings_store\.value\("watchdog @ src/forgel/watchdog.py — Read watchdog sample settings helpers
+- search_files: class .*Provider|def provider_for @ src/forgel/web_tools.py — See research provider classes for observation
+- read_file: src/forgel/watchdog.py — Read watchdog sample settings readers
+- read_file: src/forgel/settings.py — Read runtime and watchdog catalog entries
+- search_files: research @ src/forgel/model_profiles.py — See default research provider per model profile
+- search_files: def provider_for|DuckDuckGoProvider|DeepSeekProvider @ tests/test_web_tools.py — See how provider_for is tested
+- read_file: tests/test_web_tools.py — Read provider_for tests
+- read_file: src/forgel/model_profiles.py — Read profile research defaults
+- read_file: tests/test_settings_catalog.py — Read the tail of the catalog test file before adding tests
+- read_file: tests/test_settings_catalog.py — Check the catalog boundary scan for allowed bootstrap names
+- edit_file: tests/test_settings_catalog.py — Import the modules and helpers the new regression tests exercise
+- edit_file: tests/test_settings_catalog.py — Add regression tests for worker-thread resolution and model environment tolerance
+- edit_file: tests/test_settings_catalog.py — Clean up the duplicated assertion
+- run: ['python', '-m', 'unittest', 'tests.test_settings_catalog', 'tests.test_settings', 'tests.test_config', 'tests.test_config_store', 'tests.test_secrets'] — Run the task's test command after the fixes
+- run: ['python', '-m', 'unittest', 'tests.test_model', 'tests.test_model_adapters', 'tests.test_web_tools', 'tests.test_github_auth', 'tests.test_tokens', 'tests.test_adopt'] — Verify modules whose resolution changed still pass
+- run: ['python', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Check the changed modules compile cleanly
+- search_files: ^lint:|^test:|ruff|flake8|mypy @ Makefile — Find the project lint command
+- read_file: Makefile — Read the lint target
+- run: ['python', '-m', 'unittest', 'tests.test_watchdog', 'tests.test_daemon_lock'] — Verify watchdog and daemon lock behaviour after the home resolution change
+- read_file: src/forgel/coding_agent.py — Check context window read passes home
+- read_file: src/forgel/task_review.py — Check task review context window read passes home
+- read_file: src/forgel/release_train.py — Check release train context window read passes home
+- search_files: models\.context_window @ src/forgel/settings.py — Check the scope of the context window setting
+- read_file: src/forgel/settings.py — Read context window scope
+- search_files: hours_from_env\(|policy_from_env\( @ src/forgel — Check callers of peak policy environment helpers
+- search_files: key="models\.peak_(hours|policy)"|key="runtime\.timezone" @ src/forgel/settings.py — Check scope of peak settings
+- search_files: _resolve_owner @ tests — Check tests calling _resolve_owner for signature compatibility
+- search_files: _resolve_owner @ src/forgel — Verify all _resolve_owner callers pass home
+- run: ['python', '-m', 'unittest', 'tests.test_parallel_projects', 'tests.test_daemon'] — Verify daemon worker threads resolve settings after the process-wide home change
+- search_files: from typing import|Mapping @ src/forgel/model.py — Verify Mapping is imported for the new helper signatures
+- read_file: src/forgel/settings.py — Review the edited home resolution helpers
