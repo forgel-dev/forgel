@@ -8,10 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
-
-from forgel import deploy
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECKER_PATH = REPO_ROOT / "environment" / "sqlite_version.py"
@@ -575,29 +574,139 @@ class BuildScriptDigestTest(unittest.TestCase):
                     )
 
 
-class DeployContextTest(unittest.TestCase):
-    def test_the_deploy_build_context_carries_every_image_copy_source(
+def dockerignore_patterns(path: Path) -> list[str]:
+    if not path.is_file():
+        return []
+    patterns: list[str] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#"):
+            patterns.append(line)
+    return patterns
+
+
+def _matches_ignore(relative: str, pattern: str) -> bool:
+    body = pattern[1:] if pattern.startswith("!") else pattern
+    body = body.strip("/")
+    if not body:
+        return False
+    parts = relative.split("/")
+    if "/" in body:
+        candidates = [
+            "/".join(parts[:index]) for index in range(1, len(parts) + 1)
+        ]
+        return any(fnmatchcase(candidate, body) for candidate in candidates)
+    return any(fnmatchcase(part, body) for part in parts)
+
+
+def dockerignore_excludes(relative: str, patterns: list[str]) -> bool:
+    excluded = False
+    for pattern in patterns:
+        if _matches_ignore(relative, pattern):
+            excluded = not pattern.startswith("!")
+    return excluded
+
+
+def context_source_present(
+    root: Path, source: str, patterns: list[str]
+) -> bool:
+    path = root / source
+    if not path.exists():
+        return False
+    if path.is_dir():
+        return any(
+            candidate.is_file()
+            and not dockerignore_excludes(
+                candidate.relative_to(root).as_posix(), patterns
+            )
+            for candidate in path.rglob("*")
+        )
+    return not dockerignore_excludes(Path(source).as_posix(), patterns)
+
+
+def missing_image_copy_sources(
+    text: str, root: Path, patterns: list[str]
+) -> list[str]:
+    missing: list[str] = []
+    for flags, paths in copy_instructions(text):
+        if any(flag.startswith("--from=") for flag in flags):
+            continue
+        for source in paths[:-1]:
+            if not context_source_present(root, source, patterns):
+                missing.append(source)
+    return missing
+
+
+class ImageBuildContextTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.patterns = dockerignore_patterns(
+            REPO_ROOT / ".dockerignore"
+        )
+
+    def test_the_image_build_context_carries_every_image_copy_source(
         self,
     ) -> None:
-        text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
-        files = deploy._context_files()
-        self.assertIn("context/environment/sqlite_version.py", files)
-        self.assertIn("context/environment/build_sqlite.sh", files)
-        for flags, paths in copy_instructions(text):
-            if any(flag.startswith("--from=") for flag in flags):
-                continue
-            for source in paths[:-1]:
-                with self.subTest(source=source):
-                    if source in {"src", "registry", "jurisdiction"}:
-                        self.assertTrue(
-                            any(
-                                key.startswith(f"context/{source}/")
-                                for key in files
-                            ),
-                            source,
-                        )
-                        continue
-                    self.assertIn(f"context/{source}", files)
+        self.assertEqual(
+            missing_image_copy_sources(
+                self.text, REPO_ROOT, self.patterns
+            ),
+            [],
+        )
+        for source in (
+            "environment/sqlite_version.py",
+            "environment/build_sqlite.sh",
+            "docker/entrypoint.sh",
+        ):
+            with self.subTest(source=source):
+                self.assertTrue(
+                    context_source_present(REPO_ROOT, source, self.patterns),
+                    source,
+                )
+
+    def test_a_missing_or_excluded_copy_source_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "present.txt").write_text("ok", encoding="utf-8")
+            (root / "excluded.txt").write_text("excluded", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "app.py").write_text("app", encoding="utf-8")
+            text = (
+                "FROM scratch\n"
+                "COPY present.txt missing.txt excluded.txt /app/\n"
+                "COPY src /app/src\n"
+            )
+            self.assertEqual(
+                missing_image_copy_sources(text, root, ["excluded.txt"]),
+                ["missing.txt", "excluded.txt"],
+            )
+            self.assertEqual(
+                missing_image_copy_sources(text, root, ["src"]),
+                ["missing.txt", "src"],
+            )
+
+
+class ImageEntrypointTest(unittest.TestCase):
+    def test_container_arguments_are_forgel_subcommands(self) -> None:
+        script = (REPO_ROOT / "docker" / "entrypoint.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("chown -R 10001:10001", script)
+        self.assertIn('--clear-groups forgel "$@"', script)
+        self.assertIn('exec forgel "$@"', script)
+
+    def test_the_image_and_local_compose_share_the_runtime_layout(self) -> None:
+        dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn(
+            "COPY docker/entrypoint.sh /usr/local/bin/forgel-entrypoint",
+            dockerfile,
+        )
+        self.assertIn('ENTRYPOINT ["forgel-entrypoint"]', dockerfile)
+        self.assertIn("groupadd --gid 10001 forgel", dockerfile)
+        self.assertIn("useradd --uid 10001", dockerfile)
+        local = (REPO_ROOT / "compose.yaml").read_text(encoding="utf-8")
+        self.assertIn("build: .", local)
+        self.assertNotIn("telegram", local.lower())
 
 
 if __name__ == "__main__":

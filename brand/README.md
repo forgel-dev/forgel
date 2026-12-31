@@ -70,11 +70,11 @@ marks; the tagline is the only slogan.
   Product out. Your cloud.
 - **Repository description:** Brief in. Product out. Your cloud. — An
   open-source autonomous software studio: describe a product and get a working
-  web app with specs, independent QA and a deploy on your infrastructure.
+  web app with specs and independent QA on your infrastructure.
 - **Website:** `https://forgel.io`
 - **Topics:** `autonomous-agents`, `ai-agents`, `software-factory`,
-  `code-generation`, `deployment`, `self-hosted`, `qa`, `orchestration`,
-  `python`, `open-source`
+  `code-generation`, `self-hosted`, `qa`, `orchestration`, `python`,
+  `open-source`
 - **Social preview:** `forgel-social.png`
 
 The name and the mark identify the official project. Forks keep the code and

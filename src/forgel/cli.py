@@ -10,7 +10,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence, TextIO
 
@@ -38,16 +37,6 @@ from .daemon import (
     project_state,
     run_daemon,
     stop_daemon,
-)
-from .deploy import (
-    DeployConfig,
-    DeployError,
-    deploy_backup,
-    deploy_init,
-    deploy_logs,
-    deploy_restart,
-    deploy_status,
-    deploy_up,
 )
 from .github_flow import (
     GithubFlowError,
@@ -1527,61 +1516,6 @@ def cmd_repo(args: argparse.Namespace) -> int:
         ledger.close()
 
 
-def cmd_deploy(args: argparse.Namespace) -> int:
-    named = Path(args.file)
-    target = _cwd_path(args.file)
-    if args.action != "init" and not target.exists():
-        # Keep naming a missing file as the caller gave it.
-        target = named
-    try:
-        if args.action == "init":
-            path = deploy_init(target)
-            print(_say("cli_deploy_created", path=path))
-            return 0
-        config = DeployConfig.from_file(target)
-        try:
-            mode = target.stat().st_mode & 0o777
-            if mode & 0o077:
-                print(
-                    _say(
-                        "cli_chmod_warning",
-                        path=target,
-                        mode=f"{mode:o}",
-                    ),
-                    file=sys.stderr,
-                )
-        except OSError:
-            pass
-        if args.action == "up":
-            deploy_up(
-                config,
-                assume_yes=args.yes,
-                allow_install=not args.no_install,
-                interactive=sys.stdin.isatty(),
-            )
-        elif args.action == "status":
-            deploy_status(config)
-        elif args.action == "logs":
-            deploy_logs(config, follow=args.follow)
-        elif args.action == "restart":
-            deploy_restart(config)
-        else:
-            output = (
-                _cwd_path(args.output)
-                if args.output
-                else _cwd_path(
-                    "forgel-backup-"
-                    + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-                    + ".tgz"
-                )
-            )
-            deploy_backup(config, output)
-        return 0
-    except DeployError as exc:
-        print(_say("cli_error", error=exc), file=sys.stderr)
-        return 1
-
-
 def cmd_doctor(args: argparse.Namespace) -> int:
     settings = _settings(args)
     issues: list[str] = []
@@ -2415,29 +2349,8 @@ def build_parser() -> argparse.ArgumentParser:
     repo.add_argument("--home", default=None)
     repo.set_defaults(func=cmd_repo)
 
-    deploy = subparsers.add_parser(
-        "deploy", help="Deploy the daemon to a remote host over SSH"
-    )
-    deploy.add_argument(
-        "action", choices=["init", "up", "status", "logs", "restart", "backup"]
-    )
-    deploy.add_argument("--file", default=".env.deploy")
-    deploy.add_argument("--follow", action="store_true")
-    deploy.add_argument("--output", default="")
-    deploy.add_argument(
-        "--yes",
-        action="store_true",
-        help="Allow installing Docker/Compose without prompting",
-    )
-    deploy.add_argument(
-        "--no-install",
-        action="store_true",
-        help="Never install remotely; report missing Docker/Compose",
-    )
-    deploy.set_defaults(func=cmd_deploy)
-
     doctor = subparsers.add_parser(
-        "doctor", help="Check the local installation and deployment prerequisites"
+        "doctor", help="Check the local installation and tools"
     )
     doctor.add_argument("--home", default=None)
     doctor.set_defaults(func=cmd_doctor)

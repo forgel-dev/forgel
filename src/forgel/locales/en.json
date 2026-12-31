@@ -388,8 +388,6 @@
   "cli_repo_added": "Added {repo} ({provider}) to {project}.",
   "cli_repo_depends_on": "depends_on: {edges}",
   "cli_repo_standalone": "no dependency edges; maintained separately in the project",
-  "cli_deploy_created": "Created {path} (mode 0600); edit it and run forgel deploy up.",
-  "cli_chmod_warning": "warning: {path} is mode {mode}; use chmod 600",
   "cli_secret_key_required": "error: a secret key is required",
   "cli_secret_empty": "error: the value must not be empty",
   "cli_secret_saved": "Saved {key} to {file} (mode 0600).",

@@ -46,7 +46,7 @@ RUN groupadd --gid 10001 forgel && \
     useradd --uid 10001 --gid forgel --create-home \
     --shell /usr/sbin/nologin forgel
 
-COPY deploy/entrypoint.sh /usr/local/bin/forgel-entrypoint
+COPY docker/entrypoint.sh /usr/local/bin/forgel-entrypoint
 RUN chmod 0755 /usr/local/bin/forgel-entrypoint
 
 # Replaces the base image's SQLite library with the compiled pinned release and

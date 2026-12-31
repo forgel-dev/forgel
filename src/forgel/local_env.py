@@ -1,9 +1,8 @@
 """Local ``.env.local`` setup for the CLI client.
 
-The local client does not need the deployment file (``.env.deploy``) and all
-its SSH settings. ``forgel init`` writes ``.env.local`` in the current
-repository; the client loads it automatically, together with a plain ``.env``
-in the same directory and in the Forgel home.
+``forgel init`` writes ``.env.local`` in the current repository; the client
+loads it automatically, together with a plain ``.env`` in the same directory
+and in the Forgel home.
 
 Precedence, highest first:
 

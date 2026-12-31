@@ -446,10 +446,10 @@ class AgentTest(unittest.TestCase):
         self,
     ) -> None:
         self.assertFalse(_unsafe_name(".env.example"))
-        self.assertFalse(_unsafe_name(".env.deploy.example"))
+        self.assertFalse(_unsafe_name(".env.test.example"))
         self.assertTrue(_unsafe_name(".env"))
         self.assertTrue(_unsafe_name(".env.local"))
-        self.assertTrue(_unsafe_name(".env.deploy"))
+        self.assertTrue(_unsafe_name(".env.test"))
 
     def test_context_reads_only_tracked_documents(self) -> None:
         project = self._project("Alpha", "An alpha brief.")

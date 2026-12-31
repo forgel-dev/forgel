@@ -3067,16 +3067,16 @@ class CodingAgentTest(unittest.TestCase):
             set(),
         )
         self.assertIn("FORGEL_MODEL_API_KEY", example)
-        (self.repo / ".env.deploy.example").write_text(
+        (self.repo / ".env.local.example").write_text(
             "FORGEL_MODEL_API_KEY=\n", encoding="utf-8"
         )
-        deploy_example, _ = agent._execute(
+        local_example, _ = agent._execute(
             self.layout,
             self.repo,
-            {"action": "read_file", "path": ".env.deploy.example"},
+            {"action": "read_file", "path": ".env.local.example"},
             set(),
         )
-        self.assertIn("FORGEL_MODEL_API_KEY", deploy_example)
+        self.assertIn("FORGEL_MODEL_API_KEY", local_example)
 
     def test_a_symlink_into_git_is_rejected(self) -> None:
         link = self.repo / "link"

@@ -388,8 +388,6 @@
   "cli_repo_added": "Репозиторий {repo} ({provider}) добавлен в {project}.",
   "cli_repo_depends_on": "depends_on: {edges}",
   "cli_repo_standalone": "зависимостей нет; репозиторий ведётся в проекте отдельно",
-  "cli_deploy_created": "Создано {path} (права 0600); отредактируйте и запустите forgel deploy up.",
-  "cli_chmod_warning": "предупреждение: {path} имеет права {mode}; используйте chmod 600",
   "cli_secret_key_required": "ошибка: нужен ключ секрета",
   "cli_secret_empty": "ошибка: значение не должно быть пустым",
   "cli_secret_saved": "{key} сохранён в {file} (права 0600).",

@@ -142,7 +142,6 @@ def _probes() -> list[Probe]:
         Probe("github-missing-project", "github", ("github", "status", "missing-project", "--home", "{home}")),
         Probe("repo-missing-project", "repo", ("repo", "list", "missing-project", "--home", "{home}")),
         Probe("adopt-failure", "adopt", ("adopt", "https://user:secret@example.com/repo.git", "--home", "{home}")),
-        Probe("deploy-failure", "deploy", ("deploy", "status", "--file", "missing-deploy.env")),
         Probe("doctor", "doctor", ("doctor", "--home", "{home}"), env=(("PATH", ""),)),
         Probe("secret-list", "secret", ("secret", "list", "--home", "{home}")),
         Probe("token-list", "token", ("token", "list", "--home", "{home}")),

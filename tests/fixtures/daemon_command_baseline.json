@@ -43,9 +43,6 @@
       "daemon-stop-human",
       "daemon-stop-json"
     ],
-    "deploy": [
-      "deploy-failure"
-    ],
     "doctor": [
       "doctor"
     ],
@@ -184,7 +181,6 @@
     "control",
     "cost",
     "daemon",
-    "deploy",
     "doctor",
     "e2e",
     "github",
@@ -231,7 +227,6 @@
     "control": "forwarded outcome equals this direct-processing baseline",
     "cost": "forwarded outcome equals this direct-processing baseline",
     "daemon": "forwarded outcome equals this direct-processing baseline",
-    "deploy": "forwarded outcome equals this direct-processing baseline",
     "doctor": "forwarded outcome equals this direct-processing baseline",
     "e2e": "forwarded outcome equals this direct-processing baseline",
     "github": "forwarded outcome equals this direct-processing baseline",
@@ -285,7 +280,6 @@
     "daemon-status-json": "daemon",
     "daemon-stop-human": "daemon",
     "daemon-stop-json": "daemon",
-    "deploy-failure": "deploy",
     "doctor": "doctor",
     "e2e-missing-project": "e2e",
     "github-missing-project": "github",
@@ -436,11 +430,6 @@
       "exit": 0,
       "stderr": "",
       "stdout": "{\"ok\": true, \"kind\": \"daemon\", \"text\": \"No daemon is running; nothing was stopped.\", \"error\": \"\", \"operation\": \"stop\", \"running\": false, \"stopped\": false, \"pid\": 0, \"host\": \"\", \"version\": \"\"}\n"
-    },
-    "deploy-failure": {
-      "exit": 1,
-      "stderr": "error: missing-deploy.env does not exist; create it with `forgel deploy init`\n",
-      "stdout": ""
     },
     "doctor": {
       "exit": 1,

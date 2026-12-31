@@ -980,7 +980,7 @@ example, an external subagent can write one per request).
 
 Sandbox mode: `--sandbox docker` runs the agent's commands in a per-project
 container on the Docker daemon behind `DOCKER_HOST` (a remote engine or the
-output of `deploy/compose.yaml --profile sandbox`). The project gets only its
+output of `compose.yaml --profile sandbox`). The project gets only its
 own repository, `network=none` by default, and the image from its
 `environment.yaml`. The local mode stays the default and needs no daemon.
 

@@ -8,8 +8,8 @@
 
 <p align="center">
   An open-source autonomous software studio. Describe a product; get a working
-  web app with specs, independent QA, and a deploy — on your infrastructure,
-  with your model key.
+  web app with specs and independent QA — on your infrastructure, with your
+  model key.
 </p>
 
 **Status:** pre-alpha. M0 — Skeleton: done. M0.5 — Self-Hosting: done — Forgel specifies, implements, reviews and QAs changes to its own engine and client through its own daemon (86 finished task results, 85 passing reviews and 95 passing QA runs, with the engine's release and version pipeline run on itself). Evidence: [PLAN.md §10](PLAN.md#10-roadmap).
@@ -109,8 +109,7 @@ After adoption, describe a change or ask what is happening as the free text of
   (loaded automatically), in the environment, or with
   `forgel secret set model.api_key`.
 - `.env.local` is the local setup (model, GitHub, task pipeline, peak hours,
-  sandbox). SSH and other deployment settings live only in `.env.deploy` and
-  are not needed locally; see `docs/deploy.md`.
+  sandbox).
 - One runtime works a queue at a time. The daemon holds the queue's lease and
   renews it while it runs; a lease left by a departed or silent holder is
   taken over. A second daemon refuses to start while a live one holds the
@@ -883,23 +882,6 @@ changes, rollback and the complexity patch are computed per repository and
 aggregated into one project report. Existing M0 projects keep the flat layout
 and remain readable.
 
-Deploy it from your laptop with one command:
-
-```bash
-forgel deploy init          # creates .env.deploy
-$EDITOR .env.deploy
-forgel deploy up
-```
-
-The utility reads `.env.deploy`, talks to the server over SSH, builds the image
-remotely or pushes it to a registry, uploads the production Compose file and a
-`0600` runtime `.env`, starts the service and runs the doctor. The server needs
-only SSH, Docker and Compose: if they are missing, the utility warns and asks
-permission to install (root or passwordless sudo); otherwise it prints the
-manual commands. Edit the same file and run `forgel deploy up` to change
-configuration; `status`, `logs`, `restart` and `backup` are available too.
-Image publishing to GHCR is optional; see [docs/deploy.md](docs/deploy.md).
-
 ## Configuration
 
 - `forgel.toml` — project config: QA runtime, jurisdiction pack, model policy, context window, peak policy, budget.
@@ -908,7 +890,7 @@ Image publishing to GHCR is optional; see [docs/deploy.md](docs/deploy.md).
 - `forgel config <project-id>` — show the effective project config.
 - `forgel e2e <project-id> on|off` — enable or disable the real end-to-end verification; it is on by default.
 - `forgel context <project-id> [--raw]` — show the resolved context files and their priority.
-- `forgel doctor` — check the home, registry, ledger, model, GitHub and tools before a deployment. See [docs/deploy.md](docs/deploy.md).
+- `forgel doctor` — check the home, registry, ledger, model, GitHub and tools.
 
 ## Edit Outside Forgel
 

@@ -112,16 +112,16 @@ class GitOpsTest(unittest.TestCase):
     def test_example_env_templates_are_committed_but_real_env_files_refused(
         self,
     ) -> None:
-        (self.repo / ".env.deploy.example").write_text(
-            "DEPLOY_HOST=example.com\n", encoding="utf-8"
+        (self.repo / ".env.test.example").write_text(
+            "EXAMPLE_KEY=example\n", encoding="utf-8"
         )
-        git_ops.commit_all(self.repo, "add deployment example")
+        git_ops.commit_all(self.repo, "add example template")
         files = _run(
             self.repo, "show", "--name-only", "--format=", "HEAD"
         ).stdout
-        self.assertIn(".env.deploy.example", files)
-        (self.repo / ".env.deploy").write_text(
-            "DEPLOY_HOST=internal.example\n", encoding="utf-8"
+        self.assertIn(".env.test.example", files)
+        (self.repo / ".env.test").write_text(
+            "EXAMPLE_KEY=internal\n", encoding="utf-8"
         )
         with self.assertRaises(GitOperationError):
             git_ops.commit_all(self.repo, "leak")
