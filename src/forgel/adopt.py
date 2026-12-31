@@ -1463,11 +1463,12 @@ def _resolve_owner(
     auth: AuthToken,
     configured: str,
     org: str,
+    home: Path | None = None,
 ) -> str:
     owner = (
         org
         or configured
-        or str(settings_store.value("github.org"))
+        or str(settings_store.value("github.org", home=home))
         or _project_owner(layout)
     ).strip()
     if owner:
@@ -1595,7 +1596,9 @@ def create_repository(
     client, token = _github_client(
         settings, git_config.auth, auth, api
     )
-    owner = _resolve_owner(layout, client, token, git_config.org, org)
+    owner = _resolve_owner(
+        layout, client, token, git_config.org, org, home=settings.home
+    )
     full_name, url = _create_remote(
         client, selected_id, owner, private, description
     )
@@ -1699,7 +1702,9 @@ def publish_repository(
     client, token = _github_client(
         settings, git_config.auth, auth, api
     )
-    owner = _resolve_owner(layout, client, token, git_config.org, org)
+    owner = _resolve_owner(
+        layout, client, token, git_config.org, org, home=settings.home
+    )
     remote_name = repo_id
     if layout.is_linked and repo_id == "main":
         remote_name = slugify_repo_id(str(project["name"]))

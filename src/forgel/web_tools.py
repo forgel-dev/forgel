@@ -420,9 +420,12 @@ def provider_for(
 
     from . import settings as settings_store
 
+    home = getattr(settings, "home", None)
     try:
         override = str(
-            settings_store.value("runtime.research_provider")
+            settings_store.value(
+                "runtime.research_provider", home=home
+            )
         ).lower()
     except settings_store.SettingsError:
         override = ""

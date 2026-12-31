@@ -6,18 +6,25 @@ import json
 import os
 import re
 import tempfile
+import threading
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from forgel import (
+    adopt,
     config_store,
     daemon_config,
     model,
     secrets,
     settings as settings_store,
+    tokens,
+    watchdog,
+    web_tools,
 )
 from forgel.config import Settings
+from forgel.providers.github_auth import GithubAuth
 from forgel.project_config import (
     load_project_config,
     render_project_config,
@@ -970,6 +977,194 @@ class SecretViewTest(unittest.TestCase):
                 )
         self.assertNotIn("sk-broken", str(caught.exception))
         self.assertNotIn("second-line-value", str(caught.exception))
+
+
+class WorkerThreadResolutionTest(unittest.TestCase):
+    """AC-2 and AC-10: stored values apply during the engine's real work."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.explicit = self.root / "explicit"
+        self.explicit.mkdir()
+        for key, raw in (
+            ("watchdog.after_seconds", "45"),
+            ("watchdog.interval_seconds", "50"),
+            ("watchdog.no_verdict_checks", "3"),
+            ("watchdog.sample_seconds", "12"),
+            ("watchdog.samples", "7"),
+            ("runtime.tokenizer", "heuristic"),
+            ("runtime.research_provider", "deepseek"),
+            ("models.mode", "script"),
+            ("github.api_base", "https://process.example.test"),
+            ("github.org", "process-owner"),
+        ):
+            settings_store.set_value(key, raw, home=self.home)
+        settings_store.set_value(
+            "model.api_key", "sk-process-value", home=self.home
+        )
+        for key, raw in (
+            ("runtime.research_provider", "deepseek"),
+            ("models.mode", "auto"),
+            ("github.api_base", "https://explicit.example.test"),
+            ("github.org", "explicit-owner"),
+        ):
+            settings_store.set_value(key, raw, home=self.explicit)
+        settings_store.set_value(
+            "model.api_key", "sk-explicit-value", home=self.explicit
+        )
+
+    def _in_worker(self, func):
+        outcome: dict[str, object] = {}
+
+        def run() -> None:
+            try:
+                outcome["value"] = func()
+            except BaseException as exc:  # noqa: BLE001 - report in the test
+                outcome["error"] = exc
+
+        thread = threading.Thread(target=run)
+        thread.start()
+        thread.join(10)
+        self.assertFalse(thread.is_alive())
+        if "error" in outcome:
+            raise outcome["error"]  # type: ignore[misc]
+        return outcome.get("value")
+
+    def _observe_process_home(self) -> dict[str, object]:
+        observer = watchdog.ProcessObserver(os.getpid())
+        client = types.SimpleNamespace(
+            config=types.SimpleNamespace(base_url="", api_key="")
+        )
+        provider = web_tools.provider_for(
+            types.SimpleNamespace(home=self.home), "generic-model", client
+        )
+        return {
+            "after": watchdog.after_seconds(),
+            "interval": watchdog.interval_seconds(),
+            "no_verdict": watchdog.no_verdict_checks(),
+            "sample": observer.interval,
+            "samples": observer.history.maxlen,
+            "heuristic": tokens._force_heuristic(),
+            "research": type(provider).__name__,
+            "local": model.answers_supplied_locally(None, environ={}),
+            "api_base": GithubAuth(self.home, environ={}).api_base,
+            "owner": adopt._resolve_owner(
+                None,
+                None,
+                types.SimpleNamespace(kind="pat"),
+                "",
+                "",
+                home=self.home,
+            ),
+        }
+
+    def test_stored_engine_wide_values_resolve_in_worker_threads(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            with settings_store.use_home(self.home):
+                observed = self._in_worker(self._observe_process_home)
+        self.assertEqual(observed["after"], 45.0)
+        self.assertEqual(observed["interval"], 50.0)
+        self.assertEqual(observed["no_verdict"], 3)
+        self.assertEqual(observed["sample"], 12.0)
+        self.assertEqual(observed["samples"], 7)
+        self.assertTrue(observed["heuristic"])
+        self.assertEqual(observed["research"], "DeepSeekProvider")
+        self.assertTrue(observed["local"])
+        self.assertEqual(
+            observed["api_base"], "https://process.example.test"
+        )
+        self.assertEqual(observed["owner"], "process-owner")
+
+    def test_readers_with_a_home_use_their_own_home(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            with settings_store.use_home(self.home):
+                api_base = GithubAuth(self.explicit, environ={}).api_base
+                client = types.SimpleNamespace(
+                    config=types.SimpleNamespace(base_url="", api_key="")
+                )
+                provider = web_tools.provider_for(
+                    types.SimpleNamespace(home=self.explicit),
+                    "generic-model",
+                    client,
+                )
+                owner = adopt._resolve_owner(
+                    None,
+                    None,
+                    types.SimpleNamespace(kind="pat"),
+                    "",
+                    "",
+                    home=self.explicit,
+                )
+        self.assertEqual(api_base, "https://explicit.example.test")
+        self.assertIsInstance(provider, web_tools.DeepSeekProvider)
+        self.assertEqual(owner, "explicit-owner")
+
+    def test_an_unbound_process_reads_the_configured_engine_home(self) -> None:
+        with patch.dict(
+            os.environ, {"FORGEL_HOME": str(self.home)}, clear=True
+        ):
+            with settings_store.use_home(None):
+                observed = self._in_worker(
+                    lambda: (
+                        str(settings_store.current_home()),
+                        watchdog.after_seconds(),
+                    )
+                )
+        self.assertEqual(observed[0], str(self.home.resolve()))
+        self.assertEqual(observed[1], 45.0)
+
+
+class ModelEnvironmentToleranceTest(unittest.TestCase):
+    """AC-15: existing model environment values keep their reading."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name) / "home"
+        self.home.mkdir()
+        self.base = {
+            "FORGEL_MODEL_API_KEY": "sk-test",
+            "FORGEL_MODEL_BASE_URL": "https://api.example.test/v1",
+        }
+
+    def _client(self, extra: dict[str, str]):
+        return model.build_model_client(
+            self.home, {**self.base, **extra}, watch=False
+        )
+
+    def test_an_unrecognised_mode_is_read_as_auto(self) -> None:
+        built = self._client({"FORGEL_MODEL_MODE": "mystery"})
+        self.assertIsNotNone(built)
+        assert built is not None
+        self.assertIsInstance(built, model.OpenAICompatibleClient)
+        self.assertFalse(
+            model.answers_supplied_locally(
+                None, {"FORGEL_MODEL_MODE": "mystery"}
+            )
+        )
+
+    def test_out_of_range_or_malformed_retries_keep_their_reading(self) -> None:
+        for raw, expected in (("99", 10), ("-3", 0), ("abc", 5)):
+            with self.subTest(raw=raw):
+                built = self._client({"FORGEL_MODEL_RETRIES": raw})
+                assert built is not None
+                self.assertEqual(built.config.retries, expected)
+
+    def test_malformed_or_negative_backoff_items_are_skipped(self) -> None:
+        built = self._client(
+            {"FORGEL_MODEL_RETRY_BACKOFF": "1,abc,-2,4"}
+        )
+        assert built is not None
+        self.assertEqual(built.config.retry_backoff, (1.0, 4.0))
+        only_bad = self._client(
+            {"FORGEL_MODEL_RETRY_BACKOFF": "abc,-1"}
+        )
+        assert only_bad is not None
+        self.assertEqual(only_bad.config.retry_backoff, (1.0,))
 
 
 if __name__ == "__main__":

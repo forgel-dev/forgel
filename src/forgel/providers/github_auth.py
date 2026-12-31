@@ -91,7 +91,7 @@ class GithubAuth:
             api_base
             or str(
                 settings_store.value(
-                    "github.api_base", environ=self.env
+                    "github.api_base", home=self.home, environ=self.env
                 )
             )
         ).rstrip("/")

@@ -1060,6 +1060,79 @@ def project_model_name(
         return DEFAULT_MODEL
 
 
+def _model_env_value(
+    setting_key: str, env: Mapping[str, str]
+) -> str | None:
+    """The non-empty environment value a model setting has, when any."""
+
+    setting = settings_store.find(setting_key)
+    for name in setting.aliases:
+        raw = env.get(name)
+        if raw is not None and str(raw).strip():
+            return str(raw).strip()
+    return None
+
+
+def _model_mode(home: Path, env: Mapping[str, str]) -> str | None:
+    """The model mode, keeping the reading existing environment values get."""
+
+    try:
+        return str(
+            settings_store.value("models.mode", home=home, environ=env)
+        )
+    except settings_store.SettingsError:
+        raw = _model_env_value("models.mode", env)
+        if raw is None:
+            return None
+        mode = raw.strip().lower()
+        choices = settings_store.find("models.mode").value.choices
+        return mode if mode in choices else "auto"
+
+
+def _model_retries(home: Path, env: Mapping[str, str]) -> int | None:
+    """The retry count, keeping the tolerance existing environment values had."""
+
+    try:
+        return int(
+            settings_store.value("models.retries", home=home, environ=env)
+        )
+    except settings_store.SettingsError:
+        raw = _model_env_value("models.retries", env)
+        if raw is None:
+            return None
+        try:
+            retries = int(raw)
+        except ValueError:
+            retries = 5
+        return max(0, min(retries, 10))
+
+
+def _model_backoff(
+    home: Path, env: Mapping[str, str]
+) -> tuple[float, ...] | None:
+    """The retry waits, skipping malformed or negative environment items."""
+
+    try:
+        return tuple(
+            settings_store.value(
+                "models.retry_backoff", home=home, environ=env
+            )
+        )
+    except settings_store.SettingsError:
+        raw = _model_env_value("models.retry_backoff", env)
+        if raw is None:
+            return None
+        values: list[float] = []
+        for item in raw.split(","):
+            try:
+                value = float(item.strip())
+            except ValueError:
+                continue
+            if value >= 0:
+                values.append(value)
+        return tuple(values)
+
+
 def _build_model_client(
     home: Path,
     environ: Mapping[str, str] | None = None,
@@ -1068,13 +1141,10 @@ def _build_model_client(
     """Build the configured client, or return ``None`` when no model is set."""
 
     env = environ if environ is not None else os.environ
-    try:
-        mode = str(
-            settings_store.value("models.mode", home=home, environ=env)
-        )
-    except settings_store.SettingsError as exc:
+    mode = _model_mode(home, env)
+    if mode is None:
         if log:
-            log(f"[model] invalid model setting: {exc}")
+            log("[model] invalid model configuration: models.mode")
         return None
     if mode == "off":
         return None
@@ -1117,17 +1187,19 @@ def _build_model_client(
         base_url = str(
             settings_store.value("models.base_url", home=home, environ=env)
         )
-        retries = int(
-            settings_store.value("models.retries", home=home, environ=env)
-        )
-        backoff = tuple(
-            settings_store.value(
-                "models.retry_backoff", home=home, environ=env
-            )
-        )
     except settings_store.SettingsError as exc:
         if log:
             log(f"[model] invalid model configuration: {exc}")
+        return None
+    retries = _model_retries(home, env)
+    if retries is None:
+        if log:
+            log("[model] invalid model configuration: models.retries")
+        return None
+    backoff = _model_backoff(home, env)
+    if backoff is None:
+        if log:
+            log("[model] invalid model configuration: models.retry_backoff")
         return None
     return OpenAICompatibleClient(
         ModelConfig(

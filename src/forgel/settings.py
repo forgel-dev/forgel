@@ -1152,33 +1152,61 @@ def secret_path(home: Path | str) -> Path:
 _CURRENT_HOME: contextvars.ContextVar[Path | None] = contextvars.ContextVar(
     "forgel_engine_home", default=None
 )
+# The home bound for the whole process, so worker threads without a bound
+# context resolve stored values from the same engine home as the caller.
+_PROCESS_HOME: Path | None = None
+
+
+def _normalise_home(home: Path | str | None) -> Path | None:
+    if home is None:
+        return None
+    return Path(home).expanduser().resolve()
+
+
+def _default_home() -> Path:
+    """The engine home an unconfigured process works in."""
+
+    configured = os.environ.get("FORGEL_HOME", "").strip()
+    base = Path(configured) if configured else Path.home() / ".forgel"
+    return base.expanduser().resolve()
 
 
 def bind_home(home: Path | str | None) -> None:
     """Bind the engine home for readers that have none of their own."""
 
-    _CURRENT_HOME.set(
-        Path(home).expanduser().resolve() if home is not None else None
-    )
+    global _PROCESS_HOME
+
+    resolved = _normalise_home(home)
+    _CURRENT_HOME.set(resolved)
+    _PROCESS_HOME = resolved
 
 
 @contextlib.contextmanager
 def use_home(home: Path | str | None) -> Iterator[None]:
     """Resolve stored values from ``home`` for readers without one."""
 
-    token = _CURRENT_HOME.set(
-        Path(home).expanduser().resolve() if home is not None else None
-    )
+    global _PROCESS_HOME
+
+    resolved = _normalise_home(home)
+    token = _CURRENT_HOME.set(resolved)
+    previous = _PROCESS_HOME
+    _PROCESS_HOME = resolved
     try:
         yield
     finally:
         _CURRENT_HOME.reset(token)
+        _PROCESS_HOME = previous
 
 
-def current_home() -> Path | None:
-    """The engine home set by the running command, when there is one."""
+def current_home() -> Path:
+    """The engine home bound to the process or the configured default."""
 
-    return _CURRENT_HOME.get()
+    bound = _CURRENT_HOME.get()
+    if bound is not None:
+        return bound
+    if _PROCESS_HOME is not None:
+        return _PROCESS_HOME
+    return _default_home()
 
 
 # Reading and writing stored values ---------------------------------------
