@@ -1,0 +1,576 @@
+{
+  "id": "20261231181951_add-the-settings-operations-to-the-clien",
+  "title": "Add the settings operations to the client library",
+  "spec": "docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md",
+  "summary": "The project's client library exposes the daemon's settings operations — list, get, set and unset — and the engine's configured state as ordinary typed operations with the structured results and structured errors of the published contract, including the reported source, restart-required notice and masked secrets. This lets the client configure an engine without touching files, environment variables or the engine command line, and keeps the same code path for a local and a remote daemon.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Settings operations and the configured state in the library's published surface",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Contents of settings outcomes: catalog, source, restart notice and masked secrets",
+      "requirements": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "One behaviour for same-machine and remote engines with the library's structured failures",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Documented delivery with the package's dependencies unchanged",
+      "requirements": [
+        12,
+        13
+      ],
+      "acceptance": [
+        8,
+        9
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "sdk",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_settings",
+    "tests.test_operations",
+    "-v"
+  ],
+  "assumptions": [],
+  "plan_id": "20261231164521_the-engine-owns-one-settings-catalog-cov",
+  "plan_goal": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-31T18:19:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T20:13:00+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T20:20:44+00:00"
+    }
+  ],
+  "created_at": "2026-12-31T18:19:51+00:00",
+  "started_at": "2026-12-31T20:13:00+00:00",
+  "finished_at": "2026-12-31T20:20:44+00:00",
+  "result": {
+    "summary": "Added the engine's runtime settings operations and configured-state query to the SDK's published surface.\n\nWhat changed:\n- sdk/client.py: declared `settings-list`, `settings-state`, `settings-get`, `settings-set` and `settings-unset` in `OPERATIONS` with exactly the published contract parameters (project, session, required key, required value) and operation-specific result fields (settings/project, configured/missing/requirements/project, setting/project, changed/removed/restart_required/setting/project); added one Client callable per operation (`settings_list`, `settings_state`, `settings_get`, `settings_set`, `settings_unset`) that forwards through the generic invocation and therefore reuses the existing local parameter validation, structured results, structured failures, version checks, streaming and connection behaviour.\n- tests/test_operations.py: extended the documented-operation surface table with the five settings operations so the existing surface, parameter, result-field, invocation, structured-result and protocol-version tests cover them.\n- tests/test_settings.py: new contract-speaking local listener suite proving the published surface (and that no other settings-related operation exists), invocation individually and by name, refusal of unknown/missing-required/wrongly-typed parameters before any request, omitted optional parameters not sent, catalog facts with effective value/source/secret flag/restart requirement, masked secrets, set/unset outcomes (source, restart_required, environment override, engine refusal pass-through), engine-owned configured state, absence of secret values in outcomes/errors/reprs, local and remote connections yielding identical outcomes and failures, no command execution/import/environment change/configuration-file access, unavailable failure with no local change, known/unknown failure code mapping with details and failure result preserved without retry, and a single version-mismatch failure.\n- README.md: documented the settings operations in the operation table and a new \"Runtime settings and the configured state\" section covering accepted parameters, outcome fields, setting-object fields, source precedence, restart notice, masking semantics and the engine-only configuration path; added the engine-only configuration boundary bullet.\n\nVerification: `python3 -m unittest tests.test_settings tests.test_operations -v` (46 tests, OK); the streaming surface test (`tests.test_streaming`) was also run before the final docs edit and passed with the extended operation surface.",
+    "files_changed": [
+      "README.md",
+      "sdk/client.py",
+      "tests/test_operations.py",
+      "tests/test_settings.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "sdk/client.py",
+          "README.md",
+          "tests/test_operations.py",
+          "tests/test_streaming.py",
+          "sdk/connection.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/forgel-run"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a",
+          "/Users/okalistratov/Documents/sites/sdk"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a",
+          "/Users/okalistratov"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/work"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.layout"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "/Users/okalistratov/.forgel/control.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-a",
+          "/Users/okalistratov/.layout"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites/code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/workspace"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Sites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "tail",
+          "-40",
+          "/Users/okalistratov/.forgel/daemon.log"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov",
+          "-maxdepth",
+          "4",
+          "-name",
+          "runtime_model.py",
+          "-not",
+          "-path",
+          "*/node_modules/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import forgel, sys; print(forgel.__file__)"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites/sdk/releases"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/Users/okalistratov",
+          "-maxdepth",
+          "5",
+          "-type",
+          "d",
+          "-name",
+          "forgel",
+          "-not",
+          "-path",
+          "*/Library/*",
+          "-not",
+          "-path",
+          "*/node_modules/*"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites/metaharness"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/.forgel-cli/lib/python3.13/site-packages/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "settings",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/protocol.py",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/contract.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "/Users/okalistratov/Documents/sites/metaharness/docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-i",
+          "setting\\|config",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "230",
+          "^### Runtime settings",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "settings-list",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "190",
+          "^OPERATION_PARAMETERS\\|^PARAMETERS\\|settings-list.: {",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "result_fields",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "40",
+          "def _settings_result\\|kind.: .settings.\\|kind.: .setting.\\|kind.: .configuration.",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/api_settings.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"kind\"\\|kind=\\|def \\|return ",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/api_settings.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "280",
+          "def _envelope",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/api_settings.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "120",
+          "^## Operations",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "5",
+          "-A",
+          "40",
+          "class ConfigurationReport\\|def as_dict",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/settings_store.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "class ConfigurationReport",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-A",
+          "30",
+          "settings-list",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-A",
+          "45",
+          "class ConfigurationReport",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/settings.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "8",
+          "-A",
+          "14",
+          "The runtime settings operations described under",
+          "/Users/okalistratov/Documents/sites/metaharness/docs/daemon-api.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "-B",
+          "10",
+          "-A",
+          "40",
+          "\"type\": \"result\"\\|\"type\": \"error\"",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "-B",
+          "6",
+          "-A",
+          "30",
+          "def error_outcome\\|def failure_frame\\|result_frame(",
+          "/Users/okalistratov/Documents/sites/metaharness/src/forgel/daemon_api.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_settings",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_settings",
+          "tests.test_operations",
+          "tests.test_streaming",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_settings",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_settings",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_settings",
+          "tests.test_operations",
+          "-v"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_failures\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_failures\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_failures (0.119s)\nrunning tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_outcomes\nFORGEL_TEST_EVENT {\"duration\": 0.119099, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_failures\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_outcomes\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_outcomes (0.122s)\nrunning tests.test_settings.SettingsBoundaryTests.test_no_engine_answering_fails_as_daemon_unavailable\nFORGEL_TEST_EVENT {\"duration\": 0.121874, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_local_and_remote_connections_yield_identical_outcomes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_no_engine_answering_fails_as_daemon_unavailable\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsBoundaryTests.test_no_engine_answering_fails_as_daemon_unavailable (0.005s)\nrunning tests.test_settings.SettingsBoundaryTests.test_settings_calls_need_no_command_and_touch_no_local_configuration\nFORGEL_TEST_EVENT {\"duration\": 0.004846, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_no_engine_answering_fails_as_daemon_unavailable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_settings_calls_need_no_command_and_touch_no_local_configuration\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsBoundaryTests.test_settings_calls_need_no_command_and_touch_no_local_configuration (0.057s)\nFORGEL_TEST_EVENT {\"duration\": 0.057154, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsBoundaryTests.test_settings_calls_need_no_command_and_touch_no_local_configuration\", \"type\": \"test_finish\"}\nrunning tests.test_settings.SettingsFailureTests.test_incompatible_version_is_one_version_mismatch_failure\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsFailureTests.test_incompatible_version_is_one_version_mismatch_failure\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsFailureTests.test_incompatible_version_is_one_version_mismatch_failure (0.054s)\nrunning tests.test_settings.SettingsFailureTests.test_known_codes_map_and_unknown_codes_pass_through_unchanged\nFORGEL_TEST_EVENT {\"duration\": 0.053633, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsFailureTests.test_incompatible_version_is_one_version_mismatch_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsFailureTests.test_known_codes_map_and_unknown_codes_pass_through_unchanged\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsFailureTests.test_known_codes_map_and_unknown_codes_pass_through_unchanged (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.055845, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsFailureTests.test_known_codes_map_and_unknown_codes_pass_through_unchanged\", \"type\": \"test_finish\"}\nrunning tests.test_settings.SettingsOutcomeTests.test_configured_state_comes_from_the_engine_reply\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_configured_state_comes_from_the_engine_reply\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsOutcomeTests.test_configured_state_comes_from_the_engine_reply (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054184, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_configured_state_comes_from_the_engine_reply\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_get_returns_the_setting_object_the_listing_reports\", \"type\": \"test_start\"}\nrunning tests.test_settings.SettingsOutcomeTests.test_get_returns_the_setting_object_the_listing_reports\npassed tests.test_settings.SettingsOutcomeTests.test_get_returns_the_setting_object_the_listing_reports (0.054s)\nrunning tests.test_settings.SettingsOutcomeTests.test_listing_reports_catalog_facts_values_and_sources\nFORGEL_TEST_EVENT {\"duration\": 0.054058, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_get_returns_the_setting_object_the_listing_reports\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_listing_reports_catalog_facts_values_and_sources\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsOutcomeTests.test_listing_reports_catalog_facts_values_and_sources (0.053s)\nrunning tests.test_settings.SettingsOutcomeTests.test_set_reports_effective_state_restart_and_environment_override\nFORGEL_TEST_EVENT {\"duration\": 0.053486, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_listing_reports_catalog_facts_values_and_sources\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_set_reports_effective_state_restart_and_environment_override\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsOutcomeTests.test_set_reports_effective_state_restart_and_environment_override (0.056s)\nrunning tests.test_settings.SettingsOutcomeTests.test_settings_operations_stream_their_outcome_like_other_operations\nFORGEL_TEST_EVENT {\"duration\": 0.05612, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_set_reports_effective_state_restart_and_environment_override\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_settings_operations_stream_their_outcome_like_other_operations\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsOutcomeTests.test_settings_operations_stream_their_outcome_like_other_operations (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.053801, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_settings_operations_stream_their_outcome_like_other_operations\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_unaccepted_setting_keys_are_the_engines_structured_failure\", \"type\": \"test_start\"}\nrunning tests.test_settings.SettingsOutcomeTests.test_unaccepted_setting_keys_are_the_engines_structured_failure\npassed tests.test_settings.SettingsOutcomeTests.test_unaccepted_setting_keys_are_the_engines_structured_failure (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.103988, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_unaccepted_setting_keys_are_the_engines_structured_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_unset_passes_through_what_the_engine_reports\", \"type\": \"test_start\"}\nrunning tests.test_settings.SettingsOutcomeTests.test_unset_passes_through_what_the_engine_reports\npassed tests.test_settings.SettingsOutcomeTests.test_unset_passes_through_what_the_engine_reports (0.056s)\nFORGEL_TEST_EVENT {\"duration\": 0.055761, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_unset_passes_through_what_the_engine_reports\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_unset_with_nothing_stored_follows_the_engine_outcome\", \"type\": \"test_start\"}\nrunning tests.test_settings.SettingsOutcomeTests.test_unset_with_nothing_stored_follows_the_engine_outcome\npassed tests.test_settings.SettingsOutcomeTests.test_unset_with_nothing_stored_follows_the_engine_outcome (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054083, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsOutcomeTests.test_unset_with_nothing_stored_follows_the_engine_outcome\", \"type\": \"test_finish\"}\nrunning tests.test_settings.SettingsSecretTests.test_a_secret_is_not_kept_after_it_is_removed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSecretTests.test_a_secret_is_not_kept_after_it_is_removed\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsSecretTests.test_a_secret_is_not_kept_after_it_is_removed (0.054s)\nrunning tests.test_settings.SettingsSecretTests.test_no_secret_value_appears_in_outcomes_errors_or_representations\nFORGEL_TEST_EVENT {\"duration\": 0.05381, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSecretTests.test_a_secret_is_not_kept_after_it_is_removed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSecretTests.test_no_secret_value_appears_in_outcomes_errors_or_representations\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsSecretTests.test_no_secret_value_appears_in_outcomes_errors_or_representations (0.055s)\nrunning tests.test_settings.SettingsSecretTests.test_secret_value_never_appears_in_a_failure\nFORGEL_TEST_EVENT {\"duration\": 0.054966, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSecretTests.test_no_secret_value_appears_in_outcomes_errors_or_representations\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSecretTests.test_secret_value_never_appears_in_a_failure\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsSecretTests.test_secret_value_never_appears_in_a_failure (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052826, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSecretTests.test_secret_value_never_appears_in_a_failure\", \"type\": \"test_finish\"}\nrunning tests.test_settings.SettingsSurfaceTests.test_each_settings_operation_is_callable_on_its_own_and_by_name\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_each_settings_operation_is_callable_on_its_own_and_by_name\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsSurfaceTests.test_each_settings_operation_is_callable_on_its_own_and_by_name (0.511s)\nFORGEL_TEST_EVENT {\"duration\": 0.510982, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_each_settings_operation_is_callable_on_its_own_and_by_name\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_invalid_settings_parameters_are_refused_before_any_request\", \"type\": \"test_start\"}\nrunning tests.test_settings.SettingsSurfaceTests.test_invalid_settings_parameters_are_refused_before_any_request\npassed tests.test_settings.SettingsSurfaceTests.test_invalid_settings_parameters_are_refused_before_any_request (0.053s)\nrunning tests.test_settings.SettingsSurfaceTests.test_omitted_optional_parameters_are_not_sent\nFORGEL_TEST_EVENT {\"duration\": 0.052538, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_invalid_settings_parameters_are_refused_before_any_request\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_omitted_optional_parameters_are_not_sent\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsSurfaceTests.test_omitted_optional_parameters_are_not_sent (0.056s)\nrunning tests.test_settings.SettingsSurfaceTests.test_published_surface_has_exactly_the_settings_operations\nFORGEL_TEST_EVENT {\"duration\": 0.056331, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_omitted_optional_parameters_are_not_sent\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_published_surface_has_exactly_the_settings_operations\", \"type\": \"test_start\"}\npassed tests.test_settings.SettingsSurfaceTests.test_published_surface_has_exactly_the_settings_operations (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00013, \"status\": \"passed\", \"test\": \"tests.test_settings.SettingsSurfaceTests.test_published_surface_has_exactly_the_settings_operations\", \"type\": \"test_finish\"}\nrunning tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000236, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_accepted_parameters_match_the_documented_surface\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\npassed tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 9e-05, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_client_exposes_one_callable_per_operation_and_none_invented\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\npassed tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065702, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_every_documented_operation_can_be_invoked_with_its_parameters\", \"type\": \"test_finish\"}\nrunning tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\npassed tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.9e-05, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_library_offers_exactly_the_documented_operations\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\npassed tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in (0.054s)\nrunning tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\nFORGEL_TEST_EVENT {\"duration\": 0.053533, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_omitted_optional_parameters_are_not_filled_in\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface (0.000s)\nrunning tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\nFORGEL_TEST_EVENT {\"duration\": 0.000212, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_returned_result_fields_match_the_documented_surface\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\", \"type\": \"test_start\"}\npassed tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053277, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_missing_or_wrongly_typed_parameters_are_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\", \"type\": \"test_start\"}\nrunning tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\npassed tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052886, \"status\": \"passed\", \"test\": \"tests.test_operations.OperationSurfaceTests.test_undocumented_operation_is_refused_without_contacting_a_daemon\", \"type\": \"test_finish\"}\nrunning tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.05333, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_call_without_stated_version_is_the_default_agreement\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\npassed tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.065153, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_caller_stated_version_is_carried_unchanged_for_every_operation\", \"type\": \"test_finish\"}\nrunning tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.054192, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_caller_stated_version_is_one_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\npassed tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error (0.055s)\nrunning tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\nFORGEL_TEST_EVENT {\"duration\": 0.054745, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_daemon_refusal_of_library_version_is_one_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.066269, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_every_default_request_states_the_library_protocol_version\", \"type\": \"test_finish\"}\nrunning tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error (0.104s)\nrunning tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\nFORGEL_TEST_EVENT {\"duration\": 0.103715, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_reporting_no_version_raises_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused (0.054s)\nrunning tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.053802, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_output_frame_of_unsupported_version_is_refused\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.053746, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_reply_with_unsupported_version_raises_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\", \"type\": \"test_start\"}\nrunning tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\npassed tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact (0.056s)\nrunning tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\nFORGEL_TEST_EVENT {\"duration\": 0.055554, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_unsupported_version_refusal_leaves_default_agreement_intact\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\", \"type\": \"test_start\"}\npassed tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error (0.104s)\nFORGEL_TEST_EVENT {\"duration\": 0.104469, \"status\": \"passed\", \"test\": \"tests.test_operations.ProtocolVersionTests.test_version_mismatch_delivered_as_error_body_is_incompatibility_error\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\npassed tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.058955, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_every_documented_failure_category_carries_its_code_and_message\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\npassed tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured (0.056s)\nrunning tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\nFORGEL_TEST_EVENT {\"duration\": 0.055752, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_malformed_request_http_refusals_are_structured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.053586, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unknown_failure_code_and_attached_detail_reach_the_caller\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\npassed tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays (0.003s)\nrunning tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\nFORGEL_TEST_EVENT {\"duration\": 0.003319, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredFailureTests.test_unsupported_operations_detail_stays\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\", \"type\": \"test_start\"}\npassed tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result (0.054s)\nFORGEL_TEST_EVENT {\"duration\": 0.05405, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_failed_operation_exposes_its_own_failure_result\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\npassed tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone (0.055s)\nFORGEL_TEST_EVENT {\"duration\": 0.05492, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_success_and_failure_follow_the_structured_indication_alone\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\", \"type\": \"test_start\"}\nrunning tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\npassed tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065931, \"status\": \"passed\", \"test\": \"tests.test_operations.StructuredResultTests.test_successful_call_exposes_common_and_operation_specific_fields\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 46 tests in 2.927s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 46, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The settings operation names, parameters and outcome fields were taken from the delivered published daemon contract (the engine's daemon API documentation and its operation parameter registration), which is the authoritative source the specification defers to.",
+      "The settings operations are part of contract version 1, so the library's protocol version handling and API_VERSION are unchanged.",
+      "The package version declared in sdk/__init__.py was left unchanged; release versions are assigned by the runtime, not by the task."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 77,
+      "estimated_input_tokens": 6205657,
+      "provider_input_tokens": 7435194,
+      "provider_output_tokens": 55871,
+      "cache_hit_tokens": 7305856,
+      "cache_miss_tokens": 129338,
+      "estimated_tokens": 147104,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "e923391420f97ea48bb207df7dc07d43389f7215",
+      "head": "8987fbab9a56e9086c2c9ae5166e2291a4e57ea3",
+      "commit": "8987fbab9a56e9086c2c9ae5166e2291a4e57ea3",
+      "commits": [
+        "8987fbab9a56e9086c2c9ae5166e2291a4e57ea3"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261231181951_add-the-settings-operations-to-the-clien.md"
+  }
+}
