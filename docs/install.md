@@ -94,6 +94,16 @@ and reports no version, so a caller never reads a partial answer.
 When the name `forgel` does not reach the entry point in the session at hand,
 run `$FORGEL_BIN_DIR/forgel version --json`; the report is the same.
 
+## Configuring the engine
+
+A model key is the only required setting. The model address and the model name
+have defaults and can be stored or supplied from outside like every other
+setting, and all remaining settings are optional. The engine reports whether it
+is configured and, when it is not, which minimal setting must still be set;
+`forgel doctor` reports the same state and names the same missing setting. A
+model key and endpoint pair that does not work is reported as a pair failure
+naming both settings and the address in use, never showing the key value.
+
 ## Answering which version a target would install
 
 ```

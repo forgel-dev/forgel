@@ -20,6 +20,7 @@ class DoctorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             set_secret(home, "github.token", "ghp_test")
+            set_secret(home, "model.api_key", "sk-test")
             (home / "model-script.json").write_text(
                 '{"responses": []}', encoding="utf-8"
             )
@@ -99,6 +100,7 @@ class DoctorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             set_secret(home, "github.token", "ghp_test")
+            set_secret(home, "model.api_key", "sk-test")
             (home / "model-script.json").write_text(
                 '{"responses": []}', encoding="utf-8"
             )
@@ -139,6 +141,7 @@ class DoctorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             set_secret(home, "github.token", "ghp_test")
+            set_secret(home, "model.api_key", "sk-test")
             (home / "model-script.json").write_text(
                 '{"responses": []}', encoding="utf-8"
             )

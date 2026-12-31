@@ -729,9 +729,10 @@ Result: `paused` (`false`), `session` and, when a project is continued,
 
 ### Runtime settings
 
-The four runtime settings operations — `settings-list`, `settings-get`,
-`settings-set` and `settings-unset` — serve the engine's runtime settings
-catalog and are part of contract version `1`. The engine owns the catalog, the
+The runtime settings operations — `settings-list`, `settings-get`,
+`settings-set`, `settings-unset` and `settings-state` — serve the engine's
+runtime settings catalog and its configured state, and are part of contract
+version `1`. The engine owns the catalog, the
 validation, the precedence, the restart requirement and the secret store behind
 them; a client reads and changes configuration through these operations and
 needs no engine command line. The same operations, with the same results and
@@ -758,6 +759,18 @@ Every catalog setting is reported as one object with these fields:
 | `stored_value` | any | The stored value beneath the effective one; `null` when nothing is stored, and `********` for a stored secret. When an outside value overrides a stored value, the outside value is the effective one and this field shows the stored value beneath it. |
 | `override` | boolean | `true` when an outside value is in force above a stored value. |
 | `present` | boolean | Whether a value is present, including a secret's presence. |
+
+The `settings-state` operation reports whether the engine is configured. A
+model key is the only required setting: the model address and the model name
+have defaults or stored values, and every other setting is optional. The report
+carries these fields without calling the model and without ever including a
+secret value:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `configured` | boolean | `true` when the model key is present and the model address and model name resolve to usable values. |
+| `missing` | list of strings | The canonical setting names that must still be set; empty when the engine is configured. |
+| `requirements` | list of objects | One object for each of `model.api_key`, `models.base_url` and `models.default` with `key`, `satisfied`, `source` (`environment`, `stored`, `default` or `none`) and `secret`. |
 
 The precedence is an outside value over a stored value over the declared
 default. A project-scoped setting is read and stored for the project the
@@ -797,6 +810,24 @@ Result: `kind` `settings`, `project` (an object with `id` and `name`, or `null`
 when no project is set) and `settings`, the list of setting objects described
 under [Runtime settings](#runtime-settings). Listing is read-only and never
 waits behind a project's running work.
+
+### `settings-state`
+
+Report whether the engine is configured and, when it is not, which minimal
+settings must still be set. The report needs no model call and gives the same
+answer for a client on the engine's machine and one reaching it from another
+machine.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose project-scoped model name is reported. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `kind` `configuration`; `text` states whether the engine is configured
+and names any missing setting and the requirements already satisfied; the
+configured-state fields `configured`, `missing` and `requirements` described
+under [Runtime settings](#runtime-settings); and `project` (an object with `id`
+and `name`, or `null`). A secret value never appears in the result or its text.
 
 ### `settings-get`
 
@@ -932,7 +963,8 @@ client with an answer it cannot read.
   - daemon-wide pause and resume (`pause`, `resume`);
   - opening the live work-event stream (`GET /v1/events`).
 - The runtime settings operations (`settings-list`, `settings-get`,
-  `settings-set`, `settings-unset`) are served separately from project work:
+  `settings-set`, `settings-unset`, `settings-state`) are served separately
+  from project work:
   listing and reading never wait behind a project's running work and report
   the configuration as it stands at the moment of the read, and a change is
   serialised with other changes to the stored configuration and is visible to

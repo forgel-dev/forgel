@@ -1,11 +1,12 @@
 """Runtime settings operations of the daemon API contract.
 
-The daemon serves the engine's settings catalog through four structured
+The daemon serves the engine's settings catalog through five structured
 operations: list every catalog setting with its effective value and source,
-read one setting, store a validated value, and remove a stored value. The
-engine's settings catalog owns the catalog itself, validation, defaults,
-precedence, restart flags and secret storage; this module only answers contract
-requests and turns a refusal into the contract's structured error.
+read one setting, store a validated value, remove a stored value, and report
+whether the engine is configured and what is still missing. The engine's
+settings catalog owns the catalog itself, validation, defaults, precedence,
+restart flags and secret storage; this module only answers contract requests
+and turns a refusal into the contract's structured error.
 
 Only canonical catalog setting names are accepted: an unknown name and a name
 that is only an external override name of a declared setting are refused
@@ -31,6 +32,7 @@ HANDLED_OPERATIONS = frozenset(
         "settings-get",
         "settings-set",
         "settings-unset",
+        "settings-state",
     }
 )
 
@@ -191,6 +193,23 @@ def get_setting(
     )
 
 
+def settings_state(
+    home: Path | str, params: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Report whether the engine is configured and what is still missing."""
+
+    project = _request_project(home, params)
+    report = settings_store.configuration_report(
+        home=home, control=_control(project)
+    )
+    return _envelope(
+        "configuration",
+        report.describe(),
+        project=_project_ref(project),
+        **report.as_dict(),
+    )
+
+
 def set_setting(
     home: Path | str, params: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -291,6 +310,8 @@ def execute(
         return set_setting(home, params)
     if operation == "settings-unset":
         return unset_setting(home, params)
+    if operation == "settings-state":
+        return settings_state(home, params)
     raise daemon_api.ApiError(
         daemon_api.UNSUPPORTED_OPERATION,
         f"the daemon does not support the operation '{operation}'",

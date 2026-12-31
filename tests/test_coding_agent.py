@@ -30,7 +30,12 @@ from forgel.context_window import PAGE_CHARS, page_text
 from forgel.daemon import run_daemon
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
-from forgel.model import ModelReply, ScriptedModelClient, ToolCall
+from forgel.model import (
+    ModelError,
+    ModelReply,
+    ScriptedModelClient,
+    ToolCall,
+)
 from forgel.planner import plan_project
 from forgel.project_config import render_project_config
 from forgel.repo_tools import read_text_page
@@ -578,6 +583,37 @@ class CodingAgentTest(unittest.TestCase):
         self.assertEqual(failure.get("kind"), "infrastructure")
         self.assertIn(
             "no answer could be obtained", str(failure.get("message"))
+        )
+
+    def test_a_key_endpoint_failure_reaches_the_task_outcome(self) -> None:
+        explanation = (
+            "the model key and endpoint pair does not work: one of the two "
+            "is specified incorrectly; check model.api_key and "
+            "models.base_url (address in use: https://example.test/v1). "
+            "the endpoint refused the presented credential (HTTP 401)"
+        )
+
+        class BrokenPairClient:
+            def complete(self, messages, model=None):  # noqa: ANN001
+                raise ModelError(explanation)
+
+        task = self._task()
+        result = CodingAgent(
+            self.settings, self.ledger, BrokenPairClient()
+        ).run(self.project, task, log=lambda _message: None)
+        self.assertEqual(result.status, "failed", result.summary)
+        self.assertIn("model key and endpoint pair does not work", result.summary)
+        self.assertIn("model.api_key", result.summary)
+        self.assertIn("models.base_url", result.summary)
+        stored = get_task(self.layout, task["id"])
+        assert stored is not None
+        failure = (stored.get("result") or {}).get("failure") or {}
+        self.assertIn(
+            "model key and endpoint pair does not work",
+            str(failure.get("message")),
+        )
+        self.assertIn(
+            "models.base_url", str(failure.get("message"))
         )
 
     def test_a_refused_progress_decision_leaves_the_task_unchanged(

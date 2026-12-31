@@ -35,6 +35,7 @@ import json
 import os
 import re
 import tomllib
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
@@ -61,18 +62,28 @@ MASK = "********"
 # The sentinel for a setting that has no default at all.
 NO_DEFAULT = object()
 
+# The settings that decide whether the engine is configured.
+MODEL_KEY_SETTING = "model.api_key"
+MODEL_ADDRESS_SETTING = "models.base_url"
+MODEL_NAME_SETTING = "models.default"
+
 # Wildcard-import guard.
 __all__ = [
     "CATALOG",
     "Change",
+    "ConfigurationReport",
     "DEFAULT",
     "ENGINE",
     "ENVIRONMENT",
     "Entry",
     "InvalidSettingError",
     "MASK",
+    "MODEL_ADDRESS_SETTING",
+    "MODEL_KEY_SETTING",
+    "MODEL_NAME_SETTING",
     "NO_DEFAULT",
     "PROJECT",
+    "Requirement",
     "Resolved",
     "SECRET",
     "STORED",
@@ -83,6 +94,7 @@ __all__ = [
     "ValueKind",
     "bind_home",
     "catalog",
+    "configuration_report",
     "current_home",
     "default_of",
     "engine_path",
@@ -97,6 +109,7 @@ __all__ = [
     "secret_values",
     "set_value",
     "unset_value",
+    "usable_address",
     "use_home",
     "value",
     "write_secret",
@@ -1483,6 +1496,168 @@ def value(
         default=default,
     )
     return resolved.value
+
+
+# Configured state ---------------------------------------------------------
+
+
+def usable_address(value: Any) -> bool:
+    """Whether a value can be used as a model endpoint address."""
+
+    if not isinstance(value, str):
+        return False
+    text_value = value.strip()
+    if not text_value:
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(text_value)
+    except ValueError:
+        return False
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+@dataclass(frozen=True)
+class Requirement:
+    """One setting the configured state depends on, without its value."""
+
+    key: str
+    satisfied: bool
+    source: str
+    secret: bool
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "satisfied": self.satisfied,
+            "source": self.source,
+            "secret": self.secret,
+        }
+
+
+@dataclass(frozen=True)
+class ConfigurationReport:
+    """Whether the engine is configured and what is still missing."""
+
+    configured: bool
+    missing: tuple[str, ...]
+    requirements: tuple[Requirement, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "configured": self.configured,
+            "missing": list(self.missing),
+            "requirements": [
+                item.as_dict() for item in self.requirements
+            ],
+        }
+
+    def describe(self) -> str:
+        if self.configured:
+            return "the engine is configured"
+        missing = ", ".join(self.missing) or "the model settings"
+        text = f"the engine is not configured: set {missing}"
+        satisfied = [
+            item.key for item in self.requirements if item.satisfied
+        ]
+        if satisfied:
+            text += (
+                "; "
+                + ", ".join(satisfied)
+                + " already satisfied by defaults or stored values"
+            )
+        return text
+
+
+def _origin(
+    setting: Setting,
+    *,
+    home: Path | None,
+    control: Path | None,
+    environ: Mapping[str, str],
+) -> str:
+    if _environment_raw(setting, environ) is not None:
+        return ENVIRONMENT
+    if _stored_raw(setting, home=home, control=control) is not None:
+        return STORED
+    return UNSET
+
+
+def _requirement(
+    key: str,
+    *,
+    home: Path | None,
+    control: Path | None,
+    environ: Mapping[str, str],
+    usable: Callable[[Any], bool],
+) -> Requirement:
+    setting = find(key)
+    try:
+        resolved = resolve(
+            key, home=home, control=control, environ=environ
+        )
+    except SettingsError:
+        return Requirement(
+            key,
+            False,
+            _origin(
+                setting, home=home, control=control, environ=environ
+            ),
+            setting.secret,
+        )
+    satisfied = bool(usable(resolved.value))
+    source = resolved.source if satisfied else _origin(
+        setting, home=home, control=control, environ=environ
+    )
+    return Requirement(key, satisfied, source, setting.secret)
+
+
+def configuration_report(
+    *,
+    home: Path | str | None = None,
+    control: Path | str | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> ConfigurationReport:
+    """Whether the engine is configured, and which minimal data is missing.
+
+    Configuration needs a model key with a usable model address and model
+    name, each from a stored, declared or environment value. No model call is
+    made and no secret value appears in the report.
+    """
+
+    env = environ if environ is not None else os.environ
+    home_path = Path(home) if home is not None else current_home()
+    control_path = Path(control) if control is not None else None
+    requirements = (
+        _requirement(
+            MODEL_KEY_SETTING,
+            home=home_path,
+            control=control_path,
+            environ=env,
+            usable=lambda value: bool(
+                isinstance(value, str) and value.strip()
+            ),
+        ),
+        _requirement(
+            MODEL_ADDRESS_SETTING,
+            home=home_path,
+            control=control_path,
+            environ=env,
+            usable=usable_address,
+        ),
+        _requirement(
+            MODEL_NAME_SETTING,
+            home=home_path,
+            control=control_path,
+            environ=env,
+            usable=lambda value: bool(
+                isinstance(value, str) and value.strip()
+            ),
+        ),
+    )
+    missing = tuple(
+        item.key for item in requirements if not item.satisfied
+    )
+    return ConfigurationReport(not missing, missing, requirements)
 
 
 # Views --------------------------------------------------------------------

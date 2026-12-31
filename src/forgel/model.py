@@ -75,6 +75,39 @@ def _unavailable(seconds: float) -> ModelUnavailable:
     )
 
 
+def _key_endpoint_explanation(base_url: str, detail: str) -> str:
+    address = (
+        base_url.strip()
+        if isinstance(base_url, str) and base_url.strip()
+        else "(not set)"
+    )
+    return (
+        "the model key and endpoint pair does not work: one of the two is "
+        "specified incorrectly; check "
+        f"{settings_store.MODEL_KEY_SETTING} and "
+        f"{settings_store.MODEL_ADDRESS_SETTING} "
+        f"(address in use: {address}). {detail}"
+    )
+
+
+def _credential_refused_detail(status: int) -> str:
+    return (
+        "the endpoint refused the presented credential "
+        f"(HTTP {status})"
+    )
+
+
+def _address_not_model_detail(status: int) -> str:
+    return f"the address does not serve a model (HTTP {status})"
+
+
+def _missing_address_detail() -> str:
+    return (
+        f"{settings_store.MODEL_ADDRESS_SETTING} is missing or not a "
+        "usable address"
+    )
+
+
 def _answer_content(body: Mapping[str, Any]) -> str | None:
     """The text of the first answer, or ``None`` for an empty answer."""
 
@@ -365,6 +398,14 @@ class OpenAICompatibleClient:
         if tools:
             payload["tools"] = [dict(tool) for tool in tools]
             payload["tool_choice"] = "auto"
+        if not settings_store.usable_address(self.config.base_url):
+            raise ModelError(
+                self._redact(
+                    _key_endpoint_explanation(
+                        self.config.base_url, _missing_address_detail()
+                    )
+                )
+            )
         request_url = f"{self.config.base_url.rstrip('/')}/chat/completions"
         attempts = max(1, min(int(self.config.retries) + 1, 10))
         body: Any = None
@@ -399,6 +440,24 @@ class OpenAICompatibleClient:
                             progress.mark_read(len(data))
                     body = json.loads(data.decode("utf-8"))
             except urllib.error.HTTPError as exc:
+                if exc.code in {401, 403}:
+                    raise ModelError(
+                        self._redact(
+                            _key_endpoint_explanation(
+                                self.config.base_url,
+                                _credential_refused_detail(exc.code),
+                            )
+                        )
+                    ) from exc
+                if exc.code == 404:
+                    raise ModelError(
+                        self._redact(
+                            _key_endpoint_explanation(
+                                self.config.base_url,
+                                _address_not_model_detail(exc.code),
+                            )
+                        )
+                    ) from exc
                 if exc.code in {429, 500, 502, 503, 504} and (
                     attempt < attempts
                 ):
@@ -439,21 +498,25 @@ class OpenAICompatibleClient:
                     self._retry_sleep(attempt)
                     continue
                 raise ModelError(
-                    "model endpoint returned invalid JSON"
+                    self._redact("model endpoint returned invalid JSON")
                 ) from exc
             except UnicodeDecodeError as exc:
                 if attempt < attempts:
                     self._retry_sleep(attempt)
                     continue
                 raise ModelError(
-                    "model endpoint returned an unreadable body"
+                    self._redact(
+                        "model endpoint returned an unreadable body"
+                    )
                 ) from exc
             if not isinstance(body, dict):
                 if attempt < attempts:
                     self._retry_sleep(attempt)
                     continue
                 raise ModelError(
-                    "model endpoint returned an unexpected response"
+                    self._redact(
+                        "model endpoint returned an unexpected response"
+                    )
                 )
             usage = body.get("usage")
             if isinstance(usage, dict):
@@ -466,10 +529,14 @@ class OpenAICompatibleClient:
             if attempt < attempts:
                 self._retry_sleep(attempt)
                 continue
-            raise ModelError("model endpoint returned an empty answer")
+            raise ModelError(
+                self._redact("model endpoint returned an empty answer")
+            )
         if body is None:
-            raise ModelError("model request failed")
-        raise ModelError("model endpoint returned an empty answer")
+            raise ModelError(self._redact("model request failed"))
+        raise ModelError(
+            self._redact("model endpoint returned an empty answer")
+        )
 
     def _complete(
         self,
@@ -494,6 +561,14 @@ class OpenAICompatibleClient:
         """
 
         self.budget.start()
+        if not settings_store.usable_address(self.config.base_url):
+            raise ModelError(
+                self._redact(
+                    _key_endpoint_explanation(
+                        self.config.base_url, _missing_address_detail()
+                    )
+                )
+            )
         payload: dict[str, Any] = {
             "model": model or DEFAULT_MODEL,
             "messages": [
@@ -580,6 +655,24 @@ class OpenAICompatibleClient:
                             self.last_stream_whole = whole
                             yield content
             except urllib.error.HTTPError as exc:
+                if exc.code in {401, 403}:
+                    raise ModelError(
+                        self._redact(
+                            _key_endpoint_explanation(
+                                self.config.base_url,
+                                _credential_refused_detail(exc.code),
+                            )
+                        )
+                    ) from exc
+                if exc.code == 404:
+                    raise ModelError(
+                        self._redact(
+                            _key_endpoint_explanation(
+                                self.config.base_url,
+                                _address_not_model_detail(exc.code),
+                            )
+                        )
+                    ) from exc
                 if (
                     exc.code in {429, 500, 502, 503, 504}
                     and attempt < attempts
@@ -613,7 +706,9 @@ class OpenAICompatibleClient:
                     self._retry_sleep(attempt)
                     continue
                 raise ModelError(
-                    "model endpoint returned an unreadable body"
+                    self._redact(
+                        "model endpoint returned an unreadable body"
+                    )
                 ) from exc
             if not produced:
                 # An empty answer is a transient provider failure, not a
@@ -622,9 +717,13 @@ class OpenAICompatibleClient:
                 if attempt < attempts:
                     self._retry_sleep(attempt)
                     continue
-                raise ModelError("model endpoint returned an empty answer")
+                raise ModelError(
+                    self._redact(
+                        "model endpoint returned an empty answer"
+                    )
+                )
             return
-        raise ModelError("model request failed")
+        raise ModelError(self._redact("model request failed"))
 
     def complete_with_tools(
         self,
@@ -1189,8 +1288,8 @@ def _build_model_client(
         )
     except settings_store.SettingsError as exc:
         if log:
-            log(f"[model] invalid model configuration: {exc}")
-        return None
+            log(f"[model] unusable model address: {exc}")
+        base_url = ""
     retries = _model_retries(home, env)
     if retries is None:
         if log:

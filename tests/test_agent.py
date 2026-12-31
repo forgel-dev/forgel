@@ -28,7 +28,7 @@ from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger, new_project_id
-from forgel.model import ScriptedModelClient
+from forgel.model import ModelError, ScriptedModelClient
 from forgel.program_manifest import entries as manifest_entries
 from forgel.program_manifest import set_entries
 from forgel.repo_tools import RepoActionError, execute_repo_action
@@ -1298,6 +1298,29 @@ class AgentTest(unittest.TestCase):
         result = agent.handle(project, "Hello", "@tester")
         self.assertEqual(result.kind, "error")
         self.assertIn("Model call failed", result.text)
+
+    def test_a_key_endpoint_failure_reaches_the_message_answer(self) -> None:
+        explanation = (
+            "the model key and endpoint pair does not work: one of the two "
+            "is specified incorrectly; check model.api_key and "
+            "models.base_url (address in use: https://example.test/v1). "
+            "the endpoint refused the presented credential (HTTP 401)"
+        )
+
+        class BrokenPairClient:
+            def complete(self, messages, model=None):  # noqa: ANN001
+                raise ModelError(explanation)
+
+        project = self._project("Alpha", "An alpha brief.")
+        agent = ProjectAgent(
+            self.settings, self.ledger, BrokenPairClient()
+        )
+        with patch("forgel.agent.time.sleep"):
+            result = agent.handle(project, "Hello", "@tester")
+        self.assertEqual(result.kind, "error")
+        self.assertIn("model key and endpoint pair does not work", result.text)
+        self.assertIn("model.api_key", result.text)
+        self.assertIn("models.base_url", result.text)
 
     def test_context_and_history_do_not_cross_projects(self) -> None:
         alpha = self._project("Alpha Marker", "Alpha brief marker.")

@@ -40,6 +40,7 @@ SETTINGS_OPERATIONS = frozenset(
         "settings-get",
         "settings-set",
         "settings-unset",
+        "settings-state",
     }
 )
 
@@ -150,6 +151,7 @@ _PARAMS: dict[str, dict[str, str]] = {
         "project": "str",
         "session": "str",
     },
+    "settings-state": {"project": "str", "session": "str"},
     COMMAND_OPERATION: {"argv": "str_list"},
     STREAM_OPERATION: {"project": "str"},
 }

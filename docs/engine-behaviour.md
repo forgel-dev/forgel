@@ -518,6 +518,25 @@ and with which credentials. A local run can be served by a driver outside the
 engine that supplies the answer, so a local run spends no paid model budget
 while the engine still makes the request and works from the reply.
 
+**Configured state.** The engine reports whether it is configured without
+calling the model: a model key is the only required setting, the model address
+and the model name have defaults or stored values, and every other setting is
+optional. When it is not configured the report names the minimal settings that
+must still be set, and the engine's diagnostic report reaches the same
+conclusion and names the same missing setting. No secret value appears in any
+report.
+
+**A key/endpoint pair that does not work.** When a model call fails because the
+endpoint refuses the presented credential, the configured address serves no
+model, or a model key is present with no usable address, the failure delivered
+to the caller explains that the model key and endpoint pair does not work and
+that one of the two is specified incorrectly. It names the model key setting,
+the model address setting and the address in use, never contains the model key
+value, is attempted once without retry, and is not reported as model-service
+unavailability. Rate limiting, temporary model-service failures, timeouts,
+dropped or refused connections and empty or unusable answers keep their own
+wording, retry behaviour and outcome.
+
 **Retry and give-up.** An answer that is unavailable or unusable — no
 connection, a refused or failed response, a response that cannot be read, an
 empty answer — is asked for again before the engine gives up, whether a paid
@@ -564,6 +583,14 @@ confirm each of the following from the text above:
 - a deployment chooses where the model is reached and with which credentials,
   and a local run can be served by a driver outside the engine that supplies
   the answer at no paid model budget;
+- the engine reports whether it is configured without a model call, naming the
+  model key as the only required setting with defaults or stored values for the
+  model address and model name, naming what is still missing, and disclosing no
+  secret value;
+- a key/endpoint pair that does not work is explained as a pair failure naming
+  both settings and the address in use, without the key value, attempted once
+  and not as model-service unavailability, while other failures keep their
+  wording, retry behaviour and outcome;
 - an unavailable or unusable answer is asked for again before the engine gives
   up, whatever serves the answer;
 - a call whose transfers stop growing is frozen and stopped, a connection that

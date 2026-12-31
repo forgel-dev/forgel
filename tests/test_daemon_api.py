@@ -46,6 +46,7 @@ from forgel.program_manifest import set_entries
 from forgel.projects import create_project
 from forgel.tasks import create_task, get_task, update_task
 from tests import http_support
+from tests.model_endpoint_stub import LocalModelEndpoint
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
@@ -71,6 +72,7 @@ BASE_CLIENT_OPERATIONS = (
     "settings-get",
     "settings-set",
     "settings-unset",
+    "settings-state",
 )
 
 ERROR_CODES = frozenset(
@@ -320,6 +322,7 @@ class ContractOperationsTest(unittest.TestCase):
             "settings-get": {"key": "daemon.interval"},
             "settings-set": {"key": "daemon.max_projects", "value": "5"},
             "settings-unset": {"key": "daemon.max_projects"},
+            "settings-state": {},
         }
 
     def test_every_base_operation_returns_a_structured_result(self) -> None:
@@ -969,6 +972,53 @@ class ContractBehaviourTest(unittest.TestCase):
             self.assertEqual(
                 (repo / "README.md").read_text(encoding="utf-8"), "# app\n"
             )
+
+    def test_a_key_endpoint_failure_reaches_a_failed_client_operation(
+        self,
+    ) -> None:
+        _layout, repo = self._project_repo()
+        with LocalModelEndpoint(expected_key="accepted-key") as endpoint:
+            environment = {
+                **self._script_env(),
+                "FORGEL_MODEL_MODE": "auto",
+                "FORGEL_MODEL_API_KEY": "wrong-key",
+                "FORGEL_MODEL_BASE_URL": endpoint.base_url,
+            }
+            with _running_daemon(self.home) as path:
+                result, output = _exchange(
+                    path,
+                    _request(
+                        "plan",
+                        {
+                            "project": self.project,
+                            "goal": "Ship the feature",
+                        },
+                        {
+                            "cwd": str(repo),
+                            "env": environment,
+                            "surface": "json",
+                            "stdin": {"present": False},
+                        },
+                    ),
+                )
+        assert result is not None
+        rendered = (
+            json.dumps(result)
+            + "\n"
+            + "\n".join(data for _stream, data in output)
+        )
+        self.assertIn("model key and endpoint pair does not work", rendered)
+        self.assertIn("model.api_key", rendered)
+        self.assertIn("models.base_url", rendered)
+        self.assertNotIn("wrong-key", rendered)
+        self.assertNotIn("model request failed after", rendered)
+        self.assertGreaterEqual(len(endpoint.requests), 1)
+        self.assertTrue(
+            all(
+                request["authorization"] == "Bearer wrong-key"
+                for request in endpoint.requests
+            )
+        )
 
     def test_an_input_request_lets_a_running_operation_continue_to_its_outcome(
         self,

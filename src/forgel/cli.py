@@ -1598,6 +1598,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             ),
         ),
     )
+    from . import settings as settings_store
     from .model_profiles import adapter_for
 
     adapter = adapter_for("")
@@ -1652,15 +1653,18 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         report("sandbox", _say("cli_doctor_local"))
 
-    model = build_model_client(settings.home, log=lambda _m: None)
-    if model is None:
+    configured = settings_store.configuration_report(home=settings.home)
+    if not configured.configured:
         report(
             "model",
-            _say("cli_doctor_model_missing"),
+            _say(
+                "cli_doctor_model_missing",
+                missing=", ".join(configured.missing),
+            ),
             False,
         )
     else:
-        report("model", type(model).__name__)
+        report("model", _say("cli_doctor_model_configured"))
 
     github = GithubAuth(settings.home)
     status = github.status(_UI_LANG)
