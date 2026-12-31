@@ -508,15 +508,43 @@ and records the decision in the ledger and `docs/program/approvals.md`.
 
 ### Configuration
 
-Configuration has two layers. Daemon settings live in
-`$FORGEL_HOME/config.toml` and cover the polling cadence, the model endpoint
-and network access (`daemon.network_access`, disabled by default). Project
-settings stay in the project's `forgel.toml`:
-QA runtime, jurisdiction, model names, budget, release, simplicity,
-refactoring and the real end-to-end verification (`[e2e] enabled`, on by
-default). `/config` shows every value with its source. Turn e2e off only by an
-explicit owner command or an explicit owner decision in chat; while it is off,
-the e2e step is skipped and the process works without it.
+The engine owns one settings catalog: every runtime setting it reads is
+described there with the value it accepts and the rule it must satisfy, its
+default (or that it has none), its scope — engine-wide, per project or a
+secret — a description, whether it is a secret, whether a change takes effect
+immediately or needs a restart, and the environment names that override it.
+
+Only settings in the catalog can be stored or changed. A name outside it —
+including a name shaped like an environment variable — is refused with a
+clear message, and an invalid value names the setting and the rule it broke;
+in both cases nothing is stored and the effective value stays as it was.
+
+The effective value of a setting is the environment value over the stored
+value over the default. Every answer reports where the effective value comes
+from, and when an environment value overrides a stored one the answer names
+the override and the stored value beneath it. A restart-requiring setting
+says so when it is changed, and the running engine keeps its current value
+until it restarts; an immediately applied setting is used by the engine's
+subsequent work without a restart. Removing a stored value returns the
+setting to its environment value or to its default.
+
+Engine-wide settings live in `$FORGEL_HOME/config.toml`, project settings in
+the project's `forgel.toml` and secrets in the engine secret store, and
+configuration already present there or in the environment keeps its meaning
+and its effect. Secrets are stored only in the secret store, are shown as a
+masked placeholder with whether they are set and from where, are confirmed
+without repeating the value, and are never part of an error message, a
+conversation, an input history, a record or a report. A secret value must be
+a single non-empty line.
+
+Bootstrap and connection settings — where the engine and its data live and
+which daemon a client talks to — are not configuration; they stay with the
+command line and the installer.
+
+`/config` shows every value with its source. Turn the real end-to-end
+verification (`e2e.enabled`, on by default) off only by an explicit owner
+command or an explicit owner decision in chat; while it is off, the e2e step
+is skipped and the process works without it.
 
 ```text
 /config set qa.runtime docker

@@ -47,7 +47,6 @@ from .native_tools import (
     ActionDeclaration,
 )
 from .program_manifest import entries as manifest_entries
-from .project_config import ConfigError, load_project_config
 from .release_train import load_release
 from .runtime_model import process_model
 from .repo_tools import (
@@ -1302,13 +1301,18 @@ other tasks recorded before it or between its commits is not part of it.
 def _review_window(
     settings: Settings, layout: ProjectLayout
 ) -> int:
+    from . import settings as settings_store
+
     try:
-        config = load_project_config(layout.control)
-    except ConfigError:
+        return int(
+            settings_store.value(
+                "models.context_window",
+                control=layout.control,
+                default=settings.context_window,
+            )
+        )
+    except settings_store.SettingsError:
         return settings.context_window
-    if config is None:
-        return settings.context_window
-    return config.models.context_window
 
 
 def _expected_criteria(

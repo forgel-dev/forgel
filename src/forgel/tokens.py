@@ -14,7 +14,6 @@ Set ``FORGEL_TOKENIZER=heuristic`` to force the dependency-free path.
 from __future__ import annotations
 
 import math
-import os
 from typing import Any
 
 from .model_profiles import profile_for
@@ -26,9 +25,12 @@ _UNAVAILABLE = object()
 
 
 def _force_heuristic() -> bool:
-    return os.environ.get("FORGEL_TOKENIZER", "auto").strip().lower() == (
-        "heuristic"
-    )
+    from . import settings as settings_store
+
+    try:
+        return settings_store.value("runtime.tokenizer") == "heuristic"
+    except settings_store.SettingsError:
+        return False
 
 
 def _encoder(model: str = "") -> Any:

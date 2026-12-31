@@ -52,9 +52,13 @@ OBSERVE_HISTORY = 40
 
 
 def _number(name: str, default: float) -> float:
+    """One timing setting, resolved through the engine settings catalog."""
+
+    from . import settings as settings_store
+
     try:
-        value = float(os.environ.get(name, ""))
-    except (TypeError, ValueError):
+        value = float(settings_store.value(name))
+    except (settings_store.SettingsError, TypeError, ValueError):
         return default
     return value if value > 0 else default
 
@@ -80,9 +84,11 @@ def diagnosis_seconds() -> float:
 def no_verdict_checks() -> int:
     """How many consecutive judge calls without any answer a call may survive."""
 
+    from . import settings as settings_store
+
     try:
-        value = int(os.environ.get("FORGEL_WATCHDOG_NO_VERDICT", ""))
-    except (TypeError, ValueError):
+        value = int(settings_store.value("FORGEL_WATCHDOG_NO_VERDICT"))
+    except (settings_store.SettingsError, TypeError, ValueError):
         return NO_VERDICT_CHECKS
     return value if value > 0 else NO_VERDICT_CHECKS
 

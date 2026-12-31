@@ -1,47 +1,19 @@
-"""Runtime configuration for the core."""
+"""Runtime configuration for the core.
+
+Every runtime value this module reads comes from :mod:`forgel.settings`,
+the engine's one settings catalog: the environment value over the stored
+value over the catalog's default. The paths that decide where the engine
+and its bundled data live are bootstrap settings and stay here.
+"""
 
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import model_adapters
+from . import settings as settings_store
 from .model_profiles import default_profile
-
-SANDBOX_MODES = {"local", "docker"}
-SANDBOX_NETWORKS = {"none", "bridge"}
-MEMORY_LIMIT = re.compile(r"\d+(\.\d+)?[bkmgBKMG]?")
-
-
-def _env_bool(name: str, default: bool = False) -> bool:
-    value = os.environ.get(name, "").strip().lower()
-    if not value:
-        return default
-    if value in {"1", "true", "yes", "on"}:
-        return True
-    if value in {"0", "false", "no", "off"}:
-        return False
-    raise ValueError(f"{name} must be a boolean")
-
-
-def _env_list(name: str) -> tuple[str, ...]:
-    value = os.environ.get(name, "")
-    return tuple(item.strip() for item in value.split(",") if item.strip())
-
-
-def _env_price(name: str, default: float) -> float:
-    value = os.environ.get(name, "").strip()
-    if not value:
-        return default
-    try:
-        price = float(value)
-    except ValueError as exc:
-        raise ValueError(f"{name} must be a number") from exc
-    if price < 0:
-        raise ValueError(f"{name} must not be negative")
-    return price
 
 
 @dataclass(frozen=True)
@@ -88,11 +60,16 @@ class Settings:
 
     @classmethod
     def from_env(cls, home: str | Path | None = None) -> Settings:
-        """Build settings from an optional explicit home and environment variables."""
+        """Build settings from an optional explicit home and the catalog."""
 
-        home_path = Path(home) if home is not None else Path(
-            os.environ.get("FORGEL_HOME", Path.home() / ".forgel")
-        )
+        home_path = (
+            Path(home)
+            if home is not None
+            else Path(os.environ.get("FORGEL_HOME", Path.home() / ".forgel"))
+        ).expanduser().resolve()
+        # Readers that have no home of their own resolve stored values from
+        # the engine home this process works in.
+        settings_store.bind_home(home_path)
         package_dir = Path(__file__).resolve().parent
         repo_root = package_dir.parents[1]
         # The wheel carries the data under ``forgel/data``; a source checkout
@@ -111,124 +88,42 @@ class Settings:
         jurisdiction_path = Path(
             os.environ.get("FORGEL_JURISDICTIONS", default_jurisdictions)
         )
-        qa_runtime = os.environ.get("FORGEL_QA_RUNTIME", "auto").lower()
-        if qa_runtime not in {"auto", "docker", "local"}:
-            raise ValueError(
-                "FORGEL_QA_RUNTIME must be one of: auto, docker, local"
-            )
-        sandbox = (
-            os.environ.get("FORGEL_SANDBOX", "local").strip().lower()
-            or "local"
-        )
-        if sandbox not in SANDBOX_MODES:
-            raise ValueError(
-                "FORGEL_SANDBOX must be one of: local, docker"
-            )
-        sandbox_network = (
-            os.environ.get("FORGEL_SANDBOX_NETWORK", "none").strip().lower()
-            or "none"
-        )
-        if sandbox_network not in SANDBOX_NETWORKS:
-            raise ValueError(
-                "FORGEL_SANDBOX_NETWORK must be one of: none, bridge"
-            )
-        sandbox_cpus = (
-            os.environ.get("FORGEL_SANDBOX_CPUS", "2").strip() or "2"
-        )
-        try:
-            cpus_value = float(sandbox_cpus)
-        except ValueError as exc:
-            raise ValueError("FORGEL_SANDBOX_CPUS must be a number") from exc
-        if cpus_value <= 0:
-            raise ValueError("FORGEL_SANDBOX_CPUS must be positive")
-        sandbox_memory = (
-            os.environ.get("FORGEL_SANDBOX_MEMORY", "2g").strip() or "2g"
-        )
-        if not MEMORY_LIMIT.fullmatch(sandbox_memory):
-            raise ValueError(
-                "FORGEL_SANDBOX_MEMORY must look like 512m or 2g"
-            )
-        pids_raw = (
-            os.environ.get("FORGEL_SANDBOX_PIDS", "512").strip() or "512"
-        )
-        if not pids_raw.isdigit() or int(pids_raw) <= 0:
-            raise ValueError("FORGEL_SANDBOX_PIDS must be a positive integer")
-        profile = default_profile()
-        context_raw = (
-            os.environ.get(
-                "FORGEL_CONTEXT_WINDOW", str(profile.context_window)
-            ).strip()
-            or str(profile.context_window)
-        )
-        if not context_raw.isdigit() or int(context_raw) < 4096:
-            raise ValueError(
-                "FORGEL_CONTEXT_WINDOW must be an integer of at least 4096"
-            )
-        peak_policy = model_adapters.policy_from_env()
-        if peak_policy not in model_adapters.POLICIES:
-            raise ValueError(
-                "FORGEL_PEAK_POLICY must be one of: off_peak, always"
-            )
-        peak_hours = model_adapters.hours_from_env()
-        model_adapters.parse_hours(peak_hours)
-        backoff_raw = (
-            os.environ.get(
-                "FORGEL_TASK_RETRY_BACKOFF", "1,5,15,30,60"
-            ).strip()
-            or "1,5,15,30,60"
-        )
-        backoff: list[int] = []
-        for part in backoff_raw.split(","):
-            part = part.strip()
-            if not part.isdigit() or int(part) <= 0:
-                raise ValueError(
-                    "FORGEL_TASK_RETRY_BACKOFF must be positive "
-                    "minutes, e.g. 1,5,15,30,60"
-                )
-            backoff.append(int(part))
-        if not backoff:
-            raise ValueError("FORGEL_TASK_RETRY_BACKOFF must not be empty")
+
+        def read(key: str) -> object:
+            try:
+                return settings_store.value(key, home=home_path)
+            except settings_store.SettingsError as exc:
+                raise ValueError(str(exc)) from exc
+
         return cls(
-            home=home_path.expanduser().resolve(),
+            home=home_path,
             registry_path=registry_path.expanduser().resolve(),
             templates_path=templates_path,
             jurisdiction_path=jurisdiction_path.expanduser().resolve(),
-            qa_runtime=qa_runtime,
-            sandbox=sandbox,
-            sandbox_host=os.environ.get("FORGEL_SANDBOX_HOST", "").strip(),
-            sandbox_image=os.environ.get("FORGEL_SANDBOX_IMAGE", "").strip(),
-            sandbox_projects_root=os.environ.get(
-                "FORGEL_SANDBOX_PROJECTS_ROOT", ""
-            ).strip(),
-            sandbox_network=sandbox_network,
-            sandbox_cpus=sandbox_cpus,
-            sandbox_memory=sandbox_memory,
-            sandbox_pids=int(pids_raw),
-            sandbox_images=_env_list("FORGEL_SANDBOX_IMAGES"),
-            sandbox_require_digest=_env_bool(
-                "FORGEL_SANDBOX_REQUIRE_DIGEST", False
-            ),
-            sandbox_read_only=_env_bool("FORGEL_SANDBOX_READ_ONLY", True),
-            context_window=int(context_raw),
-            model_input_price=_env_price(
-                "FORGEL_MODEL_INPUT_PRICE",
-                default_profile().input_price,
-            ),
-            model_cache_input_price=_env_price(
-                "FORGEL_MODEL_CACHE_INPUT_PRICE", 0.0
-            ),
-            model_output_price=_env_price(
-                "FORGEL_MODEL_OUTPUT_PRICE",
-                default_profile().output_price,
-            ),
-            peak_policy=peak_policy,
-            peak_hours=peak_hours,
-            timezone=os.environ.get("FORGEL_TIMEZONE", "").strip(),
-            task_qa=_env_bool("FORGEL_TASK_QA", True),
-            task_review=_env_bool("FORGEL_TASK_REVIEW", True),
-            free_text_spec=_env_bool("FORGEL_FREE_TEXT_SPEC", True),
-            product_agent=_env_bool("FORGEL_PRODUCT_AGENT", True),
-            retry_backoff=tuple(backoff),
+            qa_runtime=str(read("qa.runtime")),
+            sandbox=str(read("sandbox.mode")),
+            sandbox_host=str(read("sandbox.host")),
+            sandbox_image=str(read("sandbox.image")),
+            sandbox_projects_root=str(read("sandbox.projects_root")),
+            sandbox_network=str(read("sandbox.network")),
+            sandbox_cpus=str(read("sandbox.cpus")),
+            sandbox_memory=str(read("sandbox.memory")),
+            sandbox_pids=int(read("sandbox.pids")),  # type: ignore[arg-type]
+            sandbox_images=tuple(read("sandbox.images")),  # type: ignore[arg-type]
+            sandbox_require_digest=bool(read("sandbox.require_digest")),
+            sandbox_read_only=bool(read("sandbox.read_only")),
+            context_window=int(read("models.context_window")),  # type: ignore[arg-type]
+            model_input_price=float(read("models.input_price")),  # type: ignore[arg-type]
+            model_cache_input_price=float(read("models.cache_input_price")),  # type: ignore[arg-type]
+            model_output_price=float(read("models.output_price")),  # type: ignore[arg-type]
+            peak_policy=str(read("models.peak_policy")),
+            peak_hours=str(read("models.peak_hours")),
+            timezone=str(read("runtime.timezone")),
+            task_qa=bool(read("task.qa")),
+            task_review=bool(read("task.review")),
+            free_text_spec=bool(read("task.free_text_spec")),
+            product_agent=bool(read("product.agent")),
+            retry_backoff=tuple(read("task.retry_backoff")),  # type: ignore[arg-type]
         )
 
     @property

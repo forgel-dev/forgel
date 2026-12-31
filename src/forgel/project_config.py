@@ -2,24 +2,35 @@
 
 TOML is used because it is explicit, readable, and parsed by the standard
 library. The project file is the most specific configuration layer; explicit
-runtime settings still win where they must.
+runtime settings still win where they must. Every project setting, its
+default and its validation rule come from :mod:`forgel.settings`, the
+engine's one settings catalog.
 """
 
 from __future__ import annotations
 
-import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from . import model_adapters
+from . import settings as settings_store
 from .model_profiles import default_profile
 
 _DEFAULT_PROFILE = default_profile()
 
-VALID_QA_RUNTIMES = {"auto", "docker", "local"}
-VALID_GIT_AUTH = {"auto", "github_app", "pat", "deploy_key"}
-VALID_GIT_MERGE = {"auto", "human"}
+
+def _default(key: str) -> Any:
+    return settings_store.default_of(key)
+
+
+def _choices(key: str) -> set[str]:
+    return set(settings_store.find(key).value.choices)
+
+
+VALID_QA_RUNTIMES = _choices("qa.runtime")
+VALID_GIT_AUTH = _choices("git.auth")
+VALID_GIT_MERGE = _choices("git.merge")
 
 
 class ConfigError(RuntimeError):
@@ -28,65 +39,65 @@ class ConfigError(RuntimeError):
 
 @dataclass(frozen=True)
 class QAConfig:
-    runtime: str = "auto"
+    runtime: str = _default("qa.runtime")
 
 
 @dataclass(frozen=True)
 class JurisdictionConfig:
-    pack: str = "ru"
+    pack: str = _default("jurisdiction.pack")
 
 
 @dataclass(frozen=True)
 class ModelsConfig:
-    default: str = _DEFAULT_PROFILE.default_model
-    architecture: str = _DEFAULT_PROFILE.default_model
-    context_window: int = _DEFAULT_PROFILE.context_window
-    peak_policy: str = _DEFAULT_PROFILE.peak_policy
+    default: str = _default("models.default")
+    architecture: str = _default("models.architecture")
+    context_window: int = _default("models.context_window")
+    peak_policy: str = _default("models.peak_policy")
 
 
 @dataclass(frozen=True)
 class BudgetConfig:
-    per_feature_usd: float = 10.0
-    per_project_usd: float = 300.0
+    per_feature_usd: float = _default("budget.per_feature_usd")
+    per_project_usd: float = _default("budget.per_project_usd")
 
 
 @dataclass(frozen=True)
 class ReleaseConfig:
-    auto_patch: bool = False
-    propose_minor: bool = False
+    auto_patch: bool = _default("release.auto_patch")
+    propose_minor: bool = _default("release.propose_minor")
 
 
 @dataclass(frozen=True)
 class SimplicityConfig:
-    enabled: bool = True
-    max_added_lines: int = 400
-    max_new_config_keys: int = 2
-    max_compat_markers: int = 0
+    enabled: bool = _default("simplicity.enabled")
+    max_added_lines: int = _default("simplicity.max_added_lines")
+    max_new_config_keys: int = _default("simplicity.max_new_config_keys")
+    max_compat_markers: int = _default("simplicity.max_compat_markers")
 
 
 @dataclass(frozen=True)
 class RefactoringConfig:
-    enabled: bool = True
-    budget_percent: int = 10
-    allow_auto_targeted: bool = True
+    enabled: bool = _default("refactoring.enabled")
+    budget_percent: int = _default("refactoring.budget_percent")
+    allow_auto_targeted: bool = _default("refactoring.allow_auto_targeted")
 
 
 @dataclass(frozen=True)
 class E2EConfig:
-    enabled: bool = True
+    enabled: bool = _default("e2e.enabled")
 
 
 @dataclass(frozen=True)
 class GitConfig:
     provider: str = "github"
-    auth: str = "auto"
-    org: str = ""
-    base_branch: str = "main"
-    branch_prefix: str = "forgel/"
-    draft_pr: bool = True
-    require_ci: bool = True
-    merge: str = "auto"
-    auto_revert_on_failure: bool = True
+    auth: str = _default("git.auth")
+    org: str = _default("git.org")
+    base_branch: str = _default("git.base_branch")
+    branch_prefix: str = _default("git.branch_prefix")
+    draft_pr: bool = _default("git.draft_pr")
+    require_ci: bool = _default("git.require_ci")
+    merge: str = _default("git.merge")
+    auto_revert_on_failure: bool = _default("git.auto_revert_on_failure")
 
 
 @dataclass(frozen=True)
@@ -200,34 +211,32 @@ def _section(data: dict[str, object], name: str) -> dict[str, object]:
     return value
 
 
-def _context_window(models: dict[str, object]) -> int:
-    value = models.get(
-        "context_window", _DEFAULT_PROFILE.context_window
-    )
+def _toml_text(value: object) -> str:
     if isinstance(value, bool):
-        raise ConfigError("forgel.toml: models.context_window must be an integer")
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return str(value)
+
+
+def _field(section: str, values: dict[str, object], name: str) -> Any:
+    """One project setting, validated by the engine settings catalog."""
+
+    key = f"{section}.{name}"
+    setting = settings_store.find(key)
+    if name not in values:
+        return setting.default
+    raw = values[name]
+    if setting.kind == "boolean":
+        if not isinstance(raw, bool):
+            raise ConfigError(f"forgel.toml: {key} must be a boolean")
+        return raw
+    if isinstance(raw, bool):
+        raise ConfigError(f"forgel.toml: {key}: {setting.rule}")
     try:
-        window = int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError) as exc:
-        raise ConfigError(
-            "forgel.toml: models.context_window must be an integer"
-        ) from exc
-    if window < 4096:
-        raise ConfigError(
-            "forgel.toml: models.context_window must be at least 4096"
-        )
-    return window
-
-
-def _peak_policy(models: dict[str, object]) -> str:
-    value = str(
-        models.get("peak_policy", _DEFAULT_PROFILE.peak_policy)
-    ).strip().lower()
-    if value not in model_adapters.POLICIES:
-        raise ConfigError(
-            "forgel.toml: models.peak_policy must be off_peak or always"
-        )
-    return value
+        return setting.value.parse(_toml_text(raw))
+    except ValueError as exc:
+        raise ConfigError(f"forgel.toml: {key}: {exc}") from exc
 
 
 def load_project_config(workspace: Path) -> ProjectConfig | None:
@@ -250,119 +259,60 @@ def load_project_config(workspace: Path) -> ProjectConfig | None:
     e2e = _section(data, "e2e")
     git = _section(data, "git")
 
-    runtime = str(qa.get("runtime", "auto"))
-    if runtime not in VALID_QA_RUNTIMES:
-        raise ConfigError(
-            f"forgel.toml: qa.runtime must be one of {sorted(VALID_QA_RUNTIMES)}"
-        )
-
-    per_feature = float(budget.get("per_feature_usd", 10.0))
-    per_project = float(budget.get("per_project_usd", 300.0))
-    if per_feature < 0 or per_project < 0:
-        raise ConfigError("forgel.toml: budget values must be non-negative")
-
-    auto_patch = release.get("auto_patch", False)
-    propose_minor = release.get("propose_minor", False)
-    if not isinstance(auto_patch, bool) or not isinstance(propose_minor, bool):
-        raise ConfigError("forgel.toml: [release] values must be booleans")
-
-    simplicity_enabled = simplicity.get("enabled", True)
-    if not isinstance(simplicity_enabled, bool):
-        raise ConfigError("forgel.toml: simplicity.enabled must be a boolean")
-    max_added_lines = int(simplicity.get("max_added_lines", 400))
-    max_new_config_keys = int(simplicity.get("max_new_config_keys", 2))
-    max_compat_markers = int(simplicity.get("max_compat_markers", 0))
-    if min(max_added_lines, max_new_config_keys, max_compat_markers) < 0:
-        raise ConfigError("forgel.toml: simplicity limits must be non-negative")
-
-    refactoring_enabled = refactoring.get("enabled", True)
-    allow_auto_targeted = refactoring.get("allow_auto_targeted", True)
-    if not isinstance(refactoring_enabled, bool) or not isinstance(
-        allow_auto_targeted, bool
-    ):
-        raise ConfigError("forgel.toml: [refactoring] flags must be booleans")
-    refactor_budget_percent = int(refactoring.get("budget_percent", 10))
-    if refactor_budget_percent < 0:
-        raise ConfigError("forgel.toml: refactoring.budget_percent must be non-negative")
-
-    e2e_enabled = e2e.get("enabled", True)
-    if not isinstance(e2e_enabled, bool):
-        raise ConfigError("forgel.toml: e2e.enabled must be a boolean")
-
-    git_auth = str(git.get("auth", "auto"))
-    if git_auth not in VALID_GIT_AUTH:
-        raise ConfigError(
-            f"forgel.toml: git.auth must be one of {sorted(VALID_GIT_AUTH)}"
-        )
-    git_merge = str(git.get("merge", "auto"))
-    if git_merge not in VALID_GIT_MERGE:
-        raise ConfigError(
-            f"forgel.toml: git.merge must be one of {sorted(VALID_GIT_MERGE)}"
-        )
-    git_base = str(git.get("base_branch", "main")).strip()
-    if not git_base or any(char.isspace() for char in git_base):
-        raise ConfigError("forgel.toml: git.base_branch must be a branch name")
-    git_prefix = str(git.get("branch_prefix", "forgel/"))
-    if " " in git_prefix:
-        raise ConfigError("forgel.toml: git.branch_prefix must not contain spaces")
-    git_org = str(git.get("org", "")).strip()
-    if git_org and not re.fullmatch(r"[A-Za-z0-9_.-]+", git_org):
-        raise ConfigError("forgel.toml: git.org must be a GitHub owner name")
-    git_draft = git.get("draft_pr", True)
-    git_require_ci = git.get("require_ci", True)
-    git_revert = git.get("auto_revert_on_failure", True)
-    if not all(
-        isinstance(value, bool)
-        for value in (git_draft, git_require_ci, git_revert)
-    ):
-        raise ConfigError("forgel.toml: [git] flags must be booleans")
-
     return ProjectConfig(
         name=str(project["name"]) if "name" in project else None,
         recipe=str(project["recipe"]) if "recipe" in project else None,
-        qa=QAConfig(runtime=runtime),
-        jurisdiction=JurisdictionConfig(pack=str(jurisdiction.get("pack", "ru"))),
+        qa=QAConfig(runtime=_field("qa", qa, "runtime")),
+        jurisdiction=JurisdictionConfig(
+            pack=_field("jurisdiction", jurisdiction, "pack")
+        ),
         models=ModelsConfig(
-            default=str(
-                models.get("default", _DEFAULT_PROFILE.default_model)
-            ),
-            architecture=str(
-                models.get(
-                    "architecture", _DEFAULT_PROFILE.default_model
-                )
-            ),
-            context_window=_context_window(models),
-            peak_policy=_peak_policy(models),
+            default=_field("models", models, "default"),
+            architecture=_field("models", models, "architecture"),
+            context_window=_field("models", models, "context_window"),
+            peak_policy=_field("models", models, "peak_policy"),
         ),
         budget=BudgetConfig(
-            per_feature_usd=per_feature,
-            per_project_usd=per_project,
+            per_feature_usd=_field("budget", budget, "per_feature_usd"),
+            per_project_usd=_field("budget", budget, "per_project_usd"),
         ),
         release=ReleaseConfig(
-            auto_patch=auto_patch,
-            propose_minor=propose_minor,
+            auto_patch=_field("release", release, "auto_patch"),
+            propose_minor=_field("release", release, "propose_minor"),
         ),
         simplicity=SimplicityConfig(
-            enabled=simplicity_enabled,
-            max_added_lines=max_added_lines,
-            max_new_config_keys=max_new_config_keys,
-            max_compat_markers=max_compat_markers,
+            enabled=_field("simplicity", simplicity, "enabled"),
+            max_added_lines=_field(
+                "simplicity", simplicity, "max_added_lines"
+            ),
+            max_new_config_keys=_field(
+                "simplicity", simplicity, "max_new_config_keys"
+            ),
+            max_compat_markers=_field(
+                "simplicity", simplicity, "max_compat_markers"
+            ),
         ),
         refactoring=RefactoringConfig(
-            enabled=refactoring_enabled,
-            budget_percent=refactor_budget_percent,
-            allow_auto_targeted=allow_auto_targeted,
+            enabled=_field("refactoring", refactoring, "enabled"),
+            budget_percent=_field(
+                "refactoring", refactoring, "budget_percent"
+            ),
+            allow_auto_targeted=_field(
+                "refactoring", refactoring, "allow_auto_targeted"
+            ),
         ),
-        e2e=E2EConfig(enabled=e2e_enabled),
+        e2e=E2EConfig(enabled=_field("e2e", e2e, "enabled")),
         git=GitConfig(
             provider=str(git.get("provider", "github")),
-            auth=git_auth,
-            org=git_org,
-            base_branch=git_base,
-            branch_prefix=git_prefix,
-            draft_pr=git_draft,
-            require_ci=git_require_ci,
-            merge=git_merge,
-            auto_revert_on_failure=git_revert,
+            auth=_field("git", git, "auth"),
+            org=_field("git", git, "org"),
+            base_branch=_field("git", git, "base_branch"),
+            branch_prefix=_field("git", git, "branch_prefix"),
+            draft_pr=_field("git", git, "draft_pr"),
+            require_ci=_field("git", git, "require_ci"),
+            merge=_field("git", git, "merge"),
+            auto_revert_on_failure=_field(
+                "git", git, "auto_revert_on_failure"
+            ),
         ),
     )

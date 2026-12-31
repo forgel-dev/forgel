@@ -2386,7 +2386,7 @@ def build_parser() -> argparse.ArgumentParser:
     daemon.add_argument("--ensure", action="store_true")
     daemon.add_argument("--status", action="store_true")
     daemon.add_argument("--stop", action="store_true")
-    daemon.add_argument("--interval", type=float, default=5.0)
+    daemon.add_argument("--interval", type=float, default=None)
     daemon.add_argument("--once", action="store_true")
     daemon.add_argument("--max-cycles", type=int, default=None)
     daemon.set_defaults(func=cmd_daemon)

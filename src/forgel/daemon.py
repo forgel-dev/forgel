@@ -189,7 +189,9 @@ def cycle_running(ledger: Ledger, layout: ProjectLayout) -> bool:
 
     if not project_resolution.work_in_progress(layout):
         return False
-    stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
+    stale = _timed_seconds(
+        _ledger_home(ledger), "FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS
+    )
     return ledger.daemon_lock_owner(stale) is not None
 
 
@@ -2223,12 +2225,39 @@ DAEMON_STALE_SECONDS = 1_200.0
 DAEMON_STOP_SECONDS = 10.0
 
 
-def _daemon_seconds(name: str, default: float) -> float:
+def _timed_seconds(
+    home: Path | None, name: str, default: float
+) -> float:
+    """One daemon timing, resolved through the engine settings catalog."""
+
+    from . import settings as settings_store
+
     try:
-        value = float(os.environ.get(name, ""))
-    except (TypeError, ValueError):
+        value = float(settings_store.value(name, home=home))
+    except (settings_store.SettingsError, TypeError, ValueError):
         return default
     return value if value > 0 else default
+
+
+def _ledger_home(ledger: Ledger) -> Path:
+    """The engine home a ledger belongs to."""
+
+    return Path(getattr(ledger, "path", Path.cwd())).expanduser().parent
+
+
+def _poll_seconds(settings: Settings, fallback: float) -> float:
+    """How long the daemon waits between control cycles."""
+
+    from . import settings as settings_store
+
+    try:
+        return float(
+            settings_store.value(
+                "daemon.interval", home=Path(settings.home)
+            )
+        )
+    except settings_store.SettingsError:
+        return fallback
 
 
 def daemon_identity() -> tuple[int, str]:
@@ -2379,8 +2408,8 @@ def _is_own_worker(pid: int, home: Path) -> bool:
 def _live_daemon_owner(ledger: Ledger) -> dict[str, Any] | None:
     """The live worker recorded for this home, or None when it is gone."""
 
-    stale_seconds = _daemon_seconds(
-        "FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS
+    stale_seconds = _timed_seconds(
+        _ledger_home(ledger), "FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS
     )
     owner = ledger.daemon_lock_owner(stale_seconds)
     if owner is None:
@@ -2498,7 +2527,9 @@ def stop_daemon(
     wait = (
         limit
         if limit is not None
-        else _daemon_seconds("FORGEL_DAEMON_STOP", DAEMON_STOP_SECONDS)
+        else _timed_seconds(
+            Path(settings.home), "FORGEL_DAEMON_STOP", DAEMON_STOP_SECONDS
+        )
     )
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
@@ -2546,7 +2577,8 @@ def acquire_daemon(
     """
 
     pid, host = daemon_identity()
-    stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
+    home = _ledger_home(ledger)
+    stale = _timed_seconds(home, "FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
     if not ledger.acquire_daemon_lock(pid, host, stale, _worker_version()):
         owner = ledger.daemon_lock_owner(stale)
         if owner is not None:
@@ -2560,8 +2592,8 @@ def acquire_daemon(
         return None
     stop = threading.Event()
     lost = threading.Event()
-    interval = _daemon_seconds(
-        "FORGEL_DAEMON_HEARTBEAT", DAEMON_HEARTBEAT_SECONDS
+    interval = _timed_seconds(
+        home, "FORGEL_DAEMON_HEARTBEAT", DAEMON_HEARTBEAT_SECONDS
     )
 
     def beat() -> None:
@@ -2666,6 +2698,12 @@ def ensure_daemon(
     from . import sqlite_requirement
 
     sqlite_requirement.require_supported()
+
+    def _daemon_seconds(name: str, default: float) -> float:
+        """Daemon timings resolved from this engine home."""
+
+        return _timed_seconds(Path(settings.home), name, default)
+
     stale = _daemon_seconds("FORGEL_DAEMON_STALE", DAEMON_STALE_SECONDS)
     owner = ledger.daemon_lock_owner(stale)
     if owner is not None:
@@ -2771,15 +2809,44 @@ def close_stale_activity(
 def run_daemon(
     settings: Settings,
     ledger: Ledger,
-    interval: float = 5.0,
+    interval: float | None = None,
     once: bool = False,
     max_cycles: int | None = None,
     log: Callable[[str], None] = print,
     client: ModelClient | None = None,
 ) -> int:
-    """Run the control-plane loop. Returns the number of cycles executed."""
+    """Run the control-plane loop. Returns the number of cycles executed.
 
-    from . import daemon_config, sqlite_requirement
+    ``interval`` overrides the configured cycle cadence; without one the
+    ``daemon.interval`` setting applies and is read again on every cycle.
+    """
+
+    from . import settings as settings_store
+
+    with settings_store.use_home(settings.home):
+        return _run_daemon(
+            settings,
+            ledger,
+            interval=interval,
+            once=once,
+            max_cycles=max_cycles,
+            log=log,
+            client=client,
+        )
+
+
+def _run_daemon(
+    settings: Settings,
+    ledger: Ledger,
+    interval: float | None = None,
+    once: bool = False,
+    max_cycles: int | None = None,
+    log: Callable[[str], None] = print,
+    client: ModelClient | None = None,
+) -> int:
+    """The control-plane loop itself; see :func:`run_daemon`."""
+
+    from . import daemon_config, settings as settings_store, sqlite_requirement
 
     sqlite_requirement.require_supported()
     if log is print:
@@ -2792,9 +2859,19 @@ def run_daemon(
                 pass
 
         log = stable_log
+    configured_interval = interval is None
     try:
         daemon_config.max_projects(Path(settings.home))
-    except daemon_config.DaemonConfigError as exc:
+        if interval is None:
+            interval = float(
+                settings_store.value(
+                    "daemon.interval", home=Path(settings.home)
+                )
+            )
+    except (
+        daemon_config.DaemonConfigError,
+        settings_store.SettingsError,
+    ) as exc:
         log(f"[daemon] {exc}")
         return 0
     lease = acquire_daemon(ledger, log)
@@ -2885,7 +2962,11 @@ def run_daemon(
                 cycles += 1
                 if once or (max_cycles is not None and cycles >= max_cycles):
                     return cycles
-                wait = interval
+                wait = (
+                    _poll_seconds(settings, interval)
+                    if configured_interval
+                    else interval
+                )
                 if changed_while_running:
                     wait = 0.1
                 elif not processed:

@@ -16,6 +16,8 @@ from typing import Any
 def toml_literal(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(toml_literal(item) for item in value) + "]"
     if isinstance(value, (int, float)):
         return repr(value)
     return json.dumps(str(value))
@@ -69,6 +71,32 @@ def set_value(path: Path, section: str, key: str, literal: str) -> None:
             while insert_at > start + 1 and not lines[insert_at - 1].strip():
                 insert_at -= 1
             lines.insert(insert_at, new_line)
+    _write_lines(path, lines)
+
+
+def remove_value(path: Path, section: str, key: str) -> bool:
+    """Delete ``section.key`` from a TOML file; true when it was there."""
+
+    path = Path(path)
+    if not path.exists():
+        return False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    span = _find_section(lines, section)
+    if span is None:
+        return False
+    start, end = span
+    for index in range(start + 1, end):
+        stripped = lines[index].strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.split("=", 1)[0].strip() == key:
+            del lines[index]
+            _write_lines(path, lines)
+            return True
+    return False
+
+
+def _write_lines(path: Path, lines: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")

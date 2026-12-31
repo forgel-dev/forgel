@@ -21,9 +21,8 @@ from typing import Any, Callable, Iterator, Mapping, Protocol, Sequence
 
 from .artifacts import write_json
 
-from . import daemon_config
+from . import settings as settings_store
 from .model_profiles import default_profile
-from .project_config import ConfigError, load_project_config
 from .secrets import get_secret
 
 DEFAULT_MODEL = default_profile().default_model
@@ -1049,17 +1048,16 @@ class ScriptedModelClient:
 def project_model_name(
     control: Path, environ: Mapping[str, str] | None = None
 ) -> str:
-    env = environ if environ is not None else os.environ
-    override = env.get("FORGEL_MODEL_NAME", "").strip()
-    if override:
-        return override
+    """The project's model: environment over project over the default."""
+
     try:
-        config = load_project_config(control)
-    except (ConfigError, OSError):
-        config = None
-    if config is not None and config.models.default:
-        return config.models.default
-    return DEFAULT_MODEL
+        return str(
+            settings_store.value(
+                "models.default", control=control, environ=environ
+            )
+        )
+    except settings_store.SettingsError:
+        return DEFAULT_MODEL
 
 
 def _build_model_client(
@@ -1070,13 +1068,28 @@ def _build_model_client(
     """Build the configured client, or return ``None`` when no model is set."""
 
     env = environ if environ is not None else os.environ
-    mode = env.get("FORGEL_MODEL_MODE", "auto").strip().lower()
+    try:
+        mode = str(
+            settings_store.value("models.mode", home=home, environ=env)
+        )
+    except settings_store.SettingsError as exc:
+        if log:
+            log(f"[model] invalid model setting: {exc}")
+        return None
     if mode == "off":
         return None
     if mode in {"bridge", "subagent"}:
-        directory = Path(
-            env.get("FORGEL_MODEL_BRIDGE_DIR", home / "model-bridge")
-        )
+        try:
+            bridge = str(
+                settings_store.value(
+                    "models.bridge_dir", home=home, environ=env
+                )
+            )
+        except settings_store.SettingsError as exc:
+            if log:
+                log(f"[model] invalid model setting: {exc}")
+            return None
+        directory = Path(bridge) if bridge else home / "model-bridge"
         return BridgeModelClient(directory)
     if mode == "script":
         path = home / "model-script.json"
@@ -1100,31 +1113,22 @@ def _build_model_client(
     key = get_secret(home, "model.api_key", env)
     if not key:
         return None
-    base_url = env.get("FORGEL_MODEL_BASE_URL", "").strip()
-    if not base_url:
-        try:
-            base_url = str(daemon_config.get_value(home, "models.base_url"))
-        except daemon_config.DaemonConfigError as exc:
-            if log:
-                log(f"[model] invalid daemon configuration: {exc}")
-            return None
-    if not base_url.startswith(("http://", "https://")):
-        if log:
-            log(f"[model] invalid base URL: {base_url!r}")
-        return None
     try:
-        retries = int(env.get("FORGEL_MODEL_RETRIES", "5"))
-    except ValueError:
-        retries = 5
-    retries = max(0, min(retries, 10))
-    backoff: list[float] = []
-    for item in env.get("FORGEL_MODEL_RETRY_BACKOFF", "1,3,9").split(","):
-        try:
-            value = float(item.strip())
-        except ValueError:
-            continue
-        if value >= 0:
-            backoff.append(value)
+        base_url = str(
+            settings_store.value("models.base_url", home=home, environ=env)
+        )
+        retries = int(
+            settings_store.value("models.retries", home=home, environ=env)
+        )
+        backoff = tuple(
+            settings_store.value(
+                "models.retry_backoff", home=home, environ=env
+            )
+        )
+    except settings_store.SettingsError as exc:
+        if log:
+            log(f"[model] invalid model configuration: {exc}")
+        return None
     return OpenAICompatibleClient(
         ModelConfig(
             base_url=base_url,
@@ -1150,8 +1154,10 @@ def answers_supplied_locally(
 
     if client is not None and bool(getattr(client, "answers_local", False)):
         return True
-    env = environ if environ is not None else os.environ
-    mode = env.get("FORGEL_MODEL_MODE", "auto").strip().lower()
+    try:
+        mode = str(settings_store.value("models.mode", environ=environ))
+    except settings_store.SettingsError:
+        return False
     return mode in LOCAL_ANSWER_MODES
 
 

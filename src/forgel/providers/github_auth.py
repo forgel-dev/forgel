@@ -85,9 +85,15 @@ class GithubAuth:
     ) -> None:
         self.home = home
         self.env = environ if environ is not None else os.environ
+        from .. import settings as settings_store
+
         self.api_base = (
             api_base
-            or self.env.get("FORGEL_GITHUB_API_BASE", DEFAULT_API_BASE)
+            or str(
+                settings_store.value(
+                    "github.api_base", environ=self.env
+                )
+            )
         ).rstrip("/")
         self._cached: AuthToken | None = None
 

@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import command_output, git_ops
+from . import command_output, git_ops, settings as settings_store
 from .artifacts import ensure_dir, write_json, write_text
 from . import product
 from .adopt_layout import (
@@ -777,7 +777,9 @@ def _maybe_create_remote(
             ),
         )
     client = GithubAPI(token.token, api_base=auth_client.api_base)
-    org = os.environ.get("FORGEL_GITHUB_ORG", "").strip()
+    org = str(
+        settings_store.value("github.org", home=settings.home)
+    ).strip()
     if org:
         owner = org
     elif token.kind == "pat":
@@ -1465,7 +1467,7 @@ def _resolve_owner(
     owner = (
         org
         or configured
-        or os.environ.get("FORGEL_GITHUB_ORG", "")
+        or str(settings_store.value("github.org"))
         or _project_owner(layout)
     ).strip()
     if owner:

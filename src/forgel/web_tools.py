@@ -10,7 +10,6 @@ import html as html_module
 import http.client
 import ipaddress
 import json
-import os
 import re
 import socket
 import urllib.error
@@ -419,9 +418,14 @@ def provider_for(
     to the keyless public-web provider.
     """
 
-    override = os.environ.get(
-        "FORGEL_RESEARCH_PROVIDER", ""
-    ).strip().lower()
+    from . import settings as settings_store
+
+    try:
+        override = str(
+            settings_store.value("runtime.research_provider")
+        ).lower()
+    except settings_store.SettingsError:
+        override = ""
     choice = override or profile_for(model).research
     if choice == "deepseek":
         config = getattr(client, "config", None)
@@ -432,10 +436,16 @@ def provider_for(
         base_url = str(getattr(config, "base_url", "") or "").strip()
         api_key = str(getattr(config, "api_key", "") or "").strip()
         if settings is not None:
+            home = getattr(settings, "home", None)
             if not base_url:
-                base_url = os.environ.get(
-                    "FORGEL_MODEL_BASE_URL", ""
-                ).strip()
+                try:
+                    base_url = str(
+                        settings_store.value(
+                            "models.base_url", home=home
+                        )
+                    ).strip()
+                except settings_store.SettingsError:
+                    base_url = ""
             if not api_key:
                 try:
                     api_key = get_secret(

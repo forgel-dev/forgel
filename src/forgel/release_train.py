@@ -54,7 +54,6 @@ from .model import (
 from .model_output import json_objects, looks_like_tool_markup
 from .native_tools import Action, ActionDeclaration, ParsedAction
 from .program_manifest import entries as manifest_entries
-from .project_config import ConfigError, load_project_config
 from .session_context import budget_for
 from .tokens import count_tokens
 from .presets import (
@@ -2162,13 +2161,18 @@ def _diff_block(text: str, path: str) -> str:
 def _audit_window(settings: Settings, layout: ProjectLayout) -> int:
     """The model context window the audit diff must fit into."""
 
+    from . import settings as settings_store
+
     try:
-        config = load_project_config(layout.control)
-    except (ConfigError, OSError):
+        return int(
+            settings_store.value(
+                "models.context_window",
+                control=layout.control,
+                default=settings.context_window,
+            )
+        )
+    except settings_store.SettingsError:
         return settings.context_window
-    if config is None:
-        return settings.context_window
-    return config.models.context_window
 
 
 def _audit_diff_fits(

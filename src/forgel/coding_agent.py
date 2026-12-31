@@ -56,7 +56,6 @@ from .model import (
 )
 from .pricing import token_cost
 from .program_manifest import entries as manifest_entries
-from .project_config import ConfigError, load_project_config
 from .coding_tools import TOOL_NAMES, TOOL_SPECS
 from .context_window import (
     CONTEXT_ACTION,
@@ -1127,13 +1126,18 @@ class CodingAgent:
         )
 
     def _context_window(self, layout: ProjectLayout) -> int:
+        from . import settings as settings_store
+
         try:
-            config = load_project_config(layout.control)
-        except ConfigError:
-            config = None
-        if config is not None:
-            return config.models.context_window
-        return self.settings.context_window
+            return int(
+                settings_store.value(
+                    "models.context_window",
+                    control=layout.control,
+                    default=self.settings.context_window,
+                )
+            )
+        except settings_store.SettingsError:
+            return self.settings.context_window
 
     # ------------------------------------------------------------------ run
 

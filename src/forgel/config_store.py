@@ -3,11 +3,12 @@
 Two layers, one view:
 
 * project: ``forgel.toml`` in the project's control directory;
-* daemon: ``$FORGEL_HOME/config.toml``.
+* engine: ``$FORGEL_HOME/config.toml``.
 
-Only whitelisted keys can be changed from the console. Every write is
-validated by parsing the file again; an invalid value restores the previous
-file content.
+Every setting, its default, its validation rule and the source of its
+effective value come from :mod:`forgel.settings`, the engine's one settings
+catalog. Only catalog settings can be changed; every write is validated
+before the file changes and restored when the new value cannot be read back.
 """
 
 from __future__ import annotations
@@ -16,10 +17,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import daemon_config, model_adapters
+from . import settings as settings_store
 from .project_config import (
-    VALID_GIT_AUTH,
-    VALID_GIT_MERGE,
     BudgetConfig,
     ConfigError,
     E2EConfig,
@@ -33,33 +32,11 @@ from .project_config import (
     SimplicityConfig,
     load_project_config,
 )
-from .toml_edit import set_value, toml_literal
 
 PROJECT_KINDS: dict[str, str] = {
-    "qa.runtime": "runtime",
-    "jurisdiction.pack": "str",
-    "models.default": "str",
-    "models.architecture": "str",
-    "models.peak_policy": "peak",
-    "budget.per_feature_usd": "float",
-    "budget.per_project_usd": "float",
-    "release.auto_patch": "bool",
-    "release.propose_minor": "bool",
-    "simplicity.enabled": "bool",
-    "simplicity.max_added_lines": "int",
-    "simplicity.max_new_config_keys": "int",
-    "simplicity.max_compat_markers": "int",
-    "refactoring.enabled": "bool",
-    "refactoring.budget_percent": "int",
-    "refactoring.allow_auto_targeted": "bool",
-    "e2e.enabled": "bool",
-    "git.base_branch": "str",
-    "git.branch_prefix": "str",
-    "git.auth": "auth",
-    "git.merge": "merge",
-    "git.require_ci": "bool",
-    "git.draft_pr": "bool",
-    "git.auto_revert_on_failure": "bool",
+    setting.key: setting.kind
+    for setting in settings_store.catalog()
+    if setting.scope == settings_store.PROJECT
 }
 
 
@@ -86,6 +63,7 @@ def project_values(control: Path) -> dict[str, Any]:
         "jurisdiction.pack": config.jurisdiction.pack,
         "models.default": config.models.default,
         "models.architecture": config.models.architecture,
+        "models.context_window": config.models.context_window,
         "models.peak_policy": config.models.peak_policy,
         "budget.per_feature_usd": config.budget.per_feature_usd,
         "budget.per_project_usd": config.budget.per_project_usd,
@@ -101,6 +79,7 @@ def project_values(control: Path) -> dict[str, Any]:
             config.refactoring.allow_auto_targeted
         ),
         "e2e.enabled": config.e2e.enabled,
+        "git.org": config.git.org,
         "git.base_branch": config.git.base_branch,
         "git.branch_prefix": config.git.branch_prefix,
         "git.auth": config.git.auth,
@@ -123,93 +102,40 @@ def _raw_project(control: Path) -> dict[str, Any]:
 
 
 def project_source(control: Path, key: str) -> str:
-    section, _, name = key.partition(".")
-    raw = _raw_project(control)
-    if isinstance(raw.get(section), dict) and name in raw[section]:
+    setting = _project_setting(key)
+    resolved = settings_store.resolve(setting.key, control=control)
+    if resolved.source == settings_store.ENVIRONMENT:
+        return "environment"
+    if resolved.source == settings_store.STORED:
         return "project"
     return "default"
 
 
-def _parse_float(key: str, raw: str) -> float:
+def _project_setting(key: str) -> settings_store.Setting:
     try:
-        value = float(raw)
-    except ValueError as exc:
-        raise ConfigError(f"{key} must be a number") from exc
-    if value < 0:
-        raise ConfigError(f"{key} must be non-negative")
-    return value
-
-
-def _parse_int(key: str, raw: str) -> int:
-    try:
-        value = int(raw)
-    except ValueError as exc:
-        raise ConfigError(f"{key} must be an integer") from exc
-    if value < 0:
-        raise ConfigError(f"{key} must be non-negative")
-    return value
+        setting = settings_store.find(key)
+    except settings_store.UnknownSettingError as exc:
+        raise ConfigError(f"unknown project setting {key!r}") from exc
+    if setting.scope != settings_store.PROJECT:
+        raise ConfigError(f"unknown project setting {key!r}")
+    return setting
 
 
 def parse_project_value(key: str, raw: str) -> Any:
-    kind = PROJECT_KINDS.get(key)
-    if kind is None:
-        raise ConfigError(f"unknown project setting {key!r}")
-    raw = raw.strip()
-    if kind == "runtime":
-        if raw not in {"auto", "docker", "local"}:
-            raise ConfigError("qa.runtime must be auto, docker or local")
-        return raw
-    if kind == "auth":
-        if raw not in VALID_GIT_AUTH:
-            raise ConfigError(
-                f"{key} must be one of {sorted(VALID_GIT_AUTH)}"
-            )
-        return raw
-    if kind == "merge":
-        if raw not in VALID_GIT_MERGE:
-            raise ConfigError(
-                f"{key} must be one of {sorted(VALID_GIT_MERGE)}"
-            )
-        return raw
-    if kind == "peak":
-        lowered = raw.lower()
-        if lowered not in model_adapters.POLICIES:
-            raise ConfigError(
-                f"{key} must be one of {sorted(model_adapters.POLICIES)}"
-            )
-        return lowered
-    if kind == "bool":
-        lowered = raw.lower()
-        if lowered in {"true", "1", "yes", "on"}:
-            return True
-        if lowered in {"false", "0", "no", "off"}:
-            return False
-        raise ConfigError(f"{key} must be true or false")
-    if kind == "int":
-        return _parse_int(key, raw)
-    if kind == "float":
-        return _parse_float(key, raw)
-    if not raw:
-        raise ConfigError(f"{key} must not be empty")
-    return raw
+    setting = _project_setting(key)
+    try:
+        return setting.value.parse(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{setting.key}: {exc}") from exc
 
 
 def set_project_value(control: Path, key: str, raw: str) -> Any:
-    path = control / "forgel.toml"
-    if not path.exists():
-        # A project without a config file still has defaults; the first
-        # explicit setting creates the file instead of refusing the edit.
-        path.write_text("# Project settings\n", encoding="utf-8")
-    value = parse_project_value(key, raw)
-    section, _, name = key.partition(".")
-    previous = path.read_text(encoding="utf-8")
-    set_value(path, section, name, toml_literal(value))
+    setting = _project_setting(key)
     try:
-        load_project_config(control)
-    except ConfigError:
-        path.write_text(previous, encoding="utf-8")
-        raise
-    return value
+        settings_store.set_value(setting.key, raw, control=control)
+    except settings_store.SettingsError as exc:
+        raise ConfigError(str(exc)) from exc
+    return setting.value.parse(raw)
 
 
 def format_value(value: Any) -> str:
@@ -217,7 +143,23 @@ def format_value(value: Any) -> str:
         return "true" if value else "false"
     if isinstance(value, float):
         return f"{value:g}"
+    if isinstance(value, (list, tuple)):
+        return ",".join(format_value(item) for item in value)
+    if value is None:
+        return ""
     return str(value)
+
+
+def _source_label(entry: settings_store.Entry, stored_name: str) -> str:
+    if entry.source == settings_store.ENVIRONMENT:
+        if entry.override:
+            return f"environment over {stored_name}"
+        return "environment"
+    if entry.source == settings_store.STORED:
+        return stored_name
+    if entry.source == settings_store.DEFAULT:
+        return "default"
+    return "none"
 
 
 def effective_view(home: Path, control: Path | None) -> str:
@@ -225,16 +167,22 @@ def effective_view(home: Path, control: Path | None) -> str:
     if control is None:
         lines.append("  no project selected (use /use <id>)")
     else:
-        values = project_values(control)
-        for key in PROJECT_KINDS:
-            source = project_source(control, key)
+        for setting in settings_store.catalog():
+            if setting.scope != settings_store.PROJECT:
+                continue
+            entry = settings_store.entry(setting.key, control=control)
+            label = _source_label(entry, "project")
             lines.append(
-                f"  {key} = {format_value(values[key])} ({source})"
+                f"  {setting.key} = {format_value(entry.value)} ({label})"
             )
     lines.append("")
     lines.append("Daemon settings:")
-    for key in daemon_config.SCHEMA:
-        value = daemon_config.get_value(home, key)
-        source = daemon_config.value_source(home, key)
-        lines.append(f"  {key} = {format_value(value)} ({source})")
+    for setting in settings_store.catalog():
+        if setting.scope != settings_store.ENGINE:
+            continue
+        entry = settings_store.entry(setting.key, home=home)
+        label = _source_label(entry, "daemon")
+        lines.append(
+            f"  {setting.key} = {format_value(entry.value)} ({label})"
+        )
     return "\n".join(lines)

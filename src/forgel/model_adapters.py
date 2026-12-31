@@ -76,18 +76,23 @@ def parse_hours(spec: str) -> list[tuple[int, int]]:
 
 
 def hours_from_env(environ: Mapping[str, str] | None = None) -> str:
-    env = environ if environ is not None else os.environ
-    return (
-        env.get("FORGEL_PEAK_HOURS", "").strip()
-        or env.get("DEEPSEEK_PEAK_HOURS", "").strip()
-        or DEEPSEEK_WINDOWS
+    """The effective peak windows, resolved through the settings catalog."""
+
+    from . import settings as settings_store
+
+    return str(
+        settings_store.value("models.peak_hours", environ=environ)
     )
 
 
 def policy_from_env(environ: Mapping[str, str] | None = None) -> str:
-    env = environ if environ is not None else os.environ
-    value = env.get("FORGEL_PEAK_POLICY", DEFAULT_POLICY).strip().lower()
-    return value or DEFAULT_POLICY
+    """The effective peak policy, resolved through the settings catalog."""
+
+    from . import settings as settings_store
+
+    return str(
+        settings_store.value("models.peak_policy", environ=environ)
+    )
 
 
 def _in_peak(hour: int, windows: Sequence[tuple[int, int]]) -> bool:
@@ -304,18 +309,20 @@ def status_text(
 
 
 def project_policy(settings: object, control: object) -> str:
-    """The project's policy, falling back to the runtime setting."""
+    """The project's policy: environment over project over runtime default."""
 
-    from .project_config import ConfigError, load_project_config
+    from . import settings as settings_store
 
     fallback = str(getattr(settings, "peak_policy", "always"))
     try:
-        config = load_project_config(control)  # type: ignore[arg-type]
-    except ConfigError:
-        config = None
-    if config is None:
+        resolved = settings_store.resolve(
+            "models.peak_policy", control=control  # type: ignore[arg-type]
+        )
+    except settings_store.SettingsError:
         return fallback
-    return config.models.peak_policy
+    if resolved.source == settings_store.DEFAULT:
+        return fallback
+    return str(resolved.value)
 
 
 # --------------------------------------------------------------------------

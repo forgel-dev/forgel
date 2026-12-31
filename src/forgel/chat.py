@@ -15,7 +15,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from . import config_store, daemon_config, model_adapters, pending, product, specs
+from . import (
+    config_store,
+    daemon_config,
+    model_adapters,
+    pending,
+    product,
+    specs,
+)
+from . import settings as settings_store
 from .model_profiles import adapter_for
 from .i18n import has as _has
 from .i18n import t as _t
@@ -69,7 +77,6 @@ from .providers.github_api import GithubAPIError
 from .providers.github_auth import GithubAuthError
 from .secrets import (
     SECRETS_FILENAME,
-    SECRET_KEYS,
     SecretError,
     delete_secret,
     secret_status,
@@ -1852,29 +1859,29 @@ class CommandRouter:
             )
         key, value = tokens[1], tokens[2]
 
-        if key in daemon_config.SCHEMA:
-            try:
-                daemon_config.set_value(self.settings.home, key, value)
-            except daemon_config.DaemonConfigError as exc:
-                return self._error(chat_id, "chat_error", error=exc)
-            current = daemon_config.get_value(self.settings.home, key)
-            note = ""
-            if key in {"daemon.interval", "daemon.network_access"}:
-                note = self._text(chat_id, "chat_config_restart")
+        try:
+            setting = settings_store.find(key)
+        except settings_store.UnknownSettingError:
             return Reply(
                 self._text(
                     chat_id,
-                    "chat_config_set_daemon",
-                    key=key,
-                    value=config_store.format_value(current),
-                    note=note,
+                    "chat_config_unknown",
+                    project_keys=", ".join(
+                        sorted(config_store.PROJECT_KINDS)
+                    ),
+                    daemon_keys=", ".join(sorted(daemon_config.SCHEMA)),
                 )
             )
-        if key in SECRET_KEYS:
+        if setting.secret:
             return Reply(
-                self._text(chat_id, "chat_config_secret", key=key)
+                self._text(chat_id, "chat_config_secret", key=setting.key)
             )
-        if key in config_store.PROJECT_KINDS:
+        note = (
+            self._text(chat_id, "chat_config_restart")
+            if setting.restart
+            else ""
+        )
+        if setting.scope == settings_store.PROJECT:
             project = self._selected(chat_id)
             if isinstance(project, Reply):
                 return project
@@ -1886,26 +1893,34 @@ class CommandRouter:
                     render_project_config(project["name"]),
                 )
             try:
-                typed = config_store.set_project_value(control, key, value)
-            except (ConfigError, OSError) as exc:
+                config_store.set_project_value(control, setting.key, value)
+                current = settings_store.value(
+                    setting.key, control=control
+                )
+            except (ConfigError, settings_store.SettingsError, OSError) as exc:
                 return self._error(chat_id, "chat_error", error=exc)
             return Reply(
                 self._text(
                     chat_id,
                     "chat_config_set_project",
-                    key=key,
-                    value=config_store.format_value(typed),
+                    key=setting.key,
+                    value=config_store.format_value(current),
                     project=project["id"],
                 )
+                + note
             )
+        try:
+            daemon_config.set_value(self.settings.home, setting.key, value)
+            current = daemon_config.get_value(self.settings.home, setting.key)
+        except daemon_config.DaemonConfigError as exc:
+            return self._error(chat_id, "chat_error", error=exc)
         return Reply(
             self._text(
                 chat_id,
-                "chat_config_unknown",
-                project_keys=", ".join(
-                    sorted(config_store.PROJECT_KINDS)
-                ),
-                daemon_keys=", ".join(sorted(daemon_config.SCHEMA)),
+                "chat_config_set_daemon",
+                key=setting.key,
+                value=config_store.format_value(current),
+                note=note,
             )
         )
 
