@@ -7,7 +7,7 @@
   "plan_id": "20261231114501_deploy-is-deleted-everywhere-the-console",
   "scope": {},
   "created_at": "2026-12-31T12:28:26+00:00",
-  "status": "finalizing",
+  "status": "released",
   "tasks": [
     "20261231122826_remove-the-deploy-capability-from-the-en",
     "20261231122826_make-the-agent-action-vocabulary-and-the",
@@ -22,11 +22,13 @@
       "preset": "python",
       "planned_version": "0.26.0",
       "version": "0.26.0",
-      "status": "pending",
-      "tag": "",
-      "sha": "",
-      "release": "",
-      "detail": ""
+      "status": "released",
+      "tag": "v0.26.0",
+      "sha": "323e6d405a3d4b8e24cd2c7d3d97eecaf10e37bb",
+      "release": "https://github.com/forgel-dev/forgel/releases/tag/v0.26.0",
+      "detail": "",
+      "version_files": [],
+      "release_refs": []
     }
   },
   "audit": {
@@ -393,9 +395,9 @@
     ]
   },
   "control_push": {},
-  "finalized_at": "",
+  "finalized_at": "2026-12-31T16:44:01+00:00",
   "detail": "",
-  "revision": 11,
+  "revision": 13,
   "state_history": [
     {
       "status": "planned",
@@ -412,6 +414,10 @@
     {
       "status": "finalizing",
       "at": "2026-12-31T16:43:34+00:00"
+    },
+    {
+      "status": "released",
+      "at": "2026-12-31T16:44:01+00:00"
     }
   ],
   "roadmap_entry": {

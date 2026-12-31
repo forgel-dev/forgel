@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Remove deploy and clean the obsolete command layer
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-31T12:28:26+00:00
 - Plan: `20261231114501_deploy-is-deleted-everywhere-the-console`
 
@@ -17,7 +17,7 @@ Deploy is deleted everywhere: the console deploy command, the engine command-lin
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.25.0, releases 0.26.0
+- `main` — released, preset python, base 0.25.0, releases 0.26.0
 
 ## Tasks
 
