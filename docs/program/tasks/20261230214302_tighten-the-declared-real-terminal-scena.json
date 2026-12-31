@@ -56,7 +56,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -93,11 +93,15 @@
     {
       "status": "running",
       "at": "2026-12-31T10:08:13+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T10:13:34+00:00"
     }
   ],
   "created_at": "2026-12-30T21:43:02+00:00",
   "started_at": "2026-12-31T10:03:15+00:00",
-  "finished_at": "2026-12-31T10:08:13+00:00",
+  "finished_at": "2026-12-31T10:13:34+00:00",
   "result": {
     "summary": "Addressed the reviewer feedback on the declared real-terminal task_accept scenario in place, keeping its name, position in the declared scenario set, state reset and every other declared scenario unchanged.\n\nWhat changed:\n- tests/e2e/run_client_terminal_e2e.py:\n  - Removed the engine-refusal escape: accept_command_not_carried_out now requires the installed client's own refusal (the command named, the offered commands named, non-zero exit status, exactly one structured failure, no success answer and no acceptance outcome); accept_prompt_not_carried_out now requires the prompt's statement that no offered command matches the typed text and no acceptance outcome, so an engine refusal of a forwarded request or typed text merely staying in the input window returns false in both helpers.\n  - Removed the added `unknowntaskaction` mark from UNKNOWN_REQUEST_MARKS so an engine \"unknown task action\" refusal stays an unknown-request refusal.\n  - Restored the four slash-request observations of task_accept: typing `/accept` offers no suggestion entry; the prompt states in plain words that none of the offered commands matches the typed text; the extended `/accept <task>` still offers no suggestion entry and keeps the no-match statement; pressing Enter leaves the typed text in the input window, sends nothing (model-service request and prompt counters and the engine's ledger event count unchanged) and shows no acceptance outcome.\n  - Restored the command-form check to the client's own refusal with a failure status, the offered commands named, one structured failure and no acceptance outcome; kept the unchanged finished task, the absent acceptance record, the engine view with no accept action or stage, and the rework leg from the same prompt with the stated reason readable.\n  - Updated the scenario docstring to the client-refusal behavior.\n- tests/test_client_terminal_decisions.py: flipped the engine-refusal tests to assert that an engine \"unknown task action\" refusal is not a client refusal, added a test that typed text merely remaining in the input is not a prompt refusal, added a test that a client command refusal must carry exactly one structured failure, and updated the module docstring. No check was deleted or weakened.\n- tests/e2e/README.md: already describes the client's own refusal and the rework path from the same prompt; no change was needed in this pass.\n\nTesting:\n- python3 -m unittest tests.test_client_terminal_decisions (30 tests pass).\n- python3 -m unittest tests.test_client_terminal_decisions tests.test_client_terminal_gate tests.test_client_terminal_verify tests.test_client_terminal_behaviours (130 tests pass).\n- make lint passes.\n- The single named scenario task_accept was run alone through the real-terminal gate (FORGEL_E2E_SCENARIOS=task_accept) and passed; the full declared e2e set belongs to QA.",
     "files_changed": [
@@ -1162,7 +1166,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
