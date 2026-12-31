@@ -62,7 +62,13 @@
   ],
   "constraints": [],
   "repo_id": "main",
-  "test_command": [],
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_command_surface_gate",
+    "tests.test_command_surface"
+  ],
   "assumptions": [],
   "plan_id": "20261231114501_deploy-is-deleted-everywhere-the-console",
   "plan_goal": "Deploy is deleted everywhere: the console deploy command, the engine command-line deploy capability, handlers, documentation and tests. The command layer is cleaned so nothing advertises or accepts what does not exist: chat actions and prompt instructions no longer list missing actions; a declared reject action is either removed or actually handled; task acceptance actions are gone; the controlling agent does not accept an obsolete accept operation and an unknown operation never silently becomes rework; dead unused rejection helper code is removed; the engine console command list, command help, doctor output and command documentation match the commands that actually exist; dead console commands are removed and live commands appear in help and in the console's suggestion/completion list. Release approval gates, reconciliation decisions, file-proposal decisions and acceptance criteria are unchanged.",
@@ -80,15 +86,326 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "pending",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
       "at": "2026-12-31T12:28:26+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T14:42:30+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T15:15:32+00:00"
     }
   ],
   "created_at": "2026-12-31T12:28:26+00:00",
-  "started_at": "",
-  "finished_at": "",
-  "result": {}
+  "started_at": "2026-12-31T14:42:30+00:00",
+  "finished_at": "2026-12-31T15:15:32+00:00",
+  "result": {
+    "summary": "Added the declared real-terminal `command_surface` end-to-end scenario to `tests/e2e/run_release_session_e2e.py`, which drives the real interactive engine console (`forgel chat`) on a pseudo-terminal and the real engine command line from a real terminal, with fresh isolated engine/project state per run and the external model's answers supplied through the engine's file bridge. Each checked property is reported under its own name: the console session is attached to a real interactive terminal; console help, its suggestion/completion offering and the console's handled commands name exactly the same 30 live commands; every one of those commands works in the session; removed commands `/deploy` and `/accept` are absent from help/completion and refused clearly without changing recorded state; the command line listing, help and `forgel doctor` diagnostic mention no deploy and `forgel deploy` is refused as an unknown command without changing project or task state; the listing, help, diagnostic and refusal names all exist; the chat agent's offered actions match the engine's executable action set, contain no removed action, and a removed action from the model is refused without changing task state; and the controlling agent refuses an unknown operation and the obsolete `accept` operation with a logged refusal, no rework, unchanged task state and unchanged release status. The scenario is registered in `SCENARIO_RUNNERS`/`SCENARIOS`, declared in `environment.yaml` in both the full e2e driver run and the named-scenario selection, and documented in `environment.yaml` comments and `tests/e2e/README.md`. Added `tests/test_command_surface_gate.py` for the declaration and for every property's failure sensitivity, and added a unit test for the console completion binding in `tests/test_command_surface.py`. Running the real-terminal proof exposed that console Tab completion was unreachable on macOS's libedit readline backend because the console only bound GNU-readline syntax; `src/forgel/console.py` now binds `rl_complete` for the editline backend and keeps `tab: complete` for GNU readline. Verified: `python3 -m unittest tests.test_command_surface_gate tests.test_command_surface` (34 passed), a wider related unit set (179 passed), and the declared scenario run twice from fresh state with matching signatures and reset within the proportionate limit (about 7.5s/run, 2.6s reset), plus the scenario run alongside sibling `confined_replan` with both green.",
+    "files_changed": [
+      "environment.yaml",
+      "src/forgel/console.py",
+      "tests/e2e/README.md",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/test_command_surface.py",
+      "tests/test_command_surface_gate.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel",
+          "deploy"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "forgel"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import subprocess,sys,time\nstart=time.monotonic()\nfor name in ['init','status','say','cost']:\n    subprocess.run([sys.executable,'-m','forgel',name,'--help'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nprint(round(time.monotonic()-start,2))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface_gate",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command_surface",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_tmp_probe",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface",
+          "tests.test_command_surface_gate",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command_surface",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command_surface",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface",
+          "tests.test_command_surface_gate",
+          "tests.test_release_selection_gate",
+          "tests.test_confined_replan_gate",
+          "tests.test_daemon_command_surface_gate",
+          "tests.test_console",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface_gate",
+          "tests.test_command_surface"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command_surface",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command_surface,confined_replan",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "FORGEL_E2E_SCENARIOS=command_surface",
+          "PYTHONPATH=src",
+          "python3",
+          "tests/e2e/run_release_session_e2e.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface_gate",
+          "tests.test_command_surface"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_surface_gate",
+          "tests.test_command_surface"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run\", \"type\": \"test_start\"}\npassed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001455, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run\", \"type\": \"test_finish\"}\nrunning tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set\", \"type\": \"test_start\"}\npassed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00124, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.9e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable\npassed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable (0.000s)\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000162, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000148, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 8e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.6e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails (0.000s)\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.4e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000127, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 6.4e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.2e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.1e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6.9e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.6e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property (0.000s)\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property (0.000s)\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.6e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 6.9e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 6.8e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000104, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000147, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.5e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.6e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 7.2e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails\", \"type\": \"test_start\"}\nrunning tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails\npassed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 6.9e-05, \"status\": \"passed\", \"test\": \"tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails\", \"type\": \"test_finish\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised\", \"type\": \"test_start\"}\npassed tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised (0.007s)\nFORGEL_TEST_EVENT {\"duration\": 0.007087, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised\", \"type\": \"test_finish\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted\", \"type\": \"test_start\"}\npassed tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.008602, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language\", \"type\": \"test_start\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language\npassed tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language (0.008s)\nFORGEL_TEST_EVENT {\"duration\": 0.007946, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language\", \"type\": \"test_finish\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change\", \"type\": \"test_start\"}\npassed tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change (0.012s)\nFORGEL_TEST_EVENT {\"duration\": 0.012204, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands\", \"type\": \"test_start\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands\npassed tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands (0.007s)\nFORGEL_TEST_EVENT {\"duration\": 0.007298, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend\", \"type\": \"test_start\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend\npassed tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend (0.031s)\nFORGEL_TEST_EVENT {\"duration\": 0.030529, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands\", \"type\": \"test_start\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands\npassed tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands (0.009s)\nFORGEL_TEST_EVENT {\"duration\": 0.009319, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change\", \"type\": \"test_start\"}\nrunning tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change\npassed tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change (0.013s)\n\n----------------------------------------------------------------------\nRan 34 tests in 0.102s\n\nFORGEL_TEST_EVENT {\"duration\": 0.012599, \"status\": \"passed\", \"test\": \"tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change\", \"type\": \"test_finish\"}\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 34, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The real engine is driven through `python -m forgel` (the engine's module entry) as the sibling release-session scenarios do, so the scenario needs no installation step and keeps the fresh-state reset cheap while every console, CLI, daemon, chat agent and controlling agent path is the real product.",
+      "The console is run with its documented `--no-daemon` option so command-surface checks do not start background work; the daemon path is exercised separately with a real `forgel daemon --once` run of the controlling agent.",
+      "Removed-command examples used to state the general absence property: console `/deploy` and `/accept`, CLI `deploy`, chat actions `accept`/`reject`/`deploy`, and the controller unknown operation and `accept`.",
+      "The console completion binding fix for the libedit backend is included because the real-terminal proof showed that the console's completion offering was not reachable on this platform without it."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 165,
+      "estimated_input_tokens": 37977928,
+      "provider_input_tokens": 49737180,
+      "provider_output_tokens": 166596,
+      "cache_hit_tokens": 49394688,
+      "cache_miss_tokens": 342492,
+      "estimated_tokens": 355543,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [
+      {
+        "requirement": "Acceptance Criteria AC-1 and AC-2 and End-to-end Scope",
+        "problem": "AC-1 requires running the declared end-to-end set and AC-2 requires running the scenario twice and alongside siblings, but the specification's End-to-end Scope section is empty ('—'), so the task contract does not declare the affected e2e command/scenario that QA should run.",
+        "proposal": "Name the declared release-session e2e command and the new named scenario `command_surface` in the End-to-end Scope so QA executes the declared scenario on the real terminal."
+      }
+    ],
+    "escalated": [],
+    "git": {
+      "base": "8fbe1bccd3a4aa051e22a4fbd0c16ef1469dc7bd",
+      "head": "2cad3631a8c7689c1dff4c27f98a66cd70d8ac71",
+      "commit": "2cad3631a8c7689c1dff4c27f98a66cd70d8ac71",
+      "commits": [
+        "2cad3631a8c7689c1dff4c27f98a66cd70d8ac71"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261231122826_prove-the-cleaned-engine-command-surface.md"
+  }
 }
