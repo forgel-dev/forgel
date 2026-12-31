@@ -85,7 +85,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -98,6 +98,10 @@
     {
       "status": "done",
       "at": "2026-12-31T21:08:56+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T21:08:57+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
@@ -210,6 +214,328 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20261231181951_add-a-working-help-command-and-an-exit-c.md"
+    "report": "docs/program/agent/20261231181951_add-a-working-help-command-and-an-exit-c.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261231181951_add-a-working-help-command-and-an-exit-c.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=slash,command,hand_typed python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_session_commands",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=slash,command,hand_typed python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_session_commands",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds a client-side `/help` command that writes a listing of the session's commands (configuration, help, exit, the forwarded engine commands and the session-ending words) with syntax and a one-line description, and a client-side `/exit` command that ends the session exactly as the bare session-ending words do. Both are recognised with surrounding whitespace, both are carried out entirely by the client with no request to the daemon or the model, and the help path additionally skips the post-request state refresh so it stays silent against configured, unconfigured, unreachable and refusing engines. The listing is built from the same tables the session acts on (`config_usage`, `commands.FORWARDED`, `LEAVE_WORDS`), so it cannot drift by hand, is localised in all four session languages, and is written into the session journal as the session's own output (the same mechanism as the existing `/config` answer), so it stays in scrollback and can be copied. The README's description of the session's commands is brought into line (the paths table, the no-suggestion exception, leaving, and the \"no capability of its own\" paragraph) without adding volatile implementation detail. A new test file covers the listing's contents, syntax, language and whitespace handling, the no-engine-call guarantee in every engine state, exit while a request is in flight, the unchanged session-ending words and the unchanged suggestion list and command entry; no existing test was deleted or weakened and the task's own checks pass. Two limits the specification leaves open are respected: help and exit are not added to the suggestion list, and the forwarded commands are listed without arguments because the session hands none over.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.",
+          "verdict": "pass",
+          "note": "interactive.help_lines formats each entry as '  <syntax> — <description>' under a localised title, and show_help writes it as a NOTICE into the composition, so the listing appears in the session's own output; a test asserts the block appears in the notices and on the drawn screen."
+        },
+        {
+          "requirement": "**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.",
+          "verdict": "pass",
+          "note": "help_lines is built from the same tables the session acts on (config_usage, HELP_SLASH, EXIT_SLASH, commands.FORWARDED, LEAVE_WORDS), so it cannot drift by hand; /say, /accept and /rework are absent. Each named command is accepted by a verified session path (config.is_command, is_help_command, is_exit_command, commands.forward, resolve); tests assert the contents and the absence of unoffered commands."
+        },
+        {
+          "requirement": "**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.",
+          "verdict": "pass",
+          "note": "The help intent is handled purely in _work by show_help, and _work explicitly skips self.refresh() for kind == 'help', so no state read follows it; the tests iterate all four engine states and assert an identical listing, no new daemon request and no engine invocation."
+        },
+        {
+          "requirement": "**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.",
+          "verdict": "pass",
+          "note": "is_exit_command yields a leave intent in accept(), which sets leave_requested and returns before any queueing or engine call; resolve() also maps it to leave, and while a request runs the leave flag makes end_requests interrupt the runner exactly like the bare words. Tests cover the in-flight case and all four engine states."
+        },
+        {
+          "requirement": "**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.",
+          "verdict": "pass",
+          "note": "LEAVE_WORDS, _normalise and the punctuation stripping in resolve are untouched; the only change to resolve is the added or-branch for /exit. A test loops over every word in LEAVE_WORDS and asserts the leave outcome."
+        },
+        {
+          "requirement": "**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.",
+          "verdict": "pass",
+          "note": "The config entry reuses the existing config_usage form with its four operations, /help and /exit are bare, the forwarded commands are listed without arguments, matching the session's refusal to hand arguments over, and the session-ending words are named as the other way to end the session; descriptions and title exist in en, ru, fr and es; help and exit intents keep self.lang instead of re-detecting a language from a command name, so a Russian or French session keeps its language; is_help_command and is_exit_command strip outer whitespace before comparing. Tests cover all three aspects."
+        },
+        {
+          "requirement": "**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.",
+          "verdict": "pass",
+          "note": "README.md now documents /help and /exit, adds both rows to the paths table (updated from four paths to six), names /config, /help and /exit as the commands Enter runs when no suggestion matches, and states that leaving ends the session at once whether with /exit or a session-ending word. The wording states behaviour only and reads accurately against the delivered code; documentation is judged by review, with no test reading it."
+        },
+        {
+          "requirement": "**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.",
+          "verdict": "pass",
+          "note": "The diff touches only README.md, forgel_code/interactive.py and a new tests/test_session_commands.py; no existing test file was modified or removed (the tool's removal detection reports none), the suggestion/command-entry and config paths keep their behaviour, and the task test command and environment e2e gate both pass per QA's authoritative verdict."
+        },
+        {
+          "requirement": "**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task.",
+          "verdict": "pass",
+          "note": "slash.COMMANDS is unchanged (help and exit are not added to the suggestion list, which the specification's assumptions leave to the developer), choose_suggestion only widened its client-command check to the new self-carried commands, tests confirm '/' and '/st' still list and forward commands with help and exit absent, and the declared environment e2e gate passes."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261231181951_add-a-working-help-command-and-an-exit-c.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds a client-side `/help` command that writes a listing of the session's commands (configuration, help, exit, the forwarded engine commands and the session-ending words) with syntax and a one-line description, and a client-side `/exit` command that ends the session exactly as the bare session-ending words do. Both are recognised with surrounding whitespace, both are carried out entirely by the client with no request to the daemon or the model, and the help path additionally skips the post-request state refresh so it stays silent against configured, unconfigured, unreachable and refusing engines. The listing is built from the same tables the session acts on (`config_usage`, `commands.FORWARDED`, `LEAVE_WORDS`), so it cannot drift by hand, is localised in all four session languages, and is written into the session journal as the session's own output (the same mechanism as the existing `/config` answer), so it stays in scrollback and can be copied. The README's description of the session's commands is brought into line (the paths table, the no-suggestion exception, leaving, and the \"no capability of its own\" paragraph) without adding volatile implementation detail. A new test file covers the listing's contents, syntax, language and whitespace handling, the no-engine-call guarantee in every engine state, exit while a request is in flight, the unchanged session-ending words and the unchanged suggestion list and command entry; no existing test was deleted or weakened and the task's own checks pass. Two limits the specification leaves open are respected: help and exit are not added to the suggestion list, and the forwarded commands are listed without arguments because the session hands none over.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.",
+            "verdict": "pass",
+            "note": "interactive.help_lines formats each entry as '  <syntax> — <description>' under a localised title, and show_help writes it as a NOTICE into the composition, so the listing appears in the session's own output; a test asserts the block appears in the notices and on the drawn screen."
+          },
+          {
+            "requirement": "**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.",
+            "verdict": "pass",
+            "note": "help_lines is built from the same tables the session acts on (config_usage, HELP_SLASH, EXIT_SLASH, commands.FORWARDED, LEAVE_WORDS), so it cannot drift by hand; /say, /accept and /rework are absent. Each named command is accepted by a verified session path (config.is_command, is_help_command, is_exit_command, commands.forward, resolve); tests assert the contents and the absence of unoffered commands."
+          },
+          {
+            "requirement": "**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.",
+            "verdict": "pass",
+            "note": "The help intent is handled purely in _work by show_help, and _work explicitly skips self.refresh() for kind == 'help', so no state read follows it; the tests iterate all four engine states and assert an identical listing, no new daemon request and no engine invocation."
+          },
+          {
+            "requirement": "**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.",
+            "verdict": "pass",
+            "note": "is_exit_command yields a leave intent in accept(), which sets leave_requested and returns before any queueing or engine call; resolve() also maps it to leave, and while a request runs the leave flag makes end_requests interrupt the runner exactly like the bare words. Tests cover the in-flight case and all four engine states."
+          },
+          {
+            "requirement": "**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.",
+            "verdict": "pass",
+            "note": "LEAVE_WORDS, _normalise and the punctuation stripping in resolve are untouched; the only change to resolve is the added or-branch for /exit. A test loops over every word in LEAVE_WORDS and asserts the leave outcome."
+          },
+          {
+            "requirement": "**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.",
+            "verdict": "pass",
+            "note": "The config entry reuses the existing config_usage form with its four operations, /help and /exit are bare, the forwarded commands are listed without arguments, matching the session's refusal to hand arguments over, and the session-ending words are named as the other way to end the session; descriptions and title exist in en, ru, fr and es; help and exit intents keep self.lang instead of re-detecting a language from a command name, so a Russian or French session keeps its language; is_help_command and is_exit_command strip outer whitespace before comparing. Tests cover all three aspects."
+          },
+          {
+            "requirement": "**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.",
+            "verdict": "pass",
+            "note": "README.md now documents /help and /exit, adds both rows to the paths table (updated from four paths to six), names /config, /help and /exit as the commands Enter runs when no suggestion matches, and states that leaving ends the session at once whether with /exit or a session-ending word. The wording states behaviour only and reads accurately against the delivered code; documentation is judged by review, with no test reading it."
+          },
+          {
+            "requirement": "**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.",
+            "verdict": "pass",
+            "note": "The diff touches only README.md, forgel_code/interactive.py and a new tests/test_session_commands.py; no existing test file was modified or removed (the tool's removal detection reports none), the suggestion/command-entry and config paths keep their behaviour, and the task test command and environment e2e gate both pass per QA's authoritative verdict."
+          },
+          {
+            "requirement": "**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task.",
+            "verdict": "pass",
+            "note": "slash.COMMANDS is unchanged (help and exit are not added to the suggestion list, which the specification's assumptions leave to the developer), choose_suggestion only widened its client-command check to the new self-carried commands, tests confirm '/' and '/st' still list and forward commands with help and exit absent, and the declared environment e2e gate passes."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The return is a pass with all nine acceptance criteria satisfied in the diff and QA plus both recorded checks (task tests and environment e2e) passing, so the verdict is consistent with the evidence.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.",
+            "**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.",
+            "**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.",
+            "**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.",
+            "**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.",
+            "**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.",
+            "**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.",
+            "**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.",
+            "**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=slash,command,hand_typed python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_session_commands",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.\"; '**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.'; '**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.'; '**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.'; '**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.'; \"**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.\"; \"**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.\"; \"**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.\"; '**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task.'"
+          ],
+          "at": "2026-12-31T21:14:52+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.",
+              "**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.",
+              "**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.",
+              "**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.",
+              "**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.",
+              "**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.",
+              "**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.",
+              "**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.",
+              "**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=slash,command,hand_typed python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_session_commands",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.\"; '**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.'; '**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.'; '**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.'; '**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.'; \"**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.\"; \"**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.\"; \"**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.\"; '**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task.'"
+          ],
+          "at": "2026-12-31T21:14:58+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.",
+              "**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.",
+              "**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.",
+              "**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.",
+              "**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.",
+              "**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.",
+              "**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.",
+              "**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.",
+              "**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=slash,command,hand_typed python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_session_commands",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The return is a pass with all nine acceptance criteria satisfied in the diff and QA plus both recorded checks (task tests and environment e2e) passing, so the verdict is consistent with the evidence.",
+          "errors": [],
+          "at": "2026-12-31T21:15:10+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Entering the help command in a session shows, in the session's output, a listing of the commands the session offers, each with its syntax and a short description of what it does.",
+              "**AC-2**: The listing names the configuration command, the help command, the exit command, the commands forwarded to the engine and the session-ending words; it names no command the session cannot carry out, and every command it names can be invoked from the session and does what its description says.",
+              "**AC-3**: With the engine configured, unconfigured, unreachable and refusing requests, the help command shows the same listing and produces no request to the model or to the engine.",
+              "**AC-4**: Entering the exit command ends the session the same way a session-ending word does, including while a request is in flight, and produces no request to the model or to the engine in any of those engine states.",
+              "**AC-5**: Each existing session-ending word still ends the session exactly as it did before this change.",
+              "**AC-6**: The listing's syntax matches how each command is actually invoked, its wording follows the session's language, and entering the help command or the exit command with surrounding whitespace behaves the same as entering it alone.",
+              "**AC-7**: The client's user-facing description of its session commands describes the help command and the exit command consistently with the delivered behaviour and names the exit command among the ways to end a session.",
+              "**AC-8**: The session's previously delivered behaviour is unchanged and the client's existing automated checks still pass, with none of them deleted or weakened to make the result pass.",
+              "**AC-9**: In the real terminal the client still shows its offered command suggestions while a command is typed and still invokes a typed command on confirmation, with the added help and exit commands present, and those two behaviours did not change from before this task."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=slash,command,hand_typed python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_session_commands",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.18.0-alpha.2",
+      "tag": "v0.18.0-alpha.2",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
