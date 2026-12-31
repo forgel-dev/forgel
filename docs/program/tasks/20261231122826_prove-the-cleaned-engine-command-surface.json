@@ -86,7 +86,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -111,6 +111,10 @@
     {
       "status": "done",
       "at": "2026-12-31T15:17:07+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T15:17:08+00:00"
     }
   ],
   "created_at": "2026-12-31T12:28:26+00:00",
@@ -493,6 +497,327 @@
       "retryable": false
     },
     "spec_issues": [],
-    "failure": {}
+    "failure": {},
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261231122826_prove-the-cleaned-engine-command-surface.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_command_surface_gate tests.test_command_surface",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_command_surface_gate tests.test_command_surface",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change adds the `command_surface` scenario to the declared release-session e2e set, driving the real interactive engine console under a pseudo-terminal and the real engine command line from a shell, each from fresh isolated homes, with only the model answers supplied through the engine's real file bridge. Every judged property is reported under its own name and names the concrete mismatch when it breaks; the scenario is declared in `environment.yaml` for both the full declared run and named selection, registered in `SCENARIO_RUNNERS`, documented in `tests/e2e/README.md`, and resets its state per phase. New unit tests cover the console command surface, the completion binding and the scenario's declaration and failure surface; no existing test or scenario check was deleted or weakened, and no test reads a documentation file. The small editline branch in `src/forgel/console.py` makes the console's documented Tab completion work on libedit-backed interpreters so the completion offering can be observed on a real terminal, without changing any command. Review of the engine docs confirms no deploy command and no obsolete accept command remain, only the human deploy gate and git `deploy_key`. The declared environment e2e and the task test command both pass.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Running the declared end-to-end set on the cleaned product executes the scenario and reports a pass, with each checked property reported under its own name (judged by the declared run and review of its recorded observations).",
+          "verdict": "pass",
+          "note": "environment.yaml declares command_surface inside the release-session run and the environment e2e check passed (exit 0). scenario_command_surface records one named check per property through _fact(checks, name, ok, detail) for each of the nine properties."
+        },
+        {
+          "requirement": "**AC-2**: Running the scenario twice from fresh state, and running it alongside its sibling scenarios in the same set, yields the same outcome and leaves no state that changes any other outcome (judged by the declared run and its recorded observations).",
+          "verdict": "pass",
+          "note": "CommandSurfaceRun creates a fresh mkdtemp root with a separate home per phase, closes its consoles and shells, kills daemons tracked to those homes, stops bridges and removes the root; no state is shared with sibling scenarios, and the full declared run containing them passed."
+        },
+        {
+          "requirement": "**AC-3**: When a checked property does not hold, the scenario's reporting marks the run failed and names that property rather than returning one undifferentiated failure (judged by review of how the scenario judges and reports its properties).",
+          "verdict": "pass",
+          "note": "command_surface_facts returns one boolean per property and command_surface_details gives a per-property evidence string naming the mismatch; tests/test_command_surface_gate.py proves each regression turns only its own property red and that the detail names the broken observation."
+        },
+        {
+          "requirement": "**AC-4**: In the terminal run, the console's help output and its suggestion and completion offering contain the same set of commands, and each of those commands is accepted by the console and reaches its own behaviour (recorded observations of the declared run).",
+          "verdict": "pass",
+          "note": "Help is read from the real `/help` reply on a pty, the offering from real Tab completion (`/`+Tab+Tab), the handled set from the engine's command registry, and every handled command is entered in the session and required to answer without 'Unknown command' and without a crash."
+        },
+        {
+          "requirement": "**AC-5**: In the same terminal run, a command that no longer exists appears in neither the console's help nor its suggestions and completion, and entering it produces a clear refusal while leaving the recorded state unchanged (recorded observations of the declared run).",
+          "verdict": "pass",
+          "note": "/deploy and /accept are entered in the real console; each reply must name the command and say 'Unknown command', and the ledger projects/tasks plus hashed control files must be identical before and after."
+        },
+        {
+          "requirement": "**AC-6**: The scenario judges the console's help, its suggestions and completion, and what the console accepts against one another, so a command present in one and absent from another turns the run red and names the mismatch (judged by review of the scenario and of the declared run).",
+          "verdict": "pass",
+          "note": "PROPERTY_CONSOLE_SETS requires the three observed sets to be equal and free of removed commands, and its detail lists missing-from-help, extra-in-help, missing-from-completion and extra-in-completion; PROPERTY_CONSOLE_REACHABLE requires the reachability map to equal the handled set with every value true."
+        },
+        {
+          "requirement": "**AC-7**: In the terminal run, the engine command line's own command listing names no deploy capability, and a deploy request is refused as an unknown command without changing any recorded project or task state (recorded observations of the declared run).",
+          "verdict": "pass",
+          "note": "The real `forgel` listing, `--help` and `deploy` invocation run from a shell; the scenario requires a non-zero exit naming deploy as an invalid choice or unknown command, no deploy in listing/help/doctor output, and unchanged ledger and control files."
+        },
+        {
+          "requirement": "**AC-8**: Reading the engine's diagnostic output and its user-facing command documentation shows only commands that exist and no mention of deploy or of any other removed command (judged by review of the text; no automated check reads a documentation file).",
+          "verdict": "pass",
+          "note": "Review of docs/engine-behaviour.md, README.md and the console help text finds no deploy command and no obsolete accept command; remaining 'deploy' occurrences are the human staging/production gate and git deploy_key, which the decisions keep. The scenario inspects only runtime diagnostic output, never documentation files."
+        },
+        {
+          "requirement": "**AC-9**: Release approval and rejection gates, the human approval gates before staging and production, reconciliation decisions, file-proposal decisions and the meaning of acceptance criteria behave as before (judged by the repository test suites and the declared end-to-end set staying green without any check weakened).",
+          "verdict": "pass",
+          "note": "No gate, approval, reconciliation or acceptance-criteria code is touched; the declared environment e2e and the repository unit suites pass with no check removed or relaxed."
+        },
+        {
+          "requirement": "**AC-10**: In the terminal run, every action the chat agent offers exists among the engine's executable actions and no removed action appears among its offerings (recorded observations of the declared run).",
+          "verdict": "pass",
+          "note": "The scenario reads the real chat-agent system prompt captured over the engine's file bridge, parses the offered actions, compares them with the engine's executable action set and native declaration, and requires the refused accept attempt to be re-asked with nothing performed and task state unchanged."
+        },
+        {
+          "requirement": "**AC-11**: Handing the controlling agent an operation name it does not recognise, and handing it the obsolete accept operation, produces a reported refusal, performs no rework and changes no recorded task state (recorded observations of the declared run).",
+          "verdict": "pass",
+          "note": "A real `forgel daemon --once` runs over a failed task of a running release; the model answer names 'mystery_operation' then 'accept'; each round requires the refusal message, no status or rework change, an unchanged task record and unchanged release status, and the offered operations must exclude accept."
+        },
+        {
+          "requirement": "**AC-12**: The declared scenarios updated by this change remain green with their other checks intact, and no repository unit test or declared scenario check is deleted or weakened (judged by the affected declared run and by review of the change).",
+          "verdict": "pass",
+          "note": "The only change to an existing scenario declaration is one added scenario name in the release-session command string; no existing scenario or unit test was edited, removed or weakened, the new tests were added alongside, and the affected declared run passed."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20261231122826_prove-the-cleaned-engine-command-surface.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change adds the `command_surface` scenario to the declared release-session e2e set, driving the real interactive engine console under a pseudo-terminal and the real engine command line from a shell, each from fresh isolated homes, with only the model answers supplied through the engine's real file bridge. Every judged property is reported under its own name and names the concrete mismatch when it breaks; the scenario is declared in `environment.yaml` for both the full declared run and named selection, registered in `SCENARIO_RUNNERS`, documented in `tests/e2e/README.md`, and resets its state per phase. New unit tests cover the console command surface, the completion binding and the scenario's declaration and failure surface; no existing test or scenario check was deleted or weakened, and no test reads a documentation file. The small editline branch in `src/forgel/console.py` makes the console's documented Tab completion work on libedit-backed interpreters so the completion offering can be observed on a real terminal, without changing any command. Review of the engine docs confirms no deploy command and no obsolete accept command remain, only the human deploy gate and git `deploy_key`. The declared environment e2e and the task test command both pass.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Running the declared end-to-end set on the cleaned product executes the scenario and reports a pass, with each checked property reported under its own name (judged by the declared run and review of its recorded observations).",
+            "verdict": "pass",
+            "note": "environment.yaml declares command_surface inside the release-session run and the environment e2e check passed (exit 0). scenario_command_surface records one named check per property through _fact(checks, name, ok, detail) for each of the nine properties."
+          },
+          {
+            "requirement": "**AC-2**: Running the scenario twice from fresh state, and running it alongside its sibling scenarios in the same set, yields the same outcome and leaves no state that changes any other outcome (judged by the declared run and its recorded observations).",
+            "verdict": "pass",
+            "note": "CommandSurfaceRun creates a fresh mkdtemp root with a separate home per phase, closes its consoles and shells, kills daemons tracked to those homes, stops bridges and removes the root; no state is shared with sibling scenarios, and the full declared run containing them passed."
+          },
+          {
+            "requirement": "**AC-3**: When a checked property does not hold, the scenario's reporting marks the run failed and names that property rather than returning one undifferentiated failure (judged by review of how the scenario judges and reports its properties).",
+            "verdict": "pass",
+            "note": "command_surface_facts returns one boolean per property and command_surface_details gives a per-property evidence string naming the mismatch; tests/test_command_surface_gate.py proves each regression turns only its own property red and that the detail names the broken observation."
+          },
+          {
+            "requirement": "**AC-4**: In the terminal run, the console's help output and its suggestion and completion offering contain the same set of commands, and each of those commands is accepted by the console and reaches its own behaviour (recorded observations of the declared run).",
+            "verdict": "pass",
+            "note": "Help is read from the real `/help` reply on a pty, the offering from real Tab completion (`/`+Tab+Tab), the handled set from the engine's command registry, and every handled command is entered in the session and required to answer without 'Unknown command' and without a crash."
+          },
+          {
+            "requirement": "**AC-5**: In the same terminal run, a command that no longer exists appears in neither the console's help nor its suggestions and completion, and entering it produces a clear refusal while leaving the recorded state unchanged (recorded observations of the declared run).",
+            "verdict": "pass",
+            "note": "/deploy and /accept are entered in the real console; each reply must name the command and say 'Unknown command', and the ledger projects/tasks plus hashed control files must be identical before and after."
+          },
+          {
+            "requirement": "**AC-6**: The scenario judges the console's help, its suggestions and completion, and what the console accepts against one another, so a command present in one and absent from another turns the run red and names the mismatch (judged by review of the scenario and of the declared run).",
+            "verdict": "pass",
+            "note": "PROPERTY_CONSOLE_SETS requires the three observed sets to be equal and free of removed commands, and its detail lists missing-from-help, extra-in-help, missing-from-completion and extra-in-completion; PROPERTY_CONSOLE_REACHABLE requires the reachability map to equal the handled set with every value true."
+          },
+          {
+            "requirement": "**AC-7**: In the terminal run, the engine command line's own command listing names no deploy capability, and a deploy request is refused as an unknown command without changing any recorded project or task state (recorded observations of the declared run).",
+            "verdict": "pass",
+            "note": "The real `forgel` listing, `--help` and `deploy` invocation run from a shell; the scenario requires a non-zero exit naming deploy as an invalid choice or unknown command, no deploy in listing/help/doctor output, and unchanged ledger and control files."
+          },
+          {
+            "requirement": "**AC-8**: Reading the engine's diagnostic output and its user-facing command documentation shows only commands that exist and no mention of deploy or of any other removed command (judged by review of the text; no automated check reads a documentation file).",
+            "verdict": "pass",
+            "note": "Review of docs/engine-behaviour.md, README.md and the console help text finds no deploy command and no obsolete accept command; remaining 'deploy' occurrences are the human staging/production gate and git deploy_key, which the decisions keep. The scenario inspects only runtime diagnostic output, never documentation files."
+          },
+          {
+            "requirement": "**AC-9**: Release approval and rejection gates, the human approval gates before staging and production, reconciliation decisions, file-proposal decisions and the meaning of acceptance criteria behave as before (judged by the repository test suites and the declared end-to-end set staying green without any check weakened).",
+            "verdict": "pass",
+            "note": "No gate, approval, reconciliation or acceptance-criteria code is touched; the declared environment e2e and the repository unit suites pass with no check removed or relaxed."
+          },
+          {
+            "requirement": "**AC-10**: In the terminal run, every action the chat agent offers exists among the engine's executable actions and no removed action appears among its offerings (recorded observations of the declared run).",
+            "verdict": "pass",
+            "note": "The scenario reads the real chat-agent system prompt captured over the engine's file bridge, parses the offered actions, compares them with the engine's executable action set and native declaration, and requires the refused accept attempt to be re-asked with nothing performed and task state unchanged."
+          },
+          {
+            "requirement": "**AC-11**: Handing the controlling agent an operation name it does not recognise, and handing it the obsolete accept operation, produces a reported refusal, performs no rework and changes no recorded task state (recorded observations of the declared run).",
+            "verdict": "pass",
+            "note": "A real `forgel daemon --once` runs over a failed task of a running release; the model answer names 'mystery_operation' then 'accept'; each round requires the refusal message, no status or rework change, an unchanged task record and unchanged release status, and the offered operations must exclude accept."
+          },
+          {
+            "requirement": "**AC-12**: The declared scenarios updated by this change remain green with their other checks intact, and no repository unit test or declared scenario check is deleted or weakened (judged by the affected declared run and by review of the change).",
+            "verdict": "pass",
+            "note": "The only change to an existing scenario declaration is one added scenario name in the release-session command string; no existing scenario or unit test was edited, removed or weakened, the new tests were added alongside, and the affected declared run passed."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA status is pass, both recorded checks exited 0, all twelve acceptance criteria are reported as met, the attributed change implements the declared command_surface scenario and its declaration/docs/tests without weakening existing checks, and no blocking finding is stated.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Running the declared end-to-end set on the cleaned product executes the scenario and reports a pass, with each checked property reported under its own name (judged by the declared run and review of its recorded observations).",
+            "**AC-2**: Running the scenario twice from fresh state, and running it alongside its sibling scenarios in the same set, yields the same outcome and leaves no state that changes any other outcome (judged by the declared run and its recorded observations).",
+            "**AC-3**: When a checked property does not hold, the scenario's reporting marks the run failed and names that property rather than returning one undifferentiated failure (judged by review of how the scenario judges and reports its properties).",
+            "**AC-4**: In the terminal run, the console's help output and its suggestion and completion offering contain the same set of commands, and each of those commands is accepted by the console and reaches its own behaviour (recorded observations of the declared run).",
+            "**AC-5**: In the same terminal run, a command that no longer exists appears in neither the console's help nor its suggestions and completion, and entering it produces a clear refusal while leaving the recorded state unchanged (recorded observations of the declared run).",
+            "**AC-6**: The scenario judges the console's help, its suggestions and completion, and what the console accepts against one another, so a command present in one and absent from another turns the run red and names the mismatch (judged by review of the scenario and of the declared run).",
+            "**AC-7**: In the terminal run, the engine command line's own command listing names no deploy capability, and a deploy request is refused as an unknown command without changing any recorded project or task state (recorded observations of the declared run).",
+            "**AC-8**: Reading the engine's diagnostic output and its user-facing command documentation shows only commands that exist and no mention of deploy or of any other removed command (judged by review of the text; no automated check reads a documentation file).",
+            "**AC-9**: Release approval and rejection gates, the human approval gates before staging and production, reconciliation decisions, file-proposal decisions and the meaning of acceptance criteria behave as before (judged by the repository test suites and the declared end-to-end set staying green without any check weakened).",
+            "**AC-10**: In the terminal run, every action the chat agent offers exists among the engine's executable actions and no removed action appears among its offerings (recorded observations of the declared run).",
+            "**AC-11**: Handing the controlling agent an operation name it does not recognise, and handing it the obsolete accept operation, produces a reported refusal, performs no rework and changes no recorded task state (recorded observations of the declared run).",
+            "**AC-12**: The declared scenarios updated by this change remain green with their other checks intact, and no repository unit test or declared scenario check is deleted or weakened (judged by the affected declared run and by review of the change)."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_command_surface_gate tests.test_command_surface",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Running the declared end-to-end set on the cleaned product executes the scenario and reports a pass, with each checked property reported under its own name (judged by the declared run and review of its recorded observations).'; '**AC-2**: Running the scenario twice from fresh state, and running it alongside its sibling scenarios in the same set, yields the same outcome and leaves no state that changes any other outcome (judged by the declared run and its recorded observations).'; \"**AC-3**: When a checked property does not hold, the scenario's reporting marks the run failed and names that property rather than returning one undifferentiated failure (judged by review of how the scenario judges and reports its properties).\"; \"**AC-4**: In the terminal run, the console's help output and its suggestion and completion offering contain the same set of commands, and each of those commands is accepted by the console and reaches its own behaviour (recorded observations of the declared run).\"; \"**AC-5**: In the same terminal run, a command that no longer exists appears in neither the console's help nor its suggestions and completion, and entering it produces a clear refusal while leaving the recorded state unchanged (recorded observations of the declared run).\"; \"**AC-6**: The scenario judges the console's help, its suggestions and completion, and what the console accepts against one another, so a command present in one and absent from another turns the run red and names the mismatch (judged by review of the scenario and of the declared run).\"; \"**AC-7**: In the terminal run, the engine command line's own command listing names no deploy capability, and a deploy request is refused as an unknown command without changing any recorded project or task state (recorded observations of the declared run).\"; \"**AC-8**: Reading the engine's diagnostic output and its user-facing command documentation shows only commands that exist and no mention of deploy or of any other removed command (judged by review of the text; no automated check reads a documentation file).\"; '**AC-9**: Release approval and rejection gates, the human approval gates before staging and production, reconciliation decisions, file-proposal decisions and the meaning of acceptance criteria behave as before (judged by the repository test suites and the declared end-to-end set staying green without any check weakened).'; \"**AC-10**: In the terminal run, every action the chat agent offers exists among the engine's executable actions and no removed action appears among its offerings (recorded observations of the declared run).\"; '**AC-11**: Handing the controlling agent an operation name it does not recognise, and handing it the obsolete accept operation, produces a reported refusal, performs no rework and changes no recorded task state (recorded observations of the declared run).'; '**AC-12**: The declared scenarios updated by this change remain green with their other checks intact, and no repository unit test or declared scenario check is deleted or weakened (judged by the affected declared run and by review of the change).'"
+          ],
+          "at": "2026-12-31T15:25:02+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Running the declared end-to-end set on the cleaned product executes the scenario and reports a pass, with each checked property reported under its own name (judged by the declared run and review of its recorded observations).",
+              "**AC-2**: Running the scenario twice from fresh state, and running it alongside its sibling scenarios in the same set, yields the same outcome and leaves no state that changes any other outcome (judged by the declared run and its recorded observations).",
+              "**AC-3**: When a checked property does not hold, the scenario's reporting marks the run failed and names that property rather than returning one undifferentiated failure (judged by review of how the scenario judges and reports its properties).",
+              "**AC-4**: In the terminal run, the console's help output and its suggestion and completion offering contain the same set of commands, and each of those commands is accepted by the console and reaches its own behaviour (recorded observations of the declared run).",
+              "**AC-5**: In the same terminal run, a command that no longer exists appears in neither the console's help nor its suggestions and completion, and entering it produces a clear refusal while leaving the recorded state unchanged (recorded observations of the declared run).",
+              "**AC-6**: The scenario judges the console's help, its suggestions and completion, and what the console accepts against one another, so a command present in one and absent from another turns the run red and names the mismatch (judged by review of the scenario and of the declared run).",
+              "**AC-7**: In the terminal run, the engine command line's own command listing names no deploy capability, and a deploy request is refused as an unknown command without changing any recorded project or task state (recorded observations of the declared run).",
+              "**AC-8**: Reading the engine's diagnostic output and its user-facing command documentation shows only commands that exist and no mention of deploy or of any other removed command (judged by review of the text; no automated check reads a documentation file).",
+              "**AC-9**: Release approval and rejection gates, the human approval gates before staging and production, reconciliation decisions, file-proposal decisions and the meaning of acceptance criteria behave as before (judged by the repository test suites and the declared end-to-end set staying green without any check weakened).",
+              "**AC-10**: In the terminal run, every action the chat agent offers exists among the engine's executable actions and no removed action appears among its offerings (recorded observations of the declared run).",
+              "**AC-11**: Handing the controlling agent an operation name it does not recognise, and handing it the obsolete accept operation, produces a reported refusal, performs no rework and changes no recorded task state (recorded observations of the declared run).",
+              "**AC-12**: The declared scenarios updated by this change remain green with their other checks intact, and no repository unit test or declared scenario check is deleted or weakened (judged by the affected declared run and by review of the change)."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_command_surface_gate tests.test_command_surface",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA status is pass, both recorded checks exited 0, all twelve acceptance criteria are reported as met, the attributed change implements the declared command_surface scenario and its declaration/docs/tests without weakening existing checks, and no blocking finding is stated.",
+          "errors": [],
+          "at": "2026-12-31T15:25:36+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Running the declared end-to-end set on the cleaned product executes the scenario and reports a pass, with each checked property reported under its own name (judged by the declared run and review of its recorded observations).",
+              "**AC-2**: Running the scenario twice from fresh state, and running it alongside its sibling scenarios in the same set, yields the same outcome and leaves no state that changes any other outcome (judged by the declared run and its recorded observations).",
+              "**AC-3**: When a checked property does not hold, the scenario's reporting marks the run failed and names that property rather than returning one undifferentiated failure (judged by review of how the scenario judges and reports its properties).",
+              "**AC-4**: In the terminal run, the console's help output and its suggestion and completion offering contain the same set of commands, and each of those commands is accepted by the console and reaches its own behaviour (recorded observations of the declared run).",
+              "**AC-5**: In the same terminal run, a command that no longer exists appears in neither the console's help nor its suggestions and completion, and entering it produces a clear refusal while leaving the recorded state unchanged (recorded observations of the declared run).",
+              "**AC-6**: The scenario judges the console's help, its suggestions and completion, and what the console accepts against one another, so a command present in one and absent from another turns the run red and names the mismatch (judged by review of the scenario and of the declared run).",
+              "**AC-7**: In the terminal run, the engine command line's own command listing names no deploy capability, and a deploy request is refused as an unknown command without changing any recorded project or task state (recorded observations of the declared run).",
+              "**AC-8**: Reading the engine's diagnostic output and its user-facing command documentation shows only commands that exist and no mention of deploy or of any other removed command (judged by review of the text; no automated check reads a documentation file).",
+              "**AC-9**: Release approval and rejection gates, the human approval gates before staging and production, reconciliation decisions, file-proposal decisions and the meaning of acceptance criteria behave as before (judged by the repository test suites and the declared end-to-end set staying green without any check weakened).",
+              "**AC-10**: In the terminal run, every action the chat agent offers exists among the engine's executable actions and no removed action appears among its offerings (recorded observations of the declared run).",
+              "**AC-11**: Handing the controlling agent an operation name it does not recognise, and handing it the obsolete accept operation, produces a reported refusal, performs no rework and changes no recorded task state (recorded observations of the declared run).",
+              "**AC-12**: The declared scenarios updated by this change remain green with their other checks intact, and no repository unit test or declared scenario check is deleted or weakened (judged by the affected declared run and by review of the change)."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_command_surface_gate tests.test_command_surface",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.26.0-alpha.4",
+      "tag": "v0.26.0-alpha.4",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.26.0-alpha.4"
+      },
+      "status": "pushed"
+    }
   }
 }
