@@ -151,7 +151,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -168,11 +168,15 @@
     {
       "status": "running",
       "at": "2026-12-31T22:44:11+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T22:52:00+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T21:55:13+00:00",
-  "finished_at": "2026-12-31T22:44:10+00:00",
+  "finished_at": "2026-12-31T22:52:00+00:00",
   "result": {
     "summary": "Implemented two new declared real-terminal scenarios and kept the existing terminal proofs truthful under the configured-engine rule.\n\nWhat changed:\n- Added `configuration_lifecycle` and `broken_key_endpoint` to the real-terminal gate, the declared scenario list in `environment.yaml`, and the end-to-end documentation.\n- `configuration_lifecycle` drives one continuous installed-client session against a fresh engine with no model key and proves: the unconfigured notice with the model key and actions; the help listing with descriptions and a listed settings action; free text explained as not sent to the model with no model request and the session still usable; a forwarded action refused as unavailable; `/exit` ending an unconfigured session; the model key entered through the client's hidden prompt with no typed character drawn and the engine then reported configured; an ordinary message reaching the model with its answer shown; the secret absent from every terminal screen, answer, stored conversation transcript and input history; the stored source, an outside environment value in force with precedence over the stored value, the stored value shown again once the outside value is gone, and a reset to default that removes the stored value from the engine's own state.\n- `broken_key_endpoint` configures a model key and a locally reachable model-service address from the client; the address really receives the engine's `POST /chat/completions` with the presented credential and answers HTTP 401, and the terminal shows the clear pair-failure explanation naming `model.api_key`, `models.base_url` and the address instead of a generic failure, with the session still usable afterwards.\n- Configured the shared terminal run's engine with a placeholder model key (answers still supplied by the file bridge), gave the remote-daemon engine its own key, and gave the pick-up scenarios' fresh engines a stored key, so scenarios whose subject is not the unconfigured state keep running against a configured engine without weakening any existing check.\n- Added a fresh per-scenario configuration reset and unit checks for the new scenario declarations, the real refusing endpoint, and the setting observation window.\n\nVerified: both new scenarios pass alone and in reversed order together with an existing terminal scenario (`free_text`); `remote_daemon`, `pickup_planning`, and all remaining `pickup_*` scenarios pass; the new unit checks and all 202 `test_client_terminal*` unit tests pass.",
     "files_changed": [
@@ -1070,6 +1074,15 @@
         "tag": "v0.27.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
