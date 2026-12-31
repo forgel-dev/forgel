@@ -3,8 +3,8 @@
 - Task: `20261231181951_show-the-unconfigured-engine-state-and-t`
 - Status: `done`
 - Repository: `code`
-- Steps: 87
-- Finished: 2026-12-31T21:35:53+00:00
+- Steps: 155
+- Finished: 2026-12-31T21:49:19+00:00
 
 ## Requirements
 
@@ -20,11 +20,8 @@
 
 ## Assumptions
 
-- Configured means the engine's settings listing reports the model key (`models.api_key`) present; an explicit empty or keyless catalog is unconfigured, while a missing, malformed or failed settings report is unknown and never presented as unconfigured.
-- The configuration state is refreshed at session startup and before free text and forwarded commands; /help and /exit continue to ask the engine nothing, matching the existing help/exit guarantee.
-- The unconfigured notice is removed from the current composition when configured; already printed terminal scrollback retains its history.
-- A message answered by the unconfigured explanation stays visible in the dialogue but is marked discarded, excluded from model context and not written to the stored conversation.
-- Existing tests that assumed a configured settings fixture or counted forwarded engine calls were adapted to store a model key or ignore the configuration-state read, without weakening their assertions.
+- The engine's configuration state is read from its `settings-state` report (`configured`), with a fallback to its `settings-list` report of the canonical `model.api_key` entry for an engine that answers no separate report.
+- Only the model key's canonical name (`model.api_key`) was changed; the remaining stand-in catalog keys in tests/settings_engine.py (endpoint, model name, log level, project label) are fixture data the client never addresses by name and were left untouched.
 
 ## Test Removals
 
@@ -35,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 87
-- Estimated input tokens (all calls): 16434570
-- Provider input/output tokens: 19994664 / 97267
-- Provider cache hit/miss tokens: 19713280 / 281384
-- Estimated prompt at the end: 287767 tokens
+- Model calls: 155
+- Estimated input tokens (all calls): 23278202
+- Provider input/output tokens: 28157860 / 138396
+- Provider cache hit/miss tokens: 27762944 / 394916
+- Estimated prompt at the end: 135435 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md`)
@@ -302,23 +299,20 @@ The owner opens Forgel Code in a terminal. If the engine has no model key, the s
 
 ## Summary
 
-Implemented the unconfigured engine state and the broken key/endpoint explanation in Forgel Code.
-
-The client now reads the engine's configuration state only from the engine's own settings listing (`models.api_key` present or absent), never from configuration files or its own environment. When the engine reports no model key, the session shows a clear localized unconfigured state naming the model key, the defaults/stored values for endpoint and model name, optionality of all other settings, and the available `/config`, `/help` and `/exit` commands. While unconfigured, only those three commands are carried out: other forwarded commands are not sent and receive an explanation naming `/config`, and free text is not sent to the model and receives an explanation naming the key to set and the configuration command. Messages answered this way are marked discarded, excluded from later model context and from the stored conversation, and never delivered later. Unreachable, refused or failing engines report the existing failure explanation and are never classified as unconfigured.
-
-The configuration state is refreshed at session startup, after configuration reads/changes, and before handling free text or forwarded commands, so keys set or removed elsewhere take effect without a restart: the notice disappears when configured and returns when the key is removed. The whole command surface resumes after a valid key is set. A failing key/endpoint pair is shown with the engine's own explanation on both interactive and non-interactive surfaces (local and remote), keeps the normal command surface, and lets the owner correct the pair through configuration and resend.
-
-Updated README.md user documentation for the delivered behavior. Added tests/test_unconfigured.py covering startup, failures, command restrictions, free-text explanations and discarding, transitions, language, broken-pair explanations, non-interactive and remote behavior. Adjusted existing tests/test_config.py (configured engine test now stores a model key) and tests/test_slash.py (helper excludes the new configuration-state read from forwarded command logging).
+Fixed the configuration-state source and the model key name in the unconfigured-engine feature. The client now asks the engine for its own configuration report (`settings-state` and its `configured` flag) first, and falls back to the engine's settings listing read through the engine's canonical model key `model.api_key` when the engine answers no separate report; a failure of both still reports the existing failure and never reads as unconfigured. The user-facing unconfigured notice, free-text and unavailable-command guidance in all four languages now name `model.api_key` (previously `models.api_key`, which the engine rejects as an unknown setting), and README.md was corrected to the canonical name. The client's engine contract doc documents the `settings-state` operation the client relies on. The settings stand-in (tests/settings_engine.py) declares the canonical `model.api_key`, serves `settings-state` with `configured`/`missing`/`requirements`, and its fixtures in tests/test_config.py, tests/test_unconfigured.py and tests/test_session_commands.py were updated to the canonical name. tests/test_unconfigured.py gained tests that the engine's configuration report decides the state and that the canonical listing answers when no separate report exists; tests/test_slash.py ignores the new session read in its forwarded-command helper. Existing behaviour for configured engines, broken key/endpoint explanation delivery (interactive and non-interactive, local and remote) and the discard of unconfigured free text is unchanged. Verified by running tests.test_unconfigured, tests.test_config, tests.test_slash and tests.test_session_commands (all passing) and a broader set of session/documentation-related modules (all passing).
 
 ## Files Changed
 
 This task's own work only; work another task recorded is not part of it.
 
 - `README.md`
+- `docs/engine-contract.md`
 - `forgel_code/config.py`
 - `forgel_code/interactive.py`
 - `forgel_code/transcript.py`
+- `tests/settings_engine.py`
 - `tests/test_config.py`
+- `tests/test_session_commands.py`
 - `tests/test_slash.py`
 - `tests/test_unconfigured.py`
 
@@ -337,320 +331,335 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "py_compile", "forgel_code/config.py", "forgel_code/interactive.py", "forgel_code/transcript.py", "tests/test_unconfigured.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_unconfigured", "tests.test_config", "tests.test_session_commands"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_unconfigured", "tests.test_config", "tests.test_slash"]` → exit 0
+- `["python3", "-c", "import sdk, inspect; print(sdk.__file__); print([n for n in dir(sdk) if 'setting' in n.lower() or 'state' in n.lower()]); print([n for n in dir(sdk) if 'OPERATION' in n.upper() or 'operation' in n.lower()][:40])"]` → exit 0
+- `["python3", "-c", "import sdk; print(getattr(sdk, 'OPERATIONS', None)); import sdk.client as c; print([n for n in dir(c) if not n.startswith('_')][:60])"]` → exit 0
+- `["python3", "-c", "import sdk, inspect; print(inspect.getsource(sdk.client.Client.call))"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_unconfigured", "tests.test_config", "tests.test_slash", "tests.test_session_commands"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_localization", "tests.test_interactive", "tests.test_remote_target", "tests.test_stub_contract", "tests.test_no_daemon", "tests.test_conversation", "tests.test_work_feed", "tests.test_live_work", "tests.test_answer_while_typing", "tests.test_engine_confirmation"]` → exit 0
+- `["python3", "-m", "py_compile", "forgel_code/config.py", "forgel_code/interactive.py", "tests/settings_engine.py", "tests/test_unconfigured.py", "tests/test_config.py", "tests/test_slash.py", "tests/test_session_commands.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_unconfigured", "tests.test_config", "tests.test_slash"]` → exit 0
 
 ## Final Test Output
 
 ```
 running tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said", "type": "test_start"}
-passed tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said (0.134s)
+passed tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said (0.149s)
 running tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation
-FORGEL_TEST_EVENT {"duration": 0.133701, "status": "passed", "test": "tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.149039, "status": "passed", "test": "tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation", "type": "test_start"}
-passed tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation (0.506s)
-FORGEL_TEST_EVENT {"duration": 0.505706, "status": "passed", "test": "tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation", "type": "test_finish"}
+passed tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation (0.687s)
+FORGEL_TEST_EVENT {"duration": 0.686845, "status": "passed", "test": "tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation", "type": "test_finish"}
 running tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation", "type": "test_start"}
-passed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation (0.087s)
+passed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation (0.093s)
+FORGEL_TEST_EVENT {"duration": 0.092861, "status": "passed", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation", "type": "test_finish"}
 running tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour
-FORGEL_TEST_EVENT {"duration": 0.087398, "status": "passed", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour", "type": "test_start"}
 passed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour (0.113s)
-FORGEL_TEST_EVENT {"duration": 0.112846, "status": "passed", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour", "type": "test_finish"}
 running tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation
+FORGEL_TEST_EVENT {"duration": 0.112856, "status": "passed", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation", "type": "test_start"}
 passed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation (0.061s)
-FORGEL_TEST_EVENT {"duration": 0.060811, "status": "passed", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.061313, "status": "passed", "test": "tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart", "type": "test_start"}
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart
 passed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart (0.085s)
-FORGEL_TEST_EVENT {"duration": 0.084921, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.084722, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input", "type": "test_start"}
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input (0.089s)
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input (0.084s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine
-FORGEL_TEST_EVENT {"duration": 0.088597, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.084393, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine", "type": "test_start"}
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine (0.064s)
-FORGEL_TEST_EVENT {"duration": 0.064362, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine (0.065s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable (0.124s)
-FORGEL_TEST_EVENT {"duration": 0.12445, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.065314, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable (0.121s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded (0.096s)
-running tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine
-FORGEL_TEST_EVENT {"duration": 0.096046, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.120631, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.105832, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine", "type": "test_start"}
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine (0.094s)
-FORGEL_TEST_EVENT {"duration": 0.094302, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine", "type": "test_finish"}
+running tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine (0.101s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back
+FORGEL_TEST_EVENT {"duration": 0.100833, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back", "type": "test_start"}
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back (0.096s)
-FORGEL_TEST_EVENT {"duration": 0.096052, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back (0.100s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking (0.377s)
-FORGEL_TEST_EVENT {"duration": 0.376607, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.100028, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking (0.399s)
+FORGEL_TEST_EVENT {"duration": 0.398637, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session", "type": "test_start"}
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session (0.154s)
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session (0.155s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine
-FORGEL_TEST_EVENT {"duration": 0.153797, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.154598, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine", "type": "test_start"}
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine (0.055s)
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine (0.056s)
 running tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language
-FORGEL_TEST_EVENT {"duration": 0.055167, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.056344, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language", "type": "test_start"}
-passed tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language (0.069s)
-FORGEL_TEST_EVENT {"duration": 0.068984, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language (0.072s)
+FORGEL_TEST_EVENT {"duration": 0.072058, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language", "type": "test_finish"}
 running tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured
-passed tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured (0.377s)
-FORGEL_TEST_EVENT {"duration": 0.3769, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured (0.412s)
+FORGEL_TEST_EVENT {"duration": 0.412129, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report", "type": "test_start"}
+running tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report
+passed tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report (0.058s)
 running tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured
-passed tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.052983, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.058195, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured", "type": "test_start"}
+passed tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053902, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state", "type": "test_start"}
 running tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state
-passed tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state (0.065s)
-FORGEL_TEST_EVENT {"duration": 0.064645, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state", "type": "test_finish"}
-running tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly
+passed tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.064395, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly", "type": "test_start"}
-passed tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly (0.377s)
-FORGEL_TEST_EVENT {"duration": 0.37696, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report", "type": "test_start"}
+running tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly
+passed tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly (0.402s)
+FORGEL_TEST_EVENT {"duration": 0.401605, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state", "type": "test_start"}
+running tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state
+passed tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state (0.058s)
+FORGEL_TEST_EVENT {"duration": 0.057914, "status": "passed", "test": "tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state", "type": "test_finish"}
 running tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000129, "status": "passed", "test": "tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages", "type": "test_start"}
 passed tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report (0.000s)
 running tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages
-FORGEL_TEST_EVENT {"duration": 0.000124, "status": "passed", "test": "tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages", "type": "test_start"}
 passed tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000165, "status": "passed", "test": "tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000159, "status": "passed", "test": "tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages", "type": "test_finish"}
 running tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added", "type": "test_start"}
-passed tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added (0.383s)
-FORGEL_TEST_EVENT {"duration": 0.382629, "status": "passed", "test": "tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added", "type": "test_finish"}
+passed tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added (0.416s)
+FORGEL_TEST_EVENT {"duration": 0.416065, "status": "passed", "test": "tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report", "type": "test_start"}
 running tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report
-passed tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report (0.503s)
-FORGEL_TEST_EVENT {"duration": 0.503022, "status": "passed", "test": "tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report", "type": "test_finish"}
+passed tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report (0.544s)
+FORGEL_TEST_EVENT {"duration": 0.543953, "status": "passed", "test": "tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer", "type": "test_start"}
 running tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer
-passed tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer (0.796s)
-FORGEL_TEST_EVENT {"duration": 0.795549, "status": "passed", "test": "tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer", "type": "test_finish"}
+passed tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer (0.852s)
+FORGEL_TEST_EVENT {"duration": 0.852469, "status": "passed", "test": "tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change", "type": "test_start"}
 running tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change
-passed tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change (0.550s)
+passed tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change (0.585s)
+FORGEL_TEST_EVENT {"duration": 0.584933, "status": "passed", "test": "tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change", "type": "test_finish"}
 running tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text
-FORGEL_TEST_EVENT {"duration": 0.549555, "status": "passed", "test": "tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text", "type": "test_start"}
-passed tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text (0.433s)
-FORGEL_TEST_EVENT {"duration": 0.433256, "status": "passed", "test": "tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text", "type": "test_finish"}
+passed tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text (0.457s)
+FORGEL_TEST_EVENT {"duration": 0.457234, "status": "passed", "test": "tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed", "type": "test_start"}
 running tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed
-passed tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed (0.635s)
-FORGEL_TEST_EVENT {"duration": 0.634883, "status": "passed", "test": "tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed", "type": "test_finish"}
+passed tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed (0.662s)
+FORGEL_TEST_EVENT {"duration": 0.661747, "status": "passed", "test": "tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed", "type": "test_finish"}
 running tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read", "type": "test_start"}
-passed tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read (0.135s)
-running tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable
-FORGEL_TEST_EVENT {"duration": 0.134589, "status": "passed", "test": "tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read", "type": "test_finish"}
+passed tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read (0.138s)
+FORGEL_TEST_EVENT {"duration": 0.137651, "status": "passed", "test": "tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable", "type": "test_start"}
-passed tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable (0.090s)
-FORGEL_TEST_EVENT {"duration": 0.089703, "status": "passed", "test": "tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable", "type": "test_finish"}
+running tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable
+passed tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable (0.091s)
 running tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change
+FORGEL_TEST_EVENT {"duration": 0.091099, "status": "passed", "test": "tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change", "type": "test_start"}
-passed tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change (0.128s)
-FORGEL_TEST_EVENT {"duration": 0.127956, "status": "passed", "test": "tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change", "type": "test_finish"}
-running tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting
+FORGEL_TEST_EVENT {"duration": 0.130918, "status": "passed", "test": "tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change", "type": "test_finish"}
+passed tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change (0.131s)
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting", "type": "test_start"}
-passed tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting (0.068s)
-FORGEL_TEST_EVENT {"duration": 0.068228, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting", "type": "test_finish"}
+running tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting
+passed tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting (0.070s)
+FORGEL_TEST_EVENT {"duration": 0.070022, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model", "type": "test_start"}
 running tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model
-passed tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model (0.155s)
-FORGEL_TEST_EVENT {"duration": 0.155278, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model", "type": "test_finish"}
+passed tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model (0.159s)
+FORGEL_TEST_EVENT {"duration": 0.158568, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting", "type": "test_start"}
 running tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting
-passed tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting (0.065s)
-FORGEL_TEST_EVENT {"duration": 0.064995, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine", "type": "test_start"}
+passed tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting (0.067s)
 running tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine
-passed tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine (0.071s)
-FORGEL_TEST_EVENT {"duration": 0.070925, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.066761, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine", "type": "test_start"}
+passed tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine (0.073s)
 running tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session
-passed tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session (0.178s)
-FORGEL_TEST_EVENT {"duration": 0.178276, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.072896, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session", "type": "test_start"}
+passed tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session (0.114s)
+FORGEL_TEST_EVENT {"duration": 0.114136, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it", "type": "test_start"}
 running tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it
-passed tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it (0.068s)
-FORGEL_TEST_EVENT {"duration": 0.068081, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it", "type": "test_finish"}
-running tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured
+passed tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it (0.069s)
+FORGEL_TEST_EVENT {"duration": 0.069253, "status": "passed", "test": "tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured", "type": "test_start"}
+running tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured
 passed tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured (0.111s)
-FORGEL_TEST_EVENT {"duration": 0.110704, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored", "type": "test_start"}
 running tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored
+FORGEL_TEST_EVENT {"duration": 0.111439, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored", "type": "test_start"}
 passed tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored (0.069s)
-FORGEL_TEST_EVENT {"duration": 0.068709, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information", "type": "test_start"}
 running tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information
+FORGEL_TEST_EVENT {"duration": 0.068977, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information", "type": "test_start"}
 passed tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information (0.066s)
-FORGEL_TEST_EVENT {"duration": 0.066121, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect", "type": "test_start"}
 running tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect
+FORGEL_TEST_EVENT {"duration": 0.066243, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect", "type": "test_start"}
 passed tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect (0.069s)
-FORGEL_TEST_EVENT {"duration": 0.069415, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer", "type": "test_start"}
 running tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer
-passed tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer (0.071s)
-FORGEL_TEST_EVENT {"duration": 0.07072, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.069372, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer", "type": "test_start"}
+passed tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer (0.072s)
+FORGEL_TEST_EVENT {"duration": 0.071569, "status": "passed", "test": "tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine", "type": "test_start"}
 running tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine
-passed tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine (0.096s)
-FORGEL_TEST_EVENT {"duration": 0.096245, "status": "passed", "test": "tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.095833, "status": "passed", "test": "tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input", "type": "test_start"}
+passed tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine (0.096s)
 running tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input
-passed tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input (0.125s)
-running tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind
-FORGEL_TEST_EVENT {"duration": 0.124934, "status": "passed", "test": "tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input", "type": "test_finish"}
+passed tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input (0.132s)
+FORGEL_TEST_EVENT {"duration": 0.132391, "status": "passed", "test": "tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind", "type": "test_start"}
-passed tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind (0.066s)
-running tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset
-FORGEL_TEST_EVENT {"duration": 0.065562, "status": "passed", "test": "tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind", "type": "test_finish"}
+running tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind
+passed tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind (0.064s)
+FORGEL_TEST_EVENT {"duration": 0.064273, "status": "passed", "test": "tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset", "type": "test_start"}
-passed tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset (0.111s)
-FORGEL_TEST_EVENT {"duration": 0.111351, "status": "passed", "test": "tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset", "type": "test_finish"}
+running tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset
+passed tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset (0.106s)
+FORGEL_TEST_EVENT {"duration": 0.10574, "status": "passed", "test": "tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset", "type": "test_finish"}
 running tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine", "type": "test_start"}
-passed tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine (0.082s)
+passed tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine (0.084s)
+FORGEL_TEST_EVENT {"duration": 0.084157, "status": "passed", "test": "tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine", "type": "test_finish"}
 running tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine
-FORGEL_TEST_EVENT {"duration": 0.081575, "status": "passed", "test": "tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine", "type": "test_start"}
-passed tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine (0.078s)
-FORGEL_TEST_EVENT {"duration": 0.078499, "status": "passed", "test": "tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine", "type": "test_finish"}
+passed tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine (0.079s)
+FORGEL_TEST_EVENT {"duration": 0.078922, "status": "passed", "test": "tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine", "type": "test_finish"}
 running tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal", "type": "test_start"}
-passed tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal (0.138s)
+passed tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal (0.141s)
 running tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing
-FORGEL_TEST_EVENT {"duration": 0.138287, "status": "passed", "test": "tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.141352, "status": "passed", "test": "tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing", "type": "test_start"}
-passed tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing (0.095s)
+passed tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing (0.096s)
 running tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn
-FORGEL_TEST_EVENT {"duration": 0.095038, "status": "passed", "test": "tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.096428, "status": "passed", "test": "tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn", "type": "test_start"}
-passed tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn (0.101s)
-FORGEL_TEST_EVENT {"duration": 0.10067, "status": "passed", "test": "tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn", "type": "test_finish"}
+passed tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn (0.151s)
+FORGEL_TEST_EVENT {"duration": 0.1509, "status": "passed", "test": "tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked", "type": "test_start"}
 running tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked
 passed tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked (0.090s)
-FORGEL_TEST_EVENT {"duration": 0.09023, "status": "passed", "test": "tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.090094, "status": "passed", "test": "tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value", "type": "test_start"}
 running tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value
-passed tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value (0.097s)
-running tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy
-FORGEL_TEST_EVENT {"duration": 0.096982, "status": "passed", "test": "tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value", "type": "test_finish"}
+passed tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value (0.093s)
+FORGEL_TEST_EVENT {"duration": 0.093144, "status": "passed", "test": "tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy", "type": "test_start"}
-passed tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy (0.129s)
-FORGEL_TEST_EVENT {"duration": 0.129017, "status": "passed", "test": "tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy", "type": "test_finish"}
+running tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy
+passed tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy (0.135s)
+FORGEL_TEST_EVENT {"duration": 0.135049, "status": "passed", "test": "tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy", "type": "test_finish"}
 running tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays", "type": "test_start"}
-passed tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays (0.052s)
+passed tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays (0.053s)
 running tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree
-FORGEL_TEST_EVENT {"duration": 0.052333, "status": "passed", "test": "tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.052655, "status": "passed", "test": "tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree", "type": "test_start"}
-passed tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree (0.092s)
-FORGEL_TEST_EVENT {"duration": 0.092449, "status": "passed", "test": "tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree", "type": "test_finish"}
+passed tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree (0.096s)
+FORGEL_TEST_EVENT {"duration": 0.096074, "status": "passed", "test": "tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing", "type": "test_start"}
 running tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing
-FORGEL_TEST_EVENT {"duration": 0.052553, "status": "passed", "test": "tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine", "type": "test_start"}
 passed tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.05303, "status": "passed", "test": "tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine", "type": "test_start"}
 running tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine
 passed tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine (0.065s)
 running tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command
-FORGEL_TEST_EVENT {"duration": 0.065066, "status": "passed", "test": "tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.065493, "status": "passed", "test": "tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command", "type": "test_start"}
-passed tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command (0.223s)
-FORGEL_TEST_EVENT {"duration": 0.22298, "status": "passed", "test": "tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command", "type": "test_finish"}
+passed tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command (0.214s)
+FORGEL_TEST_EVENT {"duration": 0.21424, "status": "passed", "test": "tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing", "type": "test_start"}
 running tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing
-passed tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing (0.052s)
-FORGEL_TEST_EVENT {"duration": 0.052247, "status": "passed", "test": "tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing", "type": "test_finish"}
-running tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window
+passed tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052657, "status": "passed", "test": "tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window", "type": "test_start"}
+running tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window
 passed tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window (0.066s)
-FORGEL_TEST_EVENT {"duration": 0.065704, "status": "passed", "test": "tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.066357, "status": "passed", "test": "tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all", "type": "test_start"}
 running tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all
 passed tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000115, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again", "type": "test_start"}
 running tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again
+FORGEL_TEST_EVENT {"duration": 0.000111, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 6.6e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked", "type": "test_start"}
 passed tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again (0.000s)
 running tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why
-FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.2e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked", "type": "test_start"}
 passed tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why (0.000s)
 running tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked
 passed tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked (0.000s)
-FORGEL_TEST_EVENT {"duration": 8e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.5e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language", "type": "test_start"}
 running tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language
 passed tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.9e-05, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00013, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may", "type": "test_start"}
 running tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may
 passed tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000107, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may", "type": "test_finish"}
 running tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else
+FORGEL_TEST_EVENT {"duration": 0.000132, "status": "passed", "test": "tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else", "type": "test_start"}
-passed tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else (0.053s)
-running tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open
-FORGEL_TEST_EVENT {"duration": 0.052685, "status": "passed", "test": "tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else", "type": "test_finish"}
+passed tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053613, "status": "passed", "test": "tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open", "type": "test_start"}
+running tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open
 passed tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open (0.053s)
 running tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last
-FORGEL_TEST_EVENT {"duration": 0.052509, "status": "passed", "test": "tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.053299, "status": "passed", "test": "tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last", "type": "test_start"}
-passed tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last (0.053s)
-running tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again
-FORGEL_TEST_EVENT {"duration": 0.052824, "status": "passed", "test": "tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last", "type": "test_finish"}
+passed tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last (0.054s)
+FORGEL_TEST_EVENT {"duration": 0.053631, "status": "passed", "test": "tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name", "type": "test_start"}
+running tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again
 passed tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again (0.000s)
 running tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name
 passed tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000126, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards", "type": "test_start"}
 running tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing
+FORGEL_TEST_EVENT {"duration": 4.3e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 4.2e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards", "type": "test_start"}
 passed tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing (0.000s)
 running tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries
 passed tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries (0.000s)
 running tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards
 passed tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000113, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000114, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards", "type": "test_finish"}
 running tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered
 passed tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered (0.000s)
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.6e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 4.9e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.3e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 3.6e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 5.3e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.5e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 4e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart", "type": "test_start"}
 running tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered
 passed tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered (0.000s)
@@ -660,270 +669,150 @@ running tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphab
 passed tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical (0.000s)
 running tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart
 passed tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart (0.000s)
-running tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once
-FORGEL_TEST_EVENT {"duration": 5.5e-05, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000102, "status": "passed", "test": "tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once", "type": "test_start"}
-passed tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once (0.052s)
-running tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads
-FORGEL_TEST_EVENT {"duration": 0.052176, "status": "passed", "test": "tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once", "type": "test_finish"}
+running tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once
+passed tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once (0.053s)
+FORGEL_TEST_EVENT {"duration": 0.052768, "status": "passed", "test": "tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads", "type": "test_start"}
+running tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads
 passed tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads (0.052s)
-FORGEL_TEST_EVENT {"duration": 0.052159, "status": "passed", "test": "tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind", "type": "test_start"}
 running tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind
+FORGEL_TEST_EVENT {"duration": 0.051921, "status": "passed", "test": "tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind", "type": "test_start"}
 passed tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.053089, "status": "passed", "test": "tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.052937, "status": "passed", "test": "tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing", "type": "test_start"}
 running tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing
-passed tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing (0.069s)
-FORGEL_TEST_EVENT {"duration": 0.069313, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing", "type": "test_finish"}
-running tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text
+passed tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing (0.071s)
+FORGEL_TEST_EVENT {"duration": 0.070706, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text", "type": "test_start"}
-passed tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text (0.092s)
-FORGEL_TEST_EVENT {"duration": 0.092182, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text", "type": "test_finish"}
+running tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text
+passed tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text (0.095s)
+FORGEL_TEST_EVENT {"duration": 0.094698, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message", "type": "test_start"}
 running tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message
-passed tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message (0.053s)
-running tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message
-FORGEL_TEST_EVENT {"duration": 0.052968, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message", "type": "test_finish"}
+passed tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.052, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message", "type": "test_start"}
-passed tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message (0.053s)
-FORGEL_TEST_EVENT {"duration": 0.05254, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message", "type": "test_finish"}
+running tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message
+passed tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message (0.052s)
+FORGEL_TEST_EVENT {"duration": 0.05246, "status": "passed", "test": "tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 87 tests in 10.308s
+Ran 89 tests in 10.919s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 87, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 89, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- run: ['wc', '-l', 'forgel_code/session.py', 'forgel_code/interactive.py', 'forgel_code/commands.py', 'forgel_code/slash.py', 'forgel_code/render.py', 'forgel_code/engine.py', 'forgel_code/remote.py', 'forgel_code/session.py', 'forgel_code/markup.py', 'tests/settings_engine.py', 'docs/engine-contract.md', 'README.md'] — See sizes of the key files before reading.
-- search_files: unconfigured|configured|model key|model_key|not configured @ . — Find existing unconfigured/configured handling in the client.
-- read_file: tests/settings_engine.py
-- read_file: tests/test_session_commands.py
-- read_file: forgel_code/commands.py
-- read_file: forgel_code/slash.py
-- read_file: forgel_code/session.py
-- read_file: forgel_code/engine.py
-- read_file: tests/test_session_commands.py
-- read_file: tests/settings_engine.py
-- search_files: ^MESSAGES|^def |^class |^    def  @ forgel_code/interactive.py — Map interactive.py structure.
-- read_file: forgel_code/config.py
-- read_file: tests/test_session_commands.py
-- search_files: settings-list|configured|is_client_command|run_config|config_usage|help_text|NOT CONFIGURED|not configured @ forgel_code/interactive.py — Find all config/settings related session code in interactive.py.
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: failure_statement|engine_ready|def settle|config_answer|run_config|self\.config|settings @ forgel_code/interactive.py — Locate failure rendering and config session integration.
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: docs/engine-contract.md
-- search_files: models\.api_key|settings-list|unconfigured|configured @ . *.py — Find the engine settings contract and existing configuration-state handling in tests and code.
-- read_file: README.md
-- read_file: tests/test_config.py
-- read_file: forgel_code/interactive.py
-- read_file: docs/engine-contract.md
-- search_files: settings-|configuration|configured|model key|api_key @ docs — Find documented settings/configuration contract.
-- search_files: config\.|settings|configured @ forgel_code/cli.py — See non-interactive config command behavior.
-- read_file: forgel_code/daemon.py
-- read_file: tests/fake_daemon.py
-- search_files: models\.|api_key|model key|model endpoint|model name|settings.*configured|configured.*settings @ . — Find the documented canonical model key setting and configuration state contract.
-- search_files: settings-list|settings_get|settings-list|configured|present @ tests/test_config.py — See how settings listing is exercised and whether any configured state exists.
-- read_file: forgel_code/config.py
-- read_file: forgel_code/interactive.py
-- read_file: releases/0.18.0/plan.md
-- search_files: configured|model key|models.api_key|unconfigured @ CHANGELOG.md — Find recent documented configuration/unconfigured behavior.
-- search_files: model.*key|api_key|configured|unconfigured|key and endpoint|endpoint @ tests — Find existing test expectations for unconfigured and broken key/endpoint.
-- read_file: forgel_code/stream.py
-- search_files: class Result|def failed|result\.error|fields|show_failure|failure_statement @ forgel_code/stream.py — See how daemon failures are carried to the client.
-- search_files: def show_failure|def notice|def daemon_read|def call|def confirm_engine|def read_state_beside|def refresh @ forgel_code/interactive.py — Locate failure display and state/daemon read paths.
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/cli.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/stream.py
-- read_file: forgel_code/stream.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/daemon.py
-- search_files: def _report_failure|def report_failure|failure_statement|engine_quote|next_step @ forgel_code/cli.py — Inspect non-interactive failure reporting.
-- search_files: "failure"|"engine_quote"|"next_step"|"no_reply"|"help_title"|"config_usage"|"help_config"|"help_help"|"help_exit"|"config_hint_list" @ forgel_code/interactive.py — Locate relevant language messages to extend with unconfigured wording.
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: class Composition|class Block|class Item|def add\(|def add_owner|def set_|def finish|blocks\.remove|def remove @ forgel_code/screen.py — Inspect composition API for adding/removing a persistent unconfigured notice.
-- read_file: forgel_code/cli.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/screen.py
-- search_files: self\.composition|def .*notice|NOTICE @ forgel_code/interactive.py — Find how notices are added/managed in session composition.
-- read_file: forgel_code/cli.py
-- read_file: forgel_code/daemon.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/screen.py
-- search_files: def frame|def journal|def conversation|blocks @ forgel_code/screen.py — See how blocks render to frame and journal for removing a notice block.
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/screen.py
-- search_files: def _block|def _item|def _notice|NOTICE @ forgel_code/screen.py — See how notice blocks are rendered and updated by the log painter.
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- search_files: operations\(\)|daemon\.requests|assertEqual.*operations|operation.*== @ tests/test_config.py — Check session tests' expectations about daemon operation counts for /config and /help.
-- read_file: tests/test_config.py
-- read_file: tests/test_config.py
-- read_file: tests/test_config.py
-- search_files: self\.send\(["'][^/]|self\.type\(["'][^/]|session\.accept\(|send\("hello|send\("hi @ tests/test_config.py — Find free-text sends in test_config that might be affected by unconfigured state.
-- search_files: send\(["'](hello|hi|show|the |what|please|tell|do |run|open|start|any|a )|accept\(["'](hello|hi|show|the |what) @ tests — Find existing tests sending free text which may run against settings-capable fake daemons that return no model key.
-- search_files: SettingsState|settings_engine @ tests — Find all suites using the settings fixture, to understand configured assumptions.
-- search_files: settings-list|settings_get|"settings"|settings- @ tests — See all fixtures that answer settings operations; other daemon fixtures may not implement settings-list at all.
-- search_files: def _dispatch|unknown_operation|unsupported_operation|operation ==|name == @ tests/fake_daemon.py — See how fake daemon handles operations not configured by a test.
-- search_files: settings|configured|say @ tests/fake_daemon.py — Check if fake daemon has any default settings or say handling.
-- search_files: daemon\.requests|operations\(\)|\.requests, \[|len\(.*requests @ tests — Assess how adding a settings read affects existing session test assertions.
-- search_files: assertNotIn\("failed|assertNotIn\("the engine said|assertEqual\(.*notices|assertIn\(.*notices @ tests — Assess whether extra failure notices would break existing assertions.
-- search_files: InteractiveSession\(|interactive\.run\(|\.handle\(|session\.submit|send_line|def open\(self.*InteractiveSession @ tests — Understand how test sessions are created and driven, to place config-state reads safely.
-- read_file: tests/test_interactive.py
-- read_file: tests/fake_daemon.py
-- read_file: tests/fake_daemon.py
-- search_files: def _stub_handler|def _env_handler @ tests/fake_daemon.py — Find fallback handler behaviour for unknown operations in tests.
-- read_file: tests/fake_daemon.py
-- read_file: tests/fake_daemon.py
-- read_file: tests/fake_daemon.py
-- read_file: tests/test_engine_confirmation.py
-- read_file: tests/test_interactive.py
-- search_files: operations_list|assertEqual\(.*operation|\.requests\) @ tests — Check exact operation list assertions that a settings read could disturb.
-- read_file: tests/test_stub_contract.py
-- read_file: tests/test_work_feed.py
-- read_file: tests/test_work_feed.py
-- read_file: tests/test_no_daemon.py
-- read_file: tests/test_live_work.py
-- search_files: \[request\["operation"\] for request in .*requests\]|operations = \[.*for .*requests\]|assertEqual\(.*operations.*\[ @ tests — Find exact operation-list assertions in interactive session tests.
-- read_file: tests/test_remote_target.py
-- read_file: tests/test_release_audit_installed.py
-- read_file: tests/test_no_daemon.py
-- read_file: tests/test_localization.py
-- search_files: MESSAGES|SCREEN_WORDS|msgids|all.*languages|for lang @ tests — Check localization invariants for new messages.
-- read_file: tests/test_display.py
-- read_file: tests/test_localization.py
-- read_file: tests/test_work_block.py
-- search_files: failure_statement|engine said|the engine said|task_closed|model_config|key and endpoint|endpoint.*incorrect|specified incorrectly @ tests — See failure rendering expectations for structured engine errors.
-- search_files: _structured_message|failure_statement @ forgel_code — Locate all uses of failure formatting to preserve engine message.
-- read_file: tests/test_cli.py
-- read_file: tests/test_interactive.py
-- read_file: forgel_code/daemon.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: self\.lang\s*=|next_lang @ forgel_code/interactive.py — See how session language starts and changes.
-- read_file: forgel_code/interactive.py
-- read_file: forgel_code/interactive.py
-- search_files: item\.kind == NOTICE|NOTICE: @ forgel_code/screen.py — See how a notice item with empty text renders.
-- read_file: forgel_code/screen.py
-- search_files: def item_lines|def notice_lines|NOTICE @ forgel_code/screen.py — Locate item_lines handling for NOTICE.
-- read_file: forgel_code/screen.py
-- search_files: def plain_lines @ forgel_code/screen.py — Confirm empty text renders no lines.
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/screen.py
-- search_files: def wrap_line @ forgel_code/screen.py — Check empty wrapping behavior.
-- read_file: forgel_code/screen.py
-- read_file: forgel_code/interactive.py
-- search_files: def composed|context_lines\( @ forgel_code/interactive.py — See how earlier dialog blocks become model context, to avoid feeding the unconfigured notice.
-- read_file: forgel_code/transcript.py
-- search_files: session\.handle\(|\.handle\(" @ tests — Check direct handle usage and whether added async config refresh could affect.
-- search_files: \.answer\( @ tests — Check tests calling answer directly (no config gating expected).
-- read_file: forgel_code/project.py
-- read_file: forgel_code/interactive.py
-- search_files: interactive\.run\(|run_interactive\(|\.run\(\) @ tests — Find tests driving interactive.run startup which will get the settings read.
-- read_file: tests/test_remote_target.py
-- read_file: tests/test_remote_target.py
-- read_file: tests/test_remote_target.py
-- read_file: tests/test_remote_target.py
-- read_file: forgel_code/cli.py
-- search_files: def operation_request|"say"|stream @ forgel_code/cli.py — See non-interactive say path and failure handling.
-- read_file: tests/fake_daemon.py
-- search_files: engine reported|reported code=|daemon reports|refused the request @ tests — Check expectations on non-interactive failure formatting before altering it.
-- read_file: tests/test_cli.py
-- search_files: assertEqual\(.*stderr|stderr,\s*" @ tests — Assess risk of changing CLI failure message formatting.
-- run: ['python3', '-c', 'import sys; sys.path.insert(0,\'.\'); from forgel_code import interactive; samples=["the model key and endpoint pair does not work: one of the two is specified incorrectly (models.api_key and models.base_url)","the model key and endpoint pair does not work; one of the two is specified incorrectly: the key or the endpoint is wrong","the key and endpoint pair does not work: the endpoint is specified incorrectly (models.base_url) for the model key"]; [print(repr(interactive.redact(s))) for s in samples]'] — Check display masking of plausible engine key/endpoint explanation.
-- edit_file: forgel_code/config.py — Name the canonical model key setting the engine reports.
-- edit_file: forgel_code/config.py — Derive the engine configuration state only from the engine's settings report.
-- edit_file: forgel_code/interactive.py — Add localized wording for the unconfigured state and its explanations.
-- edit_file: forgel_code/interactive.py — Expose the unconfigured wording helpers in the session language.
-- edit_file: forgel_code/interactive.py — Track the engine configuration state and its visible notice in the session.
-- edit_file: forgel_code/interactive.py — Implement the unconfigured state, its display and its engine-derived refresh.
-- edit_file: forgel_code/interactive.py — Keep the unconfigured notice in the session's language when the language changes.
-- edit_file: forgel_code/interactive.py — Update the configuration state from configuration reads and changes.
-- edit_file: forgel_code/interactive.py — End the unconfigured state as soon as a valid model key is set.
-- edit_file: forgel_code/interactive.py — Update the configuration state when the settings panel reloads its listing.
-- edit_file: forgel_code/interactive.py — Update the configuration state after a setting is changed from the panel.
-- edit_file: forgel_code/interactive.py — Update the configuration state after a setting is reset from the panel.
-- edit_file: forgel_code/interactive.py — Update the configuration state after a setting is reset from the panel.
-- edit_file: forgel_code/interactive.py — Read the engine configuration state before handling a message or forwarded command.
-- edit_file: forgel_code/interactive.py — Block free text and other commands while the engine is unconfigured, explaining why.
-- edit_file: forgel_code/interactive.py — Record why blocked input receives an explanation and discard it from later model context.
-- edit_file: forgel_code/interactive.py — Never carry a discarded message into a later model request.
-- edit_file: forgel_code/transcript.py — Do not keep a discarded message in the stored conversation.
-- edit_file: forgel_code/interactive.py — Read and show the engine configuration state when the session opens.
-- edit_file: tests/test_config.py — Keep this configured-engine test configured now that an absent model key means unconfigured.
-- run: ['python3', '-m', 'unittest', 'tests.test_config', 'tests.test_session_commands', 'tests.test_interactive', 'tests.test_stub_contract'] — Verify the changed session behavior against existing configuration and command suites.
-- read_file: tests/test_remote_target.py
-- read_file: tests/test_config.py
-- read_file: tests/test_remote_target.py
-- read_file: tests/test_config.py
-- write_file: tests/test_unconfigured.py — Add unit tests for the unconfigured state, restrictions, transitions, broken pair explanation and remote consistency.
-- edit_file: tests/test_unconfigured.py — Clean up test helper construction of sessions.
-- edit_file: tests/test_unconfigured.py — Remove dead test helper code from the remote session setup.
-- run: ['python3', '-m', 'unittest', 'tests.test_unconfigured', '-v'] — Run the new unit tests for the unconfigured state and broken pair explanation.
-- context_page: obs-182 page 2 — Read failure details from the new test run.
-- context_page: obs-182 page 3 — Read remaining failure details.
-- edit_file: tests/test_unconfigured.py — Use the notice item kind when asserting full wording in tests.
-- edit_file: tests/test_unconfigured.py — Read full notice wording without display wrapping.
-- edit_file: tests/test_unconfigured.py — Assert the full unconfigured notice text without display wrapping.
-- edit_file: tests/test_unconfigured.py — Fix the session-usability test to clear the composer before a slash command.
-- edit_file: tests/test_unconfigured.py — Placeholder fix.
-- search_files: unconfigured_notice_text\("en"\), (self\.drawn|shown|self\.notices)|unconfigured_free_text_text\("en"\), self\.drawn|unconfigured_free_text_text\("en"\),\s*$|models\.base_url|unconfigured_notice_text\("en"\) @ tests/test_unconfigured.py — Locate remaining wrapped-text assertions to update.
-- read_file: tests/test_unconfigured.py
-- read_file: tests/test_unconfigured.py
-- edit_file: tests/test_unconfigured.py — Make the broken-pair fixture depend on the stored endpoint being corrected.
-- edit_file: tests/test_unconfigured.py — Assert explanation wording unwrapped in the free-text test.
-- edit_file: tests/test_unconfigured.py — Assert the explanation wording unwrapped.
-- edit_file: tests/test_unconfigured.py — Assert repeated explanations unwrapped.
-- edit_file: tests/test_unconfigured.py — Assert the startup notice wording unwrapped.
-- edit_file: tests/test_unconfigured.py — Assert the notice stops being shown after the key is set.
-- edit_file: tests/test_unconfigured.py — Assert the notice is gone once an externally set key is noticed.
-- edit_file: tests/test_unconfigured.py — Assert the returned unconfigured state and explanation unwrapped.
-- edit_file: tests/test_unconfigured.py — Assert the engine's broken-pair wording reaches the owner unwrapped.
-- edit_file: tests/test_unconfigured.py — Correct the pair through configuration and verify the next request succeeds.
-- edit_file: tests/test_unconfigured.py — Assert remote unconfigured wording unwrapped.
-- edit_file: tests/test_unconfigured.py — Assert the remote broken-pair explanation unwrapped.
-- read_file: tests/test_unconfigured.py
-- read_file: tests/test_unconfigured.py
-- edit_file: tests/test_unconfigured.py — Assert the returned unconfigured state and explanation unwrapped.
-- run: ['python3', '-m', 'unittest', 'tests.test_unconfigured', '-v'] — Re-run the new unconfigured-state tests after adjustments.
-- context_page: obs-206 page 2 — Read the remaining test failure detail.
-- edit_file: tests/test_unconfigured.py — Assert the full help listing unwrapped.
-- run: ['python3', '-m', 'unittest', 'tests.test_unconfigured'] — Confirm all new tests pass.
-- edit_file: forgel_code/config.py — Treat a malformed settings report as unknown rather than unconfigured.
-- edit_file: tests/test_unconfigured.py — Cover a malformed settings report staying unknown.
-- edit_file: README.md — Document the delivered unconfigured behaviour and broken key/endpoint explanation for users.
-- run: ['python3', '-m', 'unittest', 'tests.test_localization', 'tests.test_live_work', 'tests.test_remote_target', 'tests.test_slash', 'tests.test_conversation', 'tests.test_work_feed', 'tests.test_work_section', 'tests.test_work_as_it_moves', 'tests.test_paste', 'tests.test_typing_delay', 'tests.test_actions', 'tests.test_questions', 'tests.test_proposal', 'tests.test_redact', 'tests.test_identity_block', 'tests.test_project'] — Verify session behavior remains unchanged for configured engines across related suites.
-- read_file: tests/test_slash.py
-- search_files: def forwarded|FORGEL_STUB_LOG|FORGEL_STUB_ARGV|def calls @ tests/test_slash.py — Understand how the slash test records forwarded engine calls.
-- read_file: tests/test_slash.py
-- edit_file: tests/test_slash.py — Exclude the session's configuration-state read from the forwarded-command log in this test helper.
-- run: ['python3', '-m', 'unittest', 'tests.test_slash'] — Verify slash command tests still assert forwarded commands correctly.
-- run: ['python3', '-m', 'unittest', 'tests.test_session_stream', 'tests.test_answer_while_typing', 'tests.test_sent_message_visible', 'tests.test_idle_session', 'tests.test_live_activity', 'tests.test_release_audit_session'] — Check remaining session-flow suites for regressions from the configuration-state read and notice handling.
-- edit_file: tests/test_unconfigured.py — Verify the remote non-interactive surface carries the same broken-pair explanation.
-- run: ['python3', '-m', 'unittest', 'tests.test_unconfigured'] — Run the new tests after adding the remote non-interactive case.
-- run: ['python3', '-c', "import ast,sys; p='tests/test_unconfigured.py'; tree=ast.parse(open(p).read()); import re; txt=open(p).read(); names=['commands','config','interactive','remote','screen','slash','main','Daemon','Engine','EngineError','Key','Session','Terminal','Display','response_handler','start_daemon','SettingsState']; [print(n, len(re.findall(r'\\b'+n+r'\\b', txt))) for n in names]"] — Check for unused imports in the new test file.
-- run: ['python3', '-m', 'py_compile', 'forgel_code/config.py', 'forgel_code/interactive.py', 'forgel_code/transcript.py', 'tests/test_unconfigured.py'] — Compile changed Python files to catch syntax issues.
-- edit_file: tests/test_unconfigured.py — Keep the new test imports limited to what the tests use.
-- run: ['python3', '-m', 'unittest', 'tests.test_unconfigured', 'tests.test_config', 'tests.test_session_commands'] — Final verification of the new tests and affected configuration/command suites.
+- read_file: forgel_code/config.py — Read the configuration state implementation to fix the key name and state source
+- read_file: tests/settings_engine.py — Read the stand-in engine serving settings operations
+- read_file: forgel_code/config.py — Read the rest of the configuration state code
+- read_file: forgel_code/config.py — Read the rest of config.py
+- search_files: settings-state|settings_state|configured|model\.api_key|models\.api_key @ docs/engine-contract.md — Find the documented settings-state contract
+- search_files: settings-state|settings_state|settings- @ . — Find where settings operations are named across the repository
+- search_files: settings|configured|unconfigured @ docs/engine-contract.md — See what the client contract doc says about settings and configuration state
+- search_files: configuration_state|refresh_configuration|MODEL_KEY|model_key|unconfigured|settings-list|config.request|configuration_state_from_setting @ forgel_code — Locate all configuration state usages in the client code
+- read_file: forgel_code/daemon.py — See how the client issues daemon operations through the SDK
+- search_files: def call|def request|operation|\.call\( @ forgel_code/daemon.py — Find how a daemon operation is invoked through the SDK
+- read_file: tests/settings_engine.py — Read the rest of the stand-in settings engine
+- read_file: tests/fake_daemon.py — Read the fake daemon to understand operation dispatch and settings support
+- search_files: settings|unknown operation|unsupported @ tests/fake_daemon.py — Find how the fake daemon answers settings operations and unknown operations
+- search_files: models\.api_key|models\.base_url|models\.default|MODEL_KEY|model\.api_key|settings-state|configuration_state|configured @ . — Find every occurrence of the wrong key and configuration checks in tests and docs
+- search_files: model[._][a-z_]+ @ docs/engine-contract.md — Look for canonical setting names in the client's engine contract doc
+- search_files: api_key|base_url|model\.|models\. @ releases/0.18.0/plan.md — Check the release plan for canonical setting names
+- read_file: docs/engine-contract.md — Read the runtime settings operations section of the contract
+- read_file: forgel_code/interactive.py — Read the unconfigured state methods in the interactive session
+- read_file: forgel_code/interactive.py — Read the localized unconfigured message texts
+- search_files: operations = |operations\(\)\.|assertEqual\(\[.*operation|\[request\["operation"\] @ tests — Find tests that assert exact daemon operations
+- search_files: settings-list|settings-get|settings-set|settings-unset|settings-state @ tests — Find test stand-ins and assertions on settings operations
+- read_file: tests/test_no_daemon.py — Check exact operation assertions in test_no_daemon
+- read_file: tests/test_remote_target.py — Check exact operation assertions in test_remote_target
+- read_file: tests/test_remote_target.py — Check exact operation assertions in test_remote_target
+- read_file: tests/test_release_audit_installed.py — Check exact operation assertions in test_release_audit_installed
+- run: ['python3', '-c', "import sdk, inspect; print(sdk.__file__); print([n for n in dir(sdk) if 'setting' in n.lower() or 'state' in n.lower()]); print([n for n in dir(sdk) if 'OPERATION' in n.upper() or 'operation' in n.lower()][:40])"] — Inspect the installed SDK surface for settings operations
+- run: ['python3', '-c', "import sdk; print(getattr(sdk, 'OPERATIONS', None)); import sdk.client as c; print([n for n in dir(c) if not n.startswith('_')][:60])"] — Check whether the SDK restricts operation names
+- run: ['python3', '-c', "import sdk, inspect, pathlib; root=pathlib.Path(sdk.__file__).parent; hits=[(str(p), i+1, l.strip()) for p in root.rglob('*.py') for i,l in enumerate(p.read_text().splitlines()) if 'model.api_key' in l or 'settings-state' in l]; print(len(hits)); print(*hits[:20], sep='\\n')"] — Find the canonical model key name and settings-state contract in the installed SDK
+- run: ['python3', '-c', 'import sdk, inspect; print(inspect.getsource(sdk.client.Client.call))'] — See how the SDK validates and sends a daemon operation
+- read_file: forgel_code/daemon.py — Read daemon.call and operation error handling
+- read_file: forgel_code/interactive.py — Read the session input handling where configuration state is refreshed and gated
+- read_file: tests/test_engine_confirmation.py — Check operation-sequence assertion after a session request
+- read_file: tests/test_slash.py — Check the forwarded command log helper
+- read_file: tests/test_unconfigured.py — Read the unconfigured test stand-in to update canonical keys and settings-state
+- search_files: models\.|model\.api_key|base_url @ README.md — Find setting names in the user documentation
+- search_files: settings-state|configured @ tests/settings_engine.py — Check whether the stand-in serves a configuration report
+- search_files: api_key|settings_engine|MODEL_KEY @ tests/test_config.py — Find the model key usage in the configuration tests
+- search_files: \.requests @ tests — Find every test asserting on daemon request logs
+- read_file: tests/test_work_feed.py — Check the exact operation assertion for a session say
+- read_file: tests/test_stub_contract.py — Check stub contract expectations on requests
+- read_file: tests/test_unconfigured.py — Read the beginning of the unconfigured tests
+- read_file: tests/test_unconfigured.py — Read the middle of the unconfigured tests
+- read_file: tests/test_unconfigured.py — Read the rest of the unconfigured tests
+- read_file: tests/test_unconfigured.py — Read the transition tests in the middle
+- read_file: tests/test_unconfigured.py — Read the remote unconfigured tests
+- read_file: tests/test_config.py — Read the session test harness in test_config
+- read_file: tests/test_config.py — Read the command-line configuration tests in test_config
+- read_file: tests/test_slash.py — Read the session and stand-in engine setup in test_slash
+- search_files: settings|version|def main|argv @ tests/stub_engine.py — See how the stub engine answers settings operations
+- search_files: def response_handler|def start_daemon|def _stub_handler|def default_handler|handler or @ tests/fake_daemon.py — See the default daemon handler in the fake daemon
+- read_file: tests/fake_daemon.py — Read the stub handler in the fake daemon
+- read_file: tests/fake_daemon.py — Read response_handler and start_daemon defaults
+- read_file: tests/fake_daemon.py — Check the default handler of the fake daemon server
+- search_files: def default_handler|handler is None|self.handler = @ tests/fake_daemon.py — Find the fallback handler used when no handler is supplied
+- read_file: tests/fake_daemon.py — Read the default operation dispatch of the fake daemon
+- read_file: forgel_code/interactive.py — Read run_config to see where configuration state is refreshed after changes
+- edit_file: forgel_code/config.py — Name the engine's canonical model key and its configuration report operation
+- edit_file: forgel_code/config.py — Give the session one place to ask the engine for its configuration state
+- edit_file: forgel_code/config.py — Read the configuration state from the engine's own configuration report
+- edit_file: forgel_code/interactive.py — Name the engine's canonical model key in every guidance text
+- edit_file: forgel_code/interactive.py — Read configuration state from the engine's configuration report with listing fallback
+- read_file: README.md — Read the user documentation of the unconfigured state
+- edit_file: README.md — Use the engine's canonical model key name in the user documentation
+- edit_file: tests/settings_engine.py — Record the engine's canonical model key in the settings stand-in
+- edit_file: tests/settings_engine.py — Declare the model key under its canonical engine name in the stand-in catalog
+- edit_file: tests/settings_engine.py — Serve the engine's configuration report from the settings stand-in
+- edit_file: tests/settings_engine.py — Compute the stand-in configuration report from the model key presence
+- bash: sed -i '' 's/models\.api_key/model.api_key/g' tests/test_config.py tests/test_unconfigured.py — Rename the model key fixture references to the engine's canonical name
+- read_file: tests/test_config.py — Read test_config sections that use the model key
+- read_file: tests/test_config.py — Read the command-line secret tests that use the model key
+- read_file: tests/test_config.py — Read the remaining model-key usages in test_config
+- run: ['python3', '-c', "import pathlib; p=pathlib.Path('tests/test_config.py'); t=p.read_text(); assert t.count('models.api_key')>0; p.write_text(t.replace('models.api_key','model.api_key'))"] — Rename the model key fixture references in the configuration tests
+- edit_file: tests/test_config.py — Use the canonical model key in the configuration test fixture
+- edit_file: tests/test_config.py — Use the canonical model key in the secret configuration tests
+- edit_file: tests/test_config.py — Use the canonical model key in the remaining secret configuration tests
+- edit_file: tests/test_config.py — Use the canonical model key in the configuring test
+- edit_file: tests/test_config.py — Use the canonical model key in the command-line secret configuration tests
+- search_files: models\.api_key @ . — Find any remaining old model key references
+- read_file: tests/test_unconfigured.py — Read the say error handler in the unconfigured stand-in
+- read_file: tests/test_session_commands.py — Read the settings stand-in in session command tests
+- search_files: unconfigured|settings-list|configured @ tests/test_session_commands.py — See how the session command tests use the settings stand-in
+- edit_file: tests/test_unconfigured.py — Name the canonical model key in the broken pair fixture
+- edit_file: tests/test_unconfigured.py — Test the engine's configuration report and its canonical model key
+- edit_file: tests/test_unconfigured.py — Name the canonical model key in the broken pair error fixture
+- edit_file: tests/test_unconfigured.py — Expect the canonical model key in the configuration panel
+- edit_file: tests/test_unconfigured.py — Set the canonical model key in the discard test
+- edit_file: tests/test_unconfigured.py — Set the canonical model key in the restart discard test
+- edit_file: tests/test_unconfigured.py — Set the canonical model key in the same session transition test
+- edit_file: tests/test_unconfigured.py — Check the canonical model key was stored
+- edit_file: tests/test_unconfigured.py — Set the canonical model key in the external change test
+- edit_file: tests/test_unconfigured.py — Use the canonical model key in the state return test
+- edit_file: tests/test_unconfigured.py — Present the canonical model key in the broken pair test
+- edit_file: tests/test_unconfigured.py — Present the canonical model key in the non-interactive broken pair test
+- edit_file: tests/test_unconfigured.py — Expect the canonical model key in the engine's broken pair explanation
+- edit_file: tests/test_unconfigured.py — Name the canonical model key in the remote broken pair error fixture
+- edit_file: tests/test_unconfigured.py — Use the canonical model key and the engine's configuration report in the remote tests
+- read_file: tests/fake_daemon.py — See how the fake daemon answers when the handler does not handle an operation
+- read_file: tests/test_session_commands.py — Read the session command tests that exercise engine states
+- read_file: tests/test_session_commands.py — Read the rest of the session command stand-in handler
+- edit_file: tests/test_session_commands.py — Use the canonical model key in the session command stand-in
+- edit_file: tests/test_slash.py — Exclude the new configuration state read from forwarded command assertions
+- edit_file: tests/test_unconfigured.py — Test that the engine's configuration report decides the state and the canonical listing answers otherwise
+- run: ['python3', '-m', 'unittest', 'tests.test_unconfigured', 'tests.test_config', 'tests.test_slash', 'tests.test_session_commands'] — Run the affected test modules after fixing the model key and configuration state source
+- run: ['python3', '-m', 'unittest', 'tests.test_localization', 'tests.test_interactive', 'tests.test_remote_target', 'tests.test_stub_contract', 'tests.test_no_daemon', 'tests.test_conversation', 'tests.test_work_feed', 'tests.test_live_work', 'tests.test_answer_while_typing', 'tests.test_engine_confirmation'] — Check other modules affected by the extra configuration-state read and renamed key
+- edit_file: docs/engine-contract.md — Document the configuration report operation the client now reads from the engine
+- search_files: models\.api_key @ . — Confirm no old model key name remains anywhere
+- run: ['python3', '-m', 'py_compile', 'forgel_code/config.py', 'forgel_code/interactive.py', 'tests/settings_engine.py', 'tests/test_unconfigured.py', 'tests/test_config.py', 'tests/test_slash.py', 'tests/test_session_commands.py'] — Compile the changed modules
