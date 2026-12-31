@@ -28,7 +28,7 @@
     ]
   },
   "created_at": "2026-12-30T21:43:03+00:00",
-  "status": "running",
+  "status": "finalizing",
   "tasks": [
     "20261230214302_remove-task-acceptance-completely-from-t",
     "20261230214302_remove-the-accept-command-from-forgel-co",
@@ -63,9 +63,9 @@
     }
   },
   "audit": {
-    "rounds": 2,
-    "verdict": "fail",
-    "summary": "Release 1 of 4 (\"Remove task acceptance everywhere in the engine and client\") delivers its scope in behaviour: the engine and Forgel Code no longer offer or record a task-acceptance decision, the legacy acceptance machinery (parked review-green cleanup, reconciliation of accepted tasks, acceptance resume stage, acceptance ledger events/reporting, doctor wording, cost-report section) is gone with old state left unmigrated, rework stays, and unrelated meanings (release approval/reject gates, reconciliation accept, file-proposal accept/reject, acceptance criteria) are untouched. All checks the runtime ran for this audit are green: main unit suite exit 0 (2800 tests, 0 failures), code unit suite exit 0 (1376 tests), sdk unit suite exit 0 (146 tests), and all eight declared e2e commands exit 0 (run_client_terminal_e2e 59/59 scenarios, run_release_session_e2e 61/61, run_daemon_api_e2e 32, run_planner_gates_native_e2e 14, run_self_hosting_e2e, run_client_e2e, run_session_e2e, run_control_e2e). The \"NOT MET\" unit failure recorded in the previous coverage round (engine `unittest` exit 1, 2794 tests, test_command_forwarding baseline and test_console accept error) is stale and corrected: this run exits 0 with 2800 tests. Versions are internal alphas only (main 0.25.0-alpha.3, code 0.17.0-alpha.1); no final version is present. One blocking finding: task 2, whose stated purpose was to tighten the declared real-terminal task_accept scenario to prove the installed client refuses a task-accept request itself, instead loosened it — it now accepts an engine-side refusal (\"unknown task action accept\") and treats the typed text merely remaining in the input as a refusal, and it deleted the four assertions that previously proved the client's own refusal (no suggestion entry for accept, prompt states no offered command matches, Enter sends nothing to the engine/model, typed text stays in the input). The scenario would now pass if the client forwarded /accept to the engine or silently swallowed it, so the required real-terminal proof is left unverified and the release's own rule that nothing is weakened to pass is broken. Note on the record: the recorded diff of main (base 1aa9e788..36db1c5d, base already at 0.25.0-alpha.2) contains only task 2's files plus the alpha bump; the engine-side removal delivered by task 0 is judged from task 0's review verdict, its changed-file list and the green unit/e2e runs rather than from that diff.",
+    "rounds": 3,
+    "verdict": "pass",
+    "summary": "Audit of release 1 of 4, \"Remove task acceptance everywhere in the engine and client\" (bounded scope: acceptance removal only; deploy removal, the settings catalog / config, and the Forgel Code command surface belong to later roadmap releases and were not judged). All three tasks of this release are done with passing independent reviews: the engine no longer offers, performs, records or resumes a task-acceptance decision and all legacy acceptance machinery is deleted with old acceptance state left unmigrated, while rework, release approval/rejection gates, reconciliation accept, file-proposal accept/reject and acceptance criteria keep their meaning; Forgel Code removes the accept command and refuses an accept attempt locally with nothing reaching the engine, keeping rework and its remarks. The release record's round-2 concerns are resolved: the declared real-terminal scenario task_accept is no longer weakened — this audit's own run of run_client_terminal_e2e shows it passing with the client's own refusal (non-zero exit, offered commands named, exactly one structured failure, no acceptance outcome), no suggestion entry for /accept, the prompt stating that no offered command matches, Enter sending nothing with the typed text kept in the input, the finished task unchanged with no acceptance record, and same-prompt rework still returning the task; diff:main adds accept_command_not_carried_out / accept_prompt_not_carried_out and unit checks that an engine-side refusal or typed text merely remaining are never read as a client refusal. This audit's runs are all green: main unit 2802 tests exit 0, code unit 1376 tests exit 0, sdk unit 146 tests exit 0, and all eight declared e2e commands exit 0 (self_hosting 1, client 1, session 2, control 3, release_session 61, client_terminal 59, daemon_api 32, planner_gates 14). All six recorded planner questions are answered, and the recorded decisions D-163..D-174 each follow directly from the owner's real request text; no contradiction between decisions was found. Only one minor, non-blocking leftover of internal acceptance wording remains.",
     "report": "docs/program/releases/20261230205430765711_prepare-forgel-code-and-the-engine-for-a-public-/audit.md",
     "task_ids": [
       "20261230214302_remove-task-acceptance-completely-from-t",
@@ -75,43 +75,37 @@
     "revisions": {
       "20261230214302_remove-task-acceptance-completely-from-t": "done|549cd939521a46c57e76319f00dfa17a4a16ceaa|0",
       "20261230214302_remove-the-accept-command-from-forgel-co": "done|f62a127f5d3dea7cf3650f17ad3c4ee7e8040ce9|0",
-      "20261230214302_tighten-the-declared-real-terminal-scena": "done|005a39d6cfaab49f56c8ba12820509c4f94d9f89|0"
+      "20261230214302_tighten-the-declared-real-terminal-scena": "done|393ec7b86211c646fb1ff955168c832dbac0d286|0"
     },
-    "at": "2026-12-31T10:03:14+00:00",
+    "at": "2026-12-31T11:35:24+00:00",
     "phase": "done",
-    "calls": 25,
+    "calls": 24,
     "verdict_gate_history": [
       {
         "decision": "agree",
-        "reason": "The fail verdict and its single major finding are consistent with the recorded diff and test evidence.",
+        "reason": "The pass is consistent with the recorded evidence: every required check exits 0, the round-2 concern about the weakened task_accept scenario is demonstrably fixed, every in-scope requirement is covered with evidence, and the single recorded leftover is a non-blocking internal wording trace.",
         "errors": [],
-        "at": "2026-12-31T10:03:12+00:00",
-        "verdict": "fail",
+        "at": "2026-12-31T11:35:24+00:00",
+        "verdict": "pass",
         "findings": 1,
         "retained_findings": [
           {
             "index": 1,
             "finding": {
               "kind": "code_defect",
-              "severity": "major",
+              "severity": "minor",
               "repo_id": "main",
-              "task_id": "20261230214302_tighten-the-declared-real-terminal-scena",
-              "issue": "Task 2 loosened the declared real-terminal task_accept scenario instead of tightening it: it now accepts an engine-side refusal as proof, treats the typed text merely remaining in the input as a refusal, and deletes the four assertions that proved the installed client refuses a task-accept request itself.",
-              "behavior": "The declared real-terminal proof that Forgel Code refuses a task-accept request on its own is no longer verified: the scenario would also pass if the client forwarded /accept to the engine (which answers 'unknown task action accept') or silently did nothing with no explanation, so a regression in the client's refusal or in the prompt's statement would go undetected.",
-              "evidence": "diff:main (base 1aa9e788..36db1c5d), tests/e2e/run_client_terminal_e2e.py: the new helpers accept_command_not_carried_out and accept_prompt_not_carried_out (added at the +1327 hunk, lines ~1330-1368) accept refused_as_unknown(screen) and the literal 'ACCEPT_PROMPT_TEXT in input_window_text(screen)' as proof of a refusal, and 'unknowntaskaction' was added to UNKNOWN_REQUEST_MARKS so that an engine-printed 'unknown task action accept' now counts as a mere unknown request; the hunk -8519/+8554 of Steps.task_accept deletes the checks 'the accept command typed after a slash offers no suggestion entry', 'the prompt states that none of the commands it offers matches the typed text', 'the accept request typed after a slash offers no suggestion entry and the prompt states no offered command matches it' and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (with the bridge request/prompt counter and ledger event count comparisons and the input-window text assertion), replacing them with a single check that passes on any screen without an acceptance outcome; the hunk -8476/+8515 likewise lets the command form pass on an engine refusal. This directly contradicts task 2's recorded summary and review (which state the scenario observes no suggestion entry, the prompt statement, the typed text staying in the input, unchanged model-service request/prompt counters and ledger event count, and nothing reaching the engine), the release rule that nothing is weakened or deleted to pass, and the coverage claim that the scenario observes the client's own refusal and fails on regression. No other scenario in the declared run was touched.",
-              "suggestion": "Restore the observations that proved the client's own refusal and make the scenario fail, naming the broken behaviour, whenever the request is forwarded to the engine or silently swallowed without an explanation.",
-              "action": "rework",
-              "feedback": [
-                "Restore in the declared task_accept scenario the assertions task 2 removed: typing '/accept' offers no suggestion entry for accept; the prompt states in plain words that none of the offered commands matches the typed text; the typed text stays in the input window; pressing Enter sends nothing (the model-service request and prompt counters and the engine's ledger event count are unchanged) and no acceptance outcome is shown.",
-                "Remove the engine-refusal escape: a screen in which the engine reports an unknown task action, and a screen in which the typed text merely remains in the input, must not be read as the client having refused the request; the acceptance helpers must return false in both cases so the scenario fails when the client forwards the request or does nothing silently.",
-                "Keep the command-form leg failing when the client does not refuse the command itself (non-zero exit, the commands it offers named, one structured failure) and keep the rework leg from the same prompt, the unchanged finished task, the absent acceptance record and the engine view without an accept action or stage.",
-                "Keep the declared scenario's name, its position in the declared set, the state reset and every other declared scenario unchanged, and make sure the recorded summary and review state exactly what the delivered scenario checks."
-              ]
+              "issue": "Stale acceptance wording is left in internal, non-user-facing text after the removal: a sentence in the task_review.py module docstring still describes the removed owner confirmation, a template environment comment still mentions acceptance, and the declared control e2e check still labels a task that reached done by review as accepted.",
+              "behavior": "No user-visible behaviour is wrong: the engine and the client accept no task anywhere, on any command, prompt, help or documentation surface. The remaining traces are internal code documentation, a template comment and an e2e observation label.",
+              "task_id": "20261230214302_remove-task-acceptance-completely-from-t",
+              "evidence": "Task 0 review verdict summary (release record p.121): 'Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch)'; this audit's declared e2e output run_control_e2e (output:e2e:4) still reports 'PASS the task is accepted [done]' for the control task.",
+              "suggestion": "Drop the remaining acceptance wording from the module docstring, the environment template comment and the e2e observation label so the removed acceptance stage leaves no textual trace.",
+              "action": "none"
             },
-            "text": "Task 2 loosened the declared real-terminal task_accept scenario instead of tightening it: it now accepts an engine-side refusal as proof, treats the typed text merely remaining in the input as a refusal, and deletes the four assertions that proved the installed client refuses a task-accept request itself.",
+            "text": "Stale acceptance wording is left in internal, non-user-facing text after the removal: a sentence in the task_review.py module docstring still describes the removed owner confirmation, a template environment comment still mentions acceptance, and the declared control e2e check still labels a task that reached done by review as accepted.",
             "supported": true,
-            "reason": "The recorded diff shows task 2 replaced the four client-refusal assertions in the declared task_accept scenario with helpers that also accept an engine-side 'unknown task action accept' refusal or merely the typed text remaining in the input window, removing the request/prompt/event counters and the no-suggestion/no-offered-command checks. This weakens the real-terminal proof that Forgel Code itself refuses an accept request, so the major code_defect and rework action are supported.",
-            "evidence": "diff:main base 1aa9e788..36db1c5d, tests/e2e/run_client_terminal_e2e.py: added 'unknowntaskaction' to UNKNOWN_REQUEST_MARKS; added accept_command_not_carried_out and accept_prompt_not_carried_out accepting refused_as_unknown(screen), client_command_refused, no_offered_command_stated, or ACCEPT_PROMPT_TEXT in input_window_text(screen); deleted the four task_accept assertions checking no suggestion entry, no offered-command statement, typed text held in input, and unchanged bridge request/prompt and ledger event counts; tests/test_client_terminal_decisions.py now explicitly tests that an 'unknown task action accept' engine refusal is accepted as not carried out."
+            "reason": "The leftover is exactly what the task 0 review and the declared control e2e already record, and it is internal, non-user-facing wording (module docstring sentence, template env comment, e2e observation label) that leaves no acceptance command, action, prompt, help or user documentation surface; the auditor correctly records it as minor with no blocking effect, so the pass stands.",
+            "evidence": "Release record p.121 (task 0 review verdict): 'Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch)'; output:e2e:4 line 'PASS the task is accepted [done]'; and output:e2e:6 p.23 showing the declared task_accept scenario still proving the client's own refusal (invalid choice 'accept', exit 2, one structured failure, no suggestion entry, prompt states no offered command matches, Enter sends nothing, task unchanged with no acceptance record, engine view offers no acceptance action, rework still works)."
           }
         ],
         "rejected_findings": [],
@@ -230,87 +224,67 @@
     "findings": [
       {
         "kind": "code_defect",
-        "severity": "major",
+        "severity": "minor",
         "repo_id": "main",
-        "task_id": "20261230214302_tighten-the-declared-real-terminal-scena",
-        "issue": "Task 2 loosened the declared real-terminal task_accept scenario instead of tightening it: it now accepts an engine-side refusal as proof, treats the typed text merely remaining in the input as a refusal, and deletes the four assertions that proved the installed client refuses a task-accept request itself.",
-        "behavior": "The declared real-terminal proof that Forgel Code refuses a task-accept request on its own is no longer verified: the scenario would also pass if the client forwarded /accept to the engine (which answers 'unknown task action accept') or silently did nothing with no explanation, so a regression in the client's refusal or in the prompt's statement would go undetected.",
-        "evidence": "diff:main (base 1aa9e788..36db1c5d), tests/e2e/run_client_terminal_e2e.py: the new helpers accept_command_not_carried_out and accept_prompt_not_carried_out (added at the +1327 hunk, lines ~1330-1368) accept refused_as_unknown(screen) and the literal 'ACCEPT_PROMPT_TEXT in input_window_text(screen)' as proof of a refusal, and 'unknowntaskaction' was added to UNKNOWN_REQUEST_MARKS so that an engine-printed 'unknown task action accept' now counts as a mere unknown request; the hunk -8519/+8554 of Steps.task_accept deletes the checks 'the accept command typed after a slash offers no suggestion entry', 'the prompt states that none of the commands it offers matches the typed text', 'the accept request typed after a slash offers no suggestion entry and the prompt states no offered command matches it' and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (with the bridge request/prompt counter and ledger event count comparisons and the input-window text assertion), replacing them with a single check that passes on any screen without an acceptance outcome; the hunk -8476/+8515 likewise lets the command form pass on an engine refusal. This directly contradicts task 2's recorded summary and review (which state the scenario observes no suggestion entry, the prompt statement, the typed text staying in the input, unchanged model-service request/prompt counters and ledger event count, and nothing reaching the engine), the release rule that nothing is weakened or deleted to pass, and the coverage claim that the scenario observes the client's own refusal and fails on regression. No other scenario in the declared run was touched.",
-        "suggestion": "Restore the observations that proved the client's own refusal and make the scenario fail, naming the broken behaviour, whenever the request is forwarded to the engine or silently swallowed without an explanation.",
-        "action": "rework",
-        "feedback": [
-          "Restore in the declared task_accept scenario the assertions task 2 removed: typing '/accept' offers no suggestion entry for accept; the prompt states in plain words that none of the offered commands matches the typed text; the typed text stays in the input window; pressing Enter sends nothing (the model-service request and prompt counters and the engine's ledger event count are unchanged) and no acceptance outcome is shown.",
-          "Remove the engine-refusal escape: a screen in which the engine reports an unknown task action, and a screen in which the typed text merely remains in the input, must not be read as the client having refused the request; the acceptance helpers must return false in both cases so the scenario fails when the client forwards the request or does nothing silently.",
-          "Keep the command-form leg failing when the client does not refuse the command itself (non-zero exit, the commands it offers named, one structured failure) and keep the rework leg from the same prompt, the unchanged finished task, the absent acceptance record and the engine view without an accept action or stage.",
-          "Keep the declared scenario's name, its position in the declared set, the state reset and every other declared scenario unchanged, and make sure the recorded summary and review state exactly what the delivered scenario checks."
-        ]
+        "issue": "Stale acceptance wording is left in internal, non-user-facing text after the removal: a sentence in the task_review.py module docstring still describes the removed owner confirmation, a template environment comment still mentions acceptance, and the declared control e2e check still labels a task that reached done by review as accepted.",
+        "behavior": "No user-visible behaviour is wrong: the engine and the client accept no task anywhere, on any command, prompt, help or documentation surface. The remaining traces are internal code documentation, a template comment and an e2e observation label.",
+        "task_id": "20261230214302_remove-task-acceptance-completely-from-t",
+        "evidence": "Task 0 review verdict summary (release record p.121): 'Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch)'; this audit's declared e2e output run_control_e2e (output:e2e:4) still reports 'PASS the task is accepted [done]' for the control task.",
+        "suggestion": "Drop the remaining acceptance wording from the module docstring, the environment template comment and the e2e observation label so the removed acceptance stage leaves no textual trace.",
+        "action": "none"
       }
     ],
     "coverage": [
       {
-        "requirement": "Task acceptance is removed everywhere in the engine: no acceptance command, action, prompt instruction, help text, schema entry, CLI option or documentation mention of accepting or rejecting a task; rework stays (D-164, request 4.1)",
+        "requirement": "Task acceptance is removed everywhere in the engine: no acceptance command, action, prompt instruction, help text, schema entry, CLI option or documentation mention of accepting a task; review stays the last stage and rework stays (D-164, request 4.1)",
         "tasks": [
           0
         ],
         "acceptance": [
-          "task 0: an accept request is refused as an action the engine does not have and the task is unchanged",
-          "task 0: chat action set and model instructions carry no accept action and still declare rework",
-          "task 0: no allowed operation of the deciding agent is an accept operation; the process description states review as the last stage",
-          "task 0: help, command reference, published API documentation and current documentation list no acceptance action, judged by reading the text"
+          "an accept request is refused as an action the engine does not have and the task is unchanged",
+          "the chat action set and the model instructions carry no accept action and still declare rework",
+          "no operation of the deciding agent is an accept operation and the process description states review as the last stage",
+          "help, command reference, published API documentation and current documentation list no acceptance action, judged by reading the text"
         ],
-        "evidence": "task 0 review verdict pass; this audit's engine unit run exit 0 (2800 tests, 0 failures) covering tests.test_agent_native.AgentNativeTest.test_chat_actions_offer_no_accept_and_keep_rework, tests.test_controller_native.ControllerNativeTest.test_no_stage_offers_accept_and_rework_stays_offered, tests.test_tasks.TasksTest.test_no_task_stage_waits_for_an_acceptance, tests.test_client_terminal_decisions.DecisionContractTest.test_the_engine_refuses_accepting_a_task_and_changes_nothing; declared e2e run_self_hosting_e2e exit 0 ('PASS there is no separate acceptance record', 'PASS task review passed', 'PASS the task completed after its green review') and run_client_terminal_e2e exit 0 (59/59 scenarios). The previous round's claim that `python3 -m unittest discover -s tests` exits 1 with 2794 tests is stale; this run exits 0 with 2800 tests."
+        "evidence": "task 0 review verdict pass (accept action and confirmation path, model-facing actions and instructions, console action, help and current docs cleaned); unit:1 main exit 0 with 2802 tests, 0 failures, including tests.test_agent_native.AgentNativeTest.test_chat_actions_offer_no_accept_and_keep_rework (passed, record p.122), tests.test_controller_native.ControllerNativeTest.test_no_stage_offers_accept_and_rework_stays_offered (passed, p.140), tests.test_client_terminal_decisions.DecisionScenarioTest.test_the_engine_task_surface_offers_no_accept_action and DecisionContractTest.test_the_engine_refuses_accepting_a_task_and_changes_nothing (passed, pp.169-170); e2e run_self_hosting_e2e exit 0 ('PASS there is no separate acceptance record', 'PASS task review passed', 'PASS the task completed after its green review'); e2e run_client_terminal_e2e exit 0, scenario task_accept: 'PASS task accept: the engine's reported view of the task shows no acceptance action and no acceptance stage' with task actions ['reject','retry','cancel','add','review']."
       },
       {
-        "requirement": "All legacy acceptance machinery is deleted without a compatibility window: parked review-green cleanup, reconciliation of previously accepted tasks, the acceptance resume stage, acceptance ledger events and reporting, stale doctor wording, stale cost-report acceptance section; old acceptance state is not migrated (D-165, request 4.1)",
+        "requirement": "All legacy acceptance machinery is deleted without a compatibility window and old acceptance state is not migrated: parked review-green cleanup, reconciliation of previously accepted tasks, the acceptance resume stage, acceptance ledger events and reporting, stale doctor wording and the stale cost-report acceptance section (D-165, request 4.1)",
         "tasks": [
           0
         ],
         "acceptance": [
-          "task 0: no runtime pass completes a parked task, reconciles a previously accepted task, resumes into an acceptance stage, or records an acceptance decision or event",
-          "task 0: a project carrying an old acceptance record is left untouched and yields no acceptance outcome, report, event or stage",
-          "task 0: the cost report has no acceptance section and diagnostics advertise no acceptance step or placeholder"
+          "no runtime pass completes a parked task, reconciles a previously accepted task, resumes into an acceptance stage, or records an acceptance decision or event",
+          "a project carrying an old acceptance record is left untouched and yields no acceptance outcome, report, event or stage",
+          "the cost report has no acceptance section and diagnostics advertise no acceptance step or placeholder"
         ],
-        "evidence": "task 0 review verdict pass (confirm_complete, reject_task, accept_parked_green_tasks, tasks.reconcile_accepted, ledger.acceptances and task_accept/task_reject events, costs acceptance section, doctor acceptance placeholder and console 'accepted' view removed per its review); engine unit run exit 0 including tests.test_task_review.TaskReviewTest.test_a_task_parked_for_an_acceptance_is_left_untouched, test_an_old_acceptance_record_is_left_exactly_as_it_is and test_no_configuration_value_holds_a_task_for_an_acceptance."
+        "evidence": "task 0 review verdict pass: confirm_complete, reject_task, accept_parked_green_tasks, tasks.reconcile_accepted, ledger.acceptances and task_accept/task_reject events, the costs acceptance section, the doctor acceptance placeholder and the console 'accepted' view are deleted and old recorded acceptance data is left untouched (record p.121); unit:1 main exit 0 (2802 tests, 0 failures), including tests.test_costs.CostReportTest.test_an_old_acceptance_record_is_not_reported (passed in this run, p.140) and the task-review legacy-state checks named in task 0's review and coverage (a task parked for an acceptance, an old acceptance record left exactly as it is, no configuration value holds a task for an acceptance); no migration of old acceptance state was added."
       },
       {
-        "requirement": "Other meanings stay untouched: release approval/reject gates, reconciliation accept, file-proposal accept/reject decisions and the meaning of task acceptance criteria (request 4.1, AC-7 boundaries)",
+        "requirement": "Other meanings stay untouched: release approval and rejection gates, reconciliation accept, file-proposal accept and reject decisions, and the meaning of task acceptance criteria (request 4.1, AC-7 boundaries)",
         "tasks": [
           0,
           1
         ],
         "acceptance": [
-          "task 0: checks stay green and nothing outside the removed acceptance behaviour is deleted, skipped or weakened; unrelated meanings untouched",
-          "task 1: every check of a remaining behaviour still present and unweakened; no change to acceptance criteria, release gates, reconciliation or file-proposal decisions"
+          "the checks for these remaining behaviours stay green and nothing outside the removed acceptance behaviour is deleted, skipped or weakened",
+          "release approval gates park and resume, file-proposal accept and reject apply only the decided change, and a task still carries acceptance criteria as content"
         ],
-        "evidence": "task 0 and task 1 review verdicts pass; unit runs exit 0 (main 2800 tests, code 1376 tests, sdk 146 tests); declared e2e run_self_hosting_e2e shows the staging approval gate parking and resuming, run_session_e2e shows file-proposal accept/reject and rework decisions, run_release_session_e2e exit 0 (61/61), run_control_e2e exit 0 (3 scenarios)."
+        "evidence": "unit:1 main exit 0 (2802 tests), unit:2 code exit 0 (1376 tests), unit:3 sdk exit 0 (146 tests); e2e run_self_hosting_e2e exit 0 ('PASS waiting at the gate starts no stage', 'PASS the project stays parked without a decision', 'PASS a recorded decision runs the remaining stages', 'PASS the run ended green at the cycle's outcome'); e2e run_session_e2e exit 0 ('PASS accepting one change applies only that change', 'PASS rejecting one change leaves its file as it was and says so', repeated decision changes nothing); e2e run_control_e2e exit 0 (3 scenarios); e2e run_release_session_e2e exit 0 (61/61); e2e run_client_terminal_e2e exit 0: scenario task_send_back passes and the fixture task still reports its acceptance criteria ['The fixture states the sundial acceptance.']."
       },
       {
-        "requirement": "Forgel Code keeps rework and has no accept command: an accept attempt is refused by the client itself without anything reaching the engine (D-163, D-164, request 4.1)",
+        "requirement": "Forgel Code keeps rework and has no accept command: an accept attempt is refused by the client itself, the same for a local and a remote engine, with nothing reaching the engine (D-163, D-164, request 4.1)",
         "tasks": [
           1,
           2
         ],
         "acceptance": [
-          "task 1: the client command list, command help and documentation contain no acceptance command and keep rework",
-          "task 1: a command-line accept attempt fails locally with a failure status and nothing reaches the engine",
-          "task 1: the machine-readable answer is one structured failure, the same for a local and a remote engine",
-          "task 2: the typed accept request shows no suggestion entry, the prompt states no offered command matches, the typed text stays in the input window and Enter sends nothing"
+          "the client command list, command help, suggestions and documentation contain no acceptance command and keep rework with its remarks",
+          "a command-line accept attempt fails locally with a failure status, names the offered commands and sends nothing to the engine",
+          "the machine-readable answer is one structured failure, identical for a local and a remote engine",
+          "at the prompt, /accept shows no suggestion entry, the prompt states that no offered command matches, Enter sends nothing and the typed text stays in the input"
         ],
-        "evidence": "code unit run exit 0 (1376 tests): tests.test_cli.AcceptRefusalTest (plain, --json, remote engine, nothing reaches the engine or daemon), tests.test_cli.ReworkTest, tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered, tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing; diff:code removes accept from forgel_code/cli.py COMMANDS, TASK_ACTIONS and operation_request, from forgel_code/commands.py TASK_ACTIONS and from README, and adds the refusal wording. NOT MET for the real-terminal proof: run_client_terminal_e2e exits 0 (59/59 scenarios) but its task_accept scenario was weakened by task 2 and no longer checks the no-suggestion-entry, no-offered-command, nothing-reaches-the-engine, typed-text-stays observations it previously checked — see the finding."
-      },
-      {
-        "requirement": "Rework / sending work back stays everywhere it worked (D-164)",
-        "tasks": [
-          0,
-          1,
-          2
-        ],
-        "acceptance": [
-          "task 0: sending a finished task back for rework returns it to implementation with the reason recorded on every surface",
-          "task 1: rework typed or picked in the session still reaches the engine with its remarks and the active project",
-          "task 2: sending the same task back for rework from the same prompt reaches the engine and leaves it waiting for implementation with the reason readable"
-        ],
-        "evidence": "engine unit run exit 0 (tests.test_tasks.TasksTest.test_rework_and_restart_lift_a_pause, tests.test_task_review rework events); code unit run exit 0 (tests.test_cli.ReworkTest.test_rework_reaches_the_engine_and_carries_remarks, test_selected_project_is_passed_to_the_engine, test_rework_reports_the_engine_error); declared e2e run_client_terminal_e2e exit 0, scenario task_accept's rework leg and scenario task_send_back passed with the engine's task store showing the task pending with the stated reason."
+        "evidence": "unit:2 code exit 0 (1376 tests, 0 failures): tests.test_cli.AcceptRefusalTest (plain, --json, remote-engine parity, nothing reaches the engine or daemon), tests.test_cli.ReworkTest, tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered, tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing; diff:code removes accept from forgel_code/cli.py COMMANDS/TASK_ACTIONS/operation_request, forgel_code/commands.py TASK_ACTIONS and README.md and documents the client's own refusal; e2e run_client_terminal_e2e exit 0, scenario task_accept: 'PASS task accept: the client refuses the accept command itself, ends with a failure status, names the commands it offers and reports no acceptance outcome' (argument invalid choice 'accept' with the offered command list, exit 2, one structured failure), 'PASS ... the accept command typed after a slash offers no suggestion entry', 'PASS ... the prompt states that none of the commands it offers matches the typed text', 'PASS ... pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window', plus rework from the same prompt returning the task to pending with the reason readable."
       },
       {
         "requirement": "Real-terminal end-to-end verification exercises the real installed client and engine with a deterministic, order-independent outcome and fails on regression (D-019, D-020, D-051, D-071, D-122)",
@@ -319,11 +293,11 @@
           2
         ],
         "acceptance": [
-          "task 0: the declared real-terminal acceptance scenario keeps its name and place in the declared set, shows asking to accept is not carried out, and fails on regression",
-          "task 2: the scenario reads the real terminal and the engine's task store, observes the client's own refusal and fails naming the broken behaviour",
-          "task 2: state is fully reset between scenarios and the other declared scenarios keep their observations"
+          "the declared real-terminal acceptance scenario keeps its name and place in the declared set, shows that asking to accept is not carried out, and fails naming the broken behaviour on regression",
+          "the scenario reads the real terminal and the engine's task store and observes the client's own refusal, never an engine-side refusal or typed text merely staying in the input",
+          "state is fully reset between scenarios and the other declared scenarios keep their observations"
         ],
-        "evidence": "declared e2e run_client_terminal_e2e.py exit 0: 59 of 59 scenarios passed in 947.0s of the 1800s budget, per-scenario state reset 60.22s within the 236.74s limit, cleanup verified (no terminal, display or engine process left), real installed client 0.17.0-alpha.1 against the real engine 0.25.0-alpha.3. NOT MET for the 'fails on regression' and 'observes the client's own refusal' part of scenario task_accept: task 2's diff replaced the four client-refusal observations with one check that also accepts an engine refusal and the mere presence of typed text in the input — see the finding."
+        "evidence": "e2e run_client_terminal_e2e exit 0: 59 of 59 scenarios reported their finish, ran in 1037.8s of the 1800s budget, per-scenario state reset 80.44s within the 259.45s limit, cleanup verified (no terminal, display or engine process left), real installed client 0.17.0-alpha.1 against the real engine 0.25.0-alpha.4; scenario task_accept's PASS lines cover the client's own refusal, no suggestion entry, the no-offered-command statement, nothing sent, the typed text kept, the unchanged task with no acceptance record and same-prompt rework; diff:main adds accept_command_not_carried_out and accept_prompt_not_carried_out with failure messages naming the observed exit status, structured-failure count and screen, and tests/test_client_terminal_decisions.py (30 tests, OK in this run) proves an engine refusal and typed text merely staying are not read as a client refusal."
       },
       {
         "requirement": "Both repository unit suites and the declared end-to-end checks stay green; nothing is weakened or deleted to pass (AC-8, request boundaries)",
@@ -333,11 +307,10 @@
           2
         ],
         "acceptance": [
-          "task 0: checks green and nothing outside the removed acceptance behaviour deleted, skipped or weakened",
-          "task 1: every check of a remaining behaviour still present and unweakened",
-          "task 2: the other declared scenarios and unit checks keep their observations and pass"
+          "the unit suites of the engine, the client and the SDK exit 0 with no failure",
+          "all declared end-to-end commands exit 0 and no existing check was weakened or skipped to keep them green"
         ],
-        "evidence": "unit:1 main exit 0 (2800 tests, 0 failures), unit:2 code exit 0 (1376 tests, 0 failures), unit:3 sdk exit 0 (146 tests, 0 failures); all eight declared e2e commands exit 0 (self_hosting 1, client 1, session 2, control 3, release_session 61, client_terminal 59, daemon_api 32, planner_gates 14). NOT MET in one respect: task 2 deleted four assertions from the declared task_accept scenario and made it accept an engine-side refusal, weakening a required check to keep it green — see the finding. The previous coverage's 'NOT MET: engine unit command exits 1 (2794 tests)' is corrected: the command exits 0 with 2800 tests."
+        "evidence": "unit:1 main exit 0 (2802 tests, 0 failures, OK), unit:2 code exit 0 (1376 tests, 0 failures, OK), unit:3 sdk exit 0 (146 tests, 0 failures, OK); all eight declared e2e commands exit 0: run_self_hosting_e2e 1/1, run_client_e2e 1/1, run_session_e2e 2/2, run_control_e2e 3/3, run_release_session_e2e 61/61, run_client_terminal_e2e 59/59, run_daemon_api_e2e 32/32, run_planner_gates_native_e2e 14/14. The round-2 concern that task 2 deleted four client-refusal assertions from the task_accept scenario is resolved: the current scenario and the new unit checks assert the client's own refusal on both the command-line and prompt paths and reject an engine-side refusal as evidence."
       },
       {
         "requirement": "Documentation correctness is established by review of the text; no automated check reads a documentation file (D-023, D-123, D-143)",
@@ -347,43 +320,36 @@
           2
         ],
         "acceptance": [
-          "task 0: help, command reference and current documentation judged by reading the text",
-          "task 1: user-facing command documentation judged by review",
-          "task 2: end-to-end documentation judged by review"
+          "help, command reference, published API documentation and current product documentation are judged by reading the text and match the delivered behaviour",
+          "no automated check reads a documentation file"
         ],
-        "evidence": "task 0, task 1 and task 2 review verdicts pass; diff:code updates the client README command table and the refusal wording and keeps rework documented; task 0's changed-file list includes README.md, docs/daemon-api.md and docs/engine-behaviour.md; diff:main updates tests/e2e/README.md; no automated check reads a documentation file."
+        "evidence": "task 0, task 1 and task 2 review verdicts pass; task 0's changed-file list includes README.md, docs/daemon-api.md, docs/engine-behaviour.md and tests/e2e/README.md; diff:code updates the client README command table, removes the accept row and adds the refusal wording while keeping rework documented; no check that reads a documentation file was added."
       }
     ],
     "verdict_gate": {
       "decision": "agree",
-      "reason": "The fail verdict and its single major finding are consistent with the recorded diff and test evidence.",
+      "reason": "The pass is consistent with the recorded evidence: every required check exits 0, the round-2 concern about the weakened task_accept scenario is demonstrably fixed, every in-scope requirement is covered with evidence, and the single recorded leftover is a non-blocking internal wording trace.",
       "errors": [],
-      "at": "2026-12-31T10:03:12+00:00",
-      "calls": 2,
+      "at": "2026-12-31T11:35:24+00:00",
+      "calls": 11,
       "retained_findings": [
         {
           "index": 1,
           "finding": {
             "kind": "code_defect",
-            "severity": "major",
+            "severity": "minor",
             "repo_id": "main",
-            "task_id": "20261230214302_tighten-the-declared-real-terminal-scena",
-            "issue": "Task 2 loosened the declared real-terminal task_accept scenario instead of tightening it: it now accepts an engine-side refusal as proof, treats the typed text merely remaining in the input as a refusal, and deletes the four assertions that proved the installed client refuses a task-accept request itself.",
-            "behavior": "The declared real-terminal proof that Forgel Code refuses a task-accept request on its own is no longer verified: the scenario would also pass if the client forwarded /accept to the engine (which answers 'unknown task action accept') or silently did nothing with no explanation, so a regression in the client's refusal or in the prompt's statement would go undetected.",
-            "evidence": "diff:main (base 1aa9e788..36db1c5d), tests/e2e/run_client_terminal_e2e.py: the new helpers accept_command_not_carried_out and accept_prompt_not_carried_out (added at the +1327 hunk, lines ~1330-1368) accept refused_as_unknown(screen) and the literal 'ACCEPT_PROMPT_TEXT in input_window_text(screen)' as proof of a refusal, and 'unknowntaskaction' was added to UNKNOWN_REQUEST_MARKS so that an engine-printed 'unknown task action accept' now counts as a mere unknown request; the hunk -8519/+8554 of Steps.task_accept deletes the checks 'the accept command typed after a slash offers no suggestion entry', 'the prompt states that none of the commands it offers matches the typed text', 'the accept request typed after a slash offers no suggestion entry and the prompt states no offered command matches it' and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (with the bridge request/prompt counter and ledger event count comparisons and the input-window text assertion), replacing them with a single check that passes on any screen without an acceptance outcome; the hunk -8476/+8515 likewise lets the command form pass on an engine refusal. This directly contradicts task 2's recorded summary and review (which state the scenario observes no suggestion entry, the prompt statement, the typed text staying in the input, unchanged model-service request/prompt counters and ledger event count, and nothing reaching the engine), the release rule that nothing is weakened or deleted to pass, and the coverage claim that the scenario observes the client's own refusal and fails on regression. No other scenario in the declared run was touched.",
-            "suggestion": "Restore the observations that proved the client's own refusal and make the scenario fail, naming the broken behaviour, whenever the request is forwarded to the engine or silently swallowed without an explanation.",
-            "action": "rework",
-            "feedback": [
-              "Restore in the declared task_accept scenario the assertions task 2 removed: typing '/accept' offers no suggestion entry for accept; the prompt states in plain words that none of the offered commands matches the typed text; the typed text stays in the input window; pressing Enter sends nothing (the model-service request and prompt counters and the engine's ledger event count are unchanged) and no acceptance outcome is shown.",
-              "Remove the engine-refusal escape: a screen in which the engine reports an unknown task action, and a screen in which the typed text merely remains in the input, must not be read as the client having refused the request; the acceptance helpers must return false in both cases so the scenario fails when the client forwards the request or does nothing silently.",
-              "Keep the command-form leg failing when the client does not refuse the command itself (non-zero exit, the commands it offers named, one structured failure) and keep the rework leg from the same prompt, the unchanged finished task, the absent acceptance record and the engine view without an accept action or stage.",
-              "Keep the declared scenario's name, its position in the declared set, the state reset and every other declared scenario unchanged, and make sure the recorded summary and review state exactly what the delivered scenario checks."
-            ]
+            "issue": "Stale acceptance wording is left in internal, non-user-facing text after the removal: a sentence in the task_review.py module docstring still describes the removed owner confirmation, a template environment comment still mentions acceptance, and the declared control e2e check still labels a task that reached done by review as accepted.",
+            "behavior": "No user-visible behaviour is wrong: the engine and the client accept no task anywhere, on any command, prompt, help or documentation surface. The remaining traces are internal code documentation, a template comment and an e2e observation label.",
+            "task_id": "20261230214302_remove-task-acceptance-completely-from-t",
+            "evidence": "Task 0 review verdict summary (release record p.121): 'Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch)'; this audit's declared e2e output run_control_e2e (output:e2e:4) still reports 'PASS the task is accepted [done]' for the control task.",
+            "suggestion": "Drop the remaining acceptance wording from the module docstring, the environment template comment and the e2e observation label so the removed acceptance stage leaves no textual trace.",
+            "action": "none"
           },
-          "text": "Task 2 loosened the declared real-terminal task_accept scenario instead of tightening it: it now accepts an engine-side refusal as proof, treats the typed text merely remaining in the input as a refusal, and deletes the four assertions that proved the installed client refuses a task-accept request itself.",
+          "text": "Stale acceptance wording is left in internal, non-user-facing text after the removal: a sentence in the task_review.py module docstring still describes the removed owner confirmation, a template environment comment still mentions acceptance, and the declared control e2e check still labels a task that reached done by review as accepted.",
           "supported": true,
-          "reason": "The recorded diff shows task 2 replaced the four client-refusal assertions in the declared task_accept scenario with helpers that also accept an engine-side 'unknown task action accept' refusal or merely the typed text remaining in the input window, removing the request/prompt/event counters and the no-suggestion/no-offered-command checks. This weakens the real-terminal proof that Forgel Code itself refuses an accept request, so the major code_defect and rework action are supported.",
-          "evidence": "diff:main base 1aa9e788..36db1c5d, tests/e2e/run_client_terminal_e2e.py: added 'unknowntaskaction' to UNKNOWN_REQUEST_MARKS; added accept_command_not_carried_out and accept_prompt_not_carried_out accepting refused_as_unknown(screen), client_command_refused, no_offered_command_stated, or ACCEPT_PROMPT_TEXT in input_window_text(screen); deleted the four task_accept assertions checking no suggestion entry, no offered-command statement, typed text held in input, and unchanged bridge request/prompt and ledger event counts; tests/test_client_terminal_decisions.py now explicitly tests that an 'unknown task action accept' engine refusal is accepted as not carried out."
+          "reason": "The leftover is exactly what the task 0 review and the declared control e2e already record, and it is internal, non-user-facing wording (module docstring sentence, template env comment, e2e observation label) that leaves no acceptance command, action, prompt, help or user documentation surface; the auditor correctly records it as minor with no blocking effect, so the pass stands.",
+          "evidence": "Release record p.121 (task 0 review verdict): 'Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch)'; output:e2e:4 line 'PASS the task is accepted [done]'; and output:e2e:6 p.23 showing the declared task_accept scenario still proving the client's own refusal (invalid choice 'accept', exit 2, one structured failure, no suggestion entry, prompt states no offered command matches, Enter sends nothing, task unchanged with no acceptance record, engine view offers no acceptance action, rework still works)."
         }
       ],
       "rejected_findings": [],
@@ -479,7 +445,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 13,
+  "revision": 21,
   "state_history": [
     {
       "status": "planned",
@@ -488,8 +454,31 @@
     {
       "status": "running",
       "at": "2026-12-30T21:44:06+00:00"
+    },
+    {
+      "status": "ready",
+      "at": "2026-12-31T11:35:24+00:00"
+    },
+    {
+      "status": "finalizing",
+      "at": "2026-12-31T11:35:33+00:00"
     }
   ],
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "version_replacements": [
+    {
+      "repo": "code",
+      "path": "forgel_code/__init__.py",
+      "from": "0.17.0-alpha.1",
+      "to": "0.17.0"
+    },
+    {
+      "repo": "main",
+      "path": "pyproject.toml",
+      "from": "0.25.0-alpha.4",
+      "to": "0.25.0"
+    }
+  ],
+  "versions_finalized": true
 }

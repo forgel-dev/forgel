@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Remove task acceptance everywhere in the engine and client
 - Class: minor
-- Status: running
+- Status: finalizing
 - Created: 2026-12-30T21:43:03+00:00
 - Plan: `20261230205816_remove-task-acceptance-everywhere-in-the`
 
@@ -28,10 +28,10 @@ Prepare Forgel Code and the engine for a public launch: a complete, working comm
 
 - `20261230214302_remove-task-acceptance-completely-from-t` — Remove task acceptance completely from the engine and re-point the declared real-terminal acceptance scenario (main, done)
 - `20261230214302_remove-the-accept-command-from-forgel-co` — Remove the accept command from Forgel Code and keep rework (code, done)
-- `20261230214302_tighten-the-declared-real-terminal-scena` — Tighten the declared real-terminal scenario to prove the client refuses a task-accept request itself (main, pending)
+- `20261230214302_tighten-the-declared-real-terminal-scena` — Tighten the declared real-terminal scenario to prove the client refuses a task-accept request itself (main, done)
 
 ## Audit
 
-- Rounds: 2
-- Verdict: fail
+- Rounds: 3
+- Verdict: pass
 - Report: `docs/program/releases/20261230205430765711_prepare-forgel-code-and-the-engine-for-a-public-/audit.md`
