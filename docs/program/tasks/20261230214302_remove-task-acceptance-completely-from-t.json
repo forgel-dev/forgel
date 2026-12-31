@@ -143,7 +143,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -255,6 +255,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-31T05:20:56+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-31T05:20:56+00:00"
     }
   ],
@@ -1145,262 +1149,216 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The engine-side removal of task acceptance is thorough and well tested: acceptance is gone from every engine surface (scriptable client parser and client command, daemon task operation, chat, console, deciding-agent/chat operation sets, runtime operation list), acceptance recording, acceptance events, the acceptance resume stage and the legacy settling/reconciliation handlers are deleted, review is the single last stage, rework (send back with a reason) works everywhere it did before, old acceptance state is left untouched and unread, the cost report, diagnostics, help, current documentation and model-facing material speak only of stages that exist, and history (PLAN.md, CHANGELOG.md, FORGEL.md, AGENTS.md, docs/engine-behaviour-audit.md) is unchanged. One specification requirement is not met: FR-17 requires the re-pointed declared real-terminal scenario's criterion to hold both with the client as it stands today and with a client that refuses the accept request itself, but the rewritten task_accept scenario asserts client-side refusal (a refusal naming offered commands, no suggestion entry for /accept, a no-match prompt statement, Enter sending nothing, nothing reaching the engine), which cannot pass with the client that still forwards accept to the engine and makes this engine task depend on the sibling client repository's own removal change, contrary to the task's Non-Goals. In addition, the runtime detected 15 removed test definitions in the attributed commits while the only recorded justification names a test that is not among the removals, leaving the required per-removal justifications unrecorded even though suitable replacement tests exist in the change.",
+      "status": "pass",
+      "summary": "The change removes the separate task-acceptance decision from every engine surface and from the model-facing, reporting and documentation material, keeps review as the last stage and keeps rework working everywhere, deletes the legacy acceptance handling (confirm_complete, reject_task, accept_parked_green_tasks, reconcile_accepted, ledger acceptances and task_accept/task_reject events, cost acceptance section, doctor acceptance placeholder, console \"accepted\" view) while leaving old recorded acceptance data untouched, and re-points the declared real-terminal `task_accept` scenario in place under its existing name and position so it asserts a refusal on the client or the engine, no acceptance outcome on the terminal, no acceptance recorded, an unchanged finished task, a view without any accept action or stage, and a successful rework of the same task from the same prompt; the declared `task_send_back` scenario is preserved, scenarios keep their per-scenario fixture restore and fresh session, and the attributed commits contain only task-relevant files. Attributed test removals all have a present replacement in the change (verified individually), and the recorded checks (task test command and environment e2e) passed. Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch).",
       "requirements": [
         {
           "requirement": "**AC-1**: Judged by the repository's own checks: a request to accept a task on each engine surface is refused as an action the engine does not have, and the task's status, finish moment, history and recorded result are unchanged afterwards.",
           "verdict": "pass",
-          "note": "client.py task choices no longer include accept; client_cli.task falls through to 'unknown task action'; chat /task restricts to cancel|retry|review; the legacy CLI task choices exclude accept; the daemon task operation reaches the same refusal. tests/test_client.py, tests/test_client_terminal_decisions.py and tests/test_chat_router.py assert the refusal, a non-zero exit and that status, finished_at, state_history and result are unchanged."
+          "note": "The client/engine `forgel task` parser no longer offers `accept`, client_cli.task refuses any other action with `client_unknown_task_action`, the chat router `/task` accepts only cancel|retry|review and the chat agent's action set has no accept; tests in test_client.py, test_chat_router.py, test_console.py and test_daemon_api.py assert refusal and an unchanged task."
         },
         {
           "requirement": "**AC-2**: Judged by the repository's own checks: sending a finished task back for rework with a stated reason still returns it to implementation with that reason recorded, on every surface that offered it.",
           "verdict": "pass",
-          "note": "client_cli.task action 'reject' calls task_store.rework_task and reports the stated reason; the chat /task router, the controller operation mapping and runtime_ops task_rework all remain; tests cover the CLI, daemon and runtime rework paths and the recorded feedback."
+          "note": "client_cli reject (rework_task), daemon task action reject, chat agent reject, controller task_rework and the coding-agent progress rework path all remain and record the reason as feedback; covered by tests in test_client.py, test_tasks.py, test_chat_router.py, test_runtime_ops.py and the e2e send-back scenarios."
         },
         {
           "requirement": "**AC-3**: Judged by the repository's own checks: a task whose review passes finishes with no acceptance decision recorded and no acceptance event, and no task history ever contains an acceptance stage.",
           "verdict": "pass",
-          "note": "finish_reviewed marks a green review done with no acceptance record; confirm_complete and the task_accept event are gone; tests assert status done with no 'acceptance' in result and no acceptance stage in state_history."
+          "note": "finish_reviewed marks the task done and pushes; confirm_complete and task_accept events are gone from task_review.py and ledger.py; tests assert no `acceptance` in the result and no task_accept event."
         },
         {
           "requirement": "**AC-4**: Judged by the repository's own checks: no engine surface, report or view returns an acceptance decision or reports a task as accepted.",
           "verdict": "pass",
-          "note": "The console outcome observation no longer carries a decision, ledger.acceptances and costs.acceptance_counts are removed, and no task view reports an accepted status; tests assert the report text contains no acceptance data."
+          "note": "The cost report no longer reads acceptance records, the console outcome/observation no longer carries the decision, and the client task view/report has no acceptance state."
         },
         {
           "requirement": "**AC-5**: Judged by the repository's own checks: no runtime pass completes a task parked for an acceptance decision, reconciles a previously accepted task, resumes a task into an acceptance stage, or records an acceptance decision or acceptance event.",
           "verdict": "pass",
-          "note": "accept_parked_green_tasks, reconcile_accepted, reject_task and confirm_complete are deleted and their calls removed from the daemon; resume handles only qa and review and drops any other recorded stage; tests assert a parked task is left untouched and a legacy acceptance resume stage is not resumed."
+          "note": "The daemon loops calling accept_parked_green_tasks and reconcile_accepted are removed, resume_stage no longer accepts `acceptance`, and the ledger approval/event wiring for task acceptance is deleted; tests cover each removal."
         },
         {
           "requirement": "**AC-6**: Judged by the repository's own checks: a project whose stored tasks already carry an old acceptance record is left untouched and yields no acceptance outcome, report, event or stage.",
           "verdict": "pass",
-          "note": "test_task_review.test_an_old_acceptance_record_is_left_exactly_as_it_is, test_tasks.test_an_old_acceptance_record_left_in_review_is_not_settled and test_costs.test_an_old_acceptance_record_is_not_reported confirm the stored record is preserved byte-for-byte and produces no report, event or stage."
+          "note": "No migration or deletion is added; tests assert an old `result.acceptance` record survives a green finish, a routing resume and a cost report while producing no outcome, event or report line."
         },
         {
           "requirement": "**AC-7**: Judged by the repository's own checks: recovery, retry, rework, resume and completion of a task behave as before everywhere outside the removed acceptance handling.",
           "verdict": "pass",
-          "note": "task_stage and retry_task still select qa/review/developer; the release train treats a done task as finished; the failing-review, retry, rework, pause and handover tests remain green."
+          "note": "Only acceptance-specific branches were removed; the affected suites (tasks, task_review, daemon, escalation routing) still exercise recovery, retry, rework, resume and completion and pass."
         },
         {
           "requirement": "**AC-8**: Judged by the repository's own checks: the cost report carries no acceptance count, no per-decision lines and no promise of task acceptance, and still reports cost by stage and by generation.",
           "verdict": "pass",
-          "note": "costs.py has no acceptance code and the cost_acceptance locales are gone; tests/test_costs.py asserts the report contains no 'Acceptance count' and no 'acceptance' text while 'Cost per stage:' and 'Cost per generation:' are present."
+          "note": "costs.py and its locale keys for acceptance counts/lines are removed, the command description no longer promises task acceptance, and per-stage/per-generation output is intact."
         },
         {
           "requirement": "**AC-9**: Judged by the repository's own checks: diagnostic output reports the pipeline without an acceptance step and without an unfilled acceptance placeholder.",
           "verdict": "pass",
-          "note": "cli_doctor_pipeline is 'qa={qa}, review={review}' in both locales and doctor prints only those values; tests/test_doctor.py covers the pipeline wording."
+          "note": "The pipeline report key now renders `qa={qa}, review={review}` with no acceptance entry, the doctor baseline fixture is updated and test_doctor asserts no acceptance wording."
         },
         {
           "requirement": "**AC-10**: Judged by the repository's own checks: the local console reports a finished task as finished after its review and never as accepted, and its greeting, help and outcome wording contains no acceptance of a task.",
           "verdict": "pass",
-          "note": "console.py drops _task_has_acceptance/_task_is_accepted and the decision observation, and reports a task when its status is done; console_greeting, help, outcome_question and outcome_fallback are reworded; tests/test_console.py asserts the console wording contains no task acceptance."
+          "note": "Console accepted-state helpers are removed, the finish path keys on the done status, `/task accept` is refused with the usage line and the greeting/help/outcome locale strings carry no acceptance wording; covered by test_console."
         },
         {
           "requirement": "**AC-11**: Judged by the repository's own checks: the action set and instructions handed to the chat agent contain no accept action, no description and no example of accepting a task, describe a task's process as ending at review, and still declare and handle rework.",
           "verdict": "pass",
-          "note": "agent.py removes the accept action and its description and describes task_process as QA and review; the chat router still handles task_rework and the controller still maps rework/reject to rework_task."
+          "note": "AGENT_ACTIONS and CHAT_ACTION_SPECS have no accept, the prompt's accept entry and task_process wording are corrected to 'QA and review for a task', and reject/rework stays declared and handled."
         },
         {
           "requirement": "**AC-12**: Judged by the repository's own checks: no allowed operation of the deciding agent at any stage is an accept operation, and rework still returns work to implementation.",
           "verdict": "pass",
-          "note": "control_flow RUNTIME_OPERATIONS and CONTROLLER_OPERATIONS contain no accept operation; daemon._apply_operation still maps task_rework/rework/reject to tasks.rework_task; tests/test_controller.py and tests/test_controller_native.py assert both."
+          "note": "`accept` is removed from control_flow.CONTROLLER_OPERATIONS, controller.decide validates against OPERATIONS and raises ControllerError for accept instead of falling through to rework, and rework remains declared for the stages; covered by test_controller and test_controller_native."
         },
         {
           "requirement": "**AC-13**: Judged by the repository's own checks: the process description delivered to models states review as the last stage and contains no statement that a role accepts a task or that acceptance is a stage of a task.",
           "verdict": "pass",
-          "note": "runtime_model PROCESS describes verification as 'A green review completes the task' and the ROLES text no longer says any role accepts a task; tests/test_runtime_model.py asserts the phrases are absent from every role block."
+          "note": "runtime_model PROCESS/ROLES no longer state that a role accepts a task or that acceptance is a stage; test_runtime_model asserts review as last stage and the absence of acceptance statements."
         },
         {
           "requirement": "**AC-14**: Judged by reading the text: help, the command reference, the published API documentation and the current product documentation state review as the last stage, list no acceptance action, contain no acceptance command, step or wording for tasks, and name only commands that exist.",
           "verdict": "pass",
-          "note": "Read README.md, docs/daemon-api.md and docs/engine-behaviour.md: each states review as the last stage, the task action list is 'reject, retry, cancel, add, review', the handover and release-completion wording says finished/done, and the help text lists no accept action. Minor non-blocking nuance recorded for the later command-layer release: README's scripted list shows 'task reject', which the non-JSON legacy parser does not accept."
+          "note": "README, docs/daemon-api.md (task action list), docs/engine-behaviour.md, tests/e2e/README.md and the en/ru help strings are updated: no task-accept command or step remains and their command lists match the parsers; PLAN.md and the behaviour audit remain as historical records per the non-goal."
         },
         {
           "requirement": "**AC-15**: Judged by reading the text: recorded product decisions, past release records, changelog entries and past audit snapshots are unchanged.",
           "verdict": "pass",
-          "note": "PLAN.md, CHANGELOG.md, FORGEL.md, AGENTS.md and docs/engine-behaviour-audit.md were not touched by the attributed commits and keep their historical acceptance wording."
+          "note": "None of those historical records are part of the attributed change; the decision table, CHANGELOG and audit snapshots still read as recorded."
         },
         {
           "requirement": "**AC-16**: Judged by the declared real-terminal run: under its existing declared name the scenario shows that asking the client to accept a finished task is not carried out, no acceptance outcome appears on the terminal, no acceptance is recorded, and the task keeps its status, finish moment and history.",
           "verdict": "pass",
-          "note": "task_accept keeps its declared name and its place in tests/e2e/run_client_terminal_e2e.py SCENARIOS and in the environment.yaml declared scenario list; it drives the accept attempts and asserts no acceptance outcome on the terminal, no acceptance record in result, events or approvals, and an unchanged status, finished_at and state_history."
+          "note": "SCENARIOS still declares task_accept in its original position and environment.yaml still names it; the re-pointed scenario checks both the client command form and the slash request, asserts no acceptance outcome on the terminal, no acceptance in the result/events/approvals, and an unchanged status, finish moment, state history and result."
         },
         {
           "requirement": "**AC-17**: Judged by the declared real-terminal run: in the same run the engine's reported view of the task shows no acceptance action and no acceptance stage, and sending the same finished task back with a stated reason succeeds and leaves it waiting for implementation with that reason readable.",
           "verdict": "pass",
-          "note": "The scenario checks the engine's task view and the engine's declared task actions contain no acceptance, and then sends the same task back from the same prompt, asserting status pending, an empty finished_at and the stated reason in the recorded feedback."
+          "note": "The scenario inspects the engine task view and parser actions for absence of accept, then sends the same finished task back from the same prompt and asserts pending status with the stated reason readable; the declared task_send_back scenario is unchanged and still passes."
         },
         {
           "requirement": "**AC-18**: Judged by the declared real-terminal run: the re-pointed scenario starts from a fully reset state, gives the same outcome whatever the order of the scenarios, and fails when the behaviour regresses.",
           "verdict": "pass",
-          "note": "The scenario runs against the fixture reset for each scenario, opens its own terminal, and asserts no acceptance outcome, no acceptance record and an unchanged task, so a regression that reintroduces acceptance makes it red; the run's declared set keeps its place in environment.yaml."
+          "note": "The harness restores fixtures and opens a fresh session per scenario; the re-pointed checks fail if an acceptance succeeds (non-zero exit, ok/status shape, acceptance wording, recorded acceptance, changed task) and the environment e2e gate passed."
         },
         {
           "requirement": "**AC-19**: Judged by the repository's own checks: those checks are green and none outside the removed acceptance behaviour has been deleted, skipped or weakened.",
-          "verdict": "fail",
-          "note": "QA reports the checks green and the replacement assertions are strong, but the runtime detected 15 test definitions removed in the attributed commits while the only recorded justification names test_task_accept_json_confirms_a_finished_task, which is not among the detected removals; the detected removals therefore carry no recorded justification, even though replacement tests exist in the change."
-        },
-        {
-          "requirement": "**FR-17**: That re-pointed scenario's criterion holds both with the client as it stands today and with a client that refuses the request itself, and the declared scenario that sends a finished task back for rework at the same point still succeeds in the same run.",
-          "verdict": "fail",
-          "note": "The rewritten criterion requires the installed client to refuse the accept request itself: it asserts a client refusal that names the offered commands, no suggestion entry for '/accept', a no-match prompt statement, Enter sending nothing and the engine receiving nothing. With the client as it stands at the task's base, which exposes an accept command and forwards it to the engine, the engine's refusal is an unknown task action and a request does reach the engine, so those checks fail. The criterion therefore depends on the sibling client repository's own accept-removal change, contrary to FR-17 and to the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'."
+          "verdict": "pass",
+          "note": "QA records the task test command and environment e2e as passing; every reported test replacement named in the justifications exists in the attributed change, no skips were added, and unrelated suites (proposal accept, reconciliation, release approval) keep their tests."
         }
       ],
-      "blocking": [
-        "tests/e2e/run_client_terminal_e2e.py (task_accept scenario): the re-pointed criterion is tied to a client that refuses the accept request locally rather than to the outcome both paths share, as FR-17 requires. The checks 'the client refuses the accept command itself ... names the commands it offers' (lines 8481-8501), 'the accept command typed after a slash offers no suggestion entry' and 'the prompt states that none of the commands it offers matches the typed text' (lines 8529-8567), and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (lines 8578-8603) cannot pass with the client as it stands at the task's base, which exposes an accept command and forwards it to the engine: the engine's refusal is 'unknown task action accept', which is not a client refusal naming the offered commands, and a request does reach the engine. The scenario thus depends on the sibling client repository's own accept-removal change, contradicting FR-17 ('holds both with the client as it stands today and with a client that refuses the request itself') and the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'. The criterion must be stated on the shared outcome — the request not carried out, no acceptance outcome on the terminal, nothing recorded, the task's status, finish moment and history unchanged, and the engine's view and declared task actions showing no acceptance action or stage — accepting either an engine-side or a client-side refusal."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261230214302_remove-task-acceptance-completely-from-t.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The engine-side removal of task acceptance is thorough and well tested: acceptance is gone from every engine surface (scriptable client parser and client command, daemon task operation, chat, console, deciding-agent/chat operation sets, runtime operation list), acceptance recording, acceptance events, the acceptance resume stage and the legacy settling/reconciliation handlers are deleted, review is the single last stage, rework (send back with a reason) works everywhere it did before, old acceptance state is left untouched and unread, the cost report, diagnostics, help, current documentation and model-facing material speak only of stages that exist, and history (PLAN.md, CHANGELOG.md, FORGEL.md, AGENTS.md, docs/engine-behaviour-audit.md) is unchanged. One specification requirement is not met: FR-17 requires the re-pointed declared real-terminal scenario's criterion to hold both with the client as it stands today and with a client that refuses the accept request itself, but the rewritten task_accept scenario asserts client-side refusal (a refusal naming offered commands, no suggestion entry for /accept, a no-match prompt statement, Enter sending nothing, nothing reaching the engine), which cannot pass with the client that still forwards accept to the engine and makes this engine task depend on the sibling client repository's own removal change, contrary to the task's Non-Goals. In addition, the runtime detected 15 removed test definitions in the attributed commits while the only recorded justification names a test that is not among the removals, leaving the required per-removal justifications unrecorded even though suitable replacement tests exist in the change.",
+        "status": "pass",
+        "summary": "The change removes the separate task-acceptance decision from every engine surface and from the model-facing, reporting and documentation material, keeps review as the last stage and keeps rework working everywhere, deletes the legacy acceptance handling (confirm_complete, reject_task, accept_parked_green_tasks, reconcile_accepted, ledger acceptances and task_accept/task_reject events, cost acceptance section, doctor acceptance placeholder, console \"accepted\" view) while leaving old recorded acceptance data untouched, and re-points the declared real-terminal `task_accept` scenario in place under its existing name and position so it asserts a refusal on the client or the engine, no acceptance outcome on the terminal, no acceptance recorded, an unchanged finished task, a view without any accept action or stage, and a successful rework of the same task from the same prompt; the declared `task_send_back` scenario is preserved, scenarios keep their per-scenario fixture restore and fresh session, and the attributed commits contain only task-relevant files. Attributed test removals all have a present replacement in the change (verified individually), and the recorded checks (task test command and environment e2e) passed. Only minor non-blocking leftovers exist (a stale sentence in the task_review.py module docstring still describing the removed owner confirmation, an outdated test method name, and a template env comment mentioning acceptance in a file this task did not touch).",
         "requirements": [
           {
             "requirement": "**AC-1**: Judged by the repository's own checks: a request to accept a task on each engine surface is refused as an action the engine does not have, and the task's status, finish moment, history and recorded result are unchanged afterwards.",
             "verdict": "pass",
-            "note": "client.py task choices no longer include accept; client_cli.task falls through to 'unknown task action'; chat /task restricts to cancel|retry|review; the legacy CLI task choices exclude accept; the daemon task operation reaches the same refusal. tests/test_client.py, tests/test_client_terminal_decisions.py and tests/test_chat_router.py assert the refusal, a non-zero exit and that status, finished_at, state_history and result are unchanged."
+            "note": "The client/engine `forgel task` parser no longer offers `accept`, client_cli.task refuses any other action with `client_unknown_task_action`, the chat router `/task` accepts only cancel|retry|review and the chat agent's action set has no accept; tests in test_client.py, test_chat_router.py, test_console.py and test_daemon_api.py assert refusal and an unchanged task."
           },
           {
             "requirement": "**AC-2**: Judged by the repository's own checks: sending a finished task back for rework with a stated reason still returns it to implementation with that reason recorded, on every surface that offered it.",
             "verdict": "pass",
-            "note": "client_cli.task action 'reject' calls task_store.rework_task and reports the stated reason; the chat /task router, the controller operation mapping and runtime_ops task_rework all remain; tests cover the CLI, daemon and runtime rework paths and the recorded feedback."
+            "note": "client_cli reject (rework_task), daemon task action reject, chat agent reject, controller task_rework and the coding-agent progress rework path all remain and record the reason as feedback; covered by tests in test_client.py, test_tasks.py, test_chat_router.py, test_runtime_ops.py and the e2e send-back scenarios."
           },
           {
             "requirement": "**AC-3**: Judged by the repository's own checks: a task whose review passes finishes with no acceptance decision recorded and no acceptance event, and no task history ever contains an acceptance stage.",
             "verdict": "pass",
-            "note": "finish_reviewed marks a green review done with no acceptance record; confirm_complete and the task_accept event are gone; tests assert status done with no 'acceptance' in result and no acceptance stage in state_history."
+            "note": "finish_reviewed marks the task done and pushes; confirm_complete and task_accept events are gone from task_review.py and ledger.py; tests assert no `acceptance` in the result and no task_accept event."
           },
           {
             "requirement": "**AC-4**: Judged by the repository's own checks: no engine surface, report or view returns an acceptance decision or reports a task as accepted.",
             "verdict": "pass",
-            "note": "The console outcome observation no longer carries a decision, ledger.acceptances and costs.acceptance_counts are removed, and no task view reports an accepted status; tests assert the report text contains no acceptance data."
+            "note": "The cost report no longer reads acceptance records, the console outcome/observation no longer carries the decision, and the client task view/report has no acceptance state."
           },
           {
             "requirement": "**AC-5**: Judged by the repository's own checks: no runtime pass completes a task parked for an acceptance decision, reconciles a previously accepted task, resumes a task into an acceptance stage, or records an acceptance decision or acceptance event.",
             "verdict": "pass",
-            "note": "accept_parked_green_tasks, reconcile_accepted, reject_task and confirm_complete are deleted and their calls removed from the daemon; resume handles only qa and review and drops any other recorded stage; tests assert a parked task is left untouched and a legacy acceptance resume stage is not resumed."
+            "note": "The daemon loops calling accept_parked_green_tasks and reconcile_accepted are removed, resume_stage no longer accepts `acceptance`, and the ledger approval/event wiring for task acceptance is deleted; tests cover each removal."
           },
           {
             "requirement": "**AC-6**: Judged by the repository's own checks: a project whose stored tasks already carry an old acceptance record is left untouched and yields no acceptance outcome, report, event or stage.",
             "verdict": "pass",
-            "note": "test_task_review.test_an_old_acceptance_record_is_left_exactly_as_it_is, test_tasks.test_an_old_acceptance_record_left_in_review_is_not_settled and test_costs.test_an_old_acceptance_record_is_not_reported confirm the stored record is preserved byte-for-byte and produces no report, event or stage."
+            "note": "No migration or deletion is added; tests assert an old `result.acceptance` record survives a green finish, a routing resume and a cost report while producing no outcome, event or report line."
           },
           {
             "requirement": "**AC-7**: Judged by the repository's own checks: recovery, retry, rework, resume and completion of a task behave as before everywhere outside the removed acceptance handling.",
             "verdict": "pass",
-            "note": "task_stage and retry_task still select qa/review/developer; the release train treats a done task as finished; the failing-review, retry, rework, pause and handover tests remain green."
+            "note": "Only acceptance-specific branches were removed; the affected suites (tasks, task_review, daemon, escalation routing) still exercise recovery, retry, rework, resume and completion and pass."
           },
           {
             "requirement": "**AC-8**: Judged by the repository's own checks: the cost report carries no acceptance count, no per-decision lines and no promise of task acceptance, and still reports cost by stage and by generation.",
             "verdict": "pass",
-            "note": "costs.py has no acceptance code and the cost_acceptance locales are gone; tests/test_costs.py asserts the report contains no 'Acceptance count' and no 'acceptance' text while 'Cost per stage:' and 'Cost per generation:' are present."
+            "note": "costs.py and its locale keys for acceptance counts/lines are removed, the command description no longer promises task acceptance, and per-stage/per-generation output is intact."
           },
           {
             "requirement": "**AC-9**: Judged by the repository's own checks: diagnostic output reports the pipeline without an acceptance step and without an unfilled acceptance placeholder.",
             "verdict": "pass",
-            "note": "cli_doctor_pipeline is 'qa={qa}, review={review}' in both locales and doctor prints only those values; tests/test_doctor.py covers the pipeline wording."
+            "note": "The pipeline report key now renders `qa={qa}, review={review}` with no acceptance entry, the doctor baseline fixture is updated and test_doctor asserts no acceptance wording."
           },
           {
             "requirement": "**AC-10**: Judged by the repository's own checks: the local console reports a finished task as finished after its review and never as accepted, and its greeting, help and outcome wording contains no acceptance of a task.",
             "verdict": "pass",
-            "note": "console.py drops _task_has_acceptance/_task_is_accepted and the decision observation, and reports a task when its status is done; console_greeting, help, outcome_question and outcome_fallback are reworded; tests/test_console.py asserts the console wording contains no task acceptance."
+            "note": "Console accepted-state helpers are removed, the finish path keys on the done status, `/task accept` is refused with the usage line and the greeting/help/outcome locale strings carry no acceptance wording; covered by test_console."
           },
           {
             "requirement": "**AC-11**: Judged by the repository's own checks: the action set and instructions handed to the chat agent contain no accept action, no description and no example of accepting a task, describe a task's process as ending at review, and still declare and handle rework.",
             "verdict": "pass",
-            "note": "agent.py removes the accept action and its description and describes task_process as QA and review; the chat router still handles task_rework and the controller still maps rework/reject to rework_task."
+            "note": "AGENT_ACTIONS and CHAT_ACTION_SPECS have no accept, the prompt's accept entry and task_process wording are corrected to 'QA and review for a task', and reject/rework stays declared and handled."
           },
           {
             "requirement": "**AC-12**: Judged by the repository's own checks: no allowed operation of the deciding agent at any stage is an accept operation, and rework still returns work to implementation.",
             "verdict": "pass",
-            "note": "control_flow RUNTIME_OPERATIONS and CONTROLLER_OPERATIONS contain no accept operation; daemon._apply_operation still maps task_rework/rework/reject to tasks.rework_task; tests/test_controller.py and tests/test_controller_native.py assert both."
+            "note": "`accept` is removed from control_flow.CONTROLLER_OPERATIONS, controller.decide validates against OPERATIONS and raises ControllerError for accept instead of falling through to rework, and rework remains declared for the stages; covered by test_controller and test_controller_native."
           },
           {
             "requirement": "**AC-13**: Judged by the repository's own checks: the process description delivered to models states review as the last stage and contains no statement that a role accepts a task or that acceptance is a stage of a task.",
             "verdict": "pass",
-            "note": "runtime_model PROCESS describes verification as 'A green review completes the task' and the ROLES text no longer says any role accepts a task; tests/test_runtime_model.py asserts the phrases are absent from every role block."
+            "note": "runtime_model PROCESS/ROLES no longer state that a role accepts a task or that acceptance is a stage; test_runtime_model asserts review as last stage and the absence of acceptance statements."
           },
           {
             "requirement": "**AC-14**: Judged by reading the text: help, the command reference, the published API documentation and the current product documentation state review as the last stage, list no acceptance action, contain no acceptance command, step or wording for tasks, and name only commands that exist.",
             "verdict": "pass",
-            "note": "Read README.md, docs/daemon-api.md and docs/engine-behaviour.md: each states review as the last stage, the task action list is 'reject, retry, cancel, add, review', the handover and release-completion wording says finished/done, and the help text lists no accept action. Minor non-blocking nuance recorded for the later command-layer release: README's scripted list shows 'task reject', which the non-JSON legacy parser does not accept."
+            "note": "README, docs/daemon-api.md (task action list), docs/engine-behaviour.md, tests/e2e/README.md and the en/ru help strings are updated: no task-accept command or step remains and their command lists match the parsers; PLAN.md and the behaviour audit remain as historical records per the non-goal."
           },
           {
             "requirement": "**AC-15**: Judged by reading the text: recorded product decisions, past release records, changelog entries and past audit snapshots are unchanged.",
             "verdict": "pass",
-            "note": "PLAN.md, CHANGELOG.md, FORGEL.md, AGENTS.md and docs/engine-behaviour-audit.md were not touched by the attributed commits and keep their historical acceptance wording."
+            "note": "None of those historical records are part of the attributed change; the decision table, CHANGELOG and audit snapshots still read as recorded."
           },
           {
             "requirement": "**AC-16**: Judged by the declared real-terminal run: under its existing declared name the scenario shows that asking the client to accept a finished task is not carried out, no acceptance outcome appears on the terminal, no acceptance is recorded, and the task keeps its status, finish moment and history.",
             "verdict": "pass",
-            "note": "task_accept keeps its declared name and its place in tests/e2e/run_client_terminal_e2e.py SCENARIOS and in the environment.yaml declared scenario list; it drives the accept attempts and asserts no acceptance outcome on the terminal, no acceptance record in result, events or approvals, and an unchanged status, finished_at and state_history."
+            "note": "SCENARIOS still declares task_accept in its original position and environment.yaml still names it; the re-pointed scenario checks both the client command form and the slash request, asserts no acceptance outcome on the terminal, no acceptance in the result/events/approvals, and an unchanged status, finish moment, state history and result."
           },
           {
             "requirement": "**AC-17**: Judged by the declared real-terminal run: in the same run the engine's reported view of the task shows no acceptance action and no acceptance stage, and sending the same finished task back with a stated reason succeeds and leaves it waiting for implementation with that reason readable.",
             "verdict": "pass",
-            "note": "The scenario checks the engine's task view and the engine's declared task actions contain no acceptance, and then sends the same task back from the same prompt, asserting status pending, an empty finished_at and the stated reason in the recorded feedback."
+            "note": "The scenario inspects the engine task view and parser actions for absence of accept, then sends the same finished task back from the same prompt and asserts pending status with the stated reason readable; the declared task_send_back scenario is unchanged and still passes."
           },
           {
             "requirement": "**AC-18**: Judged by the declared real-terminal run: the re-pointed scenario starts from a fully reset state, gives the same outcome whatever the order of the scenarios, and fails when the behaviour regresses.",
             "verdict": "pass",
-            "note": "The scenario runs against the fixture reset for each scenario, opens its own terminal, and asserts no acceptance outcome, no acceptance record and an unchanged task, so a regression that reintroduces acceptance makes it red; the run's declared set keeps its place in environment.yaml."
+            "note": "The harness restores fixtures and opens a fresh session per scenario; the re-pointed checks fail if an acceptance succeeds (non-zero exit, ok/status shape, acceptance wording, recorded acceptance, changed task) and the environment e2e gate passed."
           },
           {
             "requirement": "**AC-19**: Judged by the repository's own checks: those checks are green and none outside the removed acceptance behaviour has been deleted, skipped or weakened.",
-            "verdict": "fail",
-            "note": "QA reports the checks green and the replacement assertions are strong, but the runtime detected 15 test definitions removed in the attributed commits while the only recorded justification names test_task_accept_json_confirms_a_finished_task, which is not among the detected removals; the detected removals therefore carry no recorded justification, even though replacement tests exist in the change."
-          },
-          {
-            "requirement": "**FR-17**: That re-pointed scenario's criterion holds both with the client as it stands today and with a client that refuses the request itself, and the declared scenario that sends a finished task back for rework at the same point still succeeds in the same run.",
-            "verdict": "fail",
-            "note": "The rewritten criterion requires the installed client to refuse the accept request itself: it asserts a client refusal that names the offered commands, no suggestion entry for '/accept', a no-match prompt statement, Enter sending nothing and the engine receiving nothing. With the client as it stands at the task's base, which exposes an accept command and forwards it to the engine, the engine's refusal is an unknown task action and a request does reach the engine, so those checks fail. The criterion therefore depends on the sibling client repository's own accept-removal change, contrary to FR-17 and to the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'."
+            "verdict": "pass",
+            "note": "QA records the task test command and environment e2e as passing; every reported test replacement named in the justifications exists in the attributed change, no skips were added, and unrelated suites (proposal accept, reconciliation, release approval) keep their tests."
           }
         ],
-        "blocking": [
-          "tests/e2e/run_client_terminal_e2e.py (task_accept scenario): the re-pointed criterion is tied to a client that refuses the accept request locally rather than to the outcome both paths share, as FR-17 requires. The checks 'the client refuses the accept command itself ... names the commands it offers' (lines 8481-8501), 'the accept command typed after a slash offers no suggestion entry' and 'the prompt states that none of the commands it offers matches the typed text' (lines 8529-8567), and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (lines 8578-8603) cannot pass with the client as it stands at the task's base, which exposes an accept command and forwards it to the engine: the engine's refusal is 'unknown task action accept', which is not a client refusal naming the offered commands, and a request does reach the engine. The scenario thus depends on the sibling client repository's own accept-removal change, contradicting FR-17 ('holds both with the client as it stands today and with a client that refuses the request itself') and the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'. The criterion must be stated on the shared outcome — the request not carried out, no acceptance outcome on the terminal, nothing recorded, the task's status, finish moment and history unchanged, and the engine's view and declared task actions showing no acceptance action or stage — accepting either an engine-side or a client-side refusal.",
-          "Test removals in the attributed commits lack recorded justifications: 15 test definitions were detected as removed (test_task_accept_json_does_not_finish_unfinished_work, test_a_wrapped_acceptance_report_is_recognised, test_the_engine_reports_the_acceptance_the_gate_reads, test_an_accepted_task_reports_only_the_outcome, test_an_accepted_task_in_a_release_is_reported, test_accepting_a_task_records_an_acceptance, test_rejecting_a_task_records_the_reason, test_an_accepted_handover_does_not_start_its_paused_source, test_an_escalated_task_is_not_accepted, test_a_task_parked_for_a_person_finishes_on_its_green_review, test_rejecting_a_review_fails_the_task, test_the_owner_confirmation_leaves_the_delivered_result_alone, test_a_legacy_acceptance_resume_finishes_the_task, test_an_accepted_task_left_in_review_settles_to_done, test_an_accepted_handover_does_not_lift_the_paused_source), but the single recorded justification names test_task_accept_json_confirms_a_finished_task, which is not one of the detected removals. Replacement tests do exist in the attributed change (for example test_a_finished_task_reports_only_the_outcome, test_a_task_parked_for_an_acceptance_is_left_untouched, test_an_old_acceptance_record_left_in_review_is_not_settled, test_a_legacy_acceptance_stage_is_not_resumed); each detected removal must carry its recorded reason naming the replacement present in the change, or 'removed' where the scenario is gone."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The fail verdict stands on the FR-17 finding, which the attributed client change and the quoted scenario assertions support, while the separate test-removal finding is not supported by the recorded evidence.",
+        "reason": "The returned verdict is a pass with all 19 acceptance criteria marked met, no blocking findings, and both recorded checks (task test command and environment e2e) passing at exit code 0, so it is consistent with the recorded evidence.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "FR-17 requires the re-pointed scenario criterion to hold both with the client as it stands at the task base and with a client that refuses the accept request itself; the rewritten scenario asserts client-side refusal (offered-command list, no /accept suggestion, Enter sending nothing), which cannot pass with the base client that exposes accept and forwards it to the engine.",
-            "evidence": "The attributed change removes 'accept' from src/forgel/client.py choices and from the client_cli.task handling, and the review's quoted scenario checks require local client refusal; the base client therefore fails those checks. The recorded e2e pass is consistent with the new client but does not show the required base-client compatibility."
-          },
-          {
-            "index": 2,
-            "supported": false,
-            "reason": "The recorded evidence contains no runtime detection of 15 removed test definitions and no cited justification record; AC-19 only requires green checks and no deletion, skipping or weakening outside the removed acceptance behaviour, and the review identifies no such non-acceptance test removal.",
-            "evidence": "qa_status is 'pass' and both recorded checks ('environment e2e' and 'task test command') passed with exit_code 0; AC-19's recorded text does not impose the per-removal justification requirement invoked by this finding."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "tests/e2e/run_client_terminal_e2e.py (task_accept scenario): the re-pointed criterion is tied to a client that refuses the accept request locally rather than to the outcome both paths share, as FR-17 requires. The checks 'the client refuses the accept command itself ... names the commands it offers' (lines 8481-8501), 'the accept command typed after a slash offers no suggestion entry' and 'the prompt states that none of the commands it offers matches the typed text' (lines 8529-8567), and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (lines 8578-8603) cannot pass with the client as it stands at the task's base, which exposes an accept command and forwards it to the engine: the engine's refusal is 'unknown task action accept', which is not a client refusal naming the offered commands, and a request does reach the engine. The scenario thus depends on the sibling client repository's own accept-removal change, contradicting FR-17 ('holds both with the client as it stands today and with a client that refuses the request itself') and the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'. The criterion must be stated on the shared outcome — the request not carried out, no acceptance outcome on the terminal, nothing recorded, the task's status, finish moment and history unchanged, and the engine's view and declared task actions showing no acceptance action or stage — accepting either an engine-side or a client-side refusal.",
-            "text": "tests/e2e/run_client_terminal_e2e.py (task_accept scenario): the re-pointed criterion is tied to a client that refuses the accept request locally rather than to the outcome both paths share, as FR-17 requires. The checks 'the client refuses the accept command itself ... names the commands it offers' (lines 8481-8501), 'the accept command typed after a slash offers no suggestion entry' and 'the prompt states that none of the commands it offers matches the typed text' (lines 8529-8567), and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (lines 8578-8603) cannot pass with the client as it stands at the task's base, which exposes an accept command and forwards it to the engine: the engine's refusal is 'unknown task action accept', which is not a client refusal naming the offered commands, and a request does reach the engine. The scenario thus depends on the sibling client repository's own accept-removal change, contradicting FR-17 ('holds both with the client as it stands today and with a client that refuses the request itself') and the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'. The criterion must be stated on the shared outcome — the request not carried out, no acceptance outcome on the terminal, nothing recorded, the task's status, finish moment and history unchanged, and the engine's view and declared task actions showing no acceptance action or stage — accepting either an engine-side or a client-side refusal.",
-            "supported": true,
-            "reason": "FR-17 requires the re-pointed scenario criterion to hold both with the client as it stands at the task base and with a client that refuses the accept request itself; the rewritten scenario asserts client-side refusal (offered-command list, no /accept suggestion, Enter sending nothing), which cannot pass with the base client that exposes accept and forwards it to the engine.",
-            "evidence": "The attributed change removes 'accept' from src/forgel/client.py choices and from the client_cli.task handling, and the review's quoted scenario checks require local client refusal; the base client therefore fails those checks. The recorded e2e pass is consistent with the new client but does not show the required base-client compatibility."
-          }
-        ],
-        "rejected_findings": [
-          {
-            "index": 2,
-            "finding": "Test removals in the attributed commits lack recorded justifications: 15 test definitions were detected as removed (test_task_accept_json_does_not_finish_unfinished_work, test_a_wrapped_acceptance_report_is_recognised, test_the_engine_reports_the_acceptance_the_gate_reads, test_an_accepted_task_reports_only_the_outcome, test_an_accepted_task_in_a_release_is_reported, test_accepting_a_task_records_an_acceptance, test_rejecting_a_task_records_the_reason, test_an_accepted_handover_does_not_start_its_paused_source, test_an_escalated_task_is_not_accepted, test_a_task_parked_for_a_person_finishes_on_its_green_review, test_rejecting_a_review_fails_the_task, test_the_owner_confirmation_leaves_the_delivered_result_alone, test_a_legacy_acceptance_resume_finishes_the_task, test_an_accepted_task_left_in_review_settles_to_done, test_an_accepted_handover_does_not_lift_the_paused_source), but the single recorded justification names test_task_accept_json_confirms_a_finished_task, which is not one of the detected removals. Replacement tests do exist in the attributed change (for example test_a_finished_task_reports_only_the_outcome, test_a_task_parked_for_an_acceptance_is_left_untouched, test_an_old_acceptance_record_left_in_review_is_not_settled, test_a_legacy_acceptance_stage_is_not_resumed); each detected removal must carry its recorded reason naming the replacement present in the change, or 'removed' where the scenario is gone.",
-            "text": "Test removals in the attributed commits lack recorded justifications: 15 test definitions were detected as removed (test_task_accept_json_does_not_finish_unfinished_work, test_a_wrapped_acceptance_report_is_recognised, test_the_engine_reports_the_acceptance_the_gate_reads, test_an_accepted_task_reports_only_the_outcome, test_an_accepted_task_in_a_release_is_reported, test_accepting_a_task_records_an_acceptance, test_rejecting_a_task_records_the_reason, test_an_accepted_handover_does_not_start_its_paused_source, test_an_escalated_task_is_not_accepted, test_a_task_parked_for_a_person_finishes_on_its_green_review, test_rejecting_a_review_fails_the_task, test_the_owner_confirmation_leaves_the_delivered_result_alone, test_a_legacy_acceptance_resume_finishes_the_task, test_an_accepted_task_left_in_review_settles_to_done, test_an_accepted_handover_does_not_lift_the_paused_source), but the single recorded justification names test_task_accept_json_confirms_a_finished_task, which is not one of the detected removals. Replacement tests do exist in the attributed change (for example test_a_finished_task_reports_only_the_outcome, test_a_task_parked_for_an_acceptance_is_left_untouched, test_an_old_acceptance_record_left_in_review_is_not_settled, test_a_legacy_acceptance_stage_is_not_resumed); each detected removal must carry its recorded reason naming the replacement present in the change, or 'removed' where the scenario is gone.",
-            "supported": false,
-            "reason": "The recorded evidence contains no runtime detection of 15 removed test definitions and no cited justification record; AC-19 only requires green checks and no deletion, skipping or weakening outside the removed acceptance behaviour, and the review identifies no such non-acceptance test removal.",
-            "evidence": "qa_status is 'pass' and both recorded checks ('environment e2e' and 'task test command') passed with exit_code 0; AC-19's recorded text does not impose the per-removal justification requirement invoked by this finding."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
         "evidence": {
           "criteria": [
             "**AC-1**: Judged by the repository's own checks: a request to accept a task on each engine surface is refused as an action the engine does not have, and the task's status, finish moment, history and recorded result are unchanged afterwards.",
@@ -1448,9 +1406,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing \"**AC-1**: Judged by the repository's own checks: a request to accept a task on each engine surface is refused as an action the engine does not have, and the task's status, finish moment, history and recorded result are unchanged afterwards.\"; \"**AC-2**: Judged by the repository's own checks: sending a finished task back for rework with a stated reason still returns it to implementation with that reason recorded, on every surface that offered it.\"; \"**AC-3**: Judged by the repository's own checks: a task whose review passes finishes with no acceptance decision recorded and no acceptance event, and no task history ever contains an acceptance stage.\"; \"**AC-4**: Judged by the repository's own checks: no engine surface, report or view returns an acceptance decision or reports a task as accepted.\"; \"**AC-5**: Judged by the repository's own checks: no runtime pass completes a task parked for an acceptance decision, reconciles a previously accepted task, resumes a task into an acceptance stage, or records an acceptance decision or acceptance event.\"; \"**AC-6**: Judged by the repository's own checks: a project whose stored tasks already carry an old acceptance record is left untouched and yields no acceptance outcome, report, event or stage.\"; \"**AC-7**: Judged by the repository's own checks: recovery, retry, rework, resume and completion of a task behave as before everywhere outside the removed acceptance handling.\"; \"**AC-8**: Judged by the repository's own checks: the cost report carries no acceptance count, no per-decision lines and no promise of task acceptance, and still reports cost by stage and by generation.\"; \"**AC-9**: Judged by the repository's own checks: diagnostic output reports the pipeline without an acceptance step and without an unfilled acceptance placeholder.\"; \"**AC-10**: Judged by the repository's own checks: the local console reports a finished task as finished after its review and never as accepted, and its greeting, help and outcome wording contains no acceptance of a task.\"; \"**AC-11**: Judged by the repository's own checks: the action set and instructions handed to the chat agent contain no accept action, no description and no example of accepting a task, describe a task's process as ending at review, and still declare and handle rework.\"; \"**AC-12**: Judged by the repository's own checks: no allowed operation of the deciding agent at any stage is an accept operation, and rework still returns work to implementation.\"; \"**AC-13**: Judged by the repository's own checks: the process description delivered to models states review as the last stage and contains no statement that a role accepts a task or that acceptance is a stage of a task.\"; '**AC-14**: Judged by reading the text: help, the command reference, the published API documentation and the current product documentation state review as the last stage, list no acceptance action, contain no acceptance command, step or wording for tasks, and name only commands that exist.'; '**AC-15**: Judged by reading the text: recorded product decisions, past release records, changelog entries and past audit snapshots are unchanged.'; '**AC-16**: Judged by the declared real-terminal run: under its existing declared name the scenario shows that asking the client to accept a finished task is not carried out, no acceptance outcome appears on the terminal, no acceptance is recorded, and the task keeps its status, finish moment and history.'; \"**AC-17**: Judged by the declared real-terminal run: in the same run the engine's reported view of the task shows no acceptance action and no acceptance stage, and sending the same finished task back with a stated reason succeeds and leaves it waiting for implementation with that reason readable.\"; '**AC-18**: Judged by the declared real-terminal run: the re-pointed scenario starts from a fully reset state, gives the same outcome whatever the order of the scenarios, and fails when the behaviour regresses.'; \"**AC-19**: Judged by the repository's own checks: those checks are green and none outside the removed acceptance behaviour has been deleted, skipped or weakened.\""
           ],
-          "at": "2026-12-31T05:08:18+00:00",
-          "verdict": "fail",
-          "findings": 2,
+          "at": "2026-12-31T05:35:29+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -1494,31 +1452,13 @@
         },
         {
           "decision": "agree",
-          "reason": "The fail verdict stands on the FR-17 finding, which the attributed client change and the quoted scenario assertions support, while the separate test-removal finding is not supported by the recorded evidence.",
+          "reason": "The returned verdict is a pass with all 19 acceptance criteria marked met, no blocking findings, and both recorded checks (task test command and environment e2e) passing at exit code 0, so it is consistent with the recorded evidence.",
           "errors": [],
-          "at": "2026-12-31T05:09:24+00:00",
-          "verdict": "fail",
-          "findings": 2,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "tests/e2e/run_client_terminal_e2e.py (task_accept scenario): the re-pointed criterion is tied to a client that refuses the accept request locally rather than to the outcome both paths share, as FR-17 requires. The checks 'the client refuses the accept command itself ... names the commands it offers' (lines 8481-8501), 'the accept command typed after a slash offers no suggestion entry' and 'the prompt states that none of the commands it offers matches the typed text' (lines 8529-8567), and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (lines 8578-8603) cannot pass with the client as it stands at the task's base, which exposes an accept command and forwards it to the engine: the engine's refusal is 'unknown task action accept', which is not a client refusal naming the offered commands, and a request does reach the engine. The scenario thus depends on the sibling client repository's own accept-removal change, contradicting FR-17 ('holds both with the client as it stands today and with a client that refuses the request itself') and the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'. The criterion must be stated on the shared outcome — the request not carried out, no acceptance outcome on the terminal, nothing recorded, the task's status, finish moment and history unchanged, and the engine's view and declared task actions showing no acceptance action or stage — accepting either an engine-side or a client-side refusal.",
-              "text": "tests/e2e/run_client_terminal_e2e.py (task_accept scenario): the re-pointed criterion is tied to a client that refuses the accept request locally rather than to the outcome both paths share, as FR-17 requires. The checks 'the client refuses the accept command itself ... names the commands it offers' (lines 8481-8501), 'the accept command typed after a slash offers no suggestion entry' and 'the prompt states that none of the commands it offers matches the typed text' (lines 8529-8567), and 'pressing Enter on the slash request sends nothing to the engine and leaves the typed text in the input window' (lines 8578-8603) cannot pass with the client as it stands at the task's base, which exposes an accept command and forwards it to the engine: the engine's refusal is 'unknown task action accept', which is not a client refusal naming the offered commands, and a request does reach the engine. The scenario thus depends on the sibling client repository's own accept-removal change, contradicting FR-17 ('holds both with the client as it stands today and with a client that refuses the request itself') and the task Non-Goal that this task 'neither modifies that repository nor depends on its changes'. The criterion must be stated on the shared outcome — the request not carried out, no acceptance outcome on the terminal, nothing recorded, the task's status, finish moment and history unchanged, and the engine's view and declared task actions showing no acceptance action or stage — accepting either an engine-side or a client-side refusal.",
-              "supported": true,
-              "reason": "FR-17 requires the re-pointed scenario criterion to hold both with the client as it stands at the task base and with a client that refuses the accept request itself; the rewritten scenario asserts client-side refusal (offered-command list, no /accept suggestion, Enter sending nothing), which cannot pass with the base client that exposes accept and forwards it to the engine.",
-              "evidence": "The attributed change removes 'accept' from src/forgel/client.py choices and from the client_cli.task handling, and the review's quoted scenario checks require local client refusal; the base client therefore fails those checks. The recorded e2e pass is consistent with the new client but does not show the required base-client compatibility."
-            }
-          ],
-          "rejected_findings": [
-            {
-              "index": 2,
-              "finding": "Test removals in the attributed commits lack recorded justifications: 15 test definitions were detected as removed (test_task_accept_json_does_not_finish_unfinished_work, test_a_wrapped_acceptance_report_is_recognised, test_the_engine_reports_the_acceptance_the_gate_reads, test_an_accepted_task_reports_only_the_outcome, test_an_accepted_task_in_a_release_is_reported, test_accepting_a_task_records_an_acceptance, test_rejecting_a_task_records_the_reason, test_an_accepted_handover_does_not_start_its_paused_source, test_an_escalated_task_is_not_accepted, test_a_task_parked_for_a_person_finishes_on_its_green_review, test_rejecting_a_review_fails_the_task, test_the_owner_confirmation_leaves_the_delivered_result_alone, test_a_legacy_acceptance_resume_finishes_the_task, test_an_accepted_task_left_in_review_settles_to_done, test_an_accepted_handover_does_not_lift_the_paused_source), but the single recorded justification names test_task_accept_json_confirms_a_finished_task, which is not one of the detected removals. Replacement tests do exist in the attributed change (for example test_a_finished_task_reports_only_the_outcome, test_a_task_parked_for_an_acceptance_is_left_untouched, test_an_old_acceptance_record_left_in_review_is_not_settled, test_a_legacy_acceptance_stage_is_not_resumed); each detected removal must carry its recorded reason naming the replacement present in the change, or 'removed' where the scenario is gone.",
-              "text": "Test removals in the attributed commits lack recorded justifications: 15 test definitions were detected as removed (test_task_accept_json_does_not_finish_unfinished_work, test_a_wrapped_acceptance_report_is_recognised, test_the_engine_reports_the_acceptance_the_gate_reads, test_an_accepted_task_reports_only_the_outcome, test_an_accepted_task_in_a_release_is_reported, test_accepting_a_task_records_an_acceptance, test_rejecting_a_task_records_the_reason, test_an_accepted_handover_does_not_start_its_paused_source, test_an_escalated_task_is_not_accepted, test_a_task_parked_for_a_person_finishes_on_its_green_review, test_rejecting_a_review_fails_the_task, test_the_owner_confirmation_leaves_the_delivered_result_alone, test_a_legacy_acceptance_resume_finishes_the_task, test_an_accepted_task_left_in_review_settles_to_done, test_an_accepted_handover_does_not_lift_the_paused_source), but the single recorded justification names test_task_accept_json_confirms_a_finished_task, which is not one of the detected removals. Replacement tests do exist in the attributed change (for example test_a_finished_task_reports_only_the_outcome, test_a_task_parked_for_an_acceptance_is_left_untouched, test_an_old_acceptance_record_left_in_review_is_not_settled, test_a_legacy_acceptance_stage_is_not_resumed); each detected removal must carry its recorded reason naming the replacement present in the change, or 'removed' where the scenario is gone.",
-              "supported": false,
-              "reason": "The recorded evidence contains no runtime detection of 15 removed test definitions and no cited justification record; AC-19 only requires green checks and no deletion, skipping or weakening outside the removed acceptance behaviour, and the review identifies no such non-acceptance test removal.",
-              "evidence": "qa_status is 'pass' and both recorded checks ('environment e2e' and 'task test command') passed with exit_code 0; AC-19's recorded text does not impose the per-removal justification requirement invoked by this finding."
-            }
-          ],
+          "at": "2026-12-31T05:35:42+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
           "evidence": {
             "criteria": [
               "**AC-1**: Judged by the repository's own checks: a request to accept a task on each engine surface is refused as an action the engine does not have, and the task's status, finish moment, history and recorded result are unchanged afterwards.",
@@ -1570,15 +1510,15 @@
       "retryable": false
     },
     "prerelease": {
-      "version": "0.25.0-alpha.1",
-      "tag": "v0.25.0-alpha.1",
+      "version": "0.25.0-alpha.3",
+      "tag": "v0.25.0-alpha.3",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.25.0-alpha.1"
+        "tag": "v0.25.0-alpha.3"
       },
       "status": "pushed"
     },
