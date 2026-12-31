@@ -1,9 +1,9 @@
 # Release plan 20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev
 
 - Project: `forgel-1d2bf685`
-- Request: The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.
+- Request: Engine-owned runtime settings and configuration from Forgel Code
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-31T18:19:51+00:00
 - Plan: `20261231164521_the-engine-owns-one-settings-catalog-cov`
 
@@ -17,9 +17,9 @@ The engine owns one settings catalog covering every runtime setting it reads: ca
 
 ## Repositories
 
-- `code` — pending, preset python, base 0.17.0
-- `sdk` — pending, preset python, base 0.2.0
-- `main` — pending, preset python, base 0.26.0
+- `code` — pending, preset python, base 0.17.0, releases 0.18.0
+- `sdk` — pending, preset python, base 0.2.0, releases 0.3.0
+- `main` — pending, preset python, base 0.26.0, releases 0.27.0
 
 ## Tasks
 

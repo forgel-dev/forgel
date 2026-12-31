@@ -1,0 +1,48 @@
+{
+  "id": "20261231181953465268_engine-owned-runtime-settings-and-configuration-",
+  "at": "2026-12-31T18:19:53+00:00",
+  "status": "selected",
+  "source": "model",
+  "criterion": "dependency-free",
+  "reason": "Candidate 2 builds on the configuration command, unconfigured state and key/endpoint handling that candidate 1 provides, while candidate 1 depends on no other offered candidate.",
+  "chosen": {
+    "title": "Engine-owned runtime settings and configuration from Forgel Code",
+    "status": "recorded later release",
+    "release": "",
+    "functionality": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
+    "request_digest": "0bef919b2b29a9a12225c953771661417a1e5b488202cb6c2f3c3facc2449439",
+    "id": "roadmap:1:engine-owned-runtime-settings-and-configuration-",
+    "kind": "roadmap_entry",
+    "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+    "roadmap_index": 1,
+    "queue_position": 1
+  },
+  "offered": [
+    {
+      "title": "Engine-owned runtime settings and configuration from Forgel Code",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
+      "request_digest": "0bef919b2b29a9a12225c953771661417a1e5b488202cb6c2f3c3facc2449439",
+      "id": "roadmap:1:engine-owned-runtime-settings-and-configuration-",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 1,
+      "queue_position": 1
+    },
+    {
+      "title": "Forgel Code command surface, model-handled secrets and real-terminal proof",
+      "status": "recorded later release",
+      "release": "",
+      "functionality": "In Forgel Code a slash command receives the arguments typed after its name instead of leaving them in the input, and free text not starting with a command stays a normal message. A help command lists the available commands with their syntax and a short description, and every command shown in help works. While a slash command is typed, suggestions show command name, argument and description visually distinguished by colour, with a cap of 8 suggestions; for a project or task argument the owner sees a list of choices — projects from available projects, tasks only from the current release, capped at 10 — and can always type arbitrary text instead. The command set includes working commands for help, configuration, exit (alongside the existing session-ending words), listing projects, session history, adopting a repository, creating a new project, status, listing tasks, task actions cancel/retry/review/rework with a task identity, planning a goal, selecting the active project, pause and resume; task acceptance is not added. Invalid or incomplete commands explain what is wrong and what to do next instead of doing nothing or sending the text to the model. The runtime no longer intercepts, blocks or classifies secrets in free text; the model is instructed to reply that the secret was passed incorrectly and is compromised, must be regenerated and passed through the configuration command, without repeating or using it; the client's display-side masking stays as it is. A real-terminal end-to-end run proves the coloured suggestions, caps and argument choices, argument-taking commands, the unconfigured state with only /config /help /exit and the free-text explanation, the transition after setting a valid model key, the broken key/endpoint explanation from a real model call, and a secret-like message reaching the model with the required reply.",
+      "request_digest": "0bef919b2b29a9a12225c953771661417a1e5b488202cb6c2f3c3facc2449439",
+      "id": "roadmap:2:forgel-code-command-surface-model-handled-secret",
+      "kind": "roadmap_entry",
+      "release_id": "",
+      "roadmap_index": 2,
+      "queue_position": 2
+    }
+  ],
+  "applied": "active_release",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev"
+}
