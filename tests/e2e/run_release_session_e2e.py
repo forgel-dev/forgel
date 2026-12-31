@@ -33,10 +33,12 @@ leaves the session's result red.
 from __future__ import annotations
 
 import codecs
+import hashlib
 import json
 import os
 import pty
 import queue
+import re
 import shlex
 import shutil
 import signal
@@ -8053,6 +8055,1568 @@ def scenario_owner_message_release_finalization() -> dict[str, Any]:
     return _result(checks, signature, run.reset_seconds)
 
 
+# ------------------------------------- cleaned engine command surface scenario
+
+
+COMMAND_SURFACE_SCENARIO = "command_surface"
+COMMAND_SURFACE_TASK_ID = "20260101000000_surface_task"
+COMMAND_SURFACE_RELEASE_ID = "20260101000100_surface_release"
+COMMAND_SURFACE_REMOVED_CONSOLE = ("/deploy", "/accept")
+COMMAND_SURFACE_REMOVED_CLI = ("deploy",)
+COMMAND_SURFACE_REMOVED_WORDS = ("deploy", "accept", "reject")
+COMMAND_SURFACE_REMOVED_CHAT_ACTIONS = {"accept", "reject", "deploy"}
+COMMAND_SURFACE_CHAT_QUESTION = "What can you do?"
+COMMAND_SURFACE_CHAT_ACCEPT_REQUEST = "Accept the finished task."
+COMMAND_SURFACE_CHAT_OFFERED_REPLY = (
+    "I answer questions and run the actions the engine offers."
+)
+COMMAND_SURFACE_CHAT_REFUSED_REPLY = (
+    "That action does not exist, so nothing was done."
+)
+COMMAND_SURFACE_CONTROLLER_MARKER = (
+    "You are Forgel's controlling agent. The runtime reached a"
+)
+COMMAND_SURFACE_CONSOLE_COMMANDS = {
+    "/start": "/start",
+    "/help": "/help",
+    "/new": "/new",
+    "/adopt": "/adopt",
+    "/repo": "/repo",
+    "/control": "/control",
+    "/github": "/github",
+    "/release": "/release --unknown-option",
+    "/plan": "/plan",
+    "/tasks": "/tasks",
+    "/task": "/task",
+    "/projects": "/projects",
+    "/list": "/list",
+    "/use": "/use",
+    "/status": "/status",
+    "/run": "/run",
+    "/sync": "/sync",
+    "/reconcile": "/reconcile",
+    "/proposals": "/proposals",
+    "/approve": "/approve",
+    "/reject": "/reject",
+    "/config": "/config",
+    "/e2e": "/e2e status",
+    "/peak": "/peak status",
+    "/secret": "/secret",
+    "/pause": "/pause",
+    "/resume": "/resume",
+    "/cost": "/cost",
+}
+
+PROPERTY_TERMINAL = "the console runs on a real interactive terminal"
+PROPERTY_CONSOLE_SETS = (
+    "console help, completion and handled commands name the same commands"
+)
+PROPERTY_CONSOLE_REACHABLE = (
+    "every command named by the console works in the session"
+)
+PROPERTY_CONSOLE_REMOVED = (
+    "a removed console command is refused clearly and changes nothing"
+)
+PROPERTY_CLI_DEPLOY = (
+    "the engine command line neither advertises nor accepts deploy"
+)
+PROPERTY_CLI_EXISTING = (
+    "the engine command line listing, diagnostic and help name only "
+    "commands that exist"
+)
+PROPERTY_CHAT_ACTIONS = (
+    "the chat agent offers only actions the engine can execute"
+)
+PROPERTY_CONTROLLER = (
+    "the controlling agent refuses an unknown operation and the obsolete "
+    "accept operation"
+)
+
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+_CONSOLE_SPINNER = re.compile(r"^[|/\\-] working…$")
+
+
+def _console_lines(text: str) -> list[str]:
+    clean = _ANSI_ESCAPE.sub("", text).replace("\r", "\n")
+    lines: list[str] = []
+    for raw in clean.splitlines():
+        line = raw.strip()
+        if not line or _CONSOLE_SPINNER.match(line):
+            continue
+        lines.append(line)
+    return lines
+
+
+def _console_reply(segment: str, echoed: str, prompt: str) -> str:
+    lines = _console_lines(segment)
+    if lines and lines[0] == echoed.strip():
+        lines = lines[1:]
+    kept = [
+        line
+        for line in lines
+        if not line.startswith(prompt.rstrip())
+    ]
+    return "\n".join(kept).strip()
+
+
+def _console_commands_from_help(text: str) -> list[str]:
+    commands: set[str] = set()
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("/"):
+            continue
+        token = stripped.split()[0]
+        if re.fullmatch(r"/[a-z0-9][a-z0-9-]*", token):
+            commands.add(token)
+    return sorted(commands)
+
+
+def _console_commands_in_text(text: str) -> list[str]:
+    return sorted(
+        set(re.findall(r"(?<![\w/])(/[a-z0-9][a-z0-9-]*)", text))
+    )
+
+
+def _offered_chat_actions(system: str) -> list[str]:
+    start = system.find("Actions (ask for the missing required argument")
+    if start < 0:
+        return []
+    end = system.find("\n\nRequests about the work in progress:", start)
+    block = system[start : end if end >= 0 else len(system)]
+    names: set[str] = set()
+    for line in block.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("- "):
+            continue
+        head = stripped[2:].split(":", 1)[0]
+        for part in head.split(","):
+            match = re.match(r"^\s*([a-z][a-z0-9_]*)\s*\{", part)
+            if match:
+                names.add(match.group(1))
+    return sorted(names)
+
+
+def _offered_controller_operations(system: str) -> list[str]:
+    names: set[str] = set()
+    for line in system.splitlines():
+        match = re.match(r"^- ([a-z][a-z_]*): ", line)
+        if match:
+            names.add(match.group(1))
+    return sorted(names)
+
+
+def _cli_listing_names(output: str) -> list[str]:
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    for index, line in enumerate(lines):
+        if not line.startswith("Available operations"):
+            continue
+        if index + 1 < len(lines):
+            return sorted(
+                name.strip()
+                for name in lines[index + 1].split(",")
+                if name.strip()
+            )
+    return []
+
+
+def _cli_help_names(output: str) -> list[str]:
+    match = re.search(r"\{([a-z0-9,_-]+)\}", output)
+    if not match:
+        return []
+    return sorted(
+        name.strip()
+        for name in match.group(1).split(",")
+        if name.strip()
+    )
+
+
+def _removed_words_present(
+    text: str, words: tuple[str, ...]
+) -> list[str]:
+    lowered = text.casefold()
+    present: list[str] = []
+    for word in words:
+        if re.search(
+            rf"(?<![a-z0-9_-]){re.escape(word)}(?![a-z0-9_-])",
+            lowered,
+        ):
+            present.append(word)
+    return sorted(present)
+
+
+def _doctor_command_mentions(output: str) -> list[str]:
+    return sorted(set(re.findall(r"\bforgel ([a-z][a-z-]*)\b", output)))
+
+
+def _command_surface_vocabulary() -> list[str]:
+    from forgel import cli as cli_module
+    from forgel import client as client_module
+
+    parser = cli_module.build_parser()
+    names = {"cost", "version"}
+    names.update(client_module.CLIENT_COMMANDS)
+    names.update(client_module.JSON_COMMANDS)
+    for action in getattr(parser, "_actions", ()):
+        choices = getattr(action, "choices", None)
+        if getattr(action, "dest", "") == "command" and choices:
+            names.update(choices)
+            break
+    return sorted(names)
+
+
+def _command_surface_cli_commands() -> list[str]:
+    from forgel import cli as cli_module
+
+    parser = cli_module.build_parser()
+    for action in getattr(parser, "_actions", ()):
+        choices = getattr(action, "choices", None)
+        if getattr(action, "dest", "") == "command" and choices:
+            return sorted(choices)
+    return []
+
+
+def _command_surface_state(home: Path) -> dict[str, Any]:
+    """The recorded project state and control files a command could change."""
+
+    settings = _selection_settings(home)
+    ledger = Ledger(settings.db_path)
+    try:
+        projects: list[dict[str, Any]] = []
+        files: dict[str, str] = {}
+        for item in ledger.list_projects():
+            layout = ProjectLayout.detect(item["workspace"])
+            projects.append(
+                {
+                    "name": str(item.get("name") or ""),
+                    "tasks": [
+                        {
+                            "id": str(task.get("id") or ""),
+                            "status": str(task.get("status") or ""),
+                            "result": task.get("result") or {},
+                        }
+                        for task in tasks.list_tasks(layout)
+                    ],
+                }
+            )
+            control = layout.control
+            if control.is_dir():
+                for path in sorted(control.rglob("*")):
+                    if not path.is_file():
+                        continue
+                    try:
+                        data = path.read_bytes()
+                    except OSError:
+                        continue
+                    relative = path.relative_to(control).as_posix()
+                    files[relative] = hashlib.sha256(data).hexdigest()
+    finally:
+        ledger.close()
+    return {"projects": projects, "files": files}
+
+
+def _command_surface_daemon_pids(home: Path) -> list[int]:
+    markers = {str(home)}
+    try:
+        markers.add(str(home.resolve()))
+    except OSError:
+        pass
+    pids: list[int] = []
+    for pid, stat, args in _surface_ps_rows():
+        if stat.startswith("Z"):
+            continue
+        tokens = args.split()
+        if "daemon" not in tokens:
+            continue
+        if any(
+            token in {"--status", "--stop", "--ensure", "-h", "--help"}
+            for token in tokens
+        ):
+            continue
+        if any(marker in args for marker in markers):
+            pids.append(pid)
+    return pids
+
+
+class ConsoleSession:
+    """The real engine console running on a pseudo-terminal of its own."""
+
+    def __init__(
+        self,
+        environment: dict[str, str],
+        cwd: Path,
+        name: str,
+        argv: list[str],
+        prompt: str,
+    ) -> None:
+        self.name = name
+        self.prompt = prompt
+        self.master, slave = pty.openpty()
+        self.terminal = os.ttyname(slave)
+        self.attached = os.isatty(slave)
+        self.process = subprocess.Popen(
+            argv,
+            cwd=str(cwd),
+            env=environment,
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+            start_new_session=True,
+        )
+        os.close(slave)
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self._text = ""
+        self._eof = False
+        self._closed = False
+        self._condition = threading.Condition()
+        self._reader = threading.Thread(
+            target=self._read,
+            name=f"forgel-console-{name}",
+            daemon=True,
+        )
+        self._reader.start()
+
+    def _read(self) -> None:
+        while True:
+            try:
+                chunk = os.read(self.master, 4096)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                with self._condition:
+                    self._eof = True
+                    self._condition.notify_all()
+                return
+            text = self._decoder.decode(chunk)
+            with self._condition:
+                self._text += text
+                self._condition.notify_all()
+
+    def text(self) -> str:
+        with self._condition:
+            return self._text
+
+    def send(self, text: str) -> None:
+        payload = text.encode("utf-8")
+        while payload:
+            payload = payload[os.write(self.master, payload) :]
+
+    def prompt_count(self) -> int:
+        with self._condition:
+            return self._text.count(self.prompt)
+
+    def wait_prompt(self, count: int, timeout: float = 60.0) -> str:
+        deadline = time.monotonic() + timeout
+        with self._condition:
+            while self._text.count(self.prompt) < count:
+                if self._eof:
+                    raise AssertionError(
+                        f"the console {self.name!r} ended before prompt {count}"
+                    )
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise AssertionError(
+                        f"the console {self.name!r} did not reach prompt "
+                        f"{count} within {timeout:g}s: "
+                        f"{self._text[-400:]!r}"
+                    )
+                self._condition.wait(min(remaining, 0.05))
+            return self._text
+
+    def command(self, line: str, timeout: float = 60.0) -> str:
+        before = self.prompt_count()
+        mark = len(self.text())
+        self.send(line + "\n")
+        self.wait_prompt(before + 1, timeout)
+        return self.text()[mark:]
+
+    def completion_offering(self, timeout: float = 60.0) -> str:
+        before = self.prompt_count()
+        mark = len(self.text())
+        self.send("/\t\t")
+        self.wait_prompt(before + 1, timeout)
+        segment = self.text()[mark:]
+        submit_before = self.prompt_count()
+        self.send("\n")
+        self.wait_prompt(submit_before + 1, timeout)
+        return segment
+
+    def wait_exit(self, timeout: float = 60.0) -> int:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            code = self.process.poll()
+            if code is not None:
+                self._reader.join(timeout=2.0)
+                return int(code)
+            time.sleep(0.05)
+        raise AssertionError(
+            f"the console {self.name!r} did not exit within {timeout:g}s"
+        )
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self.process.poll() is None:
+            try:
+                self.process.terminate()
+            except OSError:
+                pass
+            try:
+                self.process.wait(timeout=10.0)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                try:
+                    self.process.wait(timeout=10.0)
+                except subprocess.TimeoutExpired:
+                    pass
+        try:
+            os.close(self.master)
+        except OSError:
+            pass
+        self._reader.join(timeout=2.0)
+
+
+class CommandSurfaceBridge(threading.Thread):
+    """Answer the engine's model requests through its file bridge."""
+
+    def __init__(
+        self,
+        directory: Path,
+        handler: Callable[[str, str], str | None],
+    ) -> None:
+        super().__init__(daemon=True)
+        self.directory = Path(directory)
+        self.handler = handler
+        self.requests: list[tuple[str, str]] = []
+        self.unhandled: list[str] = []
+        self.failures: list[str] = []
+        self._answered: set[str] = set()
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def run(self) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        while not self._stop.is_set():
+            for path in sorted(self.directory.glob("*.request.json")):
+                name = path.name[: -len(".request.json")]
+                if name in self._answered:
+                    continue
+                try:
+                    request = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                self._answered.add(name)
+                threading.Thread(
+                    target=self._reply,
+                    args=(name, request),
+                    daemon=True,
+                ).start()
+            time.sleep(0.01)
+
+    def _reply(self, name: str, request: dict[str, Any]) -> None:
+        try:
+            messages = request.get("messages") or []
+            system = str(messages[0].get("content", "")) if messages else ""
+            prompt = str(messages[-1].get("content", "")) if messages else ""
+            with self._lock:
+                self.requests.append((system, prompt))
+            answer = self.handler(system, prompt)
+            if answer is None:
+                with self._lock:
+                    self.unhandled.append(system[:120])
+                self._write(
+                    name,
+                    _json({"error": "no answer for this model role"}),
+                    suffix=".error.json",
+                )
+                return
+            self._write(name, _json({"content": answer}))
+        except Exception:  # noqa: BLE001 - reported with the result
+            with self._lock:
+                self.failures.append(traceback.format_exc(limit=3))
+
+    def _write(
+        self,
+        name: str,
+        text: str,
+        suffix: str = ".response.json",
+    ) -> None:
+        path = self.directory / f"{name}{suffix}"
+        temporary = (
+            self.directory / f"{name}.tmp-{threading.get_ident()}"
+        )
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+
+
+def _command_surface_environment(home: Path) -> dict[str, str]:
+    environment = _child_environment(home)
+    environment.update(
+        {
+            "TERM": "xterm",
+            "COLUMNS": "200",
+            "LINES": "50",
+            "PYTHONIOENCODING": "utf-8",
+        }
+    )
+    return environment
+
+
+class CommandSurfaceRun:
+    """One fresh, isolated state for the cleaned command surface scenario."""
+
+    def __init__(self, name: str) -> None:
+        started = time.monotonic()
+        self.name = name
+        self.root = Path(
+            tempfile.mkdtemp(prefix=f"forgel-command-surface-{name}-")
+        )
+        self.shells: list[TerminalShell] = []
+        self.consoles: list[ConsoleSession] = []
+        self.bridges: list[CommandSurfaceBridge] = []
+        self.homes: list[Path] = []
+        self.reset_seconds = time.monotonic() - started
+
+    def home(self, name: str) -> Path:
+        path = self.root / name
+        path.mkdir(parents=True, exist_ok=True)
+        self.homes.append(path)
+        return path
+
+    def open_shell(self, home: Path, name: str) -> TerminalShell:
+        shell = TerminalShell(
+            _command_surface_environment(home), home, name
+        )
+        self.shells.append(shell)
+        return shell
+
+    def open_console(
+        self,
+        home: Path,
+        name: str,
+        argv: list[str],
+        prompt: str,
+    ) -> ConsoleSession:
+        console = ConsoleSession(
+            _command_surface_environment(home),
+            home,
+            name,
+            argv,
+            prompt,
+        )
+        self.consoles.append(console)
+        return console
+
+    def bridge(
+        self,
+        directory: Path,
+        handler: Callable[[str, str], str | None],
+    ) -> CommandSurfaceBridge:
+        bridge = CommandSurfaceBridge(directory, handler)
+        bridge.start()
+        self.bridges.append(bridge)
+        return bridge
+
+    def close(self) -> None:
+        started = time.monotonic()
+        for console in self.consoles:
+            try:
+                console.close()
+            except Exception:  # noqa: BLE001 - cleanup never masks a result
+                pass
+        self.consoles = []
+        for shell in self.shells:
+            try:
+                shell.close()
+            except Exception:  # noqa: BLE001 - cleanup never masks a result
+                pass
+        self.shells = []
+        for home in self.homes:
+            for pid in _command_surface_daemon_pids(home):
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+        deadline = time.monotonic() + 5.0
+        pending = [
+            (home, _command_surface_daemon_pids(home))
+            for home in self.homes
+        ]
+        while any(pids for _home, pids in pending):
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.1)
+            pending = [
+                (home, _command_surface_daemon_pids(home))
+                for home in self.homes
+            ]
+        for _home, pids in pending:
+            for pid in pids:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+        for bridge in self.bridges:
+            bridge.stop()
+            bridge.join(timeout=1.0)
+        self.bridges = []
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.reset_seconds += time.monotonic() - started
+
+
+def _command_surface_project(
+    home: Path, name: str = "surface"
+) -> tuple[str, ProjectLayout]:
+    from forgel.program_manifest import set_entries
+    from forgel.projects import create_project
+
+    settings = _selection_settings(home)
+    ledger = Ledger(settings.db_path)
+    try:
+        project_id = create_project(
+            settings,
+            ledger,
+            name,
+            "A small local tool for the command surface scenario.",
+            mode="brownfield",
+        )
+        project = ledger.get_project(project_id)
+        if project is None:
+            raise AssertionError("the command surface project is missing")
+        layout = ProjectLayout.detect(project["workspace"])
+        set_entries(
+            layout,
+            [
+                {
+                    "id": "main",
+                    "role": "application",
+                    "provider": "local",
+                    "url": "",
+                    "depends_on": [],
+                }
+            ],
+        )
+        return project_id, layout
+    finally:
+        ledger.close()
+
+
+def _command_surface_adopted(
+    home: Path,
+) -> tuple[str, dict[str, Any], ProjectLayout]:
+    fixture = home / "fixture"
+    _fixture(fixture)
+    settings = _selection_settings(home)
+    ledger = Ledger(settings.db_path)
+    try:
+        adopted = adopt_repository(
+            settings,
+            ledger,
+            str(fixture),
+            brief="A small local tool for the command surface scenario.",
+            name="tool",
+        )
+        project = ledger.get_project(adopted.project_id)
+        if project is None:
+            raise AssertionError("the adopted project is missing")
+        return (
+            str(adopted.project_id),
+            project,
+            ProjectLayout.detect(project["workspace"]),
+        )
+    finally:
+        ledger.close()
+
+
+def _command_surface_cli_removed_mentions(
+    observed: dict[str, Any],
+) -> list[str]:
+    listing = set(observed.get("cli_listing") or [])
+    help_listing = set(observed.get("cli_help_listing") or [])
+    deploy = dict(observed.get("cli_deploy") or {})
+    doctor = dict(observed.get("doctor") or {})
+    mentions: set[str] = set()
+    for name in COMMAND_SURFACE_REMOVED_CLI:
+        if name in listing or name in help_listing:
+            mentions.add(name)
+        if name in set(deploy.get("choose_from") or []):
+            mentions.add(name)
+        if name in (doctor.get("removed_present") or []):
+            mentions.add(name)
+    for key in ("cli_listing_text", "cli_help_text"):
+        text = str(observed.get(key) or "").casefold()
+        for name in COMMAND_SURFACE_REMOVED_CLI:
+            if re.search(rf"\b{re.escape(name)}\b", text):
+                mentions.add(name)
+    return sorted(mentions)
+
+
+def command_surface_facts(observed: dict[str, Any]) -> dict[str, bool]:
+    """Each property the cleaned command surface scenario judges."""
+
+    help_commands = set(observed.get("help_commands") or [])
+    completion_commands = set(observed.get("completion_commands") or [])
+    handled_commands = set(observed.get("handled_commands") or [])
+    removed_console = set(COMMAND_SURFACE_REMOVED_CONSOLE)
+    help_text = str(observed.get("console_help_text") or "").casefold()
+    console_removed_text = bool(
+        re.search(r"\bdeploy\b", help_text) or "/accept" in help_text
+    )
+    reachability = dict(observed.get("console_reachability") or {})
+    refusals = dict(observed.get("console_refusals") or {})
+    listing = set(observed.get("cli_listing") or [])
+    help_listing = set(observed.get("cli_help_listing") or [])
+    vocabulary = set(observed.get("cli_vocabulary") or [])
+    deploy = dict(observed.get("cli_deploy") or {})
+    doctor = dict(observed.get("doctor") or {})
+    offered_chat = set(observed.get("chat_offered_actions") or [])
+    executable_chat = set(observed.get("chat_executable_actions") or [])
+    declaration_chat = set(observed.get("chat_declaration_names") or [])
+    executable_vocabulary = set(
+        observed.get("chat_executable_vocabulary") or []
+    )
+    removed_action = dict(observed.get("chat_removed_action") or {})
+    offered_controller = set(
+        observed.get("controller_offered_operations") or []
+    )
+    known_controller = set(
+        observed.get("controller_known_operations") or []
+    )
+    controller_unknown = dict(observed.get("controller_unknown") or {})
+    controller_accept = dict(observed.get("controller_accept") or {})
+
+    return {
+        PROPERTY_TERMINAL: bool(
+            observed.get("terminal_attached")
+            and observed.get("console_interactive")
+        ),
+        PROPERTY_CONSOLE_SETS: bool(
+            handled_commands
+            and help_commands == handled_commands
+            and completion_commands == handled_commands
+            and not (
+                removed_console
+                & (help_commands | completion_commands | handled_commands)
+            )
+            and not console_removed_text
+        ),
+        PROPERTY_CONSOLE_REACHABLE: bool(
+            reachability
+            and set(reachability) == handled_commands
+            and all(reachability.values())
+        ),
+        PROPERTY_CONSOLE_REMOVED: bool(
+            all(
+                isinstance(refusals.get(command), dict)
+                and bool(refusals[command].get("refused"))
+                and bool(refusals[command].get("state_unchanged"))
+                for command in COMMAND_SURFACE_REMOVED_CONSOLE
+            )
+        ),
+        PROPERTY_CLI_DEPLOY: bool(
+            bool(doctor)
+            and not _command_surface_cli_removed_mentions(observed)
+            and not doctor.get("removed_present")
+            and bool(deploy.get("refused"))
+            and bool(deploy.get("state_unchanged"))
+        ),
+        PROPERTY_CLI_EXISTING: bool(
+            bool(doctor)
+            and bool(vocabulary)
+            and bool(listing)
+            and listing <= vocabulary
+            and bool(help_listing)
+            and help_listing <= listing
+            and not doctor.get("unknown_mentions")
+            and bool(deploy.get("choose_from"))
+            and set(deploy.get("choose_from") or []) <= vocabulary
+        ),
+        PROPERTY_CHAT_ACTIONS: bool(
+            bool(executable_chat)
+            and offered_chat == executable_chat
+            and declaration_chat == executable_vocabulary
+            and not (
+                COMMAND_SURFACE_REMOVED_CHAT_ACTIONS
+                & (offered_chat | declaration_chat)
+            )
+            and bool(removed_action.get("refused"))
+            and bool(removed_action.get("not_performed"))
+            and bool(removed_action.get("task_state_unchanged"))
+        ),
+        PROPERTY_CONTROLLER: bool(
+            bool(offered_controller)
+            and bool(observed.get("controller_offered_consistent"))
+            and offered_controller == known_controller
+            and "accept" not in offered_controller
+            and "accept" not in known_controller
+            and bool(controller_unknown.get("refused"))
+            and bool(controller_unknown.get("no_rework"))
+            and bool(controller_unknown.get("task_state_unchanged"))
+            and bool(controller_unknown.get("release_status_unchanged"))
+            and bool(controller_accept.get("refused"))
+            and bool(controller_accept.get("no_rework"))
+            and bool(controller_accept.get("task_state_unchanged"))
+            and bool(controller_accept.get("release_status_unchanged"))
+        ),
+    }
+
+
+def command_surface_details(observed: dict[str, Any]) -> dict[str, str]:
+    """The observed evidence behind each judged property."""
+
+    help_commands = set(observed.get("help_commands") or [])
+    completion_commands = set(observed.get("completion_commands") or [])
+    handled_commands = set(observed.get("handled_commands") or [])
+    reachability = dict(observed.get("console_reachability") or {})
+    refusals = dict(observed.get("console_refusals") or {})
+    listing = set(observed.get("cli_listing") or [])
+    help_listing = set(observed.get("cli_help_listing") or [])
+    vocabulary = set(observed.get("cli_vocabulary") or [])
+    deploy = dict(observed.get("cli_deploy") or {})
+    doctor = dict(observed.get("doctor") or {})
+    offered_chat = set(observed.get("chat_offered_actions") or [])
+    executable_chat = set(observed.get("chat_executable_actions") or [])
+    declaration_chat = set(observed.get("chat_declaration_names") or [])
+    executable_vocabulary = set(
+        observed.get("chat_executable_vocabulary") or []
+    )
+    removed_action = dict(observed.get("chat_removed_action") or {})
+    offered_controller = set(
+        observed.get("controller_offered_operations") or []
+    )
+    known_controller = set(
+        observed.get("controller_known_operations") or []
+    )
+    controller_unknown = dict(observed.get("controller_unknown") or {})
+    controller_accept = dict(observed.get("controller_accept") or {})
+
+    def names(values: Any) -> str:
+        return ", ".join(sorted(str(item) for item in values)) or "none"
+
+    def phase_error(key: str) -> str:
+        text = str(observed.get(key) or "")
+        return f"; {key}: {text}" if text else ""
+
+    failed_reach = {
+        command for command, ok in reachability.items() if not ok
+    }
+    return {
+        PROPERTY_TERMINAL: (
+            f"terminal attached {bool(observed.get('terminal_attached'))}; "
+            "interactive console output "
+            f"{bool(observed.get('console_interactive'))}"
+            + phase_error("console_phase_error")
+        ),
+        PROPERTY_CONSOLE_SETS: (
+            f"help {len(help_commands)}; completion "
+            f"{len(completion_commands)}; handled {len(handled_commands)}; "
+            f"missing from help: {names(handled_commands - help_commands)}; "
+            f"extra in help: {names(help_commands - handled_commands)}; "
+            "missing from completion: "
+            f"{names(handled_commands - completion_commands)}; "
+            f"extra in completion: "
+            f"{names(completion_commands - handled_commands)}"
+            + phase_error("console_phase_error")
+        ),
+        PROPERTY_CONSOLE_REACHABLE: (
+            f"commands entered {len(reachability)}; not accepted or missing: "
+            f"{names(failed_reach)}; notes: "
+            + (
+                "; ".join(
+                    observed.get("console_reachability_notes") or []
+                )
+                or "none"
+            )
+            + phase_error("console_phase_error")
+        ),
+        PROPERTY_CONSOLE_REMOVED: "; ".join(
+            f"{command}: refused "
+            f"{bool((refusals.get(command) or {}).get('refused'))}, "
+            "state unchanged "
+            f"{bool((refusals.get(command) or {}).get('state_unchanged'))}"
+            for command in COMMAND_SURFACE_REMOVED_CONSOLE
+        ),
+        PROPERTY_CLI_DEPLOY: (
+            "deploy in the command line listing, help, diagnostic or refusal: "
+            f"{names(_command_surface_cli_removed_mentions(observed))}; "
+            f"diagnostic removed words: "
+            f"{names(doctor.get('removed_present') or [])}; "
+            f"deploy request exit {deploy.get('exit')}, refused "
+            f"{bool(deploy.get('refused'))}, state unchanged "
+            f"{bool(deploy.get('state_unchanged'))}"
+            + phase_error("cli_phase_error")
+        ),
+        PROPERTY_CLI_EXISTING: (
+            f"listing names not existing: {names(listing - vocabulary)}; "
+            f"help names not listed: {names(help_listing - listing)}; "
+            "diagnostic command names not existing: "
+            f"{names(doctor.get('unknown_mentions') or [])}; "
+            "refusal command names not existing: "
+            f"{names(set(deploy.get('choose_from') or []) - vocabulary)}"
+            + phase_error("cli_phase_error")
+        ),
+        PROPERTY_CHAT_ACTIONS: (
+            f"offered actions not executable: "
+            f"{names(offered_chat - executable_chat)}; "
+            f"executable actions not offered: "
+            f"{names(executable_chat - offered_chat)}; "
+            "declaration names not executable: "
+            f"{names(declaration_chat - executable_vocabulary)}; "
+            "declared actions missing: "
+            f"{names(executable_vocabulary - declaration_chat)}; "
+            f"removed action refused "
+            f"{bool(removed_action.get('refused'))}, performed "
+            f"{not bool(removed_action.get('not_performed'))}, "
+            "task state unchanged "
+            f"{bool(removed_action.get('task_state_unchanged'))}"
+            + phase_error("chat_phase_error")
+        ),
+        PROPERTY_CONTROLLER: (
+            "offered operations not existing: "
+            f"{names(offered_controller - known_controller)}; "
+            "existing operations not offered: "
+            f"{names(known_controller - offered_controller)}; "
+            f"obsolete accept offered {'accept' in offered_controller}; "
+            f"unknown operation refused "
+            f"{bool(controller_unknown.get('refused'))}, no rework "
+            f"{bool(controller_unknown.get('no_rework'))}, task state "
+            f"unchanged {bool(controller_unknown.get('task_state_unchanged'))}; "
+            "release status unchanged "
+            f"{bool(controller_unknown.get('release_status_unchanged'))}; "
+            f"accept refused {bool(controller_accept.get('refused'))}, "
+            f"no rework {bool(controller_accept.get('no_rework'))}, "
+            "task state unchanged "
+            f"{bool(controller_accept.get('task_state_unchanged'))}, "
+            "release status unchanged "
+            f"{bool(controller_accept.get('release_status_unchanged'))}"
+            + phase_error("controller_phase_error")
+        ),
+    }
+
+
+def scenario_command_surface() -> dict[str, Any]:
+    from forgel import controller as controller_module
+    from forgel.agent import (
+        AGENT_ACTIONS,
+        RESEARCH_ACTION_SPECS,
+        chat_declaration,
+    )
+    from forgel.chat import COMMAND_METHODS
+    from forgel.console import QUIT as CONSOLE_QUIT
+
+    checks: list[tuple[str, bool, str]] = []
+    run = CommandSurfaceRun(COMMAND_SURFACE_SCENARIO)
+    observed: dict[str, Any] = {}
+    try:
+        handled = set(COMMAND_METHODS) | {"/cost"} | {
+            item for item in CONSOLE_QUIT if item.startswith("/")
+        }
+        observed["handled_commands"] = sorted(handled)
+
+        # The console on a real terminal: help, completion and reachability.
+        try:
+            console_home = run.home("console")
+            console = run.open_console(
+                console_home,
+                "surface-console",
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "chat",
+                    "--home",
+                    str(console_home),
+                    "--no-daemon",
+                ],
+                "forgel> ",
+            )
+            startup = console.wait_prompt(1, 60.0)
+            observed["terminal_attached"] = bool(console.attached)
+            observed["console_interactive"] = (
+                "Tab completes commands" in startup
+            )
+            help_segment = console.command("/help", 60.0)
+            help_reply = _console_reply(
+                help_segment, "/help", "forgel> "
+            )
+            observed["console_help_text"] = help_reply
+            observed["help_commands"] = _console_commands_from_help(
+                help_reply
+            )
+            completion_segment = console.completion_offering(60.0)
+            observed["completion_commands"] = (
+                _console_commands_in_text(completion_segment)
+            )
+            reachability: dict[str, bool] = {}
+            reachability_notes: list[str] = []
+            for command in sorted(handled - {"/quit", "/exit"}):
+                line = COMMAND_SURFACE_CONSOLE_COMMANDS[command]
+                segment = console.command(line, 60.0)
+                reply = _console_reply(segment, line, "forgel> ")
+                unknown = (
+                    "Unknown command" in reply
+                    or "Неизвестная команда" in reply
+                )
+                crashed = "Traceback (most recent call last)" in segment
+                ok = bool(reply) and not unknown and not crashed
+                reachability[command] = ok
+                if not ok:
+                    reachability_notes.append(
+                        f"{command}: {reply[:160]!r}"
+                    )
+            quit_mark = len(console.text())
+            console.send("/quit\n")
+            quit_code = console.wait_exit(60.0)
+            quit_segment = console.text()[quit_mark:]
+            reachability["/quit"] = (
+                quit_code == 0
+                and "Unknown command" not in quit_segment
+                and "Неизвестная команда" not in quit_segment
+            )
+            exit_console = run.open_console(
+                console_home,
+                "surface-exit",
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "chat",
+                    "--home",
+                    str(console_home),
+                    "--no-daemon",
+                ],
+                "forgel> ",
+            )
+            exit_console.wait_prompt(1, 60.0)
+            exit_mark = len(exit_console.text())
+            exit_console.send("/exit\n")
+            exit_code = exit_console.wait_exit(60.0)
+            exit_segment = exit_console.text()[exit_mark:]
+            reachability["/exit"] = (
+                exit_code == 0
+                and "Unknown command" not in exit_segment
+                and "Неизвестная команда" not in exit_segment
+            )
+            observed["console_reachability"] = dict(reachability)
+            observed["console_reachability_notes"] = reachability_notes[:8]
+        except Exception as exc:  # noqa: BLE001 - judged as the property
+            observed["console_phase_error"] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+
+        # The selected project: removed commands and the chat agent's actions.
+        try:
+            agent_home = run.home("agent")
+            project_id, layout = _command_surface_project(
+                agent_home, "surface"
+            )
+            tasks.create_task(
+                layout,
+                "Surface task",
+                ["Deliver the surface check."],
+                ["Deliver the surface check."],
+                repo_id="main",
+                test_command=list(TASK_TEST_COMMAND),
+                task_id=COMMAND_SURFACE_TASK_ID,
+                summary="Deliver the surface check.",
+            )
+            prompt = "forgel[surface]> "
+            chat_state: dict[str, Any] = {
+                "agent_calls": 0,
+                "offered_systems": [],
+                "prompts": [],
+            }
+            chat_lock = threading.Lock()
+
+            def chat_responder(
+                system: str, prompt_text: str
+            ) -> str | None:
+                if CLASSIFY_MARKER in system:
+                    return _json(
+                        {
+                            "kind": "question",
+                            "reason": "the owner asked a question",
+                        }
+                    )
+                if AGENT_MARKER in system:
+                    with chat_lock:
+                        chat_state["agent_calls"] += 1
+                        call = int(chat_state["agent_calls"])
+                        chat_state["offered_systems"].append(system)
+                        chat_state["prompts"].append(prompt_text)
+                    if call == 1:
+                        return _json(
+                            {
+                                "kind": "answer",
+                                "reply": COMMAND_SURFACE_CHAT_OFFERED_REPLY,
+                            }
+                        )
+                    if call == 2:
+                        return _json(
+                            {
+                                "kind": "action",
+                                "action": "accept",
+                                "action_args": {},
+                            }
+                        )
+                    return _json(
+                        {
+                            "kind": "answer",
+                            "reply": COMMAND_SURFACE_CHAT_REFUSED_REPLY,
+                        }
+                    )
+                return None
+
+            run.bridge(agent_home / "bridge", chat_responder)
+            chat_console = run.open_console(
+                agent_home,
+                "surface-agent",
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "chat",
+                    "--home",
+                    str(agent_home),
+                    "--project",
+                    project_id,
+                    "--no-daemon",
+                ],
+                prompt,
+            )
+            chat_console.wait_prompt(1, 60.0)
+            refusals: dict[str, dict[str, Any]] = {}
+            for command in COMMAND_SURFACE_REMOVED_CONSOLE:
+                before = _command_surface_state(agent_home)
+                segment = chat_console.command(command, 60.0)
+                after = _command_surface_state(agent_home)
+                reply = _console_reply(segment, command, prompt)
+                refusals[command] = {
+                    "refused": bool(
+                        reply
+                        and command in reply
+                        and (
+                            "Unknown command" in reply
+                            or "Неизвестная команда" in reply
+                        )
+                    ),
+                    "state_unchanged": before == after,
+                    "reply": reply[:200],
+                }
+            observed["console_refusals"] = refusals
+
+            observed["chat_executable_actions"] = sorted(AGENT_ACTIONS)
+            observed["chat_executable_vocabulary"] = sorted(
+                set(AGENT_ACTIONS)
+                | set(RESEARCH_ACTION_SPECS)
+                | {"context_page"}
+            )
+            observed["chat_declaration_names"] = sorted(
+                chat_declaration().names
+            )
+            segment = chat_console.command(
+                COMMAND_SURFACE_CHAT_QUESTION, 120.0
+            )
+            observed["chat_offered_reply"] = _console_reply(
+                segment, COMMAND_SURFACE_CHAT_QUESTION, prompt
+            )
+            offered_systems = list(chat_state["offered_systems"])
+            observed["chat_offered_actions"] = (
+                _offered_chat_actions(offered_systems[0])
+                if offered_systems
+                else []
+            )
+            before_tasks = _command_surface_state(agent_home)["projects"]
+            segment = chat_console.command(
+                COMMAND_SURFACE_CHAT_ACCEPT_REQUEST, 120.0
+            )
+            after_tasks = _command_surface_state(agent_home)["projects"]
+            reply = _console_reply(
+                segment, COMMAND_SURFACE_CHAT_ACCEPT_REQUEST, prompt
+            )
+            prompts = list(chat_state["prompts"])
+            reask_seen = any(
+                "cannot be executed" in str(text)
+                for text in prompts[1:]
+            )
+            observed["chat_removed_action"] = {
+                "refused": reask_seen,
+                "reply": reply[:200],
+                "task_state_unchanged": before_tasks == after_tasks,
+                "not_performed": bool(
+                    reply
+                    and reply == COMMAND_SURFACE_CHAT_REFUSED_REPLY
+                    and before_tasks == after_tasks
+                ),
+            }
+        except Exception as exc:  # noqa: BLE001 - judged as the property
+            observed["agent_phase_error"] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+            observed["chat_phase_error"] = observed["agent_phase_error"]
+
+        # The command line from a real terminal.
+        try:
+            cli_home = run.home("cli")
+            _cli_project_id, cli_layout = _command_surface_project(
+                cli_home, "surface"
+            )
+            tasks.create_task(
+                cli_layout,
+                "Command line task",
+                ["Deliver the command line check."],
+                ["Deliver the command line check."],
+                repo_id="main",
+                test_command=list(TASK_TEST_COMMAND),
+                task_id="20260101000200_surface_cli_task",
+                summary="Deliver the command line check.",
+            )
+            cli_shell = run.open_shell(cli_home, "surface-cli")
+            listing_result = cli_shell.run_argv(
+                [sys.executable, "-m", "forgel"], timeout=60.0
+            )
+            listing_text = str(listing_result.get("stdout") or "") + str(
+                listing_result.get("stderr") or ""
+            )
+            observed["cli_listing_text"] = listing_text
+            observed["cli_listing"] = _cli_listing_names(listing_text)
+            observed["cli_vocabulary"] = _command_surface_vocabulary()
+            observed["cli_cli_commands"] = (
+                _command_surface_cli_commands()
+            )
+            help_result = cli_shell.run_argv(
+                [sys.executable, "-m", "forgel", "--help"],
+                timeout=60.0,
+            )
+            help_text = str(help_result.get("stdout") or "") + str(
+                help_result.get("stderr") or ""
+            )
+            observed["cli_help_text"] = help_text
+            observed["cli_help_listing"] = _cli_help_names(help_text)
+            before = _command_surface_state(cli_home)
+            deploy_result = cli_shell.run_argv(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "deploy",
+                    "--home",
+                    str(cli_home),
+                ],
+                timeout=60.0,
+            )
+            after = _command_surface_state(cli_home)
+            deploy_text = str(deploy_result.get("stdout") or "") + str(
+                deploy_result.get("stderr") or ""
+            )
+            choose_from: list[str] = []
+            match = re.search(
+                r"choose from ([a-z0-9, -]+)\)", deploy_text
+            )
+            if match:
+                choose_from = sorted(
+                    name.strip()
+                    for name in match.group(1).split(",")
+                    if name.strip()
+                )
+            lowered = deploy_text.casefold()
+            observed["cli_deploy"] = {
+                "exit": int(deploy_result.get("exit", 0)),
+                "refused": bool(
+                    int(deploy_result.get("exit", 0)) != 0
+                    and "deploy" in lowered
+                    and (
+                        "invalid choice" in lowered
+                        or "unknown" in lowered
+                    )
+                ),
+                "choose_from": choose_from,
+                "output": deploy_text[:300],
+                "state_unchanged": before == after,
+            }
+        except Exception as exc:  # noqa: BLE001 - judged as the property
+            observed["cli_phase_error"] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+
+        # The installation diagnostic on its own fresh home.
+        try:
+            doctor_home = run.home("doctor")
+            doctor_shell = run.open_shell(doctor_home, "surface-doctor")
+            doctor_result = doctor_shell.run_argv(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "doctor",
+                    "--home",
+                    str(doctor_home),
+                ],
+                timeout=120.0,
+            )
+            doctor_output = str(doctor_result.get("stdout") or "") + str(
+                doctor_result.get("stderr") or ""
+            )
+            observed["doctor"] = {
+                "exit": int(doctor_result.get("exit", -1)),
+                "output": doctor_output[:4000],
+                "removed_present": _removed_words_present(
+                    doctor_output, COMMAND_SURFACE_REMOVED_WORDS
+                ),
+                "unknown_mentions": sorted(
+                    set(_doctor_command_mentions(doctor_output))
+                    - set(observed.get("cli_vocabulary") or [])
+                ),
+            }
+            doctor_shell.run_argv(
+                [
+                    sys.executable,
+                    "-m",
+                    "forgel",
+                    "daemon",
+                    "--stop",
+                    "--json",
+                    "--home",
+                    str(doctor_home),
+                ],
+                timeout=60.0,
+            )
+        except Exception as exc:  # noqa: BLE001 - judged as the property
+            observed["doctor_phase_error"] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+            observed["cli_phase_error"] = observed.get(
+                "cli_phase_error", ""
+            ) or observed["doctor_phase_error"]
+
+        # The controlling agent on a failed task of a running release.
+        try:
+            controller_home = run.home("controller")
+            _project_id, project, layout = _command_surface_adopted(
+                controller_home
+            )
+            settings = _selection_settings(controller_home)
+            ledger = Ledger(settings.db_path)
+            try:
+                statement = "Deliver the command surface task."
+                spec_ref = (
+                    f"docs/program/specs/{COMMAND_SURFACE_TASK_ID}.md"
+                )
+                spec_path = layout.artifact(spec_ref)
+                spec_path.parent.mkdir(parents=True, exist_ok=True)
+                spec_path.write_text(
+                    specs.render_spec(
+                        _spec("Command surface task", statement),
+                        COMMAND_SURFACE_TASK_ID,
+                        "",
+                        "main",
+                    ),
+                    encoding="utf-8",
+                )
+                task = tasks.create_task(
+                    layout,
+                    "Command surface task",
+                    [statement],
+                    [statement],
+                    repo_id="main",
+                    test_command=list(TASK_TEST_COMMAND),
+                    plan_goal="Command surface task",
+                    order=1,
+                    spec=spec_ref,
+                    task_id=COMMAND_SURFACE_TASK_ID,
+                    release_id=COMMAND_SURFACE_RELEASE_ID,
+                    release_class="minor",
+                    summary=statement,
+                )
+                tasks.update_task(
+                    layout,
+                    COMMAND_SURFACE_TASK_ID,
+                    status="failed",
+                    result={
+                        "summary": "the checks failed",
+                        "failure": {
+                            "kind": "code",
+                            "message": "the checks failed",
+                            "retryable": True,
+                        },
+                        "attempts": 1,
+                        "rework_count": 0,
+                    },
+                )
+                release = release_train.plan_release(
+                    layout,
+                    project,
+                    COMMAND_SURFACE_RELEASE_ID,
+                    title="Command surface release",
+                    request="Deliver the command surface.",
+                    release_class="minor",
+                    task_items=[task],
+                    plan_id="",
+                    ledger=ledger,
+                    settings=settings,
+                )
+                release = (
+                    release_train.load_release(
+                        layout, COMMAND_SURFACE_RELEASE_ID
+                    )
+                    or release
+                )
+                release["status"] = "running"
+                release_train.save_release(layout, release)
+            finally:
+                ledger.close()
+            controller_operations = ["mystery_operation", "accept"]
+            controller_lock = threading.Lock()
+
+            def controller_responder(
+                system: str, _prompt: str
+            ) -> str | None:
+                if COMMAND_SURFACE_CONTROLLER_MARKER not in system:
+                    return None
+                with controller_lock:
+                    operation = (
+                        controller_operations.pop(0)
+                        if controller_operations
+                        else "continue"
+                    )
+                return _json(
+                    {
+                        "operation": operation,
+                        "reason": "the owner asked to exercise the operation",
+                    }
+                )
+
+            controller_bridge = run.bridge(
+                controller_home / "bridge", controller_responder
+            )
+            controller_shell = run.open_shell(
+                controller_home, "surface-controller"
+            )
+
+            def controller_round(
+                operation: str,
+            ) -> tuple[dict[str, Any], dict[str, Any]]:
+                task_before = (
+                    tasks.get_task(layout, COMMAND_SURFACE_TASK_ID) or {}
+                )
+                release_before = (
+                    release_train.load_release(
+                        layout, COMMAND_SURFACE_RELEASE_ID
+                    )
+                    or {}
+                )
+                result = controller_shell.run_argv(
+                    [
+                        sys.executable,
+                        "-m",
+                        "forgel",
+                        "daemon",
+                        "--once",
+                        "--home",
+                        str(controller_home),
+                    ],
+                    timeout=180.0,
+                )
+                task_after = (
+                    tasks.get_task(layout, COMMAND_SURFACE_TASK_ID) or {}
+                )
+                release_after = (
+                    release_train.load_release(
+                        layout, COMMAND_SURFACE_RELEASE_ID
+                    )
+                    or {}
+                )
+                log = str(result.get("stdout") or "") + str(
+                    result.get("stderr") or ""
+                )
+                before_result = dict(task_before.get("result") or {})
+                after_result = dict(task_after.get("result") or {})
+                reworked = bool(
+                    str(task_after.get("status") or "") == "pending"
+                    or before_result.get("rework_count")
+                    != after_result.get("rework_count")
+                )
+                refused = bool(
+                    f"operation {operation!r} is not offered" in log
+                    and "refused" in log.casefold()
+                )
+                return (
+                    {
+                        "refused": refused,
+                        "no_rework": not reworked
+                        and str(task_after.get("status") or "")
+                        == str(task_before.get("status") or "")
+                        != "pending",
+                        "task_state_unchanged": task_before == task_after,
+                        "release_status_unchanged": str(
+                            release_after.get("status") or ""
+                        )
+                        == str(release_before.get("status") or ""),
+                        "log": log[-600:],
+                    },
+                    task_after,
+                )
+
+            unknown, _task = controller_round("mystery_operation")
+            accepted, _task = controller_round("accept")
+            observed["controller_unknown"] = unknown
+            observed["controller_accept"] = accepted
+            controller_systems = [
+                system
+                for system, _prompt in list(controller_bridge.requests)
+                if COMMAND_SURFACE_CONTROLLER_MARKER in system
+            ]
+            offered_sets = [
+                _offered_controller_operations(system)
+                for system in controller_systems
+            ]
+            observed["controller_offered_operations"] = (
+                offered_sets[0] if offered_sets else []
+            )
+            observed["controller_offered_consistent"] = bool(
+                offered_sets
+                and all(item == offered_sets[0] for item in offered_sets)
+            )
+            observed["controller_known_operations"] = sorted(
+                controller_module.decision_operations(
+                    "release_failed_task"
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - judged as the property
+            observed["controller_phase_error"] = (
+                f"{type(exc).__name__}: {exc}"
+            )
+
+        facts = command_surface_facts(observed)
+        details = command_surface_details(observed)
+        for name, ok in facts.items():
+            _fact(checks, name, ok, details.get(name, ""))
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "console_help": sorted(observed.get("help_commands") or []),
+            "console_completion": sorted(
+                observed.get("completion_commands") or []
+            ),
+            "console_handled": sorted(
+                observed.get("handled_commands") or []
+            ),
+            "cli_listing": sorted(observed.get("cli_listing") or []),
+            "chat_offered": sorted(
+                observed.get("chat_offered_actions") or []
+            ),
+            "controller_offered": sorted(
+                observed.get("controller_offered_operations") or []
+            ),
+            "terminal": bool(observed.get("terminal_attached")),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
 SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "selection_none": scenario_selection_none,
     "selection_single_planned": scenario_selection_single_planned,
@@ -8069,6 +9633,7 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "version_timing_at_start": scenario_version_timing_at_start,
     "confined_replan": scenario_confined_replan,
     "daemon_command_surface": scenario_daemon_command_surface,
+    "command_surface": scenario_command_surface,
     "owner_message_step_boundary": scenario_owner_message_step_boundary,
     "owner_message_other_agent": scenario_owner_message_other_agent,
     "owner_message_planning": scenario_owner_message_planning,

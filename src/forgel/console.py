@@ -1023,7 +1023,10 @@ def _setup_readline(settings: Settings, ledger: Ledger) -> None:
 
     readline.set_completer(completer)
     readline.set_completer_delims(" \t\n")
-    readline.parse_and_bind("tab: complete")
+    if getattr(readline, "backend", "readline") == "editline":
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
 
 
 def _save_history(settings: Settings) -> None:

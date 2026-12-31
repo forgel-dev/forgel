@@ -293,6 +293,24 @@ class CommandSurfaceTest(unittest.TestCase):
                 )
                 self.assertNotIn("Unknown command", "\n".join(output))
 
+    def test_readline_binds_completion_for_each_backend(self) -> None:
+        from unittest import mock
+
+        from forgel import console as console_module
+
+        for backend, binding in (
+            ("readline", "tab: complete"),
+            ("editline", "bind ^I rl_complete"),
+        ):
+            with self.subTest(backend=backend):
+                fake = mock.MagicMock()
+                fake.backend = backend
+                with mock.patch.object(console_module, "readline", fake):
+                    console_module._setup_readline(self.settings, self.ledger)
+                fake.set_completer.assert_called_once()
+                fake.set_completer_delims.assert_called_once_with(" \t\n")
+                fake.parse_and_bind.assert_called_once_with(binding)
+
 
 if __name__ == "__main__":
     unittest.main()

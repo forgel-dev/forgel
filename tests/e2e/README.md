@@ -327,6 +327,20 @@ or the set in another order:
   documented baseline of the previous direct handling path. The scenario fails
   on a regression, a substitute engine or daemon, or missing terminal
   capability.
+- `command_surface` — the cleaned engine command surface is proven on the real
+  product from a real terminal, from fresh state, with each property reported
+  under its own name: the real interactive engine console runs on a terminal
+  and its help, its suggestion and completion offering and the commands it
+  handles name the same live commands, every one of them works in the session,
+  and a removed command is absent from the offering and refused clearly without
+  changing state; the real engine command line lists no deploy and refuses it
+  as an unknown command without changing recorded project or task state, and
+  its listing, help and installation diagnostic name only commands that exist;
+  the chat agent offers only actions the engine can execute and performs no
+  removed action; and the controlling agent refuses an unknown operation and
+  the obsolete accept operation without rework, naming the refusal and leaving
+  the recorded task state unchanged. A regression in any one property turns
+  the run red naming that property.
 
 Each named scenario starts from its own fresh, short-lived project state and
 discards it afterwards, so running it alone, repeatedly or in another order
