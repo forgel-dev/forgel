@@ -112,6 +112,8 @@ class Reply:
     failed: bool = False
     # Whether the console should let the runtime continue after this reply.
     drain: bool = True
+    # Whether a failed reply may be handed to the chat agent to explain.
+    explain: bool = True
 
 
 def looks_like_secret(text: str) -> bool:
@@ -284,7 +286,7 @@ class CommandRouter:
             reply = self._error(
                 chat_id, "chat_error", error=exc
             )
-        if self.agent is not None and reply.failed:
+        if self.agent is not None and reply.failed and reply.explain:
             selected = self._selected(chat_id)
             if not isinstance(selected, Reply):
                 try:
@@ -764,7 +766,7 @@ class CommandRouter:
         tokens = rest.split(maxsplit=2)
         action = tokens[0].lower() if tokens else ""
         if action not in {"cancel", "retry", "review"}:
-            return Reply(usage, failed=True)
+            return Reply(usage, failed=True, explain=False)
         if len(tokens) < 2:
             return Reply(usage, failed=True)
         project = self._selected(chat_id)

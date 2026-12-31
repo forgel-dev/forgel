@@ -1122,9 +1122,16 @@ class ConsoleTest(unittest.TestCase):
         before = get_task(layout, str(task["id"]))
         assert before is not None
         self.ledger.set_session(0, project_id)
-        text = self._run([f"/task accept {task['id']}", "/quit"])
+        client = ScriptedModelClient([])
+        agent = ProjectAgent(self.settings, self.ledger, client)
+        text = self._run(
+            [f"/task accept {task['id']}", "/quit"],
+            agent=agent,
+        )
         self.assertIn("Usage:", text)
+        self.assertIn("cancel|retry|review", text)
         self.assertNotIn("accept", text.casefold())
+        self.assertEqual(client.requests, [])
         after = get_task(layout, str(task["id"]))
         assert after is not None
         self.assertEqual(after["status"], "done")
