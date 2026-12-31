@@ -101,7 +101,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -118,11 +118,15 @@
     {
       "status": "running",
       "at": "2026-12-31T20:05:44+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T20:12:40+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T19:45:17+00:00",
-  "finished_at": "2026-12-31T20:05:42+00:00",
+  "finished_at": "2026-12-31T20:12:40+00:00",
   "result": {
     "summary": "Implemented the engine's configured-state report and the broken model key/endpoint explanation from real model calls, with real local-endpoint proof and documentation.\n\n- Added `settings.configuration_report` and `settings.usable_address`: reports `configured`, `missing` and per-requirement `satisfied`/`source`/`secret` for `model.api_key`, `models.base_url` and `models.default` without model calls or secret values.\n- Exposed it as the new `settings-state` daemon contract operation through `api_settings`, `daemon_api` and forwarding; kept the version-1 `settings-list` result unchanged.\n- Made `forgel doctor` use the same configuration report and name the same missing setting.\n- Classified real model-call failures caused by a refused credential (401/403), an address serving no model (404), or a present key with no usable address as a clear key/endpoint pair explanation naming both settings and the address, redacted, attempted once without retry and outside `ModelUnavailable`; other failures keep their wording and retry behaviour.\n- Added the recorded deterministic local model endpoint stub at `tests/model_endpoint_stub.py` and real-request tests for credential refusal (401), non-model address (404), streamed calls, corrected-pair recovery, unusable/absent addresses, redaction and unchanged other failures.\n- Added tests for the configured-state report, doctor agreement, local/remote parity, secret absence, and delivery through a failed client operation, failed task outcome and answer to a message.\n- Updated `docs/daemon-api.md`, `docs/engine-behaviour.md` and `docs/install.md`; no automated check reads documentation.\n\nVerified with the task tests below, plus the existing settings, doctor, daemon API, forwarding baseline and i18n checks and `python3 -m compileall` (lint).",
     "files_changed": [
@@ -698,6 +702,15 @@
         "tag": "v0.27.0-alpha.3"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
