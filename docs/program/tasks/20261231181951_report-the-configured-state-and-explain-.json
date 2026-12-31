@@ -1,0 +1,414 @@
+{
+  "id": "20261231181951_report-the-configured-state-and-explain-",
+  "title": "Report the configured state and explain a broken key/endpoint pair from a real model call",
+  "spec": "docs/program/specs/20261231181951_report-the-configured-state-and-explain-.md",
+  "summary": "The engine can state whether it is configured — a model key is present, with defaults or stored values for endpoint and model name — and what minimal data is still missing, so the client can show a clear unconfigured state. When a model call actually fails because the key and endpoint pair does not work (a key with no usable endpoint, or either of the two incorrect), the failure delivered to the caller carries a clear explanation naming the broken key/endpoint pair instead of a generic model failure, and this behaviour is proven against a real failing model call in the repository's tests.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Report whether the engine is configured and what is still missing",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Explain a key/endpoint pair that does not work",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Deliver the explanation to callers and keep other failures unchanged",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Prove the behaviour with the unaltered request path and keep existing checks",
+      "requirements": [
+        9,
+        10
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Document the configuration state and the key/endpoint failure",
+      "requirements": [
+        11
+      ],
+      "acceptance": [
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_configuration_state",
+    "tests.test_key_endpoint_failure",
+    "tests.test_doctor",
+    "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer",
+    "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome",
+    "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation",
+    "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result",
+    "tests.test_daemon_api.ContractSchemaTest",
+    "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+  ],
+  "assumptions": [],
+  "plan_id": "20261231164521_the-engine-owns-one-settings-catalog-cov",
+  "plan_goal": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [
+    {
+      "name": "An OpenAI-compatible chat-completions model service reached over the network",
+      "interface": "The external model provider is genuinely external: the environment contract forbids it in every gate (environment.yaml:0180 'No scenario touches the network, Docker or cloud resources'; all eight e2e commands run with FORGEL_MODEL_MODE=script, environment.yaml:0186-0193), and the only local model substitutes in the repository are file-based and never exercise the HTTP request path (ScriptedModelClient, src/forgel/model.py:1018-1046, and BridgeModelClient, src/forgel/model.py:0654-0918, selected in _build_model_client, src/forgel/model.py:1073-1098). Existing unit tests inject a fake opener into OpenAICompatibleClient (src/forgel/model.py:0286-0293; tests/test_model.py:0070, 0101-0109), which also bypasses the real socket path the task must exercise. Therefore the tests use the deterministic local OpenAI-compatible endpoint provided as the stub below: tests/model_endpoint_stub.py, bound to 127.0.0.1 on an ephemeral port, stdlib only, no network, no sleeps, no randomness. Usage: `with LocalModelEndpoint(expected_key='local-key') as endpoint:` then build the engine's own client with the real request path, e.g. `OpenAICompatibleClient(ModelConfig(base_url=endpoint.base_url, api_key='local-key', retries=0))` (or FORGEL_MODEL_BASE_URL / FORGEL_MODEL_API_KEY) for the success path, `api_key='wrong-key'` against endpoint.base_url for the 401 incorrect-key case, and `base_url=endpoint.wrong_base_url` with the correct key for the 404 resource-not-found case; endpoint.requests records each received request (path, Authorization header, parsed body) so the test can assert the engine sent `Authorization: Bearer <key>` to `{base_url}/chat/completions` and that the credential never appears in the failure delivered to the caller. 401 and 404 are not retried by the engine (only 429/500/502/503/504 are, src/forgel/model.py:4402-4413 and 4584-4596), so each failing call fails once, immediately and deterministically. Responses follow the exact body the engine parses: choices[0].message.content / tool_calls (src/forgel/model.py:0164-0215, 0079-0100) and usage (0459-0461), plus SSE deltas with `data: [DONE]` for a streamed answer (0485-0628). The stub returns OpenAI-shaped error bodies ({\"error\": {\"message\", \"type\", \"code\"}}) and never echoes any credential in a response.",
+      "docs": "External contract: https://developers.openai.com/api/docs/guides/error-codes (401 = incorrect API key; 404 = resource not found at that address). Repository sources: docs/engine-behaviour.md section 3 'Model communication' (lines 0508-0579: one request one answer, where the model is reached, retry and give-up, recorded cost); src/forgel/model.py (request URL, headers, body, response parsing, HTTPError handling, credential redaction: lines 0353-0473, 0485-0628, 0648-0651, 1073-1135); src/forgel/model_profiles.py (default model name 'deepseek-flash': lines 0029, 0055-0073, 0091-0093); src/forgel/secrets.py (model key resolution from FORGEL_MODEL_API_KEY or secrets.toml: lines 0017-0019, 0057-0069); src/forgel/daemon_config.py (default base_url https://api.deepseek.com/v1: line 0030); src/forgel/templates/env.local.example (FORGEL_MODEL_API_KEY / FORGEL_MODEL_BASE_URL / FORGEL_MODEL_NAME / FORGEL_MODEL_MODE: lines 0005-0010).",
+      "mode": "stub",
+      "evidence": "No local or test service for the model exists in the environment contract: environment.yaml:0180-0182 'No scenario touches the network, Docker or cloud resources', and every declared gate command sets FORGEL_MODEL_MODE=script (environment.yaml:0186-0193), i.e. answers come from a local JSON file, not from HTTP (src/forgel/model.py:1081-1098). The HTTP contract the stub must satisfy is fully present in the repository: (a) request URL and headers - src/forgel/model.py:0369 `request_url = f\"{self.config.base_url.rstrip('/')}/chat/completions\"`, 0379-0386 `urllib.request.Request(request_url, data=encoded, headers={\"Content-Type\": \"application/json\", \"Authorization\": f\"Bearer {self.config.api_key}\"})`; (b) body - src/forgel/model.py:0359-0368 `payload = {\"model\": model or DEFAULT_MODEL, \"messages\": [...], \"temperature\": 0.2}` plus `payload[\"tools\"]`/`payload[\"tool_choice\"] = \"auto\"` when tools are offered, and 0498-0506 `\"stream\": True, \"stream_options\": {\"include_usage\": True}` for a streamed answer; (c) success body - src/forgel/model.py:0164-0215 `_answer_message` reads `choices[0].message.content` (string or list of text parts) and `choices[0].message.tool_calls[*].function.{name,arguments}` and `choice[\"finish_reason\"]`, 0079-0100 `_answer_content`, 0459-0461 `usage = body.get(\"usage\")`, and for streams 0544-0582 `data:` lines, `[DONE]`, `choices[0].delta.content`; (d) failure semantics - src/forgel/model.py:0402-0413 `except urllib.error.HTTPError as exc: if exc.code in {429, 500, 502, 503, 504} and (attempt < attempts): ... continue; raise ModelError(self._redact(f\"model request failed after {attempt} attempt(s): HTTP {exc.code}\"))`, so a 401 and a 404 are terminal on the first attempt and only the status code reaches the caller today; (e) credential never echoed - src/forgel/model.py:0648-0651 `_redact` replaces `self.config.api_key` with `***`; (f) key/endpoint resolution the test must drive - src/forgel/model.py:1100-1114 (key via get_secret(home, 'model.api_key', env) from secrets.SECRET_KEYS['model.api_key'] = ('FORGEL_MODEL_API_KEY',), src/forgel/secrets.py:0017-0019, 0057-0069; base URL from FORGEL_MODEL_BASE_URL else daemon_config models.base_url whose default is https://api.deepseek.com/v1, src/forgel/daemon_config.py:0030), model name from FORGEL_MODEL_NAME, elif project forgel.toml models.default, else the profile default 'deepseek-flash' (src/forgel/model.py:1049-1062, src/forgel/model_profiles.py:0029, 0058). The specification's own note fixes the test shape: 'For tests the genuinely external service is replaced by a deterministic local OpenAI-compatible endpoint bound to 127.0.0.1, and the engine's own request path is driven through it'.",
+      "stub": "\"\"\"Deterministic local OpenAI-compatible chat-completions endpoint (test stub).\n\nThe model service is genuinely external: the environment contract keeps every\nrun off the network (environment.yaml: \"No scenario touches the network, Docker\nor cloud resources\"), so this single external call is stubbed. The stub is\nstdlib-only, binds 127.0.0.1 on an ephemeral port, performs no network access,\nno sleeps and no randomness, and answers exactly the wire contract the engine\nspeaks in src/forgel/model.py:\n\n* request URL: f\"{base_url.rstrip('/')}/chat/completions\" (model.py:0369)\n* headers: Content-Type: application/json, Authorization: Bearer <key>\n  (model.py:0382-0385)\n* body: {\"model\", \"messages\", \"temperature\"} plus \"tools\"/\"tool_choice\"\n  (model.py:0359-0368) and \"stream\"/\"stream_options\" when streaming\n  (model.py:0498-0506)\n* success: choices[0].message.content / tool_calls, finish_reason, usage\n  (model.py:0164-0215, 0079-0100, 0459-0461); SSE deltas ending in [DONE]\n  (model.py:0544-0582)\n* 401 (wrong key) and 404 (address not served) are not retried by the engine -\n  only 429/500/502/503/504 are (model.py:0402-0413, 0584-0596) - so a broken\n  key/endpoint pair fails on the first request.\n* no credential is ever echoed: the stub never puts one into a response body.\n\nKeep this file out of product code; tests import it only.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport threading\nfrom dataclasses import dataclass, field\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom typing import Any, Mapping, Sequence\n\nDEFAULT_ANSWER = \"stub answer\"\nDEFAULT_USAGE: dict[str, int] = {\n    \"prompt_tokens\": 4,\n    \"completion_tokens\": 2,\n    \"total_tokens\": 6,\n}\nCOMPLETION_ID = \"chatcmpl-stub\"\n\n\ndef _error(message: str, code: str) -> dict[str, Any]:\n    return {\n        \"error\": {\n            \"message\": message,\n            \"type\": \"invalid_request_error\",\n            \"code\": code,\n        }\n    }\n\n\n@dataclass\nclass _State:\n    expected_key: str\n    base_path: str\n    answers: list[str] = field(default_factory=list)\n    tool_calls: list[Mapping[str, Any]] = field(default_factory=list)\n    usage: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_USAGE))\n    received: list[dict[str, Any]] = field(default_factory=list)\n\n    @property\n    def endpoint_path(self) -> str:\n        return self.base_path.rstrip(\"/\") + \"/chat/completions\"\n\n    def next_answer(self) -> str:\n        if self.answers:\n            return self.answers.pop(0)\n        return DEFAULT_ANSWER\n\n    def next_tool_calls(self) -> list[Mapping[str, Any]]:\n        if self.tool_calls:\n            return [self.tool_calls.pop(0)]\n        return []\n\n\nclass _Handler(BaseHTTPRequestHandler):\n    protocol_version = \"HTTP/1.1\"\n    server_version = \"forgel-model-stub\"\n    sys_version = \"\"\n\n    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002\n        \"\"\"Silent: the run stays deterministic and quiet.\"\"\"\n\n    def _send(self, status: int, payload: Mapping[str, Any]) -> None:\n        body = json.dumps(payload, sort_keys=True).encode(\"utf-8\")\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def _send_stream(self, pieces: Sequence[Mapping[str, Any]]) -> None:\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"text/event-stream\")\n        self.send_header(\"Connection\", \"close\")\n        self.end_headers()\n        self.close_connection = True\n        for piece in pieces:\n            self.wfile.write(\n                b\"data: \"\n                + json.dumps(piece, sort_keys=True).encode(\"utf-8\")\n                + b\"\\n\\n\"\n            )\n        self.wfile.write(b\"data: [DONE]\\n\\n\")\n        self.wfile.flush()\n\n    def do_POST(self) -> None:  # noqa: N802 - stdlib naming\n        state: _State = self.server.state  # type: ignore[attr-defined]\n        length = int(self.headers.get(\"Content-Length\") or 0)\n        raw = self.rfile.read(length) if length else b\"\"\n        try:\n            payload: Any = json.loads(raw.decode(\"utf-8\")) if raw else {}\n        except (UnicodeDecodeError, ValueError):\n            payload = None\n        state.received.append(\n            {\n                \"path\": self.path,\n                \"authorization\": self.headers.get(\"Authorization\", \"\"),\n                \"payload\": payload,\n            }\n        )\n        if self.path != state.endpoint_path:\n            self._send(\n                404, _error(\"Resource not found: \" + self.path, \"not_found\")\n            )\n            return\n        if self.headers.get(\"Authorization\", \"\") != (\n            \"Bearer \" + state.expected_key\n        ):\n            self._send(\n                401, _error(\"Incorrect API key provided.\", \"invalid_api_key\")\n            )\n            return\n        if not isinstance(payload, Mapping):\n            self._send(\n                400,\n                _error(\"The request body is not a JSON object.\", \"invalid_json\"),\n            )\n            return\n        model_name = str(payload.get(\"model\") or \"\")\n        content = state.next_answer()\n        calls = state.next_tool_calls()\n        message: dict[str, Any] = {\"role\": \"assistant\", \"content\": content}\n        finish = \"stop\"\n        if calls:\n            message[\"content\"] = content or None\n            message[\"tool_calls\"] = [\n                {\n                    \"id\": str(call.get(\"id\") or f\"call_{index}\"),\n                    \"type\": \"function\",\n                    \"function\": {\n                        \"name\": str(call.get(\"name\") or \"\"),\n                        \"arguments\": (\n                            call.get(\"arguments\")\n                            if isinstance(call.get(\"arguments\"), str)\n                            else json.dumps(\n                                call.get(\"arguments\") or {}, sort_keys=True\n                            )\n                        ),\n                    },\n                }\n                for index, call in enumerate(calls)\n            ]\n            finish = \"tool_calls\"\n        if payload.get(\"stream\"):\n            self._send_stream(\n                [\n                    {\n                        \"id\": COMPLETION_ID,\n                        \"object\": \"chat.completion.chunk\",\n                        \"model\": model_name,\n                        \"choices\": [\n                            {\n                                \"index\": 0,\n                                \"delta\": {\"content\": content},\n                                \"finish_reason\": None,\n                            }\n                        ],\n                    },\n                    {\n                        \"id\": COMPLETION_ID,\n                        \"object\": \"chat.completion.chunk\",\n                        \"model\": model_name,\n                        \"choices\": [\n                            {\n                                \"index\": 0,\n                                \"delta\": {},\n                                \"finish_reason\": finish,\n                            }\n                        ],\n                        \"usage\": dict(state.usage),\n                    },\n                ]\n            )\n            return\n        self._send(\n            200,\n            {\n                \"id\": COMPLETION_ID,\n                \"object\": \"chat.completion\",\n                \"model\": model_name,\n                \"choices\": [\n                    {\n                        \"index\": 0,\n                        \"message\": message,\n                        \"finish_reason\": finish,\n                    }\n                ],\n                \"usage\": dict(state.usage),\n            },\n        )\n\n\nclass _Server(ThreadingHTTPServer):\n    daemon_threads = True\n    allow_reuse_address = True\n    state: _State\n\n\nclass LocalModelEndpoint:\n    \"\"\"A running local endpoint standing in for the external model service.\n\n    ``base_url`` is used as the model's base URL for the success path,\n    ``expected_key`` for the credential the service accepts; a call with any\n    other key receives 401, and ``wrong_base_url`` addresses the same server\n    at a path it does not serve and receives 404.\n    \"\"\"\n\n    def __init__(\n        self,\n        expected_key: str = \"test-model-key\",\n        *,\n        base_path: str = \"/v1\",\n        answers: Sequence[str] = (),\n        tool_calls: Sequence[Mapping[str, Any]] = (),\n    ) -> None:\n        self._state = _State(\n            expected_key=expected_key,\n            base_path=base_path,\n            answers=list(answers),\n            tool_calls=list(tool_calls),\n        )\n        self._server = _Server((\"127.0.0.1\", 0), _Handler)\n        self._server.state = self._state\n        self._thread = threading.Thread(\n            target=self._server.serve_forever,\n            kwargs={\"poll_interval\": 0.01},\n            daemon=True,\n        )\n\n    def start(self) -> \"LocalModelEndpoint\":\n        self._thread.start()\n        return self\n\n    def close(self) -> None:\n        if self._thread.is_alive():\n            self._server.shutdown()\n        self._server.server_close()\n        self._thread.join(5)\n\n    def __enter__(self) -> \"LocalModelEndpoint\":\n        return self.start()\n\n    def __exit__(self, *exc_info: object) -> None:\n        self.close()\n\n    @property\n    def host(self) -> str:\n        return \"127.0.0.1\"\n\n    @property\n    def port(self) -> int:\n        return int(self._server.server_address[1])\n\n    @property\n    def base_path(self) -> str:\n        return self._state.base_path\n\n    @property\n    def expected_key(self) -> str:\n        return self._state.expected_key\n\n    @property\n    def base_url(self) -> str:\n        return (\n            f\"http://{self.host}:{self.port}\"\n            f\"{self._state.base_path.rstrip('/')}\"\n        )\n\n    @property\n    def wrong_base_url(self) -> str:\n        \"\"\"The same endpoint at a path it does not serve: the 404 case.\"\"\"\n        return (\n            f\"http://{self.host}:{self.port}\"\n            f\"{self._state.base_path.rstrip('/')}-other\"\n        )\n\n    @property\n    def requests(self) -> list[dict[str, Any]]:\n        return self._state.received"
+    }
+  ],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-31T18:19:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T19:45:17+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T20:05:42+00:00"
+    }
+  ],
+  "created_at": "2026-12-31T18:19:51+00:00",
+  "started_at": "2026-12-31T19:45:17+00:00",
+  "finished_at": "2026-12-31T20:05:42+00:00",
+  "result": {
+    "summary": "Implemented the engine's configured-state report and the broken model key/endpoint explanation from real model calls, with real local-endpoint proof and documentation.\n\n- Added `settings.configuration_report` and `settings.usable_address`: reports `configured`, `missing` and per-requirement `satisfied`/`source`/`secret` for `model.api_key`, `models.base_url` and `models.default` without model calls or secret values.\n- Exposed it as the new `settings-state` daemon contract operation through `api_settings`, `daemon_api` and forwarding; kept the version-1 `settings-list` result unchanged.\n- Made `forgel doctor` use the same configuration report and name the same missing setting.\n- Classified real model-call failures caused by a refused credential (401/403), an address serving no model (404), or a present key with no usable address as a clear key/endpoint pair explanation naming both settings and the address, redacted, attempted once without retry and outside `ModelUnavailable`; other failures keep their wording and retry behaviour.\n- Added the recorded deterministic local model endpoint stub at `tests/model_endpoint_stub.py` and real-request tests for credential refusal (401), non-model address (404), streamed calls, corrected-pair recovery, unusable/absent addresses, redaction and unchanged other failures.\n- Added tests for the configured-state report, doctor agreement, local/remote parity, secret absence, and delivery through a failed client operation, failed task outcome and answer to a message.\n- Updated `docs/daemon-api.md`, `docs/engine-behaviour.md` and `docs/install.md`; no automated check reads documentation.\n\nVerified with the task tests below, plus the existing settings, doctor, daemon API, forwarding baseline and i18n checks and `python3 -m compileall` (lint).",
+    "files_changed": [
+      "docs/daemon-api.md",
+      "docs/engine-behaviour.md",
+      "docs/install.md",
+      "src/forgel/api_settings.py",
+      "src/forgel/cli.py",
+      "src/forgel/daemon_api.py",
+      "src/forgel/locales/en.json",
+      "src/forgel/locales/ru.json",
+      "src/forgel/model.py",
+      "src/forgel/settings.py",
+      "tests/fixtures/daemon_command_baseline.json",
+      "tests/model_endpoint_stub.py",
+      "tests/test_agent.py",
+      "tests/test_coding_agent.py",
+      "tests/test_configuration_state.py",
+      "tests/test_daemon_api.py",
+      "tests/test_doctor.py",
+      "tests/test_key_endpoint_failure.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-15"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "wc",
+          "-l",
+          "src/forgel/settings.py",
+          "src/forgel/api_settings.py",
+          "src/forgel/config_store.py",
+          "src/forgel/model.py",
+          "src/forgel/model_adapters.py",
+          "tests/test_settings_catalog.py",
+          "tests/test_settings.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/plans",
+          "docs/program/specs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "docs/program/tasks"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cat",
+          "docs/program/tasks/20261231181951_report-the-configured-state-and-explain-.json"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "tests/model_endpoint_stub.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "-l",
+          "docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md",
+          "docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tmp_extract_stub.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_model",
+          "tests.test_settings_catalog"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_key_endpoint_failure"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_configuration_state"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_configuration_state"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_configuration_state"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_doctor"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_configuration_state",
+          "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer",
+          "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome",
+          "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_settings"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_configuration_state",
+          "tests.test_key_endpoint_failure",
+          "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer",
+          "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome",
+          "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation",
+          "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result",
+          "tests.test_daemon_api.ContractSchemaTest"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_i18n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_key_endpoint_failure",
+          "tests.test_configuration_state"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "compileall",
+          "-q",
+          "-x",
+          "templates",
+          "src",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_configuration_state",
+          "tests.test_key_endpoint_failure",
+          "tests.test_doctor",
+          "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer",
+          "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome",
+          "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation",
+          "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result",
+          "tests.test_daemon_api.ContractSchemaTest",
+          "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address (0.002s)\nrunning tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name\nFORGEL_TEST_EVENT {\"duration\": 0.001567, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000998, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address\", \"type\": \"test_start\"}\nrunning tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address\npassed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001185, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call\", \"type\": \"test_start\"}\nrunning tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call\npassed tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001225, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key\", \"type\": \"test_start\"}\nrunning tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key\npassed tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key (0.001s)\nrunning tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report\nFORGEL_TEST_EVENT {\"duration\": 0.000621, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000593, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report\", \"type\": \"test_finish\"}\nrunning tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part (0.201s)\nFORGEL_TEST_EVENT {\"duration\": 0.200777, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part\", \"type\": \"test_finish\"}\nrunning tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report (0.036s)\nFORGEL_TEST_EVENT {\"duration\": 0.035779, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting\", \"type\": \"test_start\"}\nrunning tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting\npassed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting (0.036s)\nFORGEL_TEST_EVENT {\"duration\": 0.036323, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting\", \"type\": \"test_finish\"}\nrunning tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames (0.034s)\nFORGEL_TEST_EVENT {\"duration\": 0.033845, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames\", \"type\": \"test_finish\"}\nrunning tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely\", \"type\": \"test_start\"}\npassed tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely (0.089s)\nFORGEL_TEST_EVENT {\"duration\": 0.089375, \"status\": \"passed\", \"test\": \"tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely\", \"type\": \"test_finish\"}\nrunning tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained\", \"type\": \"test_start\"}\npassed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained (0.033s)\nrunning tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once\nFORGEL_TEST_EVENT {\"duration\": 0.033206, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once\", \"type\": \"test_start\"}\npassed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once (0.014s)\nrunning tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure\nFORGEL_TEST_EVENT {\"duration\": 0.013518, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure\", \"type\": \"test_start\"}\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>\n  _warnings.warn(self.warn_message, ResourceWarning)\npassed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.014474, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it\", \"type\": \"test_start\"}\nrunning tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it\npassed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.012965, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once\", \"type\": \"test_start\"}\nrunning tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once\npassed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.0134, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording\", \"type\": \"test_start\"}\nrunning tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording\npassed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording (0.000s)\nrunning tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording\nFORGEL_TEST_EVENT {\"duration\": 0.00026, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording\", \"type\": \"test_start\"}\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>\n  _warnings.warn(self.warn_message, ResourceWarning)\npassed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording (0.001s)\nrunning tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures\nFORGEL_TEST_EVENT {\"duration\": 0.000652, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures\", \"type\": \"test_start\"}\npassed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures (0.001s)\nrunning tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair\nFORGEL_TEST_EVENT {\"duration\": 0.000532, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair\", \"type\": \"test_start\"}\npassed tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000806, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model\", \"type\": \"test_start\"}\nrunning tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model\npassed tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001574, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model\", \"type\": \"test_start\"}\nrunning tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model\npassed tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000672, \"status\": \"passed\", \"test\": \"tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model\", \"type\": \"test_finish\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment\", \"type\": \"test_start\"}\npassed tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment (0.011s)\nFORGEL_TEST_EVENT {\"duration\": 0.010979, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled\npassed tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled (0.026s)\nFORGEL_TEST_EVENT {\"duration\": 0.026436, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values\npassed tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values (0.028s)\nFORGEL_TEST_EVENT {\"duration\": 0.028162, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation\npassed tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation (0.030s)\nFORGEL_TEST_EVENT {\"duration\": 0.029787, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings\npassed tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings (0.024s)\nFORGEL_TEST_EVENT {\"duration\": 0.023787, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability\", \"type\": \"test_start\"}\nrunning tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability\npassed tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001145, \"status\": \"passed\", \"test\": \"tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability\", \"type\": \"test_finish\"}\nrunning tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer\", \"type\": \"test_start\"}\npassed tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer (0.033s)\nFORGEL_TEST_EVENT {\"duration\": 0.033336, \"status\": \"passed\", \"test\": \"tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer\", \"type\": \"test_finish\"}\nrunning tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome\", \"type\": \"test_start\"}\npassed tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome (0.610s)\nFORGEL_TEST_EVENT {\"duration\": 0.61001, \"status\": \"passed\", \"test\": \"tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation\", \"type\": \"test_start\"}\npassed tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation (0.253s)\nFORGEL_TEST_EVENT {\"duration\": 0.253039, \"status\": \"passed\", \"test\": \"tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result\", \"type\": \"test_start\"}\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=4, family=2, type=1, proto=6>\n  long_option_strings.append(option_string)\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'Not Found'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=6, family=2, type=1, proto=6>\n  long_option_strings.append(option_string)\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=7, family=2, type=1, proto=6>\n  long_option_strings.append(option_string)\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 400: 'Bad Request'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>\n  _warnings.warn(self.warn_message, ResourceWarning)\n/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=24, family=2, type=1, proto=6>\n  long_option_strings.append(option_string)\nResourceWarning: Enable tracemalloc to get the object allocation traceback\npassed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (0.583s)\nFORGEL_TEST_EVENT {\"duration\": 0.582742, \"status\": \"passed\", \"test\": \"tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line\", \"type\": \"test_start\"}\npassed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.013s)\nFORGEL_TEST_EVENT {\"duration\": 0.012959, \"status\": \"passed\", \"test\": \"tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.4e-05, \"status\": \"passed\", \"test\": \"tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one\", \"type\": \"test_start\"}\nrunning tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract\npassed tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 4.8e-05, \"status\": \"passed\", \"test\": \"tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one\", \"type\": \"test_finish\"}\nrunning tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one\npassed tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one (0.000s)\nrunning tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline\", \"type\": \"test_start\"}\npassed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (31.244s)\nFORGEL_TEST_EVENT {\"duration\": 31.244476, \"status\": \"passed\", \"test\": \"tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 36 tests in 33.355s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 36, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The configured-state report is exposed as the new settings-state daemon operation, with the engine-side logic in settings.configuration_report; settings-list keeps its version-1 result shape because docs/daemon-api.md states added result fields require a new contract version.",
+      "Existing doctor fixtures that represent a configured installation gained a model key so they remain configured under D-166 (configured means a model key is present).",
+      "The locally reachable endpoint in tests/model_endpoint_stub.py stands in only for the genuinely external model provider, and the engine's real urllib request path is exercised against it."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 139,
+      "estimated_input_tokens": 25132938,
+      "provider_input_tokens": 31432098,
+      "provider_output_tokens": 101903,
+      "cache_hit_tokens": 31162624,
+      "cache_miss_tokens": 269474,
+      "estimated_tokens": 280294,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "bf6baaf084467c04328b76eb3ecda3b64c2aa156",
+      "head": "b16ca10da488d8ad43cd5f96e421e22299cb3b71",
+      "commit": "b16ca10da488d8ad43cd5f96e421e22299cb3b71",
+      "commits": [
+        "b16ca10da488d8ad43cd5f96e421e22299cb3b71"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261231181951_report-the-configured-state-and-explain-.md"
+  }
+}
