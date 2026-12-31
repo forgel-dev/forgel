@@ -1,9 +1,9 @@
 # Release plan 20261231113839500964_deploy-is-deleted-everywhere-the-console-deploy-
 
 - Project: `forgel-1d2bf685`
-- Request: Deploy is deleted everywhere: the console deploy command, the engine command-line deploy capability, handlers, documentation and tests. The command layer is cleaned so nothing advertises or accepts what does not exist: chat actions and prompt instructions no longer list missing actions; a declared reject action is either removed or actually handled; task acceptance actions are gone; the controlling agent does not accept an obsolete accept operation and an unknown operation never silently becomes rework; dead unused rejection helper code is removed; the engine console command list, command help, doctor output and command documentation match the commands that actually exist; dead console commands are removed and live commands appear in help and in the console's suggestion/completion list. Release approval gates, reconciliation decisions, file-proposal decisions and acceptance criteria are unchanged.
+- Request: Remove deploy and clean the obsolete command layer
 - Class: minor
-- Status: planned
+- Status: running
 - Created: 2026-12-31T12:28:26+00:00
 - Plan: `20261231114501_deploy-is-deleted-everywhere-the-console`
 
@@ -17,7 +17,7 @@ Deploy is deleted everywhere: the console deploy command, the engine command-lin
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.25.0
+- `main` — pending, preset python, base 0.25.0, releases 0.26.0
 
 ## Tasks
 

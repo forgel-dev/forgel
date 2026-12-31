@@ -1102,13 +1102,6 @@
   "roadmap": {
     "milestones": [
       {
-        "title": "Remove deploy and clean the obsolete command layer",
-        "status": "recorded later release",
-        "release": "",
-        "functionality": "Deploy is deleted everywhere: the console deploy command, the engine command-line deploy capability, handlers, documentation and tests. The command layer is cleaned so nothing advertises or accepts what does not exist: chat actions and prompt instructions no longer list missing actions; a declared reject action is either removed or actually handled; task acceptance actions are gone; the controlling agent does not accept an obsolete accept operation and an unknown operation never silently becomes rework; dead unused rejection helper code is removed; the engine console command list, command help, doctor output and command documentation match the commands that actually exist; dead console commands are removed and live commands appear in help and in the console's suggestion/completion list. Release approval gates, reconciliation decisions, file-proposal decisions and acceptance criteria are unchanged.",
-        "request_digest": "0bef919b2b29a9a12225c953771661417a1e5b488202cb6c2f3c3facc2449439"
-      },
-      {
         "title": "Engine-owned runtime settings and configuration from Forgel Code",
         "status": "recorded later release",
         "release": "",
