@@ -93,7 +93,6 @@ AGENT_ACTIONS = {
     "plan",
     "status",
     "tasks",
-    "reject",
     "retry",
     "review",
     "run",
@@ -140,7 +139,7 @@ CLASSIFY_PROMPT = """You classify the owner's message for Forgel's project agent
 
 The message is exactly one of:
 - "question": a question, a conversation, a research or analysis request, or another request that does not ask to change the product or to run a runtime operation;
-- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour, or a control instruction — release, re-plan, resume, retry, restart, rework, deploy, pause or resume work, or add, remove, change or move a roadmap item. A control instruction is never a question;
+- "product_request": a request to create, change, improve, fix or extend the product, a feature, a bug or a behaviour, or a control instruction — release, re-plan, resume, retry, restart, rework, pause or resume work, or add, remove, change or move a roadmap item. A control instruction is never a question;
 - "answer": an answer to a question the agent asked the owner. This is possible ONLY when the context lists an open question; without one the message cannot be an answer.
 
 Return {"kind": "question" | "product_request" | "answer", "reason": "one sentence"}.
@@ -154,7 +153,7 @@ mention, infer or request information about any other project.
 You are the control plane. The user speaks naturally; you decide whether to
 answer, to turn the request into a coding task, or to perform a process
 action. Perform the action yourself — never tell the user to type a slash
-command. You cannot edit code, run tests, commit or deploy, and you must
+command. You cannot edit code, run tests or commit, and you must
 never claim that you did.
 
 Before answering questions about the project, its documents or its code,
@@ -329,7 +328,6 @@ the action cannot run without it):
   owner stated them.
 - status {}: project, milestone and task state.
 - tasks {}: list the task queue.
-- reject {task_id?, notes?}: reject it and send the work back.
 - retry {task_id?}: requeue a failed or blocked task.
 - review {task_id?}: re-run QA and review for a task awaiting a decision,
   for example after the reviewer could not produce a verdict.
@@ -573,7 +571,7 @@ mention, infer or request information about any other project.
 You are the control plane. The user speaks naturally; you decide whether to
 answer or to act through one of the provided tools. Perform the action
 yourself — never tell the user to type a slash command. You cannot edit code,
-run tests, commit or deploy, and you must never claim that you did.
+run tests or commit, and you must never claim that you did.
 
 Act only through the provided tools. Each tool call is one action; a turn may
 carry several calls, in the order they must happen. Tool results arrive in the
@@ -1010,14 +1008,6 @@ CHAT_ACTION_SPECS: dict[
     "tasks": (
         "List the task queue.",
         {},
-        (),
-    ),
-    "reject": (
-        "Reject a task and send the work back.",
-        {
-            "task_id": _text_schema("The task to reject."),
-            "notes": _text_schema("Why the task is rejected."),
-        },
         (),
     ),
     "retry": (

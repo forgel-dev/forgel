@@ -935,6 +935,50 @@ class SelectionAndAgentTest(unittest.TestCase):
             "the header is wrong", returned["result"]["feedback"]
         )
 
+    def test_an_unoffered_chat_action_is_refused_and_changes_nothing(
+        self,
+    ) -> None:
+        project = self._project("Unoffered action", "A brief.")
+        self.ledger.set_session(7, project)
+        layout = ProjectLayout.detect(
+            self.ledger.get_project(project)["workspace"]
+        )
+        task = create_task(
+            layout,
+            "Finished work",
+            ["Add it"],
+            ["It works"],
+            repo_id="main",
+        )
+        update_task(
+            layout,
+            str(task["id"]),
+            status="done",
+            finished_at="2026-01-01T00:00:00+00:00",
+        )
+        before = get_task(layout, str(task["id"]))
+        assert before is not None
+        stages = [event["stage"] for event in self.ledger.events(project)]
+        router = CommandRouter(self.settings, self.ledger)
+        for action in ("accept", "deploy", "reject"):
+            with self.subTest(action=action):
+                reply = router._execute_action(
+                    7,
+                    "@tester",
+                    SimpleNamespace(action=action, args={}, text=""),
+                )
+                self.assertTrue(reply.failed)
+                self.assertIn("not carried out", reply.text)
+                self.assertIn("can't perform", reply.text)
+        after = get_task(layout, str(task["id"]))
+        assert after is not None
+        self.assertEqual(after["status"], "done")
+        self.assertEqual(after.get("result") or {}, before.get("result") or {})
+        self.assertEqual(
+            [event["stage"] for event in self.ledger.events(project)],
+            stages,
+        )
+
     def test_an_action_that_cannot_run_is_reported_as_not_carried_out(
         self,
     ) -> None:

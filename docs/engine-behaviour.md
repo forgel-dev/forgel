@@ -219,7 +219,11 @@ paused task waits for an explicit retry, a rework or a restart.
 ends either with the operation the model service returned or, when no readable
 answer can be obtained, with a failure stating that no answer was obtained. The
 affected work stops with that failure recorded instead of the same decision
-being asked again, and the path that does read an answer is unchanged.
+being asked again, and the path that does read an answer is unchanged. At every
+stop the controlling agent is offered only the operations the engine carries
+out; an operation outside what that stop offers is refused, naming the
+operation, and leaves the task, the release, the recorded findings and the
+history unchanged instead of being carried out as another operation.
 
 **Escalated files.** A file outside a task's change set is not left in place
 and is not passed to another task as a question. The runtime names the task
@@ -358,8 +362,11 @@ or release it affected, whether the chat agent carried it out or handed it to
 the agent that owns it, and the work as it stands after the action. A message
 asking for none of these leaves the work unchanged and the answer says that no
 action was taken; a request that cannot be carried out is reported as not
-carried out with its reason and leaves the work unchanged. When one message asks
-for several of these, each is carried out and each appears in the answer.
+carried out with its reason and leaves the work unchanged. The chat agent is
+offered only actions the engine carries out, and an answer naming an action it
+does not offer changes nothing and is reported as not carried out. When one
+message asks for several of these, each is carried out and each appears in the
+answer.
 
 **Answers about the current work state.** The chat agent answers any question
 about the current state of the work from the live state as it stands at the

@@ -178,7 +178,7 @@ class ControllerNativeTest(unittest.TestCase):
                 {"reason": "the work meets the task", "summary": "done"},
             ),
             (
-                "release_failed_task",
+                "release_audit",
                 "release_audit",
                 {"reason": "audit now", "release_id": "rel-1"},
             ),
@@ -336,7 +336,12 @@ class ControllerNativeTest(unittest.TestCase):
             {"continue", "finish", "task_qa", "task_process", "run_task"}
             & release
         )
-        self.assertIn("release_audit", release)
+        self.assertTrue(
+            all(not name.startswith("release_") for name in release)
+        )
+        self.assertIn(
+            "release_audit", set(decision_operations("release_audit"))
+        )
         self.assertEqual(
             set(decision_operations("dependency_blocked")),
             {"respec", "ask_user", "block", "stop"},
@@ -737,7 +742,7 @@ class ControllerNativeTest(unittest.TestCase):
                 },
             ),
             (
-                "release_failed_task",
+                "release_audit",
                 "release_audit",
                 {"reason": "audit", "release_id": "rel-1"},
             ),

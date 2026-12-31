@@ -687,6 +687,11 @@ def _hand_audit_failure_to_controller(
                 client,
                 log,
             )
+        except controller.ControllerOperationRefused as exc:
+            # An operation not offered at this stop changes nothing; the
+            # controlling agent keeps the work.
+            log(f"[controller] release audit decision refused: {exc}")
+            return "refused"
         except Exception as exc:  # noqa: BLE001 - report the failure
             decision = None
             error = str(exc)
@@ -712,6 +717,15 @@ def _hand_audit_failure_to_controller(
         return "failed"
     from . import controller
 
+    if decision.operation not in controller.decision_operations(
+        "release_audit"
+    ):
+        log(
+            f"[controller] release audit decision: operation "
+            f"{decision.operation!r} is not offered at release_audit; "
+            "refused"
+        )
+        return "refused"
     action = controller.release_action(decision.operation)
     if action == "audit":
         release["status"] = "running"
@@ -6213,6 +6227,7 @@ def process_releases(
             }
             decision = None
             controller_error = ""
+            refused = False
             if ledger is not None and client is not None and stopped:
                 from . import controller
 
@@ -6284,6 +6299,12 @@ def process_releases(
                         client,
                         log,
                     )
+                except controller.ControllerOperationRefused as exc:
+                    refused = True
+                    log(
+                        f"[controller] release {release_id}: {exc}"
+                    )
+                    decision = None
                 except Exception as exc:  # noqa: BLE001 - keep the train
                     controller_error = str(exc)
                     log(
@@ -6303,7 +6324,22 @@ def process_releases(
                     if ledger is None
                     else "no model is configured"
                 )
+            if refused:
+                actions.append(f"refused:{release_id}")
+                continue
             if decision is not None:
+                from . import controller
+
+                if decision.operation not in controller.decision_operations(
+                    "release_failed_task"
+                ):
+                    log(
+                        f"[controller] release {release_id}: operation "
+                        f"{decision.operation!r} is not offered at "
+                        "release_failed_task; refused"
+                    )
+                    actions.append(f"refused:{release_id}")
+                    continue
                 action = controller.release_action(decision.operation)
                 if action == "block":
                     release["status"] = "blocked"
@@ -6610,6 +6646,18 @@ def process_releases(
                         f"{decision.operation}:{stopped[0]['id']}"
                     )
                     log(f"[release] {release_id}: {text}")
+                    continue
+                if decision.operation not in {
+                    "rework",
+                    "reject",
+                    "task_rework",
+                }:
+                    log(
+                        f"[controller] release {release_id}: operation "
+                        f"{decision.operation!r} cannot be applied at "
+                        "release_failed_task; refused"
+                    )
+                    actions.append(f"refused:{release_id}")
                     continue
                 task = stopped[0]
                 data = dict(task.get("result") or {})

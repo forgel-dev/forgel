@@ -14,6 +14,7 @@ from forgel.controller import (
     RELEASE_ACTIONS,
     TASK_ACTIONS,
     ControllerError,
+    ControllerOperationRefused,
     _window,
     decide,
     release_action,
@@ -173,7 +174,7 @@ class ControllerTest(unittest.TestCase):
 
     def test_a_transport_error_is_retried(self) -> None:
         client = _TransportFlakyClient(
-            2, json.dumps({"operation": "continue", "reason": "ok"})
+            2, json.dumps({"operation": "rework", "reason": "same work"})
         )
         decision = decide(
             self.settings,
@@ -185,7 +186,7 @@ class ControllerTest(unittest.TestCase):
             client,
             log=lambda _m: None,
         )
-        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(decision.operation, "rework")
 
     def test_three_transport_errors_stop_as_model_unavailable(self) -> None:
         client = _TransportFlakyClient(3, "{}")
@@ -205,7 +206,7 @@ class ControllerTest(unittest.TestCase):
         client = ScriptedModelClient(
             [
                 "<｜｜DSML｜｜tool_calls><｜｜DSML｜｜invoke/></｜｜DSML｜｜tool_calls>",
-                json.dumps({"operation": "continue", "reason": "ok"}),
+                json.dumps({"operation": "rework", "reason": "same work"}),
             ]
         )
         decision = decide(
@@ -218,7 +219,7 @@ class ControllerTest(unittest.TestCase):
             client,
             log=lambda _m: None,
         )
-        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(decision.operation, "rework")
         self.assertEqual(len(client.requests), 2)
 
     def test_an_agent_style_action_is_accepted(self) -> None:
@@ -231,11 +232,35 @@ class ControllerTest(unittest.TestCase):
         self,
     ) -> None:
         self.assertNotIn("accept", OPERATIONS)
-        with self.assertRaises(ControllerError):
+        before = list(self.ledger.events(self.project["id"]))
+        with self.assertRaises(ControllerError) as caught:
             self._decide(
                 json.dumps({"operation": "accept", "reason": "the task is done"})
             )
+        self.assertIn("accept", str(caught.exception))
+        self.assertIn("refused", str(caught.exception))
+        self.assertEqual(
+            list(self.ledger.events(self.project["id"])), before
+        )
+        with self.assertRaises(ControllerOperationRefused) as task_refused:
+            task_action("accept")
+        self.assertIn("accept", str(task_refused.exception))
+        with self.assertRaises(ControllerOperationRefused) as release_refused:
+            release_action("accept")
+        self.assertIn("accept", str(release_refused.exception))
         self.assertIn("rework", OPERATIONS)
+
+    def test_an_operation_offered_at_another_stop_is_refused_here(self) -> None:
+        before = list(self.ledger.events(self.project["id"]))
+        with self.assertRaises(ControllerOperationRefused) as caught:
+            self._decide(
+                json.dumps({"operation": "finish", "reason": "done"})
+            )
+        self.assertIn("finish", str(caught.exception))
+        self.assertIn("task_failure", str(caught.exception))
+        self.assertEqual(
+            list(self.ledger.events(self.project["id"])), before
+        )
 
     def test_a_non_json_answer_ends_the_decision(self) -> None:
         client = ScriptedModelClient(
@@ -262,7 +287,7 @@ class ControllerTest(unittest.TestCase):
         client = ScriptedModelClient(
             [
                 "<|tool_call|><function_call>task_retry</function_call>",
-                json.dumps({"operation": "continue", "reason": "ok"}),
+                json.dumps({"operation": "rework", "reason": "same work"}),
             ]
         )
         decision = decide(
@@ -275,7 +300,7 @@ class ControllerTest(unittest.TestCase):
             client,
             log=lambda _m: None,
         )
-        self.assertEqual(decision.operation, "continue")
+        self.assertEqual(decision.operation, "rework")
         self.assertEqual(len(client.requests), 2)
 
     def test_an_unknown_operation_is_not_asked_again(self) -> None:

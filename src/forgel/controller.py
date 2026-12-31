@@ -64,6 +64,32 @@ class ControllerError(RuntimeError):
     """The controlling agent could not produce a usable decision."""
 
 
+class ControllerOperationRefused(ControllerError, ValueError):
+    """The controlling agent named an operation not offered at this stop."""
+
+    def __init__(
+        self,
+        operation: str,
+        *,
+        stage: str = "",
+        message: str = "",
+    ) -> None:
+        self.operation = str(operation)
+        self.stage = str(stage)
+        if not message:
+            if self.stage:
+                message = (
+                    f"operation {self.operation!r} is not offered at "
+                    f"{self.stage}; refused"
+                )
+            else:
+                message = (
+                    f"unknown controller operation {self.operation!r}; "
+                    "refused"
+                )
+        super().__init__(message)
+
+
 @dataclass(frozen=True)
 class Decision:
     operation: str
@@ -249,50 +275,84 @@ RELEASE_ACTIONS = {
     "handover",
     "finalize",
 }
-# Any operation the model may choose is mapped to a stage action. Nothing
-# falls through: a tool that does not exist for the stage is its equivalent,
-# not a dead end.
-_TASK_ALIASES = {
+# Every controller operation maps explicitly to the action its stop carries
+# out. An operation outside this vocabulary is refused, never substituted by
+# a default operation.
+_TASK_ACTION_BY_OPERATION: dict[str, str] = {
+    "continue": "rework",
+    "finish": "rework",
+    "retry": "retry",
+    "run_task": "retry",
+    "task_retry": "task_retry",
+    "task_restart": "task_restart",
+    "rework": "rework",
     "reject": "rework",
-    "release_fix": "rework",
+    "task_rework": "rework",
+    "respec": "respec",
+    "task_respec": "respec",
+    "cancel": "cancel",
+    "task_cancel": "cancel",
+    "block": "block",
+    "stop": "block",
+    "task_process": "task_process",
+    "task_qa": "task_qa",
+    "task_review": "task_review",
+    "task_finalize": "task_finalize",
+    "task_pause": "task_pause",
+    "task_handover": "task_handover",
     "release_resume": "rework",
+    "release_replan": "rework",
     "release_audit": "rework",
     "release_finalize": "rework",
+    "release_fix": "rework",
+    "ask_user": "ask_user",
+}
+_RELEASE_ACTION_BY_OPERATION: dict[str, str] = {
+    "continue": "fix",
+    "finish": "fix",
+    "retry": "fix",
+    "run_task": "fix",
+    "task_retry": "task_retry",
+    "task_restart": "task_restart",
+    "rework": "fix",
+    "reject": "fix",
+    "task_rework": "fix",
+    "respec": "respec",
+    "task_respec": "respec",
+    "cancel": "block",
+    "task_cancel": "block",
+    "block": "block",
     "stop": "block",
+    "task_process": "fix",
+    "task_qa": "fix",
+    "task_review": "review",
+    "review": "review",
+    "task_finalize": "finalize",
+    "task_pause": "fix",
+    "task_handover": "handover",
+    "release_resume": "audit",
+    "release_replan": "audit",
+    "release_audit": "audit",
+    "release_finalize": "fix",
+    "release_fix": "fix",
+    "ask_user": "ask_user",
 }
 
 
 def task_action(operation: str) -> str:
     name = str(operation or "").strip().lower()
-    if name in {"task_retry", "task_restart"}:
-        return name
-    if name in {"retry", "run_task"}:
-        return "retry"
-    if name in TASK_ACTIONS:
-        return name
-    return _TASK_ALIASES.get(name, "rework")
+    action = _TASK_ACTION_BY_OPERATION.get(name)
+    if action is None:
+        raise ControllerOperationRefused(name)
+    return action
 
 
 def release_action(operation: str) -> str:
     name = str(operation or "").strip().lower()
-    if name in {"task_retry", "task_restart"}:
-        return name
-    if name in {"task_review", "review"}:
-        return "review"
-    if name == "task_handover":
-        return "handover"
-    if name == "task_finalize":
-        return "finalize"
-    if name == "respec":
-        return "respec"
-    if name in {"release_resume", "release_replan", "release_audit"}:
-        return "audit"
-    if name == "ask_user":
-        return "ask_user"
-    if name in {"block", "stop", "cancel"}:
-        return "block"
-    # Every other operation means the change set goes back for a fix.
-    return "fix"
+    action = _RELEASE_ACTION_BY_OPERATION.get(name)
+    if action is None:
+        raise ControllerOperationRefused(name)
+    return action
 
 
 PERMISSIONS = """You decide the next step; you do not edit files, run commands or change a check.
@@ -546,6 +606,12 @@ _DECISION_SPECS: dict[
         ("reason", "feedback"),
         (),
     ),
+    "task_rework": (
+        "Send the work back with concrete product or test findings in "
+        "feedback.",
+        ("reason", "feedback"),
+        (),
+    ),
     "reject": (
         "Send work that does not meet the requirements back with concrete "
         "product or test findings in feedback.",
@@ -660,6 +726,7 @@ _PROGRESS_OPERATIONS = (
     "task_restart",
     "rework",
     "reject",
+    "task_rework",
     "respec",
     "cancel",
     "block",
@@ -676,6 +743,7 @@ _TASK_FAILURE_OPERATIONS = (
     "task_restart",
     "rework",
     "reject",
+    "task_rework",
     "respec",
     "cancel",
     "block",
@@ -689,19 +757,26 @@ _TASK_FAILURE_OPERATIONS = (
     "stop",
 )
 _RELEASE_OPERATIONS = (
-    "release_resume",
-    "release_replan",
-    "release_audit",
-    "release_finalize",
-    "release_fix",
     "task_retry",
     "task_restart",
     "task_review",
     "rework",
     "reject",
+    "task_rework",
     "respec",
     "task_handover",
     "task_finalize",
+    "cancel",
+    "block",
+    "ask_user",
+    "stop",
+)
+_RELEASE_AUDIT_OPERATIONS = (
+    "release_resume",
+    "release_replan",
+    "release_audit",
+    "release_finalize",
+    "release_fix",
     "cancel",
     "block",
     "ask_user",
@@ -713,6 +788,7 @@ STAGE_DECISION_OPERATIONS: dict[str, tuple[str, ...]] = {
     "task_progress": _PROGRESS_OPERATIONS,
     "task_failure": _TASK_FAILURE_OPERATIONS,
     "release_failed_task": _RELEASE_OPERATIONS,
+    "release_audit": _RELEASE_AUDIT_OPERATIONS,
     "dependency_blocked": _DEPENDENCY_OPERATIONS,
 }
 ALL_DECISION_OPERATIONS: tuple[str, ...] = tuple(_DECISION_SPECS)
@@ -1421,9 +1497,9 @@ STAGE_NOTES: dict[str, str] = {
         "the runtime asks again after the same number of steps. Choose "
         "another operation only when the current approach cannot produce "
         "the result: task_retry (same work again), task_restart (rewrite "
-        "the specification and start over), task_respec (rewrite the "
+        "the specification and start over), respec (rewrite the "
         "requirements for the issue, then run), task_rework (same "
-        "specification, concrete feedback), task_cancel, task_pause, "
+        "specification, concrete feedback), cancel, task_pause, "
         "task_handover, task_finalize, block, ask_user, or stop. The task "
         "keeps its status unless your "
         "operation changes it."
@@ -1957,18 +2033,25 @@ def decide(
         operation = str(
             data.get("operation") or data.get("action") or ""
         ).strip().lower()
-        if operation not in OPERATIONS:
-            # A reply that names no usable operation carries no readable
-            # decision either: the decision ends here, without asking again.
+        if operation not in decision_operations(stage):
+            # A reply that names an operation not offered at this stop is
+            # refused before anything is recorded or changed; the decision
+            # ends here, without asking again.
             preview = " ".join(str(raw).split())[:300]
             log(
-                f"[controller] {stage}: no answer: invalid operation "
+                f"[controller] {stage}: refused operation "
+                f"{operation!r}: not offered"
                 + (f": {preview}" if preview else "")
             )
-            raise ControllerError(
-                "no answer could be obtained from the model service: the "
-                "reply named no usable operation"
-                + (f": {preview}" if preview else "")
+            raise ControllerOperationRefused(
+                operation,
+                stage=stage,
+                message=(
+                    "no answer could be obtained from the model service: "
+                    f"operation {operation!r} is not offered at {stage}; "
+                    "refused"
+                    + (f": {preview}" if preview else "")
+                ),
             )
         break
     decision = _decision_from_operation(operation, data)

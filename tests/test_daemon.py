@@ -15,7 +15,7 @@ from forgel import specs, tasks
 from forgel.approvals import awaits_approval, record_approval
 from forgel.artifacts import write_text
 from forgel.config import Settings
-from forgel.controller import OPERATIONS
+from forgel.controller import decision_operations
 from forgel.control import set_paused
 from forgel.daemon import (
     _apply_controller_decision,
@@ -601,7 +601,7 @@ class DaemonTest(unittest.TestCase):
             "review",
             "failed",
         }
-        for operation in OPERATIONS:
+        for operation in decision_operations("task_failure"):
             with tempfile.TemporaryDirectory() as tmp:
                 settings, ledger, project, layout, task = (
                     self._failed_task(tmp)
@@ -651,6 +651,126 @@ class DaemonTest(unittest.TestCase):
                     valid,
                     f"{operation} left {stored['status']}",
                 )
+
+    def test_an_unoffered_controller_operation_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings, ledger, project, layout, task = (
+                self._failed_task(tmp)
+            )
+            before = get_task(layout, str(task["id"]))
+            assert before is not None
+            events = list(ledger.events(project["id"]))
+            logs: list[str] = []
+            handle_failure(
+                settings,
+                ledger,
+                project,
+                layout,
+                task["id"],
+                ScriptedModelClient(
+                    [
+                        json.dumps(
+                            {
+                                "operation": "accept",
+                                "reason": "the task is done",
+                            }
+                        )
+                    ]
+                ),
+                logs.append,
+            )
+            stored = get_task(layout, str(task["id"]))
+            assert stored is not None
+            self.assertEqual(stored["status"], "failed")
+            self.assertEqual(
+                stored.get("result") or {}, before.get("result") or {}
+            )
+            self.assertEqual(list(ledger.events(project["id"])), events)
+            self.assertTrue(
+                any("accept" in line and "refused" in line for line in logs),
+                logs,
+            )
+
+            data = dict(before.get("result") or {})
+            failure = dict(data.get("failure") or {})
+            decision = SimpleNamespace(
+                operation="accept",
+                reason="a reason",
+                summary="a summary",
+                feedback=[],
+                issue="",
+                question="",
+                args={},
+            )
+            applied = _apply_controller_decision(
+                settings,
+                ledger,
+                project,
+                layout,
+                before,
+                str(before["id"]),
+                data,
+                failure,
+                0,
+                ScriptedModelClient([]),
+                decision,
+                logs.append,
+            )
+            self.assertFalse(applied)
+            again = get_task(layout, str(task["id"]))
+            assert again is not None
+            self.assertEqual(again["status"], "failed")
+            self.assertEqual(
+                again.get("result") or {}, before.get("result") or {}
+            )
+
+    def test_an_unoffered_progress_decision_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = self._settings(tmp)
+            ledger = Ledger(settings.db_path)
+            self.addCleanup(ledger.close)
+            project_id = create_project(
+                settings,
+                ledger,
+                "Progress refusal",
+                "A demo brief.",
+                mode="brownfield",
+            )
+            project = ledger.get_project(project_id)
+            assert project is not None
+            layout = ProjectLayout.detect(project["workspace"])
+            task = create_task(
+                layout,
+                "Do the work",
+                ["Do it"],
+                ["It is done"],
+                repo_id="main",
+            )
+            tasks.update_task(layout, task["id"], status="running")
+            before = get_task(layout, task["id"])
+            assert before is not None
+            logs: list[str] = []
+            _apply_progress_decision(
+                settings,
+                ledger,
+                project,
+                layout,
+                task,
+                task["id"],
+                {"operation": "accept", "reason": "done"},
+                None,
+                logs.append,
+            )
+            stored = get_task(layout, task["id"])
+            assert stored is not None
+            self.assertEqual(stored["status"], "running")
+            self.assertEqual(
+                stored.get("result") or {}, before.get("result") or {}
+            )
+            self.assertTrue(
+                any("accept" in line and "refused" in line for line in logs),
+                logs,
+            )
 
     def test_an_ineffective_step_returns_to_the_controller(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

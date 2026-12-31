@@ -16,7 +16,7 @@ from forgel import transcripts
 from forgel.artifacts import write_text
 from forgel.config import Settings
 from forgel.console import _release_fallback
-from forgel.controller import Decision, OPERATIONS
+from forgel.controller import Decision, OPERATIONS, decision_operations
 from forgel.daemon import next_retry_wait, run_once
 from forgel.layout import ProjectLayout
 from forgel.ledger import Ledger
@@ -2930,9 +2930,11 @@ class ReleaseTrainTest(unittest.TestCase):
     def test_every_operation_leaves_a_valid_release_on_a_failed_task(
         self,
     ) -> None:
+        offered = set(decision_operations("release_failed_task"))
         for operation in OPERATIONS:
             self.setUp()
             release, task = self._release()
+            before = str(release.get("status") or "")
             update_task(
                 self.layout,
                 str(task["id"]),
@@ -2945,6 +2947,8 @@ class ReleaseTrainTest(unittest.TestCase):
                     },
                 },
             )
+            refused_task = get_task(self.layout, str(task["id"]))
+            assert refused_task is not None
             client = ScriptedModelClient(
                 [
                     json.dumps(
@@ -2968,18 +2972,27 @@ class ReleaseTrainTest(unittest.TestCase):
 
             stored = load_release(self.layout, str(release["id"]))
             assert stored is not None
-            self.assertIn(
-                stored["status"],
-                {"running", "blocked", "failed"},
-                operation,
-            )
             again = get_task(self.layout, str(task["id"]))
             assert again is not None
-            self.assertIn(
-                again["status"],
-                {"pending", "failed", "blocked"},
-                operation,
-            )
+            if operation in offered:
+                self.assertIn(
+                    stored["status"],
+                    {"running", "blocked", "failed"},
+                    operation,
+                )
+                self.assertIn(
+                    again["status"],
+                    {"pending", "failed", "blocked"},
+                    operation,
+                )
+            else:
+                self.assertEqual(stored["status"], before, operation)
+                self.assertEqual(again["status"], "failed", operation)
+                self.assertEqual(
+                    again.get("result") or {},
+                    refused_task.get("result") or {},
+                    operation,
+                )
 
     def test_the_release_controller_receives_inactive_task_specs(
         self,
@@ -3477,6 +3490,82 @@ class ReleaseTrainTest(unittest.TestCase):
         stored_task = get_task(self.layout, str(task["id"]))
         assert stored_task is not None
         self.assertEqual(stored_task["status"], "pending")
+
+    def test_an_unoffered_failed_task_decision_changes_nothing(self) -> None:
+        release, task = self._release()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="failed",
+            result={
+                "summary": "broken",
+                "failure": {"kind": "qa", "message": "the test failed"},
+            },
+        )
+        before_release = load_release(self.layout, str(release["id"]))
+        before_task = get_task(self.layout, str(task["id"]))
+        assert before_release is not None
+        assert before_task is not None
+        logs: list[str] = []
+        actions = process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            ScriptedModelClient(
+                [
+                    json.dumps(
+                        {
+                            "operation": "accept",
+                            "reason": "the task is done",
+                        }
+                    )
+                ]
+            ),
+            log=logs.append,
+        )
+        stored_release = load_release(self.layout, str(release["id"]))
+        stored_task = get_task(self.layout, str(task["id"]))
+        assert stored_release is not None
+        assert stored_task is not None
+        self.assertEqual(stored_release, before_release)
+        self.assertEqual(stored_task, before_task)
+        self.assertIn(f"refused:{release['id']}", actions)
+        self.assertTrue(
+            any("accept" in line and "refused" in line for line in logs),
+            logs,
+        )
+
+    def test_an_unoffered_audit_decision_changes_nothing(self) -> None:
+        release, _task = self._release()
+        release["controller_retry"] = True
+        save_release(self.layout, release)
+        before = load_release(self.layout, str(release["id"]))
+        assert before is not None
+        client = ScriptedModelClient(
+            [
+                json.dumps(
+                    {"operation": "accept", "reason": "the task is done"}
+                )
+            ]
+        )
+        logs: list[str] = []
+        actions = process_releases(
+            self.settings,
+            self.ledger,
+            self.project,
+            self.layout,
+            client,
+            log=logs.append,
+        )
+        stored = load_release(self.layout, str(release["id"]))
+        assert stored is not None
+        self.assertEqual(stored, before)
+        self.assertIn(f"refused:{release['id']}", actions)
+        self.assertTrue(
+            any("accept" in line and "refused" in line for line in logs),
+            logs,
+        )
 
     def test_a_release_without_a_model_blocks_with_a_clear_reason(
         self,

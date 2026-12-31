@@ -123,7 +123,6 @@ def looks_like_secret(text: str) -> bool:
 DRAIN_ACTIONS = {
     "run",
     "plan",
-    "reject",
     "retry",
     "release_resume",
     "release_replan",
@@ -834,11 +833,7 @@ class CommandRouter:
                     release=release_id,
                 )
             return Reply(text)
-        task = get_task(layout, task_id)
-        if task is None:
-            return self._error(
-                chat_id, "chat_unknown_task", task=task_id
-            )
+
     def _control(self, chat_id: int, rest: str, _actor: str) -> Reply:
         tokens = rest.split(maxsplit=1)
         action = tokens[0].lower() if tokens else ""

@@ -578,6 +578,12 @@ def _apply_controller_decision(
     from . import controller
 
     operation = str(decision.operation)
+    if operation not in controller.decision_operations("task_failure"):
+        log(
+            f"[controller] task {task_id}: operation {operation!r} is not "
+            "offered at task_failure; refused"
+        )
+        return False
     if operation in {
         "task_finalize",
         "task_pause",
@@ -864,6 +870,12 @@ def handle_failure(
                 client,
                 log,
             )
+        except controller.ControllerOperationRefused as exc:
+            # An operation not offered at this stop is refused with no change
+            # to the task, its findings or its history; the controlling agent
+            # keeps the work.
+            log(f"[controller] task {task_id}: {exc}")
+            return
         except controller.ControllerError as exc:
             # The decision ended without an answer: the work stops with that
             # failure instead of the same decision being asked again.
@@ -888,6 +900,15 @@ def handle_failure(
                 data,
                 f"the model request failed ({exc}); try again later",
                 log,
+            )
+            return
+        if decision.operation not in controller.decision_operations(
+            "task_failure"
+        ):
+            log(
+                f"[controller] task {task_id}: operation "
+                f"{decision.operation!r} is not offered at task_failure; "
+                "refused"
             )
             return
         try:
@@ -1086,6 +1107,8 @@ def _apply_progress_decision(
 
     from . import runtime_ops
 
+    from . import controller
+
     operation = str(control.get("operation") or "").strip().lower()
     reason = str(
         control.get("reason") or control.get("summary") or ""
@@ -1097,6 +1120,12 @@ def _apply_progress_decision(
     ]
     issue = str(control.get("issue") or "").strip()
     question = str(control.get("question") or "").strip()
+    if operation not in controller.decision_operations("task_progress"):
+        log(
+            f"[controller] task {task_id}: operation {operation!r} is not "
+            "offered at task_progress; refused"
+        )
+        return
     if operation in {"task_cancel", "cancel"}:
         tasks.cancel_task(layout, task_id)
         log(f"[controller] task {task_id}: cancelled at a progress checkpoint")
@@ -1119,7 +1148,7 @@ def _apply_progress_decision(
             f"{data['summary'][:200]}"
         )
         return
-    if operation in {"task_restart", "task_respec"}:
+    if operation in {"task_restart", "task_respec", "respec"}:
         try:
             runtime_ops._rewrite_specification(
                 settings,
@@ -1178,10 +1207,14 @@ def _apply_progress_decision(
         else:
             log(f"[controller] task {task_id}: {operation}: {text}")
         return
-    # task_retry, retry or an operation without a progress meaning: run the
-    # same work again.
-    tasks.retry_task(layout, task_id)
-    log(f"[controller] task {task_id}: retry")
+    if operation in {"retry", "task_retry"}:
+        tasks.retry_task(layout, task_id)
+        log(f"[controller] task {task_id}: retry")
+        return
+    log(
+        f"[controller] task {task_id}: operation {operation!r} cannot be "
+        "applied at task_progress; refused"
+    )
 
 
 def _commit_task_control(

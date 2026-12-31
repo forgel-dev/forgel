@@ -953,7 +953,7 @@ class AgentTest(unittest.TestCase):
                     "kind": "actions",
                     "reply": "",
                     "actions": [
-                        {"action": "reject"},
+                        {"action": "status"},
                         {"action": "plan", "action_args": {"goal": "M1"}},
                     ],
                 }
@@ -962,7 +962,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(answer["kind"], "actions")
         self.assertEqual(
             [item["action"] for item in answer["actions"]],
-            ["reject", "plan"],
+            ["status", "plan"],
         )
         self.assertEqual(
             answer["actions"][1]["action_args"], {"goal": "M1"}
