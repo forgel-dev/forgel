@@ -104,7 +104,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -141,11 +141,15 @@
     {
       "status": "running",
       "at": "2026-12-31T19:38:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T19:44:54+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T19:37:14+00:00",
-  "finished_at": "2026-12-31T19:38:32+00:00",
+  "finished_at": "2026-12-31T19:44:54+00:00",
   "result": {
     "summary": "Addressed the remaining review defect: the published daemon contract now documents the `none` value of the `source` field in the runtime settings field table, matching what the engine serves for a setting with no value present (for example a secret with nothing stored and no outside override). The rest of the settings operations work from the previous attempt is kept unchanged. The task test command (`python3 -m unittest tests.test_daemon_api_settings tests.test_daemon_api tests.test_daemon_api_e2e`) passes: 105 tests, OK.",
     "files_changed": [
@@ -788,6 +792,15 @@
         "tag": "v0.27.0-alpha.2"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
