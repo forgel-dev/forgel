@@ -1,0 +1,94 @@
+{
+  "id": "20261231122826_prove-the-cleaned-engine-command-surface",
+  "title": "Prove the cleaned engine command surface in a declared real-terminal end-to-end scenario",
+  "spec": "docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md",
+  "summary": "A declared end-to-end scenario exercises the real interactive engine console and the real engine command line from a terminal and proves the cleaned command surface: deploy is neither offered nor accepted anywhere, the console's help and command suggestions list exactly the live commands and every one of them is reachable, the chat agent never offers an action the engine cannot carry out, and the controlling agent refuses an unknown operation instead of performing a different one. The scenario resets its state fully between its scenarios, has a deterministic verifiable outcome, and fails naming the broken property on a regression; it is declared in the environment contract so the real end-to-end set runs it. Existing declared scenarios whose command-surface expectations change are updated in place without deleting or weakening any other check.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A deterministic declared real-terminal scenario for the cleaned command surface",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "The console names exactly the commands it handles and refuses removed ones",
+      "requirements": [
+        4,
+        5,
+        6
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Deploy is neither advertised nor accepted on the command line, and other meanings stay untouched",
+      "requirements": [
+        7,
+        8,
+        9
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The chat agent offers only executable actions and the controlling agent refuses an unknown operation",
+      "requirements": [
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261231114501_deploy-is-deleted-everywhere-the-console",
+  "plan_goal": "Deploy is deleted everywhere: the console deploy command, the engine command-line deploy capability, handlers, documentation and tests. The command layer is cleaned so nothing advertises or accepts what does not exist: chat actions and prompt instructions no longer list missing actions; a declared reject action is either removed or actually handled; task acceptance actions are gone; the controlling agent does not accept an obsolete accept operation and an unknown operation never silently becomes rework; dead unused rejection helper code is removed; the engine console command list, command help, doctor output and command documentation match the commands that actually exist; dead console commands are removed and live commands appear in help and in the console's suggestion/completion list. Release approval gates, reconciliation decisions, file-proposal decisions and acceptance criteria are unchanged.",
+  "release_id": "20261231113839500964_deploy-is-deleted-everywhere-the-console-deploy-",
+  "release_class": "minor",
+  "order": 4,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+      "scenarios": [
+        "engine_command_surface"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-31T12:28:26+00:00"
+    }
+  ],
+  "created_at": "2026-12-31T12:28:26+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
