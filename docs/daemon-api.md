@@ -753,7 +753,7 @@ Every catalog setting is reported as one object with these fields:
 | `default` | any | The declared default; `null` when the setting declares none. |
 | `has_default` | boolean | Whether the setting declares a default. |
 | `value` | any | The effective value. A secret's value is never shown: `********` when the secret is present and `null` when none is set. |
-| `source` | string | Where the effective value comes from: `environment` (a value supplied from outside the stored configuration), `stored` (the stored configuration, or the engine secret store for a secret) or `default`. |
+| `source` | string | Where the effective value comes from: `environment` (a value supplied from outside the stored configuration), `stored` (the stored configuration, or the engine secret store for a secret), `default` or `none` (no value is present, as for a secret with nothing stored and no outside value). |
 | `stored` | boolean | Whether a value is stored in the stored configuration or the engine secret store. |
 | `stored_value` | any | The stored value beneath the effective one; `null` when nothing is stored, and `********` for a stored secret. When an outside value overrides a stored value, the outside value is the effective one and this field shows the stored value beneath it. |
 | `override` | boolean | `true` when an outside value is in force above a stored value. |
