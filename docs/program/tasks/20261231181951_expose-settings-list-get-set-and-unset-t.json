@@ -104,7 +104,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -136,6 +136,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-31T19:38:32+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-31T19:38:32+00:00"
     }
   ],
@@ -476,185 +480,165 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The task wires the four runtime settings operations into the daemon contract cleanly: a new `api_settings` module serves `settings-list`, `settings-get`, `settings-set` and `settings-unset` inside the real daemon, the operations are added to the contract's operation and parameter tables, they are supervisor-routed so settings reads never queue behind project work, the engine's catalog, validation, precedence, restart flags and secret store stay the single owner, secret content never leaves the engine (verified by tests that scan files, frames and logs), local and remote access behave identically, and the contract stays at version 1. Unit tests and the declared daemon e2e scenarios (contract errors, protocol version, local HTTP access, remote token access) exercise the operations against a real daemon; the attributable diff contains no doc-reading test and no weakened or deleted test. One concrete defect remains in the published contract text: the `source` field is documented as one of three values (`environment`, `stored`, `default`), while the engine actually serves a fourth value, `none`, for a secret with nothing stored and no outside value — the task's own test asserts `source == \"none\"`. The contract therefore does not fully match what the engine serves, failing AC-14.",
+      "status": "pass",
+      "summary": "The task exposes the engine's runtime settings catalog over the versioned daemon contract with four new operations (`settings-list`, `settings-get`, `settings-set`, `settings-unset`), implemented in a focused new module `src/forgel/api_settings.py`, registered in `src/forgel/daemon_api.py` (parameter schema and operation set) and wired into `src/forgel/forwarding.py` as supervisor operations that never queue behind project work. The engine catalog in `src/forgel/settings.py` reports effective value, source, stored value, override flag, presence, restart requirement, scope, aliases and validation, masks secrets in every field, message and text, and persists changes atomically; refusals of unknown settings, override names, invalid values, unknown projects and missing projects carry the documented `invalid_params` details and change nothing. `docs/daemon-api.md` documents the four operations, the setting object, the refusal fields, the contract version those operations belong to and the ordering/concurrency and unknown-project behaviour, matching what the engine serves. The declared daemon e2e scenarios (contract errors, protocol version, local access, remote token access) were extended against a real running daemon over real HTTP, proving local/remote parity while prior operations stay unchanged. New unit tests drive a real daemon; QA and the e2e gate passed, no tests were removed and no unrelated, temporary or documentation-reading tests were added. No blocking defect found.",
       "requirements": [
         {
           "requirement": "**AC-1**: Through the published daemon contract a client lists settings, reads one setting, stores a value and removes a stored value, and each accepted request returns one structured result naming the contract version.",
           "verdict": "pass",
-          "note": "api_settings serves all four operations inside the daemon (forwarding dispatch on api_settings.HANDLED_OPERATIONS); every accepted result goes through daemon_api.result_frame carrying api_version 1. Covered by tests/test_daemon_api_settings.py and the declared daemon e2e scenarios."
+          "note": "The four operations are registered in daemon_api (OPERATIONS, _PARAMS) and served through forwarding by api_settings; each accepted request returns the ordinary result frame carrying api_version, ok, kind, text and the operation's fields. Unit and e2e tests assert the version and the structured result for list, get, set and unset."
         },
         {
           "requirement": "**AC-2**: A client on the engine's own machine and a client reaching the engine from another machine under the access the owner grants receive the same content and the same refusal for the same settings requests, and a request the access rules refuse is refused exactly as for any other client operation.",
           "verdict": "pass",
-          "note": "Settings operations travel the same HTTP access path as every other operation (only token administration via `command token` is restricted from another machine). SettingsRemoteParityTest and the http_remote_token_access e2e scenario compare remote and local results and refusals, including the access-refusal status."
+          "note": "Settings operations are supervisor operations with no origin-dependent branch, so one handler serves local and token-authenticated remote requests. The remote-parity unit test compares identical list/get results and identical refusals, and the e2e remote token-access scenario compares remote and local payloads and refusals; the access-refusal path (no token over a forwarded remote request) returns 401 unauthorized as for any other operation."
         },
         {
           "requirement": "**AC-3**: A client speaking a contract version supported before this change is served as before, and existing client operations produce the results they produced before.",
           "verdict": "pass",
-          "note": "API_VERSION and SUPPORTED_VERSIONS stay (1,); no existing operation, parameter schema or result field changed; the operations are only added to the contract."
+          "note": "API_VERSION and SUPPORTED_VERSIONS remain 1 and no existing operation's parameters or behaviour were changed; the contract test exercises every base operation (existing plus new) and the protocol-version e2e scenario asserts supported_versions [1], unchanged existing results and unchanged settings state after a mismatched request."
         },
         {
           "requirement": "**AC-4**: Listing returns every setting the catalog declares with its catalog information, effective value and source; no value used only for testing and no setting the engine does not read appears, and settings that decide which engine or daemon a client talks to are absent and cannot be changed.",
           "verdict": "pass",
-          "note": "settings_store.catalog() is the sole source; tests confirm FORGEL_HOME/REGISTRY/JURISDICTIONS, the daemon address and token and the test-only markers are absent from keys and aliases, and settings_store does not read runtime names outside the catalog."
+          "note": "settings.list_entries iterates the whole CATALOG and Entry.as_dict exposes key, kind, validation, scope, description, secret, restart, aliases, default, has_default, value, source, stored, override, stored_value and present. Tests assert the listing equals the catalog and that forbidden bootstrap/test names (FORGEL_HOME, FORGEL_REGISTRY, FORGEL_JURISDICTIONS, the FORGEL_TEST_*/SCENARIO markers, daemon.address, daemon.token) appear neither as keys nor aliases, and that storing an arbitrary external name is refused."
         },
         {
           "requirement": "**AC-5**: With an outside override in force, listing reports that outside source as the effective one and shows the stored value beneath it; a setting with no override reports a stored value or the declared default as its source.",
           "verdict": "pass",
-          "note": "Entry reports source=environment, stored=true, override=true and stored_value; covered by test_an_environment_override_is_the_source_with_the_stored_value_beneath and the catalog precedence tests."
+          "note": "resolve() implements outside-over-stored-over-default and records stored_value and override; the unit test stores a value and reads it under a request environment override, asserting source=environment, stored=true, override=true and stored_value=docker, while the e2e local scenario asserts source=stored after a set and source=default after an unset."
         },
         {
           "requirement": "**AC-6**: Reading one setting matches the listing for it, and reading a name the catalog does not declare is refused with a documented structured error naming it and returns no value.",
           "verdict": "pass",
-          "note": "get_setting uses the same settings_store.entry path as list_entries; _setting_for refuses an unknown name with invalid_params, setting=<name>, reason=unknown_setting, with no value in the frame."
+          "note": "settings-get uses the same entry() path as the listing and the test asserts the single read equals the listing entry; an undeclared name raises invalid_params carrying setting=<name> and reason=unknown_setting with no value returned, asserted in both unit tests and the e2e contract-errors scenario."
         },
         {
           "requirement": "**AC-7**: Listing and reading settings complete while a long-running piece of work runs for a project, and a project-scoped setting is read and stored for the named or active project with a clear refusal when no project is available.",
           "verdict": "pass",
-          "note": "Settings operations are in forwarding.SUPERVISOR_OPERATIONS so they are never queued on a project lane; project resolution uses api_questions.scope_project (the named project or the session's project, never the daemon active project) and a project-scoped change with no project is refused with reason=no_project. Covered by the running-work and project-scope tests."
+          "note": "Settings operations belong to forwarding.SUPERVISOR_OPERATIONS and are never enqueued on a project lane; a unit test holds the project with preemption.project_work and completes listing and reading within a bounded time. Project scoping is covered for a named project, the session's project and another project, with a clear invalid_params refusal (reason no_project) when storing or removing a project-scoped setting without a project, while listing still reports the declared default."
         },
         {
           "requirement": "**AC-8**: A valid value for a declared setting is persisted and applied: a later read reports the stored value and, for an immediately applying setting, the new effective value; a setting that applies only after a restart says so in the outcome of the change.",
           "verdict": "pass",
-          "note": "settings_store.set_value validates, persists and re-reads; api_settings reports restart_required from the catalog restart flag and states a restart in the text. Covered by the restart and set-then-get tests."
+          "note": "set_value validates, parses and writes atomically (atomic replace for the TOML store and a 0600 secret file); _change_envelope reports changed, removed, restart_required, the resulting setting entry and states the restart in text for restart-flagged settings. Unit and e2e tests assert both an immediately applying setting (new effective value and source=stored on a later read) and a restart-requiring setting (restart_required true with restart stated in text)."
         },
         {
           "requirement": "**AC-9**: Storing or removing a value for an arbitrary name supplied from outside, or for a name that is only an override name of a declared setting, is refused with a documented structured error and leaves the stored configuration unchanged.",
           "verdict": "pass",
-          "note": "_setting_for accepts only canonical BY_KEY names, refuses an alias-only name with reason=override_name naming the canonical setting and an unknown name with reason=unknown_setting; the test compares the stored configuration bytes before and after."
+          "note": "_setting_for refuses names absent from BY_KEY and distinguishes override_name by alias scan, before any write; tests compare the engine configuration bytes before and after and assert reason unknown_setting or override_name for get, set and unset, including a bootstrap name and an arbitrary external name; the e2e contract-errors scenario covers both refusals and that the setting is unchanged."
         },
         {
           "requirement": "**AC-10**: A value that fails the setting's validation is refused with a documented structured error naming the setting and the reason, nothing is stored, the previous configuration stays intact and later operations are still served.",
           "verdict": "pass",
-          "note": "InvalidSettingError maps to invalid_params with setting and reason=invalid_value; the message states the rule and never echoes the rejected value (asserted for a plain value and a secret value); later reads still succeed."
+          "note": "InvalidSettingError is mapped to invalid_params carrying the setting name and reason=invalid_value; the message contains only the catalog's validation rule and never the rejected input. The test verifies identical configuration bytes, the previously stored value still read back, and the daemon still serving; the e2e scenario repeats the refusal and confirms the daemon keeps running and serving."
         },
         {
           "requirement": "**AC-11**: Removing a stored value falls back to an override supplied from outside when one is in force and otherwise to the declared default; removing a setting that has no stored value succeeds and reports the unchanged effective value and source.",
           "verdict": "pass",
-          "note": "settings_store.unset_value removes the stored entry and re-resolves; Change reports changed/removed false with the unchanged entry when nothing was stored. Covered by the unset tests, the e2e scenario and the settings catalog tests."
+          "note": "unset_value deletes the stored key, recomputes the entry and returns changed/removed false for a no-op with the unchanged effective value and source. Unit tests assert fallback to an environment override, fallback to the declared default, the no-op case, and a secret removal that leaves the outside value in force."
         },
         {
           "requirement": "**AC-12**: The content of a secret setting appears in no result, no error message, no engine record and no log of the four operations; listing and reading report only catalog information, presence, source and a masked value.",
           "verdict": "pass",
-          "note": "Entry masks value and stored_value for secrets and validation errors echo only the rule; the daemon records no request parameters for these operations and the test scans every file under the engine home and project control plus the daemon log for the secret."
+          "note": "secret_value rejects empty and multi-line values without echoing them; Entry reports value and stored_value as ********, hides the secret's default, and text/errors never interpolate the submitted value. The unit test dumps every frame, scans every file under the engine home and the project control folder except the secret store, and checks the collected daemon log for the secret and the rejected input."
         },
         {
           "requirement": "**AC-13**: Storing a secret setting puts the value in the engine's secret store and changes only the reported presence and source; removing it removes it from the secret store and reports it absent unless an override supplied from outside is in force.",
           "verdict": "pass",
-          "note": "write_secret/remove_secret operate on $FORGEL_HOME/secrets.toml (0600); the test asserts the store content, the masked results, and the presence and source after storing, overriding and unsetting."
+          "note": "write_secret and remove_secret touch only the 0600 secret store; tests assert the stored secret reports source=stored, present=true, ******** and that the secrets file exists with mode 0600 and is not written into the general configuration, that unset under an environment override reports source=environment with present=true, and that a further unset reports value null, source=none, present=false with the secret gone from the store."
         },
         {
           "requirement": "**AC-14**: Review of the published contract finds the four settings operations documented — accepted inputs, returned content and refusal outcomes — to the same completeness as the other operations, stating the contract version they belong to and matching what the engine serves.",
-          "verdict": "fail",
-          "note": "The four operations are documented with parameters, result fields and the invalid_params refusal fields and stated as part of version 1, but the `source` row of the Runtime settings field table (docs/daemon-api.md line 756) lists only `environment`, `stored` and `default`, while the engine serves `none` for a secret with nothing stored and no outside value (settings.UNSET, asserted by the task's own test: absent[\"setting\"][\"source\"] == \"none\"). The documented returned content therefore does not fully match what the engine serves."
+          "verdict": "pass",
+          "note": "docs/daemon-api.md adds a Runtime settings section (the setting object's fields, precedence and refusal fields), one subsection per operation with its parameters, result fields and refusals, states that these operations are part of contract version 1, and updates the versioning rule, the unknown-project sentence and the ordering/concurrency list to match the implementation. The documented field names, reason codes, parameters and result fields match settings.Entry, api_settings and the operation parameter schema exactly."
         }
       ],
-      "blocking": [
-        "docs/daemon-api.md (Runtime settings field table, `source` row): the contract lists only `environment`, `stored` and `default` as the values of `source`, but the engine returns `none` for a secret with nothing stored and no outside override (src/forgel/settings.py UNSET = \"none\", reported through src/forgel/api_settings.py and asserted in tests/test_daemon_api_settings.py). The published contract must document `none` so that the documented returned content matches what the engine serves."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261231181951_expose-settings-list-get-set-and-unset-t.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The task wires the four runtime settings operations into the daemon contract cleanly: a new `api_settings` module serves `settings-list`, `settings-get`, `settings-set` and `settings-unset` inside the real daemon, the operations are added to the contract's operation and parameter tables, they are supervisor-routed so settings reads never queue behind project work, the engine's catalog, validation, precedence, restart flags and secret store stay the single owner, secret content never leaves the engine (verified by tests that scan files, frames and logs), local and remote access behave identically, and the contract stays at version 1. Unit tests and the declared daemon e2e scenarios (contract errors, protocol version, local HTTP access, remote token access) exercise the operations against a real daemon; the attributable diff contains no doc-reading test and no weakened or deleted test. One concrete defect remains in the published contract text: the `source` field is documented as one of three values (`environment`, `stored`, `default`), while the engine actually serves a fourth value, `none`, for a secret with nothing stored and no outside value — the task's own test asserts `source == \"none\"`. The contract therefore does not fully match what the engine serves, failing AC-14.",
+        "status": "pass",
+        "summary": "The task exposes the engine's runtime settings catalog over the versioned daemon contract with four new operations (`settings-list`, `settings-get`, `settings-set`, `settings-unset`), implemented in a focused new module `src/forgel/api_settings.py`, registered in `src/forgel/daemon_api.py` (parameter schema and operation set) and wired into `src/forgel/forwarding.py` as supervisor operations that never queue behind project work. The engine catalog in `src/forgel/settings.py` reports effective value, source, stored value, override flag, presence, restart requirement, scope, aliases and validation, masks secrets in every field, message and text, and persists changes atomically; refusals of unknown settings, override names, invalid values, unknown projects and missing projects carry the documented `invalid_params` details and change nothing. `docs/daemon-api.md` documents the four operations, the setting object, the refusal fields, the contract version those operations belong to and the ordering/concurrency and unknown-project behaviour, matching what the engine serves. The declared daemon e2e scenarios (contract errors, protocol version, local access, remote token access) were extended against a real running daemon over real HTTP, proving local/remote parity while prior operations stay unchanged. New unit tests drive a real daemon; QA and the e2e gate passed, no tests were removed and no unrelated, temporary or documentation-reading tests were added. No blocking defect found.",
         "requirements": [
           {
             "requirement": "**AC-1**: Through the published daemon contract a client lists settings, reads one setting, stores a value and removes a stored value, and each accepted request returns one structured result naming the contract version.",
             "verdict": "pass",
-            "note": "api_settings serves all four operations inside the daemon (forwarding dispatch on api_settings.HANDLED_OPERATIONS); every accepted result goes through daemon_api.result_frame carrying api_version 1. Covered by tests/test_daemon_api_settings.py and the declared daemon e2e scenarios."
+            "note": "The four operations are registered in daemon_api (OPERATIONS, _PARAMS) and served through forwarding by api_settings; each accepted request returns the ordinary result frame carrying api_version, ok, kind, text and the operation's fields. Unit and e2e tests assert the version and the structured result for list, get, set and unset."
           },
           {
             "requirement": "**AC-2**: A client on the engine's own machine and a client reaching the engine from another machine under the access the owner grants receive the same content and the same refusal for the same settings requests, and a request the access rules refuse is refused exactly as for any other client operation.",
             "verdict": "pass",
-            "note": "Settings operations travel the same HTTP access path as every other operation (only token administration via `command token` is restricted from another machine). SettingsRemoteParityTest and the http_remote_token_access e2e scenario compare remote and local results and refusals, including the access-refusal status."
+            "note": "Settings operations are supervisor operations with no origin-dependent branch, so one handler serves local and token-authenticated remote requests. The remote-parity unit test compares identical list/get results and identical refusals, and the e2e remote token-access scenario compares remote and local payloads and refusals; the access-refusal path (no token over a forwarded remote request) returns 401 unauthorized as for any other operation."
           },
           {
             "requirement": "**AC-3**: A client speaking a contract version supported before this change is served as before, and existing client operations produce the results they produced before.",
             "verdict": "pass",
-            "note": "API_VERSION and SUPPORTED_VERSIONS stay (1,); no existing operation, parameter schema or result field changed; the operations are only added to the contract."
+            "note": "API_VERSION and SUPPORTED_VERSIONS remain 1 and no existing operation's parameters or behaviour were changed; the contract test exercises every base operation (existing plus new) and the protocol-version e2e scenario asserts supported_versions [1], unchanged existing results and unchanged settings state after a mismatched request."
           },
           {
             "requirement": "**AC-4**: Listing returns every setting the catalog declares with its catalog information, effective value and source; no value used only for testing and no setting the engine does not read appears, and settings that decide which engine or daemon a client talks to are absent and cannot be changed.",
             "verdict": "pass",
-            "note": "settings_store.catalog() is the sole source; tests confirm FORGEL_HOME/REGISTRY/JURISDICTIONS, the daemon address and token and the test-only markers are absent from keys and aliases, and settings_store does not read runtime names outside the catalog."
+            "note": "settings.list_entries iterates the whole CATALOG and Entry.as_dict exposes key, kind, validation, scope, description, secret, restart, aliases, default, has_default, value, source, stored, override, stored_value and present. Tests assert the listing equals the catalog and that forbidden bootstrap/test names (FORGEL_HOME, FORGEL_REGISTRY, FORGEL_JURISDICTIONS, the FORGEL_TEST_*/SCENARIO markers, daemon.address, daemon.token) appear neither as keys nor aliases, and that storing an arbitrary external name is refused."
           },
           {
             "requirement": "**AC-5**: With an outside override in force, listing reports that outside source as the effective one and shows the stored value beneath it; a setting with no override reports a stored value or the declared default as its source.",
             "verdict": "pass",
-            "note": "Entry reports source=environment, stored=true, override=true and stored_value; covered by test_an_environment_override_is_the_source_with_the_stored_value_beneath and the catalog precedence tests."
+            "note": "resolve() implements outside-over-stored-over-default and records stored_value and override; the unit test stores a value and reads it under a request environment override, asserting source=environment, stored=true, override=true and stored_value=docker, while the e2e local scenario asserts source=stored after a set and source=default after an unset."
           },
           {
             "requirement": "**AC-6**: Reading one setting matches the listing for it, and reading a name the catalog does not declare is refused with a documented structured error naming it and returns no value.",
             "verdict": "pass",
-            "note": "get_setting uses the same settings_store.entry path as list_entries; _setting_for refuses an unknown name with invalid_params, setting=<name>, reason=unknown_setting, with no value in the frame."
+            "note": "settings-get uses the same entry() path as the listing and the test asserts the single read equals the listing entry; an undeclared name raises invalid_params carrying setting=<name> and reason=unknown_setting with no value returned, asserted in both unit tests and the e2e contract-errors scenario."
           },
           {
             "requirement": "**AC-7**: Listing and reading settings complete while a long-running piece of work runs for a project, and a project-scoped setting is read and stored for the named or active project with a clear refusal when no project is available.",
             "verdict": "pass",
-            "note": "Settings operations are in forwarding.SUPERVISOR_OPERATIONS so they are never queued on a project lane; project resolution uses api_questions.scope_project (the named project or the session's project, never the daemon active project) and a project-scoped change with no project is refused with reason=no_project. Covered by the running-work and project-scope tests."
+            "note": "Settings operations belong to forwarding.SUPERVISOR_OPERATIONS and are never enqueued on a project lane; a unit test holds the project with preemption.project_work and completes listing and reading within a bounded time. Project scoping is covered for a named project, the session's project and another project, with a clear invalid_params refusal (reason no_project) when storing or removing a project-scoped setting without a project, while listing still reports the declared default."
           },
           {
             "requirement": "**AC-8**: A valid value for a declared setting is persisted and applied: a later read reports the stored value and, for an immediately applying setting, the new effective value; a setting that applies only after a restart says so in the outcome of the change.",
             "verdict": "pass",
-            "note": "settings_store.set_value validates, persists and re-reads; api_settings reports restart_required from the catalog restart flag and states a restart in the text. Covered by the restart and set-then-get tests."
+            "note": "set_value validates, parses and writes atomically (atomic replace for the TOML store and a 0600 secret file); _change_envelope reports changed, removed, restart_required, the resulting setting entry and states the restart in text for restart-flagged settings. Unit and e2e tests assert both an immediately applying setting (new effective value and source=stored on a later read) and a restart-requiring setting (restart_required true with restart stated in text)."
           },
           {
             "requirement": "**AC-9**: Storing or removing a value for an arbitrary name supplied from outside, or for a name that is only an override name of a declared setting, is refused with a documented structured error and leaves the stored configuration unchanged.",
             "verdict": "pass",
-            "note": "_setting_for accepts only canonical BY_KEY names, refuses an alias-only name with reason=override_name naming the canonical setting and an unknown name with reason=unknown_setting; the test compares the stored configuration bytes before and after."
+            "note": "_setting_for refuses names absent from BY_KEY and distinguishes override_name by alias scan, before any write; tests compare the engine configuration bytes before and after and assert reason unknown_setting or override_name for get, set and unset, including a bootstrap name and an arbitrary external name; the e2e contract-errors scenario covers both refusals and that the setting is unchanged."
           },
           {
             "requirement": "**AC-10**: A value that fails the setting's validation is refused with a documented structured error naming the setting and the reason, nothing is stored, the previous configuration stays intact and later operations are still served.",
             "verdict": "pass",
-            "note": "InvalidSettingError maps to invalid_params with setting and reason=invalid_value; the message states the rule and never echoes the rejected value (asserted for a plain value and a secret value); later reads still succeed."
+            "note": "InvalidSettingError is mapped to invalid_params carrying the setting name and reason=invalid_value; the message contains only the catalog's validation rule and never the rejected input. The test verifies identical configuration bytes, the previously stored value still read back, and the daemon still serving; the e2e scenario repeats the refusal and confirms the daemon keeps running and serving."
           },
           {
             "requirement": "**AC-11**: Removing a stored value falls back to an override supplied from outside when one is in force and otherwise to the declared default; removing a setting that has no stored value succeeds and reports the unchanged effective value and source.",
             "verdict": "pass",
-            "note": "settings_store.unset_value removes the stored entry and re-resolves; Change reports changed/removed false with the unchanged entry when nothing was stored. Covered by the unset tests, the e2e scenario and the settings catalog tests."
+            "note": "unset_value deletes the stored key, recomputes the entry and returns changed/removed false for a no-op with the unchanged effective value and source. Unit tests assert fallback to an environment override, fallback to the declared default, the no-op case, and a secret removal that leaves the outside value in force."
           },
           {
             "requirement": "**AC-12**: The content of a secret setting appears in no result, no error message, no engine record and no log of the four operations; listing and reading report only catalog information, presence, source and a masked value.",
             "verdict": "pass",
-            "note": "Entry masks value and stored_value for secrets and validation errors echo only the rule; the daemon records no request parameters for these operations and the test scans every file under the engine home and project control plus the daemon log for the secret."
+            "note": "secret_value rejects empty and multi-line values without echoing them; Entry reports value and stored_value as ********, hides the secret's default, and text/errors never interpolate the submitted value. The unit test dumps every frame, scans every file under the engine home and the project control folder except the secret store, and checks the collected daemon log for the secret and the rejected input."
           },
           {
             "requirement": "**AC-13**: Storing a secret setting puts the value in the engine's secret store and changes only the reported presence and source; removing it removes it from the secret store and reports it absent unless an override supplied from outside is in force.",
             "verdict": "pass",
-            "note": "write_secret/remove_secret operate on $FORGEL_HOME/secrets.toml (0600); the test asserts the store content, the masked results, and the presence and source after storing, overriding and unsetting."
+            "note": "write_secret and remove_secret touch only the 0600 secret store; tests assert the stored secret reports source=stored, present=true, ******** and that the secrets file exists with mode 0600 and is not written into the general configuration, that unset under an environment override reports source=environment with present=true, and that a further unset reports value null, source=none, present=false with the secret gone from the store."
           },
           {
             "requirement": "**AC-14**: Review of the published contract finds the four settings operations documented — accepted inputs, returned content and refusal outcomes — to the same completeness as the other operations, stating the contract version they belong to and matching what the engine serves.",
-            "verdict": "fail",
-            "note": "The four operations are documented with parameters, result fields and the invalid_params refusal fields and stated as part of version 1, but the `source` row of the Runtime settings field table (docs/daemon-api.md line 756) lists only `environment`, `stored` and `default`, while the engine serves `none` for a secret with nothing stored and no outside value (settings.UNSET, asserted by the task's own test: absent[\"setting\"][\"source\"] == \"none\"). The documented returned content therefore does not fully match what the engine serves."
+            "verdict": "pass",
+            "note": "docs/daemon-api.md adds a Runtime settings section (the setting object's fields, precedence and refusal fields), one subsection per operation with its parameters, result fields and refusals, states that these operations are part of contract version 1, and updates the versioning rule, the unknown-project sentence and the ordering/concurrency list to match the implementation. The documented field names, reason codes, parameters and result fields match settings.Entry, api_settings and the operation parameter schema exactly."
           }
         ],
-        "blocking": [
-          "docs/daemon-api.md (Runtime settings field table, `source` row): the contract lists only `environment`, `stored` and `default` as the values of `source`, but the engine returns `none` for a secret with nothing stored and no outside override (src/forgel/settings.py UNSET = \"none\", reported through src/forgel/api_settings.py and asserted in tests/test_daemon_api_settings.py). The published contract must document `none` so that the documented returned content matches what the engine serves."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned fail is consistent with the evidence: AC-14 requires the published contract to match what the engine serves, and the added contract text documents the `source` field with only three values while the engine serves a fourth (`none`), so the one blocking finding stands.",
+        "reason": "The returned pass verdict is consistent with the recorded evidence: every acceptance criterion is marked pass, QA status is pass, both recorded checks passed, and no blocking findings were raised.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "The added contract table in docs/daemon-api.md enumerates `source` as exactly `environment`, `stored` or `default`, omitting `none`; since the engine reports `none` for a secret with nothing stored and no outside value (and the task's own test asserts `source == \"none\"`), the documented returned content does not match what the engine serves, which is exactly what AC-14 requires. The verdict's fail therefore rests on a supported blocking finding.",
-            "evidence": "docs/daemon-api.md diff, Runtime settings field table, `source` row: \"`environment` (a value supplied from outside the stored configuration), `stored` (the stored configuration, or the engine secret store for a secret) or `default`\" — no `none`; AC-14: \"Review of the published contract finds the four settings operations documented ... matching what the engine serves.\""
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "docs/daemon-api.md (Runtime settings field table, `source` row): the contract lists only `environment`, `stored` and `default` as the values of `source`, but the engine returns `none` for a secret with nothing stored and no outside override (src/forgel/settings.py UNSET = \"none\", reported through src/forgel/api_settings.py and asserted in tests/test_daemon_api_settings.py). The published contract must document `none` so that the documented returned content matches what the engine serves.",
-            "text": "docs/daemon-api.md (Runtime settings field table, `source` row): the contract lists only `environment`, `stored` and `default` as the values of `source`, but the engine returns `none` for a secret with nothing stored and no outside override (src/forgel/settings.py UNSET = \"none\", reported through src/forgel/api_settings.py and asserted in tests/test_daemon_api_settings.py). The published contract must document `none` so that the documented returned content matches what the engine serves.",
-            "supported": true,
-            "reason": "The added contract table in docs/daemon-api.md enumerates `source` as exactly `environment`, `stored` or `default`, omitting `none`; since the engine reports `none` for a secret with nothing stored and no outside value (and the task's own test asserts `source == \"none\"`), the documented returned content does not match what the engine serves, which is exactly what AC-14 requires. The verdict's fail therefore rests on a supported blocking finding.",
-            "evidence": "docs/daemon-api.md diff, Runtime settings field table, `source` row: \"`environment` (a value supplied from outside the stored configuration), `stored` (the stored configuration, or the engine secret store for a secret) or `default`\" — no `none`; AC-14: \"Review of the published contract finds the four settings operations documented ... matching what the engine serves.\""
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -698,9 +682,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: Through the published daemon contract a client lists settings, reads one setting, stores a value and removes a stored value, and each accepted request returns one structured result naming the contract version.'; \"**AC-2**: A client on the engine's own machine and a client reaching the engine from another machine under the access the owner grants receive the same content and the same refusal for the same settings requests, and a request the access rules refuse is refused exactly as for any other client operation.\"; '**AC-3**: A client speaking a contract version supported before this change is served as before, and existing client operations produce the results they produced before.'; '**AC-4**: Listing returns every setting the catalog declares with its catalog information, effective value and source; no value used only for testing and no setting the engine does not read appears, and settings that decide which engine or daemon a client talks to are absent and cannot be changed.'; '**AC-5**: With an outside override in force, listing reports that outside source as the effective one and shows the stored value beneath it; a setting with no override reports a stored value or the declared default as its source.'; '**AC-6**: Reading one setting matches the listing for it, and reading a name the catalog does not declare is refused with a documented structured error naming it and returns no value.'; '**AC-7**: Listing and reading settings complete while a long-running piece of work runs for a project, and a project-scoped setting is read and stored for the named or active project with a clear refusal when no project is available.'; '**AC-8**: A valid value for a declared setting is persisted and applied: a later read reports the stored value and, for an immediately applying setting, the new effective value; a setting that applies only after a restart says so in the outcome of the change.'; '**AC-9**: Storing or removing a value for an arbitrary name supplied from outside, or for a name that is only an override name of a declared setting, is refused with a documented structured error and leaves the stored configuration unchanged.'; \"**AC-10**: A value that fails the setting's validation is refused with a documented structured error naming the setting and the reason, nothing is stored, the previous configuration stays intact and later operations are still served.\"; '**AC-11**: Removing a stored value falls back to an override supplied from outside when one is in force and otherwise to the declared default; removing a setting that has no stored value succeeds and reports the unchanged effective value and source.'; '**AC-12**: The content of a secret setting appears in no result, no error message, no engine record and no log of the four operations; listing and reading report only catalog information, presence, source and a masked value.'; \"**AC-13**: Storing a secret setting puts the value in the engine's secret store and changes only the reported presence and source; removing it removes it from the secret store and reports it absent unless an override supplied from outside is in force.\"; '**AC-14**: Review of the published contract finds the four settings operations documented — accepted inputs, returned content and refusal outcomes — to the same completeness as the other operations, stating the contract version they belong to and matching what the engine serves.'"
           ],
-          "at": "2026-12-31T19:36:08+00:00",
-          "verdict": "fail",
-          "findings": 1,
+          "at": "2026-12-31T19:44:31+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -739,21 +723,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned fail is consistent with the evidence: AC-14 requires the published contract to match what the engine serves, and the added contract text documents the `source` field with only three values while the engine serves a fourth (`none`), so the one blocking finding stands.",
+          "reason": "The returned pass verdict is consistent with the recorded evidence: every acceptance criterion is marked pass, QA status is pass, both recorded checks passed, and no blocking findings were raised.",
           "errors": [],
-          "at": "2026-12-31T19:36:21+00:00",
-          "verdict": "fail",
-          "findings": 1,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "docs/daemon-api.md (Runtime settings field table, `source` row): the contract lists only `environment`, `stored` and `default` as the values of `source`, but the engine returns `none` for a secret with nothing stored and no outside override (src/forgel/settings.py UNSET = \"none\", reported through src/forgel/api_settings.py and asserted in tests/test_daemon_api_settings.py). The published contract must document `none` so that the documented returned content matches what the engine serves.",
-              "text": "docs/daemon-api.md (Runtime settings field table, `source` row): the contract lists only `environment`, `stored` and `default` as the values of `source`, but the engine returns `none` for a secret with nothing stored and no outside override (src/forgel/settings.py UNSET = \"none\", reported through src/forgel/api_settings.py and asserted in tests/test_daemon_api_settings.py). The published contract must document `none` so that the documented returned content matches what the engine serves.",
-              "supported": true,
-              "reason": "The added contract table in docs/daemon-api.md enumerates `source` as exactly `environment`, `stored` or `default`, omitting `none`; since the engine reports `none` for a secret with nothing stored and no outside value (and the task's own test asserts `source == \"none\"`), the documented returned content does not match what the engine serves, which is exactly what AC-14 requires. The verdict's fail therefore rests on a supported blocking finding.",
-              "evidence": "docs/daemon-api.md diff, Runtime settings field table, `source` row: \"`environment` (a value supplied from outside the stored configuration), `stored` (the stored configuration, or the engine secret store for a secret) or `default`\" — no `none`; AC-14: \"Review of the published contract finds the four settings operations documented ... matching what the engine serves.\""
-            }
-          ],
+          "at": "2026-12-31T19:44:44+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -800,6 +775,19 @@
       "message": "The task wires the four runtime settings operations into the daemon contract cleanly: a new `api_settings` module serves `settings-list`, `settings-get`, `settings-set` and `settings-unset` inside the real daemon, the operations are added to the contract's operation and parameter tables, they are supervisor-routed so settings reads never queue behind project work, the engine's catalog, validation, precedence, restart flags and secret store stay the single owner, secret content never leaves the engine (verified by tests that scan files, frames and logs), local and remote access behave identically, and the contract stays at version 1. Unit tests and the declared daemon e2e scenarios (contract errors, protocol version, local HTTP access, remote token access) exercise the operations against a real daemon; the attributable diff contains no doc-reading test and no weakened or deleted test. One concrete defect remains in the published contract text: the `source` field is documented as one of three values (`environment`, `stored`, `default`), while the engine actually serves a fourth value, `none`, for a secret with nothing stored and no outside value — the task's own test asserts `source == \"none\"`. The contract therefore does not fully match what the engine serves, failing AC-14.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.27.0-alpha.2",
+      "tag": "v0.27.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.27.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
