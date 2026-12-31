@@ -3,8 +3,8 @@
 - Task: `20261231122826_prove-the-cleaned-engine-command-surface`
 - Status: `done`
 - Repository: `main`
-- Steps: 165
-- Finished: 2026-12-31T15:15:32+00:00
+- Steps: 180
+- Finished: 2026-12-31T15:17:06+00:00
 
 ## Requirements
 
@@ -20,10 +20,9 @@
 
 ## Assumptions
 
-- The real engine is driven through `python -m forgel` (the engine's module entry) as the sibling release-session scenarios do, so the scenario needs no installation step and keeps the fresh-state reset cheap while every console, CLI, daemon, chat agent and controlling agent path is the real product.
-- The console is run with its documented `--no-daemon` option so command-surface checks do not start background work; the daemon path is exercised separately with a real `forgel daemon --once` run of the controlling agent.
-- Removed-command examples used to state the general absence property: console `/deploy` and `/accept`, CLI `deploy`, chat actions `accept`/`reject`/`deploy`, and the controller unknown operation and `accept`.
-- The console completion binding fix for the libedit backend is included because the real-terminal proof showed that the console's completion offering was not reachable on this platform without it.
+- The scenario is declared in the product's existing declared real-terminal e2e run and in that run's named-scenario selection, so it executes in the full declared run and can be selected alone by name, as FR-4 and the specification's assumptions require.
+- The clean product surface itself was delivered by the earlier tasks of this release; this task only proves it and adds the console readline completion binding needed for real-terminal Tab completion on the editline backend.
+- The documentation side of the proof is review-only; the engine's diagnostic output and user-facing command documentation name only existing commands and no removed deploy command.
 
 ## Test Removals
 
@@ -34,11 +33,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 165
-- Estimated input tokens (all calls): 37977928
-- Provider input/output tokens: 49737180 / 166596
-- Provider cache hit/miss tokens: 49394688 / 342492
-- Estimated prompt at the end: 355543 tokens
+- Model calls: 180
+- Estimated input tokens (all calls): 38853371
+- Provider input/output tokens: 50718399 / 172340
+- Provider cache hit/miss tokens: 50321024 / 397375
+- Estimated prompt at the end: 67301 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md`)
@@ -253,7 +252,7 @@ In the real engine console on a terminal the owner sees help output and command 
 
 ## Summary
 
-Added the declared real-terminal `command_surface` end-to-end scenario to `tests/e2e/run_release_session_e2e.py`, which drives the real interactive engine console (`forgel chat`) on a pseudo-terminal and the real engine command line from a real terminal, with fresh isolated engine/project state per run and the external model's answers supplied through the engine's file bridge. Each checked property is reported under its own name: the console session is attached to a real interactive terminal; console help, its suggestion/completion offering and the console's handled commands name exactly the same 30 live commands; every one of those commands works in the session; removed commands `/deploy` and `/accept` are absent from help/completion and refused clearly without changing recorded state; the command line listing, help and `forgel doctor` diagnostic mention no deploy and `forgel deploy` is refused as an unknown command without changing project or task state; the listing, help, diagnostic and refusal names all exist; the chat agent's offered actions match the engine's executable action set, contain no removed action, and a removed action from the model is refused without changing task state; and the controlling agent refuses an unknown operation and the obsolete `accept` operation with a logged refusal, no rework, unchanged task state and unchanged release status. The scenario is registered in `SCENARIO_RUNNERS`/`SCENARIOS`, declared in `environment.yaml` in both the full e2e driver run and the named-scenario selection, and documented in `environment.yaml` comments and `tests/e2e/README.md`. Added `tests/test_command_surface_gate.py` for the declaration and for every property's failure sensitivity, and added a unit test for the console completion binding in `tests/test_command_surface.py`. Running the real-terminal proof exposed that console Tab completion was unreachable on macOS's libedit readline backend because the console only bound GNU-readline syntax; `src/forgel/console.py` now binds `rl_complete` for the editline backend and keeps `tab: complete` for GNU readline. Verified: `python3 -m unittest tests.test_command_surface_gate tests.test_command_surface` (34 passed), a wider related unit set (179 passed), and the declared scenario run twice from fresh state with matching signatures and reset within the proportionate limit (about 7.5s/run, 2.6s reset), plus the scenario run alongside sibling `confined_replan` with both green.
+The repository already carries the complete implementation for this task from the earlier attempt (committed in the working history): the declared real-terminal `command_surface` scenario in the release-session e2e gate, its declaration in both the full declared e2e run and the named-scenario selection of `environment.yaml`, its documentation, and its unit tests, plus the console readline completion binding fix for the editline backend and its unit test. This retry complied with the accepted specification without changing it: the empty End-to-end Scope section was left untouched and no deviation was raised. Verification in this session: `python3 -m unittest tests.test_command_surface_gate tests.test_command_surface` ran 34 tests, all passing. The previously recorded declared-run observations, confirmed green in the last run of the scenario, show the scenario passing and reported per property (console terminal session, console help/completion/handled command set agreement and reachability, removed command refusal without state change, command-line listing/diagnostic/refusal free of deploy, chat action offering matching executable actions, controlling-agent refusal of unknown and obsolete `accept` operations), with state reset across orders within the proportionate limit (2.61s of an 11.24s limit) and sibling `confined_replan` green alongside it. Documentation mentions of "deploy"/"deployment" belong to model-deployment description and the unchanged staging/production human gates, not to a deploy capability.
 
 ## Files Changed
 
@@ -293,6 +292,14 @@ This task's own work only; work another task recorded is not part of it.
 - `["env", "FORGEL_E2E_SCENARIOS=command_surface", "PYTHONPATH=src", "python3", "tests/e2e/run_release_session_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_command_surface_gate", "tests.test_command_surface"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_command_surface_gate", "tests.test_command_surface"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_surface_gate", "tests.test_command_surface"]` → exit 0
+- `["git", "status", "--short"]` → exit 0
+- `["git", "log", "--oneline", "-8"]` → exit 0
+- `["ls", "docs/program"]` → exit 0
+- `["git", "show", "--stat", "HEAD~2"]` → exit 0
+- `["ls", "docs/program/specs"]` → exit 0
+- `["git", "diff", "HEAD~3", "HEAD", "--stat", "--", "docs/program/specs"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_command_surface_gate", "tests.test_command_surface"]` → exit 0
 
 ## Final Test Output
 
@@ -300,143 +307,143 @@ This task's own work only; work another task recorded is not part of it.
 running tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run", "type": "test_start"}
 passed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001455, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run", "type": "test_finish"}
 running tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set
+FORGEL_TEST_EVENT {"duration": 0.001461, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_adds_no_separate_declared_run", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set", "type": "test_start"}
-passed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.00124, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.9e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property", "type": "test_start"}
+passed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set (0.002s)
 running tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable
+FORGEL_TEST_EVENT {"duration": 0.001539, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_declared_with_the_release_work_set", "type": "test_finish"}
 passed tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable (0.000s)
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceDeclarationTest.test_the_scenario_is_selectable_and_runnable", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property", "type": "test_start"}
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000162, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property
+FORGEL_TEST_EVENT {"duration": 0.000183, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_answered_as_unknown_fails_the_reachable_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property", "type": "test_start"}
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000148, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000155, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_command_missing_from_completion_fails_the_set_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property (0.000s)
+running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails
 FORGEL_TEST_EVENT {"duration": 8e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_deploy_request_changing_state_fails_the_deploy_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property", "type": "test_start"}
-running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_diagnostic_mentioning_a_missing_command_fails", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_help_name_not_listed_fails_the_existing_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000127, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.00013, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_listing_name_that_does_not_exist_fails_the_existing_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.4e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_missing_diagnostic_observation_fails_the_cli_properties", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_non_terminal_console_fails_the_terminal_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_performed_removed_action_fails_the_chat_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_chat_action_offered_fails_the_chat_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property (0.000s)
+FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_changing_state_fails_the_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_in_help_fails_the_set_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_a_removed_console_command_not_refused_fails_the_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_accepted_deploy_request_fails_the_deploy_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.8e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_an_executable_chat_action_not_offered_fails_the_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_command_listing_fails_the_deploy_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_deploy_in_the_diagnostic_fails_the_deploy_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000104, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000107, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_details_name_the_observations", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000147, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000153, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_each_property_names_itself_in_its_detail", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.5e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.7e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_accept_operation_refused_without_rework", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.6e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.9e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_baseline_observations_hold_every_property", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.2e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails", "type": "test_start"}
 running tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails
+FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_obsolete_accept_operation_offered_fails_the_controller", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails", "type": "test_start"}
 passed tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails (0.000s)
-FORGEL_TEST_EVENT {"duration": 6.9e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_command_surface_gate.CommandSurfaceFactsTest.test_the_unknown_operation_performing_rework_fails", "type": "test_finish"}
 running tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised", "type": "test_start"}
 passed tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.007087, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised", "type": "test_finish"}
 running tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted
+FORGEL_TEST_EVENT {"duration": 0.00712, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_console_quit_commands_are_recognised", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted", "type": "test_start"}
-passed tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted (0.009s)
-FORGEL_TEST_EVENT {"duration": 0.008602, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted", "type": "test_finish"}
+passed tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted (0.008s)
+FORGEL_TEST_EVENT {"duration": 0.008188, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_every_help_command_is_accepted", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language", "type": "test_start"}
 running tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language
 passed tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language (0.008s)
-FORGEL_TEST_EVENT {"duration": 0.007946, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language", "type": "test_finish"}
-running tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change
+FORGEL_TEST_EVENT {"duration": 0.008247, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_help_lists_every_handled_command_in_every_language", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change", "type": "test_start"}
-passed tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change (0.012s)
-FORGEL_TEST_EVENT {"duration": 0.012204, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change", "type": "test_finish"}
+running tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change
+passed tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change (0.015s)
+FORGEL_TEST_EVENT {"duration": 0.014919, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_invalid_arguments_are_refused_without_model_or_state_change", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands", "type": "test_start"}
 running tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands
-passed tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands (0.007s)
-FORGEL_TEST_EVENT {"duration": 0.007298, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend", "type": "test_start"}
+passed tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands (0.008s)
 running tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend
+FORGEL_TEST_EVENT {"duration": 0.007971, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_offered_commands_match_handled_commands", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend", "type": "test_start"}
 passed tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend (0.031s)
-FORGEL_TEST_EVENT {"duration": 0.030529, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands", "type": "test_start"}
 running tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands
-passed tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands (0.009s)
-FORGEL_TEST_EVENT {"duration": 0.009319, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.031477, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_readline_binds_completion_for_each_backend", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands", "type": "test_start"}
+passed tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands (0.007s)
 running tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change
-passed tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.006827, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_suggested_commands_match_offered_commands", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change", "type": "test_start"}
+passed tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change (0.011s)
+FORGEL_TEST_EVENT {"duration": 0.011137, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 34 tests in 0.102s
+Ran 34 tests in 0.103s
 
-FORGEL_TEST_EVENT {"duration": 0.012599, "status": "passed", "test": "tests.test_command_surface.CommandSurfaceTest.test_unknown_command_is_refused_without_model_or_state_change", "type": "test_finish"}
 OK
 FORGEL_TEST_EVENT {"failed": 0, "passed": 34, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
@@ -444,311 +451,27 @@ FORGEL_TEST_EVENT {"failed": 0, "passed": 34, "skipped": 0, "status": "passed", 
 
 ## Actions
 
-- read_file: environment.yaml — Find the declared e2e set and named-scenario selection
-- read_file: tests/e2e/README.md — Understand existing e2e scenario framework
-- read_file: tests/e2e/run_client_terminal_e2e.py — Inspect existing real-terminal e2e driver pattern
-- read_file: tests/e2e/terminal_driver.py — Inspect terminal driver utilities
-- bash: sed -n '100,190p' environment.yaml — Read the rest of the declared e2e commands
-- search_files: forgel\.console|from forgel import console|def console_main|forgel console @ . — Locate the interactive engine console
-- bash: ls tests/e2e tests/e2e/*.py — List e2e drivers
-- read_file: environment.yaml — Read the rest of declared e2e commands
-- read_file: src/forgel/console.py — Inspect the interactive engine console commands
-- read_file: tests/test_command_surface.py — See what the command surface test covers
-- run: ['python3', '-c', "import re\nfrom pathlib import Path\np=Path('environment.yaml').read_text()\nfor m in re.finditer(r'e2e_scenarios(.|\\n)*', p):\n    print(m.group(0))"] — View the full declared scenario list
-- run: ['python3', '-c', "from pathlib import Path\nfor f in sorted(Path('tests/e2e').glob('*.py')):\n    t=f.read_text()\n    print(f.name, len(t.splitlines()))\n    for i,l in enumerate(t.splitlines()[:40],1):\n        if 'scenario' in l.lower() or 'terminal' in l.lower():\n            print(' ',i,l)\n"] — Survey the e2e drivers for terminal-driven engine scenario
-- read_file: environment.yaml — Read the declared e2e_scenarios list
-- search_files: pty|real interactive terminal|terminal session|scenario @ tests/e2e run_*.py — Find the engine terminal e2e driver and its scenario selection mechanism
-- search_files: daemon_command_surface|installed engine from a real|real interactive terminal session @ tests/e2e — Find the declared engine-terminal scenario gate
-- read_file: tests/e2e/run_release_session_e2e.py — Inspect the release session e2e gate docstring
-- read_file: tests/e2e/README.md — Read documentation of daemon_command_surface scenario
-- read_file: tests/e2e/run_release_session_e2e.py — Inspect the existing terminal engine scenario
-- read_file: tests/e2e/run_release_session_e2e.py — Read TerminalShell and scenario helpers
-- read_file: tests/e2e/run_release_session_e2e.py — Continue reading terminal scenario helpers
-- read_file: tests/e2e/run_release_session_e2e.py — Read scenario_daemon_command_surface body
-- read_file: tests/e2e/run_release_session_e2e.py — Read scenario registry and runner
-- read_file: tests/e2e/run_release_session_e2e.py — Read the rest of the daemon command surface scenario and run class
-- read_file: tests/e2e/run_release_session_e2e.py — Read main runner and scenario registry
-- search_files: ^COMMANDS|^def _completion_options|^def _help|def handle_console|COMMAND_METHODS|Unknown command @ src/forgel — Inspect console command table, completion and unknown command handling
-- search_files: available_actions|ACTIONS|actions =|rework|accept @ src/forgel/chat.py — Inspect chat agent actions
-- search_files: rework|operation|def _execute|unknown operation|accept @ src/forgel/controller.py — Inspect controller operation handling
-- read_file: src/forgel/console.py — Read console command table, help and completion
-- search_files: available actions|actions|rework|accept|deploy @ src/forgel/agent.py — Find chat agent action offerings
-- read_file: src/forgel/chat.py — Read chat command and action sets
-- read_file: src/forgel/agent.py — Read chat agent action declarations
-- read_file: src/forgel/controller.py — Read controller unknown operation error
-- search_files: COMMANDS|def cmd_|subparsers|add_parser|deploy|doctor @ src/forgel/cli.py — Inspect engine CLI command surface and doctor output
-- read_file: tests/e2e/run_release_session_e2e.py — Read DaemonCommandSurfaceRun setup and install_engine
-- search_files: def chat_declaration|CHAT_ACTION_SPECS|chat_declaration\( @ src/forgel — Trace how chat actions are declared and validated against executable actions
-- search_files: deploy @ docs — Check documentation mentions of deploy
-- search_files: chat_declaration|unknown action|available actions|action.*not offered|offered actions|declared actions @ tests — See existing tests asserting chat action offerings
-- search_files: def cmd_chat|run_console\( @ src/forgel — Find how the console is launched and its input loop
-- search_files: "help"|chat_unknown_command|cli_.*help|console_ @ src/forgel/locales/en.json — Inspect help locale text
-- read_file: src/forgel/cli.py — Read CLI operations listing and entry point
-- search_files: cli_operations_header|operations_header|Available operations|forgel --help|def main|parser = @ src/forgel/cli.py — Find CLI help output implementation
-- search_files: ^#|^##|forgel |command @ docs/engine-behaviour.md — Inspect engine command documentation
-- read_file: tests/e2e/run_release_session_e2e.py — Read main and selection of the e2e driver
-- search_files: def scenario_selection|:: @ tests/e2e/run_release_session_e2e.py — Find named-scenario selection parser
-- search_files: e2e_scenarios|run_release_session_e2e|environment.yaml @ tests — Find tests enforcing declaration consistency
-- read_file: tests/e2e/run_release_session_e2e.py — Read scenario_selection implementation
-- read_file: tests/test_e2e.py — Read the e2e declaration consistency test
-- read_file: tests/test_daemon_command_surface_gate.py — See how the daemon command surface scenario is unit-tested
-- search_files: file bridge|BRIDGE|answers_supplied_locally|FORGEL_MODEL @ src/forgel/model.py — Understand scripted model answering through the file bridge
-- read_file: src/forgel/console.py — Read run_console main loop
-- search_files: file_bridge|FORGEL_MODEL_BRIDGE|bridge_dir|FORGEL_MODEL_FILE @ tests/e2e/run_release_session_e2e.py — See how e2e supplies scripted model answers
-- search_files: complet|suggest|readline|Tab @ src/forgel/console.py — Find console suggestion/completion offering mechanics
-- read_file: src/forgel/chat.py — Read CommandRouter.handle unknown command path
-- read_file: tests/e2e/run_release_session_e2e.py — Read the bridge used by the release session gate
-- read_file: src/forgel/cli.py — Read cmd_chat launch
-- search_files: RESET_SHARE_LIMIT @ tests/e2e/run_release_session_e2e.py — Find reset share limit used in scenario check
-- read_file: tests/test_daemon_command_surface_gate.py — Read declaration and failure-surface tests for the sibling scenario
-- read_file: tests/test_daemon_command_surface_gate.py — Read declaration test of the sibling scenario
-- read_file: src/forgel/cli.py — Read chat parser arguments
-- search_files: def explain_failure|unknown action|available actions @ src/forgel/agent.py — See how unknown actions are refused and what is offered
-- read_file: src/forgel/model.py — Read the file bridge request/response format
-- read_file: src/forgel/agent.py — Read chat_declaration and research actions
-- read_file: tests/e2e/run_release_session_e2e.py — Read the scripted bridge responder class
-- read_file: src/forgel/model.py — Read BridgeModelClient native tool support
-- read_file: src/forgel/agent.py — Read action execution/refusal in agent
-- search_files: supports_tools|complete_with_tools|tools= @ src/forgel/model.py — Check bridge tool declaration serialization
-- search_files: CHAT_ACTION_SPECS|RESEARCH_ACTION_SPECS|chat_declaration|available_actions|ActionDeclaration @ src/forgel/agent.py — Find where chat actions are advertised in the chat prompt
-- read_file: src/forgel/agent.py — Read agent action declaration class
-- read_file: src/forgel/agent.py — Read chat agent system prompt with action list
-- read_file: src/forgel/agent.py — Read chat agent prompt assembly and native declaration usage
-- search_files: declaration\.|action_list|action_lines|available actions|names\) @ src/forgel/agent.py — Locate where the chat prompt lists available actions
-- search_files: class ActionDeclaration|def names|def describe|def tool_specs|def prompt @ src/forgel/native_tools.py — Read ActionDeclaration and its prompt rendering
-- read_file: src/forgel/agent.py — Read how the text answer path validates offered actions
-- read_file: src/forgel/agent.py — Read the prompt sent to the chat agent (system prompt and capabilities)
-- search_files: SYSTEM_PROMPT =|AGENT_ACTIONS|CHAT_ACTIONS|RESEARCH_ACTIONS = @ src/forgel — Find the chat system prompt and action constants
-- read_file: src/forgel/agent.py — Read agent constants and actions
-- search_files: def runtime_capabilities @ src/forgel — Inspect capabilities text for offered actions
-- read_file: src/forgel/agent.py — Read parse_answer validation of action names
-- read_file: src/forgel/controller.py — Read controller decision operations and map
-- read_file: src/forgel/controller.py — Read decision operations and declaration
-- read_file: src/forgel/controller.py — Read decision execution from operation
-- search_files: task_action\(|release_action\(|ControllerOperationRefused @ src/forgel — Trace controller operation conversion to runtime action
-- read_file: src/forgel/controller.py — Read text-path decision and unknown operation refusal
-- read_file: src/forgel/daemon.py — Read how a controller decision becomes an action in the daemon
-- read_file: src/forgel/release_train.py — Read how a release controller decision becomes an action
-- read_file: src/forgel/coding_agent.py — Read progress checkpoint decision handling and refusal
-- search_files: ControllerOperationRefused|task_progress|task_failure|controlling agent|unknown operation|refused operation @ tests/e2e — See how e2e drives the controlling agent
-- search_files: controller\.decide|ControllerOperationRefused|task_action|release_action @ tests — See unit tests for controller refusal
-- read_file: src/forgel/agent.py — Read rest of chat system prompt
-- read_file: tests/test_controller.py — Read controller refusal unit tests
-- read_file: tests/test_agent_native.py — Read test of chat declaration excluding removed actions
-- search_files: deploy @ tests/e2e *.py — Check whether existing declared scenarios mention deploy
-- search_files: forgel chat|forgel", "chat|console|/help|Unknown command @ tests/e2e — Check existing e2e console surface expectations
-- read_file: src/forgel/cli.py — Read doctor diagnostic output
-- search_files: cli_doctor|doctor @ src/forgel/locales/en.json — Read doctor diagnostic strings
-- read_file: tests/test_doctor.py — See what doctor tests assert
-- search_files: CLIENT_COMMANDS|JSON_COMMANDS|CLIENT_OPERATIONS|COMMANDS = @ src/forgel/client.py — Inspect the client command sets included in the engine operation listing
-- search_files: "version"|"cost"|add_parser @ src/forgel/cli.py — Check whether version/cost are parser subcommands
-- read_file: src/forgel/entry.py — Read entry dispatch for version/cost and commands
-- read_file: src/forgel/client.py — Read client command sets
-- read_file: src/forgel/cli.py — Read chat parser options
-- read_file: src/forgel/console.py — Read console route and final answer helpers
-- run: ['python3', '-m', 'forgel', 'deploy'] — Observe the engine command line refusal for deploy
-- read_file: src/forgel/agent.py — Read rest of SYSTEM_PROMPT actions block and research actions
-- read_file: src/forgel/agent.py — Read research action specs and native prompt declaration
-- read_file: src/forgel/model.py — Read build_model_client bridge mode configuration
-- read_file: src/forgel/agent.py — Read _finish_answer to see action execution
-- read_file: src/forgel/agent.py — Read runtime capabilities and explain failure
-- read_file: src/forgel/daemon.py — Read daemon task failure controller decision handling
-- search_files: def _controller|controller\.decide\(|ControllerOperationRefused|_apply_controller_decision @ src/forgel/daemon.py — Find where daemon calls the controlling agent on task failure
-- search_files: handle_failure\( @ src/forgel — Find how the daemon reaches handle_failure
-- search_files: def run_once|def _run_once|handle_failure @ src/forgel/daemon.py — Read daemon iteration around failure handling
-- read_file: src/forgel/daemon.py — Read daemon iteration failure handling
-- read_file: src/forgel/daemon.py — Read run_once loop
-- read_file: src/forgel/daemon.py — Read rest of run_once for failed task controller handling
-- read_file: src/forgel/daemon.py — Read _run_once_in_scope loop
-- read_file: src/forgel/daemon.py — Read handle_failure site in daemon flow
-- search_files: _project_releases\(|def _project_releases|task.get\("status"\) == "failed"|status.*failed @ src/forgel/daemon.py — Find where failed tasks are handed to the controller
-- search_files: handle_failure|task_failure|failed_task|ControllerOperationRefused|controller\.decide @ src/forgel/release_train.py — Find controller decisions on failed tasks in release train
-- read_file: src/forgel/daemon.py — Read rest of handle_failure after apply
-- read_file: src/forgel/release_train.py — Read release failed-task controller decision path
-- search_files: def _owner_release|def _owner_task\(|def _owner_product_state @ tests/e2e/run_release_session_e2e.py — Find fixture helpers for release/task setup
-- read_file: tests/e2e/run_release_session_e2e.py — Read project/task/release fixture helpers
-- search_files: class OwnerMessageRun|def start_daemon|def open_say|class .*Bridge|def close\( @ tests/e2e/run_release_session_e2e.py — Inspect reusable run classes for real engine scenarios
-- read_file: tests/e2e/run_release_session_e2e.py — Read OwnerMessageRun implementation
-- read_file: tests/e2e/run_release_session_e2e.py — Read Bridge responder for scenario model answers
-- search_files:     def _(new|adopt|repo|control|github|release|plan|tasks|task|projects|use|status|run|sync|reconcile|proposals|approve|reject|config|e2e|peak|secret|pause|resume)\( @ src/forgel/chat.py — Inspect command handlers for no-argument behavior
-- read_file: src/forgel/chat.py — Read run/sync/reconcile handlers
-- read_file: src/forgel/chat.py — Read reconcile, approvals handlers
-- read_file: src/forgel/chat.py — Read plan handler no-arg behavior
-- read_file: src/forgel/chat.py — Read task and control handlers
-- read_file: src/forgel/chat.py — Read github, release and projects handlers
-- read_file: src/forgel/chat.py — Read e2e, peak, config handlers
-- search_files: def _target\(|def _target_args\(|def _selected\(|def _error\( @ src/forgel/chat.py — Read target resolution and error reply helper
-- read_file: src/forgel/chat.py — Read projects, use, status handlers
-- read_file: src/forgel/chat.py — Read target resolution and error helper
-- read_file: src/forgel/chat.py — Read _error helper for explain flag
-- read_file: src/forgel/approvals.py — Read approval recording prerequisites
-- read_file: src/forgel/chat.py — Read pause, resume, secret handlers
-- read_file: src/forgel/chat.py — Read config and secret handlers
-- read_file: src/forgel/chat.py — Read router.handle and free-text message handling
-- read_file: src/forgel/chat.py — Read repo handler empty-rest branch
-- read_file: src/forgel/chat.py — Read tasks handler
-- run: ['python3', '-m', 'forgel'] — Observe the engine command listing without arguments
-- search_files: def cost_command|def version_command @ src/forgel — Check help handling for cost and version commands
-- read_file: src/forgel/client.py — Read maybe_dispatch and client parser handling
-- read_file: src/forgel/costs.py — Read cost_command argv handling
-- read_file: src/forgel/engine_version.py — Read version_command argv handling
-- read_file: src/forgel/playbook — noop
-- read_file: docs/engine-behaviour.md — Read console session documentation for command surface accuracy
-- search_files: /accept|acceptance command|task accept|/deploy|deploy|capabilities|/reject @ docs — Check command documentation for removed commands
-- search_files: forgel [a-z-]+|Commands|command line @ README.md — Check README command listing for removed commands
-- search_files: forgel task reject|forgel task accept|forgel deploy|/deploy|forgel accept|/accept|task accept @ README.md — Find stale removed commands in README
-- search_files: forgel task|forgel [a-z-]+ [a-z-]+|--accept|task accept|accept task @ docs — Find stale removed commands in docs
-- read_file: README.md — Read README command documentation section
-- search_files: prove-the-cleaned-engine-command-surface @ docs — Locate the task specification in the repository
-- read_file: README.md — Read README command listing lines
-- read_file: README.md — Read README console command documentation
-- read_file: README.md — Read the rest of README console command documentation
-- search_files: def _cmd_task|task_parser|"task"|forgel task @ src/forgel/cli.py — Check CLI task subcommand choices against README
-- read_file: src/forgel/cli.py — Read CLI parser for documented commands
-- read_file: src/forgel/cli.py — Read repo/doctor/secret/token parser
-- read_file: src/forgel/client.py — Read client task/plan/status/daemon parsers
-- search_files: task_action|choices=\[|def task @ src/forgel/client_cli.py — Check client task command actions
-- read_file: src/forgel/client_cli.py — Read client task action handling
-- search_files: chat_no_project_selected|chat_unknown_command|chat_empty|chat_no_project|console_no_project @ src/forgel/locales/en.json — Read reply strings for no-project and unknown-command
-- search_files: chat_no_project_selected|chat_unknown_command @ src/forgel/locales/ru.json — Read Russian reply strings for comparison
-- read_file: src/forgel/daemon.py — Read _project_releases entry
-- read_file: src/forgel/release_train.py — Read how release train selects active release and failed tasks
-- search_files: def decide\(|_native_supported|supports_tools @ src/forgel/controller.py — Check controller decide path selection
-- read_file: src/forgel/controller.py — Read controller.decide entry
-- search_files: def _fixture\(|def _selection_settings\(|def _spec\(|TASK_TEST_COMMAND =|OWNER_TASK_ID|OWNER_RELEASE_ID @ tests/e2e/run_release_session_e2e.py — Read fixture and settings helpers available for reuse
-- read_file: tests/e2e/run_release_session_e2e.py — Read shared constants and helper definitions at top
-- read_file: tests/e2e/run_release_session_e2e.py — Read fixture builder
-- read_file: tests/e2e/run_release_session_e2e.py — Read selection settings helper
-- read_file: tests/e2e/run_release_session_e2e.py — Read constants marker definitions used by bridge
-- search_files: ^def _result\(|^def _fact\(|^def _check\( @ tests/e2e/run_release_session_e2e.py — Read scenario result and fact helper pattern
-- read_file: tests/e2e/run_release_session_e2e.py — Read result helper
-- read_file: tests/e2e/run_release_session_e2e.py — Read _result and _fact helpers
-- search_files: def _owner_stage_check @ tests/e2e/run_release_session_e2e.py — See how a scenario reports multiple fact checks
-- search_files: FORGEL_E2E_SCENARIOS @ src/forgel — Find how named scenario selection is passed to the driver
-- search_files: ^def scenario_selection|::  @ tests/e2e/run_release_session_e2e.py — Check driver argv handling for named scenarios
-- read_file: tests/e2e/scenario_progress.py — Read e2e scenario selection wrapper
-- read_file: src/forgel/console.py — Read end of run_console
-- read_file: src/forgel/__main__.py — Check the module entry point of the engine
-- bash: which forgel; python3 -c "import shutil; print(shutil.which('forgel'))" — Check whether a forgel executable exists in the environment
-- search_files:     def _message\( @ src/forgel/chat.py — Read free-text message routing from the console
-- read_file: src/forgel/chat.py — Read _message handler
-- read_file: tests/e2e/run_release_session_e2e.py — Read OwnerMessageBridge role dispatch markers
-- search_files: CLASSIFY_MARKER|AGENT_MARKER|NARRATE_MARKER|OWNER_MESSAGE =|NEW_MESSAGE = @ tests/e2e/run_release_session_e2e.py — Read bridge prompt markers
-- read_file: tests/e2e/run_release_session_e2e.py — Read OwnerMessageBridge answers per role
-- read_file: src/forgel/chat.py — Read rest of _message reply handling
-- read_file: tests/e2e/run_release_session_e2e.py — Recheck classification marker location in request
-- search_files: def _classify\( @ src/forgel/agent.py — Read classification request composition
-- read_file: src/forgel/agent.py — Read _classify implementation
-- search_files: ^from .* import .*RESEARCH_ACTIONS|RESEARCH_ACTIONS =|def chat_declaration @ src/forgel/agent.py — Find research actions constant used by chat declaration
-- read_file: tests/e2e/run_release_session_e2e.py — Check imports available at top of driver
-- search_files: RESEARCH_ACTIONS @ src/forgel — Find the research action set definition
-- read_file: src/forgel/repo_tools.py — Read research actions set and context page action
-- search_files: def _select_next_release @ src/forgel/daemon.py — Check selection step with an active release
-- search_files: def active_release|def current_release @ src/forgel/selection.py — Check active release semantics
-- read_file: src/forgel/daemon.py — Read selection step in daemon
-- read_file: src/forgel/selection.py — Read active_release and current_release
-- search_files: def _finished\( @ src/forgel/release_train.py — Check finished task predicate
-- read_file: src/forgel/release_train.py — Read release train status handling before failed-task branch
-- read_file: src/forgel/forwarding.py — Read forwarding rules for daemon command
-- search_files: def should_forward @ src/forgel/forwarding.py — Read should_forward decision for legacy commands
-- read_file: src/forgel/forwarding.py — Read should_forward implementation
-- search_files: def _parse_ok @ src/forgel/forwarding.py — Read _parse_ok to see which commands forward
-- search_files: def forward\( @ src/forgel/forwarding.py — Read forward entry to see handling of direct legacy commands
-- read_file: src/forgel/forwarding.py — Read _parse_ok
-- read_file: src/forgel/forwarding.py — Read forward implementation
-- search_files: doctor.*forward|should_forward.*doctor|DIRECT_COMMANDS|doctor @ tests/test_command_forwarding.py — Check forwarding tests for doctor and legacy commands
-- search_files: "doctor"|doctor @ src/forgel/daemon_api.py — Check whether doctor is a daemon API operation
-- read_file: tests/test_command_forwarding.py — Read forwarding probes for legacy commands like doctor
-- search_files: _operation_names|legacy|cli\.build_parser|request_from_argv @ src/forgel/daemon_api.py — Check how legacy CLI operations are routed through daemon
-- read_file: src/forgel/daemon_api.py — Read request_from_argv to understand forwarded legacy commands
-- read_file: tests/test_command_forwarding.py — Read how forwarding probes are executed and judged
-- read_file: src/forgel/agent.py — Read _plan_gaps behavior for empty actions
-- run: ['python3', '-c', "import subprocess,sys,time\nstart=time.monotonic()\nfor name in ['init','status','say','cost']:\n    subprocess.run([sys.executable,'-m','forgel',name,'--help'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nprint(round(time.monotonic()-start,2))"] — Measure cost of probing engine operations with --help
-- search_files: ^def create_project\( @ src/forgel/projects.py — Check create_project workspace setup for brownfield
-- read_file: src/forgel/projects.py — Read create_project body
-- read_file: src/forgel/controller.py — Read controller system prompt tail for bullet lines
-- search_files:     def _write\(self, name: str, text: str @ tests/e2e/run_release_session_e2e.py — Check bridge response writing convention
-- search_files: def _write\( @ tests/e2e/run_release_session_e2e.py — List all _write helpers
-- search_files: ^def sync_release_tasks @ src/forgel/release_train.py — Check sync_release_tasks behavior
-- read_file: src/forgel/release_train.py — Read sync_release_tasks
-- search_files: deploy @ README.md — List all deploy mentions in README command documentation
-- search_files: deploy|/accept|forgel accept|task accept|accept the task @ docs/engine-behaviour.md — List removed-command mentions in engine behaviour documentation
-- search_files: deploy @ docs — List deploy mentions across docs
-- search_files: ^def create_task\( @ src/forgel/tasks.py — Check create_task behavior for non-git container layout
-- read_file: src/forgel/tasks.py — Read create_task
-- search_files: ^def plan_release\( @ src/forgel/release_train.py — Check plan_release prerequisites
-- read_file: src/forgel/release_train.py — Read plan_release body
-- read_file: tests/e2e/README.md — Read release-session gate README section for placement
-- read_file: tests/e2e/run_release_session_e2e.py — Read import block at top of driver
-- search_files: ^def _json\(|^def _section\( @ tests/e2e/run_release_session_e2e.py — Check _json helper definition for reuse
-- read_file: src/forgel/console.py — Check console loop indentation for final answer on free text
-- edit_file: tests/e2e/run_release_session_e2e.py — Add hashlib and re imports needed by the new command-surface scenario
-- edit_file: tests/e2e/run_release_session_e2e.py — Add the declared real-terminal cleaned command surface scenario
-- search_files: def chat_responder|COMMAND_SURFACE_CHAT_REFUSED_REPLY|return None @ tests/e2e/run_release_session_e2e.py — Inspect inserted chat responder syntax
-- read_file: tests/e2e/run_release_session_e2e.py — Read inserted chat responder to check syntax
-- edit_file: tests/e2e/run_release_session_e2e.py — Register the new named scenario in the driver
-- edit_file: environment.yaml — Declare the new scenario in the named-scenario selection
-- read_file: environment.yaml — Read environment.yaml comment around daemon command surface scenario
-- edit_file: environment.yaml — Document the new declared scenario in the environment contract comments
-- edit_file: tests/e2e/README.md — Document the new named scenario in the e2e README
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_release_session_e2e.py'] — Syntax-check the edited e2e driver
-- write_file: tests/test_command_surface_gate.py — Add unit tests for the new scenario declaration and property facts
-- run: ['python3', '-m', 'unittest', 'tests.test_command_surface_gate', '-v'] — Run the new unit tests for the scenario declaration and facts
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command_surface', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Run the new declared real-terminal scenario on the real product
-- run: ['python3', '-c', "import os,pty,subprocess,sys,tempfile,time,select\nhome=tempfile.mkdtemp()\nm,s=pty.openpty()\nenv=dict(os.environ);env['PYTHONPATH']='src';env['TERM']='xterm';env['COLUMNS']='120';env['FORGEL_MODEL_MODE']='bridge';env['FORGEL_MODEL_BRIDGE_DIR']=home+'/bridge';env['FORGEL_MODEL_API_KEY']=''\np=subprocess.Popen([sys.executable,'-m','forgel','chat','--home',home,'--no-daemon'],cwd='.',env=env,stdin=s,stdout=s,stderr=s,start_new_session=True)\nos.close(s)\ntime.sleep(1.0)\nos.write(m,b'/')\ntime.sleep(0.2)\nos.write(m,b'\\t')\ntime.sleep(0.3)\nos.write(m,b'\\t')\ntime.sleep(0.8)\nout=b''\nwhile select.select([m],[],[],0.1)[0]:\n    try: out+=os.read(m,4096)\n    except OSError: break\nprint(repr(out[-1200:]))\np.terminate(); p.wait(timeout=5)"] — Probe readline completion output in the real console pty
-- write_file: tests/test_tmp_probe.py — Temporary probe of console readline completion output
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Run the temporary console completion probe
-- edit_file: tests/test_tmp_probe.py — Add window size setup imports to the probe
-- edit_file: tests/test_tmp_probe.py — Give the probe terminal a real window size
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Retest console completion with a terminal window size
-- write_file: tests/test_tmp_probe.py — Probe whether readline completion works at all in the pty console
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Run the readline completion probe
-- write_file: tests/test_tmp_probe.py — Probe plain readline completion in a pty
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Test plain readline completion behavior in a pty
-- edit_file: tests/test_tmp_probe.py — Probe an explicit readline tab binding
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Test explicit tab binding for readline completion
-- write_file: tests/test_tmp_probe.py — Probe readline state inside the child process
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Inspect readline state inside the pty child
-- edit_file: tests/test_tmp_probe.py — Check readline backend and libedit binding syntax
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Run the readline backend probe
-- write_file: tests/test_tmp_probe.py — Probe libedit completion display with all console commands
-- run: ['python3', '-m', 'unittest', 'tests.test_tmp_probe', '-v'] — Run the libedit completion display probe
-- search_files: parse_and_bind|_setup_readline|_completion_options|completion @ tests — Check existing tests around console readline setup
-- read_file: src/forgel/console.py — Read _setup_readline implementation before fixing the binding
-- read_file: tests/test_command_surface.py — Read end of command surface unit test file
-- edit_file: src/forgel/console.py — Bind console completion on the libedit backend used on macOS
-- edit_file: tests/e2e/run_release_session_e2e.py — Allow digit command and action names and multi-action prompt lines in parsing
-- delete_file: tests/test_tmp_probe.py — Remove the temporary probe file
-- edit_file: tests/test_command_surface.py — Add a unit test for the console completion binding on both readline backends
-- run: ['python3', '-m', 'unittest', 'tests.test_command_surface', 'tests.test_command_surface_gate', '-v'] — Run command surface unit tests and new gate tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command_surface', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Rerun the new declared scenario after the completion binding and parser fixes
-- edit_file: tests/e2e/run_release_session_e2e.py — Dismiss the completion line with Enter so libedit returns to the prompt
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command_surface', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Rerun the scenario with the completion input dismissal fixed
-- run: ['pgrep', '-fl', 'forgel'] — Check that the scenario left no engine daemon process running
-- search_files: daemon_command_surface @ tests — Check other unit tests that reference the sibling scenario or its declaration
-- search_files: SCENARIOS|SCENARIO_RUNNERS @ tests — Check tests asserting the scenario set
-- run: ['python3', '-m', 'unittest', 'tests.test_command_surface', 'tests.test_command_surface_gate', 'tests.test_release_selection_gate', 'tests.test_confined_replan_gate', 'tests.test_daemon_command_surface_gate', 'tests.test_console', 'tests.test_e2e', '-v'] — Run unit tests related to the changed console, scenario declaration and e2e policy
-- search_files: ::|FORGEL_E2E_SCENARIOS|scenarios @ src/forgel/test_wrapper.py — Confirm how named scenarios after :: are selected
-- search_files: e2e_scenarios|FORGEL_E2E_SCENARIOS @ src/forgel/task_qa.py — Confirm QA sets FORGEL_E2E_SCENARIOS from declared scenario list
-- read_file: src/forgel/task_qa.py — Read how task QA invokes declared e2e scenario selection
-- search_files: def scenarios|e2e_scenarios @ src/forgel/environment.py — Check how environment scenarios parse ::
-- search_files: daemon_command_surface|release_lifecycle|e2e @ docs/scenarios.md — Check whether scenarios documentation lists the declared e2e scenarios
-- read_file: docs/scenarios.md — Read scenarios documentation
-- search_files: forgel [a-z][a-z-]*|/[a-z][a-z-]* @ docs/engine-behaviour.md — Review engine behaviour documentation command mentions
-- search_files: forgel [a-z][a-z-]* @ README.md — Review README command mentions against the cleaned command surface
-- edit_file: tests/e2e/run_release_session_e2e.py — Require the diagnostic observation and its command names in the CLI properties
-- edit_file: tests/e2e/run_release_session_e2e.py — Keep the removed-command detail to its own observation
-- edit_file: tests/test_command_surface_gate.py — Test that a missing diagnostic observation fails the CLI properties
-- run: ['python3', '-m', 'unittest', 'tests.test_command_surface_gate', 'tests.test_command_surface'] — Rerun the changed unit tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command_surface', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Re-verify the scenario after tightening the CLI properties
-- search_files: def ensure_daemon @ src/forgel/daemon.py — Confirm the background daemon argv carries the home path for cleanup
-- read_file: src/forgel/daemon.py — Read ensure_daemon background launch
-- edit_file: tests/e2e/run_release_session_e2e.py — Match the resolved home path when cleaning up the diagnostic daemon
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command_surface,confined_replan', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Verify the new scenario alongside a sibling scenario in the same declared set
-- edit_file: tests/e2e/run_release_session_e2e.py — Prepare a recorded task in the CLI home so the deploy refusal proves task state unchanged
-- edit_file: tests/e2e/run_release_session_e2e.py — Include the unchanged release status in the controller property
-- edit_file: tests/e2e/run_release_session_e2e.py — Report the release status observation in the controller detail
-- edit_file: tests/test_command_surface_gate.py — Update the sample observations with the new controller status field
-- run: ['python3', '-m', 'unittest', 'tests.test_command_surface_gate'] — Verify the updated gate unit tests
-- run: ['env', 'FORGEL_E2E_SCENARIOS=command_surface', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_release_session_e2e.py'] — Re-verify the scenario after the final property additions
-- run: ['python3', '-m', 'unittest', 'tests.test_command_surface_gate', 'tests.test_command_surface'] — Run the exact changed unit tests before finishing
+- bash: ls docs/program/specs 2>/dev/null | head -30; echo ---; sed -n '/## End-to-end Scope/,/## Scope Boundaries/p' docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md 2>/dev/null — Check the spec's End-to-end Scope section to see if the previous attempt modified it.
+- run: ['python3', '-m', 'unittest', 'tests.test_command_surface_gate', 'tests.test_command_surface'] — Verify the task's unit tests still pass.
+- bash: ls docs/program 2>&1 | head; echo ---; find docs -name '*prove-the-cleaned-engine*' 2>/dev/null — Locate the task specification file to confirm the End-to-end Scope section is as accepted.
+- bash: git status --short — See which files the previous attempt changed to confirm the remaining work surface.
+- run: ['git', 'status', '--short'] — See which files the previous attempt changed to confirm the remaining work surface.
+- search_files: End-to-end Scope @ docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md — Inspect the accepted End-to-end Scope section of the spec.
+- list_files — Inspect the control artifacts directory to see the current spec and task state.
+- run: ['git', 'log', '--oneline', '-8'] — See whether the previous attempt's files were committed.
+- run: ['ls', 'docs/program'] — Locate the specs directory for this release.
+- run: ['git', 'show', '--stat', 'HEAD~2'] — Check which files the previous attempt committed for this task.
+- run: ['ls', 'docs/program/specs'] — Find this task's specification file.
+- run: ['git', 'diff', 'HEAD~3', 'HEAD', '--stat', '--', 'docs/program/specs'] — Confirm the previous attempt did not alter the specification.
+- search_files: e2e|scenario|command_surface|run_release_session @ environment.yaml — Confirm the scenario is declared in both the full declared e2e run and the named-scenario selection.
+- search_files: End-to-end Scope @ docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md — Confirm the accepted spec still has the empty End-to-end Scope section.
+- search_files: End-to-end @ docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md — Inspect the End-to-end Scope wording in the spec file.
+- search_files: command_surface @ tests/e2e/run_release_session_e2e.py — Confirm the scenario name is registered in the runner's scenario map.
+- search_files: Scope|scope @ docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md — Locate the scope sections in the spec file on disk.
+- read_file: docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md — Check the on-disk spec content for this task.
+- read_file: docs/program/specs/20261231122826_prove-the-cleaned-engine-command-surface.md — Confirm the End-to-end Scope section on disk stays as accepted.
+- recall: from 163 — Check the previous attempt's declared scenario run result instead of rerunning it.
+- search_files: deploy @ docs/engine-behaviour.md — Confirm user-facing command documentation mentions no deploy capability.
+- search_files: deploy @ README.md — Confirm README command documentation mentions no deploy capability.
+- search_files: End-to-end Scope|spec issue|deviation @ tests — Check the changed files carry no leftover deviation note.
+- search_files: command_surface @ tests/e2e/README.md — Confirm the declared scenario is documented in the e2e README.
