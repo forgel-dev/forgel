@@ -125,7 +125,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -142,11 +142,15 @@
     {
       "status": "running",
       "at": "2026-12-31T20:51:27+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T21:00:46+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T20:23:46+00:00",
-  "finished_at": "2026-12-31T20:51:26+00:00",
+  "finished_at": "2026-12-31T21:00:46+00:00",
   "result": {
     "summary": "Added the Forgel Code configuration command across the interactive session and the one-shot CLI, over the engine's runtime settings operations.\n\nWhat changed:\n- New `forgel_code/config.py` centralizes the four operations (`settings-list`, `settings-get`, `settings-set`, `settings-unset`), command parsing (`/config [list|get|set|unset]`), grouping by the engine-reported scope (engine, project, secret), readable rendering of values, sources, environment overrides, stored values, descriptions, scope/secrecy/restart information and restart notices, engine-refusal text, secret scrubbing and a no-echo terminal secret reader. The client validates nothing itself: the engine owns the catalog, validation, precedence and secret store.\n- Interactive session: `/config` opens a grouped settings panel showing each setting's name, effective value, origin, description, scope, secrecy and restart flags; arrows move, Enter edits, `r` resets (unset) and Escape closes back to a usable input window. `/config list|get|set|unset` run as text operations through the worker queue. A secret setting is always asked for without echo (hidden prompt, keys never reach the composer, transcript or input history); an inline value after a secret setting's name is discarded and never displayed or stored; refusals repeat the engine's reason with the value scrubbed. Configuration answers render as plain client notices so the engine's mask is shown exactly and Markdown does not alter it.\n- One-shot CLI: `forgel-code config list|get|set|unset` with readable text by default and the existing single-JSON-object envelope under `--json`; non-zero exit with a structured failure report for refusals and invalid/incomplete input; secret values are prompted for on stderr without echo when not supplied, and never appear in output or failure reports. Remote targets use the same Daemon channel.\n- Remote daemon failures now carry the engine's extra structured refusal fields (setting/reason/parameter) so remote refusals show the same reason as local ones.\n- SDK dependency raised to `sdk>=0.3.0-alpha.1` (the SDK version carrying the settings operations); README configuration documentation and `docs/engine-contract.md` settings contract updated.\n- New contract-faithful stand-in `tests/settings_engine.py` and `tests/test_config.py` covering the interactive operations and panel, secrets without echo and never kept, origin/override/restart/catalog information, no caching/no config file/no environment mutations, connection settings excluded, CLI readable and structured forms, failures, no-echo secret entry on a pty, and local vs remote targets. Existing `test_cli`, `test_extras` and `test_packaging` expectations were updated for the added command and SDK requirement without dropping other assertions.",
     "files_changed": [
