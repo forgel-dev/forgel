@@ -85,7 +85,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -102,11 +102,15 @@
     {
       "status": "running",
       "at": "2026-12-31T21:08:57+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T21:15:20+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T21:01:13+00:00",
-  "finished_at": "2026-12-31T21:08:56+00:00",
+  "finished_at": "2026-12-31T21:15:20+00:00",
   "result": {
     "summary": "Implemented the client-side `/help` and `/exit` commands in the interactive session.\n\n- Added `/help`, which writes a localized listing of every command the session offers into the ordinary session output: `/config` with its full syntax, `/help`, `/exit`, every command forwarded to the engine, and the existing session-ending words, each with its syntax and short description. The listing is derived from the live command tables (`config`, `commands.FORWARDED`, `LEAVE_WORDS`) so it cannot drift from the real surface.\n- Added `/exit`, which ends the session through the same leave path as the existing session-ending words, including while a request is in flight. Both commands are carried out entirely by the client, trigger no engine or model request (help also skips the post-request state refresh), and work regardless of engine configuration, reachability or refusal. Surrounding whitespace is ignored, and the session language is preserved.\n- Integrated both commands into the typed-command confirmation path so Enter runs `/help` and `/exit` just as it runs `/config`, without changing the suggestion list or forwarded command behaviour.\n- Updated the README's session-command description to cover help and exit and name exit among the ways to end a session.\n- Added `tests/test_session_commands.py` covering the listing contents/syntax/localization, all engine states with no engine request, exit including in-flight, preservation of all session-ending words, whitespace handling, and unchanged suggestions/forwarded command entry.\n\nVerified with `tests.test_session_commands`, plus existing `tests.test_config`, `tests.test_slash` and `tests.test_localization` suites (all passing).",
     "files_changed": [
