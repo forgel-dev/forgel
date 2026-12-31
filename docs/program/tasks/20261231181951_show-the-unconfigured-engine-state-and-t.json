@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "pending",
   "state_history": [
     {
       "status": "pending",
@@ -129,13 +129,25 @@
     {
       "status": "done",
       "at": "2026-12-31T21:35:53+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T21:35:53+00:00"
+    },
+    {
+      "status": "failed",
+      "at": "2026-12-31T21:40:21+00:00"
+    },
+    {
+      "status": "pending",
+      "at": "2026-12-31T21:41:04+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
-  "started_at": "2026-12-31T21:15:42+00:00",
-  "finished_at": "2026-12-31T21:35:53+00:00",
+  "started_at": "",
+  "finished_at": "",
   "result": {
-    "summary": "Implemented the unconfigured engine state and the broken key/endpoint explanation in Forgel Code.\n\nThe client now reads the engine's configuration state only from the engine's own settings listing (`models.api_key` present or absent), never from configuration files or its own environment. When the engine reports no model key, the session shows a clear localized unconfigured state naming the model key, the defaults/stored values for endpoint and model name, optionality of all other settings, and the available `/config`, `/help` and `/exit` commands. While unconfigured, only those three commands are carried out: other forwarded commands are not sent and receive an explanation naming `/config`, and free text is not sent to the model and receives an explanation naming the key to set and the configuration command. Messages answered this way are marked discarded, excluded from later model context and from the stored conversation, and never delivered later. Unreachable, refused or failing engines report the existing failure explanation and are never classified as unconfigured.\n\nThe configuration state is refreshed at session startup, after configuration reads/changes, and before handling free text or forwarded commands, so keys set or removed elsewhere take effect without a restart: the notice disappears when configured and returns when the key is removed. The whole command surface resumes after a valid key is set. A failing key/endpoint pair is shown with the engine's own explanation on both interactive and non-interactive surfaces (local and remote), keeps the normal command surface, and lets the owner correct the pair through configuration and resend.\n\nUpdated README.md user documentation for the delivered behavior. Added tests/test_unconfigured.py covering startup, failures, command restrictions, free-text explanations and discarding, transitions, language, broken-pair explanations, non-interactive and remote behavior. Adjusted existing tests/test_config.py (configured engine test now stores a model key) and tests/test_slash.py (helper excludes the new configuration-state read from forwarded command logging).",
+    "summary": "Implemented the unconfigured engine state and the broken key/endpoint explanation in Forgel Code.\n\nThe client now reads the engine's configuration state only from the engine's own settings listing (`models.api_key` present or absent), never from configuration files or its own environment. When the engine reports no model key, the session shows a clear localized unconfigured state naming the model key, the defaults/stored values for endpoint and model name, optionality of all other settings, and the available `/config`, `/help` and `/exit` commands. While unconfigured, only those three commands are carried out: other forwarded commands are not sent and receive an explanation naming `/config`, and free text is not sent to the model and receives an explanation naming the key to set and the configuration command. Messages answered this way are marked discarded, excluded from later model context and from the stored conversation, and never delivered later. Unreachable, refused or failing engines report the existing failure explanation and are never classified as unconfigured.\n\nThe configuration state is refreshed at session startup, after configuration reads/changes, and before handling free text or forwarded commands, so keys set or removed elsewhere take effect without a restart: the notice disappears when configured and returns when the key is removed. The whole command surface resumes after a valid key is set. A failing key/endpoint pair is shown with the engine's own explanation on both interactive and non-interactive surfaces (local and remote), keeps the normal command surface, and lets the owner correct the pair through configuration and resend.\n\nUpdated README.md user documentation for the delivered behavior. Added tests/test_unconfigured.py covering startup, failures, command restrictions, free-text explanations and discarding, transitions, language, broken-pair explanations, non-interactive and remote behavior. Adjusted existing tests/test_config.py (configured engine test now stores a model key) and tests/test_slash.py (helper excludes the new configuration-state read from forwarded command logging).; task review failed",
     "files_changed": [
       "README.md",
       "forgel_code/config.py",
@@ -339,7 +351,329 @@
         "8c9da626dcb6f075da7d8737c061b73e67ad9773"
       ]
     },
-    "failure": {},
-    "report": "docs/program/agent/20261231181951_show-the-unconfigured-engine-state-and-t.md"
+    "report": "docs/program/agent/20261231181951_show-the-unconfigured-engine-state-and-t.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20261231181951_show-the-unconfigured-engine-state-and-t.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_unconfigured tests.test_config tests.test_slash",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_unconfigured tests.test_config tests.test_slash",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "fail",
+      "summary": "The client-side mechanics are well built: the unconfigured notice, the restriction to the configuration, help and exit commands, the free-text explanation with the message discarded for good (excluded from the model context and from the persisted transcript), the refresh on every input, the language handling, the verbatim relay of the engine's key and endpoint explanation on the interactive and non-interactive surfaces, the README text and a thorough new test suite. But the whole feature decides \"configured\" from a setting name the real engine does not declare: the client looks for `models.api_key` in the settings listing, while the engine's catalog declares the model key as `model.api_key` (engine `src/forgel/settings.py`, `docs/daemon-api.md`, and the engine's configuration-state tests) and already serves a `settings-state` operation reporting `configured`, `missing` and `requirements`. Because the engine's listing never contains `models.api_key`, the client concludes \"not configured\" on every session with a real engine: a configured engine opens in the unconfigured state, free text and every command outside the three is refused, and the guidance tells the owner to run `/config set models.api_key`, which the engine refuses as `unknown_setting`, so the owner can never leave the unconfigured state from the client. The client's stand-in uses the same invented name, so the repository's own suite cannot catch this.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: Opening the interactive session against an engine that reports it is not configured shows a clear statement that the engine is not configured, the minimal data to set (a model key, with endpoint and model name defaulting and every other setting optional) and the commands to use (configuration, help and exit).",
+          "verdict": "fail",
+          "note": "The notice text is complete in content and language, but it names the setting as `models.api_key` (forgel_code/config.py MODEL_KEY, substituted into the four-language message texts), a name the engine does not declare; the engine's canonical key is `model.api_key`. The notice is also raised against a fully configured real engine, because the lookup never matches."
+        },
+        {
+          "requirement": "**AC-2**: An unreachable, refused or failing engine is reported with the existing failure explanation and never as an unconfigured engine; the configuration state comes only from what the engine reports and never from configuration files or the client's own process environment.",
+          "verdict": "fail",
+          "note": "The failure paths are correct (refresh_configuration leaves the state None and shows the failure; no configuration file or client environment is consulted). But the engine's report is misread: the client never calls the engine's `settings-state` operation, which reports `configured`/`missing`/`requirements` for the canonical keys, and instead scans `settings-list` for a key the catalog does not contain (`models.api_key`). The result is the inverse of the requirement: the client presents the unconfigured state without any engine report saying so."
+        },
+        {
+          "requirement": "**AC-3**: On an unconfigured engine only the configuration, help and exit commands are carried out — configuration opens its settings surface, help lists the commands with their syntax and description, exit ends the session; any other command is not carried out, nothing is sent to the engine for it, and the client explains that it is unavailable until the engine is configured and names the configuration command.",
+          "verdict": "fail",
+          "note": "The gating logic itself is correct and tested (config/help/leave pass, kind command and leading '/' text are explained with no engine call). Against the real engine the gate is permanently on, so no command other than the three ever works."
+        },
+        {
+          "requirement": "**AC-4**: Session-ending words and the end of input still end the session on an unconfigured engine, and after the unconfigured state and after any explanation the session does not crash and typing, cursor movement, suggestion navigation and Enter keep working.",
+          "verdict": "pass",
+          "note": "Session-ending words resolve to the leave kind before any engine call, end of input ends the loop, and the tests exercise typing, cursor movement, suggestion navigation and Enter after the notices."
+        },
+        {
+          "requirement": "**AC-5**: Free text other than session-ending words and commands typed on an unconfigured engine receives a clear explanation that it was not sent to the model because the engine is not configured, and no model request is issued for it.",
+          "verdict": "fail",
+          "note": "The mechanism is right (no `say` request is issued and the explanation is shown), but because the state is wrongly on for a real configured engine, ordinary free text never reaches the model at all against a real engine."
+        },
+        {
+          "requirement": "**AC-6**: The explanation names what to do next (set a model key with the configuration command), is given for every such message while the engine is unconfigured, and a message answered this way is discarded and never delivered later, even after the engine becomes configured.",
+          "verdict": "fail",
+          "note": "The discard mechanism is correct: the owner block is marked `discarded`, excluded from the model context in `composed()` and from the persisted transcript, so it is never delivered later or after a restart. But the next step it names, `/config set models.api_key`, is refused by the real engine with `unknown_setting`, so the instruction cannot be followed."
+        },
+        {
+          "requirement": "**AC-7**: After the explanation the session stays usable and the rest of the screen keeps working; the next input is handled normally.",
+          "verdict": "pass",
+          "note": "The notice is added as a normal dialog item; the input window, suggestions, cursor movement and Enter keep working and the session state stays consistent."
+        },
+        {
+          "requirement": "**AC-8**: Setting a valid model key through the client's configuration command ends the unconfigured state in the same session without a restart; free text then reaches the model and its answer is shown, and the whole command surface works again.",
+          "verdict": "fail",
+          "note": "The transition logic (observe_configuration_result, hide_unconfigured_state, removal of the notice) is correct and tested against the stand-in, but `/config set models.api_key` cannot succeed on a real engine: the name is not in the engine's catalog, so the engine refuses the get and the set and the owner cannot leave the unconfigured state from the client."
+        },
+        {
+          "requirement": "**AC-9**: A model key set while the session is open by other means is noticed without restarting the session, at the latest when the next input is handled; and when the engine reports that it is not configured again during a running session, the unconfigured state and the restricted behaviour return.",
+          "verdict": "pass",
+          "note": "refresh_configuration runs at work start for every say and command and the state is re-derived each time; the tests cover both directions (set elsewhere, removed). The source it reads still carries the wrong setting name, reported under AC-2."
+        },
+        {
+          "requirement": "**AC-10**: When a model call from the session fails because the key and endpoint pair does not work, the owner sees the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly, naming the broken pair, and no generic model failure replaces it.",
+          "verdict": "pass",
+          "note": "The engine's message is relayed unchanged through show_failure/failure_statement, and the failing pair is never presented as the unconfigured state."
+        },
+        {
+          "requirement": "**AC-11**: A failing key and endpoint pair is presented as that failure and not as the unconfigured state; the normal command surface and message flow stay in place; the session stays usable and after the key or the endpoint is corrected through configuration the next message reaches the model and its answer is shown; the same explanation reaches the owner on the client's non-interactive surface for the same failing request.",
+          "verdict": "pass",
+          "note": "With the key present the engine reports a configured state, the normal command and message flow stays in place, the pair can be corrected and the message resent, and the same engine text reaches the non-interactive `say` path; tests cover local, remote and non-interactive."
+        },
+        {
+          "requirement": "**AC-12**: The client's own wording for the unconfigured state and its explanations follows the session's language, the engine's key and endpoint explanation is shown in the engine's own words, and neither the unconfigured state nor any explanation displays a secret value; the same holds for a local and for a remote engine, and with a configured engine all existing session behaviour keeps working with no existing check removed or weakened.",
+          "verdict": "fail",
+          "note": "Language handling, secret-free wording, local/remote parity and the absence of weakened or removed checks are all fine. The last clause fails: with a configured engine talking to the real engine the session now opens in the unconfigured state and blocks every message and every command except the three, a regression of existing session behaviour."
+        },
+        {
+          "requirement": "**AC-13**: Review of the client's user documentation confirms it describes the delivered behaviour, judged by reading the text alone.",
+          "verdict": "fail",
+          "note": "The README section covers the state, the three commands, the free-text explanation, the return to normal operation and the key/endpoint explanation, and carries no volatile implementation detail. It repeats the wrong setting name (`/config set models.api_key`) that the engine refuses."
+        }
+      ],
+      "blocking": [
+        "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name."
+      ],
+      "report": "docs/program/agent/20261231181951_show-the-unconfigured-engine-state-and-t.review.md",
+      "returned": {
+        "status": "fail",
+        "summary": "The client-side mechanics are well built: the unconfigured notice, the restriction to the configuration, help and exit commands, the free-text explanation with the message discarded for good (excluded from the model context and from the persisted transcript), the refresh on every input, the language handling, the verbatim relay of the engine's key and endpoint explanation on the interactive and non-interactive surfaces, the README text and a thorough new test suite. But the whole feature decides \"configured\" from a setting name the real engine does not declare: the client looks for `models.api_key` in the settings listing, while the engine's catalog declares the model key as `model.api_key` (engine `src/forgel/settings.py`, `docs/daemon-api.md`, and the engine's configuration-state tests) and already serves a `settings-state` operation reporting `configured`, `missing` and `requirements`. Because the engine's listing never contains `models.api_key`, the client concludes \"not configured\" on every session with a real engine: a configured engine opens in the unconfigured state, free text and every command outside the three is refused, and the guidance tells the owner to run `/config set models.api_key`, which the engine refuses as `unknown_setting`, so the owner can never leave the unconfigured state from the client. The client's stand-in uses the same invented name, so the repository's own suite cannot catch this.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: Opening the interactive session against an engine that reports it is not configured shows a clear statement that the engine is not configured, the minimal data to set (a model key, with endpoint and model name defaulting and every other setting optional) and the commands to use (configuration, help and exit).",
+            "verdict": "fail",
+            "note": "The notice text is complete in content and language, but it names the setting as `models.api_key` (forgel_code/config.py MODEL_KEY, substituted into the four-language message texts), a name the engine does not declare; the engine's canonical key is `model.api_key`. The notice is also raised against a fully configured real engine, because the lookup never matches."
+          },
+          {
+            "requirement": "**AC-2**: An unreachable, refused or failing engine is reported with the existing failure explanation and never as an unconfigured engine; the configuration state comes only from what the engine reports and never from configuration files or the client's own process environment.",
+            "verdict": "fail",
+            "note": "The failure paths are correct (refresh_configuration leaves the state None and shows the failure; no configuration file or client environment is consulted). But the engine's report is misread: the client never calls the engine's `settings-state` operation, which reports `configured`/`missing`/`requirements` for the canonical keys, and instead scans `settings-list` for a key the catalog does not contain (`models.api_key`). The result is the inverse of the requirement: the client presents the unconfigured state without any engine report saying so."
+          },
+          {
+            "requirement": "**AC-3**: On an unconfigured engine only the configuration, help and exit commands are carried out — configuration opens its settings surface, help lists the commands with their syntax and description, exit ends the session; any other command is not carried out, nothing is sent to the engine for it, and the client explains that it is unavailable until the engine is configured and names the configuration command.",
+            "verdict": "fail",
+            "note": "The gating logic itself is correct and tested (config/help/leave pass, kind command and leading '/' text are explained with no engine call). Against the real engine the gate is permanently on, so no command other than the three ever works."
+          },
+          {
+            "requirement": "**AC-4**: Session-ending words and the end of input still end the session on an unconfigured engine, and after the unconfigured state and after any explanation the session does not crash and typing, cursor movement, suggestion navigation and Enter keep working.",
+            "verdict": "pass",
+            "note": "Session-ending words resolve to the leave kind before any engine call, end of input ends the loop, and the tests exercise typing, cursor movement, suggestion navigation and Enter after the notices."
+          },
+          {
+            "requirement": "**AC-5**: Free text other than session-ending words and commands typed on an unconfigured engine receives a clear explanation that it was not sent to the model because the engine is not configured, and no model request is issued for it.",
+            "verdict": "fail",
+            "note": "The mechanism is right (no `say` request is issued and the explanation is shown), but because the state is wrongly on for a real configured engine, ordinary free text never reaches the model at all against a real engine."
+          },
+          {
+            "requirement": "**AC-6**: The explanation names what to do next (set a model key with the configuration command), is given for every such message while the engine is unconfigured, and a message answered this way is discarded and never delivered later, even after the engine becomes configured.",
+            "verdict": "fail",
+            "note": "The discard mechanism is correct: the owner block is marked `discarded`, excluded from the model context in `composed()` and from the persisted transcript, so it is never delivered later or after a restart. But the next step it names, `/config set models.api_key`, is refused by the real engine with `unknown_setting`, so the instruction cannot be followed."
+          },
+          {
+            "requirement": "**AC-7**: After the explanation the session stays usable and the rest of the screen keeps working; the next input is handled normally.",
+            "verdict": "pass",
+            "note": "The notice is added as a normal dialog item; the input window, suggestions, cursor movement and Enter keep working and the session state stays consistent."
+          },
+          {
+            "requirement": "**AC-8**: Setting a valid model key through the client's configuration command ends the unconfigured state in the same session without a restart; free text then reaches the model and its answer is shown, and the whole command surface works again.",
+            "verdict": "fail",
+            "note": "The transition logic (observe_configuration_result, hide_unconfigured_state, removal of the notice) is correct and tested against the stand-in, but `/config set models.api_key` cannot succeed on a real engine: the name is not in the engine's catalog, so the engine refuses the get and the set and the owner cannot leave the unconfigured state from the client."
+          },
+          {
+            "requirement": "**AC-9**: A model key set while the session is open by other means is noticed without restarting the session, at the latest when the next input is handled; and when the engine reports that it is not configured again during a running session, the unconfigured state and the restricted behaviour return.",
+            "verdict": "pass",
+            "note": "refresh_configuration runs at work start for every say and command and the state is re-derived each time; the tests cover both directions (set elsewhere, removed). The source it reads still carries the wrong setting name, reported under AC-2."
+          },
+          {
+            "requirement": "**AC-10**: When a model call from the session fails because the key and endpoint pair does not work, the owner sees the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly, naming the broken pair, and no generic model failure replaces it.",
+            "verdict": "pass",
+            "note": "The engine's message is relayed unchanged through show_failure/failure_statement, and the failing pair is never presented as the unconfigured state."
+          },
+          {
+            "requirement": "**AC-11**: A failing key and endpoint pair is presented as that failure and not as the unconfigured state; the normal command surface and message flow stay in place; the session stays usable and after the key or the endpoint is corrected through configuration the next message reaches the model and its answer is shown; the same explanation reaches the owner on the client's non-interactive surface for the same failing request.",
+            "verdict": "pass",
+            "note": "With the key present the engine reports a configured state, the normal command and message flow stays in place, the pair can be corrected and the message resent, and the same engine text reaches the non-interactive `say` path; tests cover local, remote and non-interactive."
+          },
+          {
+            "requirement": "**AC-12**: The client's own wording for the unconfigured state and its explanations follows the session's language, the engine's key and endpoint explanation is shown in the engine's own words, and neither the unconfigured state nor any explanation displays a secret value; the same holds for a local and for a remote engine, and with a configured engine all existing session behaviour keeps working with no existing check removed or weakened.",
+            "verdict": "fail",
+            "note": "Language handling, secret-free wording, local/remote parity and the absence of weakened or removed checks are all fine. The last clause fails: with a configured engine talking to the real engine the session now opens in the unconfigured state and blocks every message and every command except the three, a regression of existing session behaviour."
+          },
+          {
+            "requirement": "**AC-13**: Review of the client's user documentation confirms it describes the delivered behaviour, judged by reading the text alone.",
+            "verdict": "fail",
+            "note": "The README section covers the state, the three commands, the free-text explanation, the return to normal operation and the key/endpoint explanation, and carries no volatile implementation detail. It repeats the wrong setting name (`/config set models.api_key`) that the engine refuses."
+          }
+        ],
+        "blocking": [
+          "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name."
+        ]
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The returned fail verdict is supported by a concrete blocking integration defect the diff exposes and the cited engine facts confirm: the client hardcodes the wrong model-key setting name, so a real configured engine is always treated as unconfigured.",
+        "errors": [],
+        "findings": [
+          {
+            "index": 1,
+            "supported": true,
+            "reason": "The change hardcodes MODEL_KEY = \"models.api_key\" and derives configuration state by scanning the settings listing for that key; against an engine whose catalog uses model.api_key this never matches, so configured engines are misclassified as unconfigured and the restricted state never clears. The repository's stand-in test engine using the same invented key explains why the recorded test command passes without catching it.",
+            "evidence": "forgel_code/config.py added MODEL_KEY = \"models.api_key\" and configuration_state() scans payload[\"settings\"] for that exact key; interactive.py guidance and README tell the owner to run `/config set models.api_key`; the returned review cites engine src/forgel/settings.py, docs/daemon-api.md, and engine configuration-state tests showing canonical `model.api_key` and the `settings-state` operation; the recorded QA check only ran the client-side unittest command."
+          }
+        ],
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name.",
+            "text": "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name.",
+            "supported": true,
+            "reason": "The change hardcodes MODEL_KEY = \"models.api_key\" and derives configuration state by scanning the settings listing for that key; against an engine whose catalog uses model.api_key this never matches, so configured engines are misclassified as unconfigured and the restricted state never clears. The repository's stand-in test engine using the same invented key explains why the recorded test command passes without catching it.",
+            "evidence": "forgel_code/config.py added MODEL_KEY = \"models.api_key\" and configuration_state() scans payload[\"settings\"] for that exact key; interactive.py guidance and README tell the owner to run `/config set models.api_key`; the returned review cites engine src/forgel/settings.py, docs/daemon-api.md, and engine configuration-state tests showing canonical `model.api_key` and the `settings-state` operation; the recorded QA check only ran the client-side unittest command."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: Opening the interactive session against an engine that reports it is not configured shows a clear statement that the engine is not configured, the minimal data to set (a model key, with endpoint and model name defaulting and every other setting optional) and the commands to use (configuration, help and exit).",
+            "**AC-2**: An unreachable, refused or failing engine is reported with the existing failure explanation and never as an unconfigured engine; the configuration state comes only from what the engine reports and never from configuration files or the client's own process environment.",
+            "**AC-3**: On an unconfigured engine only the configuration, help and exit commands are carried out — configuration opens its settings surface, help lists the commands with their syntax and description, exit ends the session; any other command is not carried out, nothing is sent to the engine for it, and the client explains that it is unavailable until the engine is configured and names the configuration command.",
+            "**AC-4**: Session-ending words and the end of input still end the session on an unconfigured engine, and after the unconfigured state and after any explanation the session does not crash and typing, cursor movement, suggestion navigation and Enter keep working.",
+            "**AC-5**: Free text other than session-ending words and commands typed on an unconfigured engine receives a clear explanation that it was not sent to the model because the engine is not configured, and no model request is issued for it.",
+            "**AC-6**: The explanation names what to do next (set a model key with the configuration command), is given for every such message while the engine is unconfigured, and a message answered this way is discarded and never delivered later, even after the engine becomes configured.",
+            "**AC-7**: After the explanation the session stays usable and the rest of the screen keeps working; the next input is handled normally.",
+            "**AC-8**: Setting a valid model key through the client's configuration command ends the unconfigured state in the same session without a restart; free text then reaches the model and its answer is shown, and the whole command surface works again.",
+            "**AC-9**: A model key set while the session is open by other means is noticed without restarting the session, at the latest when the next input is handled; and when the engine reports that it is not configured again during a running session, the unconfigured state and the restricted behaviour return.",
+            "**AC-10**: When a model call from the session fails because the key and endpoint pair does not work, the owner sees the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly, naming the broken pair, and no generic model failure replaces it.",
+            "**AC-11**: A failing key and endpoint pair is presented as that failure and not as the unconfigured state; the normal command surface and message flow stay in place; the session stays usable and after the key or the endpoint is corrected through configuration the next message reaches the model and its answer is shown; the same explanation reaches the owner on the client's non-interactive surface for the same failing request.",
+            "**AC-12**: The client's own wording for the unconfigured state and its explanations follows the session's language, the engine's key and endpoint explanation is shown in the engine's own words, and neither the unconfigured state nor any explanation displays a secret value; the same holds for a local and for a remote engine, and with a configured engine all existing session behaviour keeps working with no existing check removed or weakened.",
+            "**AC-13**: Review of the client's user documentation confirms it describes the delivered behaviour, judged by reading the text alone."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_unconfigured tests.test_config tests.test_slash",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing '**AC-1**: Opening the interactive session against an engine that reports it is not configured shows a clear statement that the engine is not configured, the minimal data to set (a model key, with endpoint and model name defaulting and every other setting optional) and the commands to use (configuration, help and exit).'; \"**AC-2**: An unreachable, refused or failing engine is reported with the existing failure explanation and never as an unconfigured engine; the configuration state comes only from what the engine reports and never from configuration files or the client's own process environment.\"; '**AC-3**: On an unconfigured engine only the configuration, help and exit commands are carried out — configuration opens its settings surface, help lists the commands with their syntax and description, exit ends the session; any other command is not carried out, nothing is sent to the engine for it, and the client explains that it is unavailable until the engine is configured and names the configuration command.'; '**AC-4**: Session-ending words and the end of input still end the session on an unconfigured engine, and after the unconfigured state and after any explanation the session does not crash and typing, cursor movement, suggestion navigation and Enter keep working.'; '**AC-5**: Free text other than session-ending words and commands typed on an unconfigured engine receives a clear explanation that it was not sent to the model because the engine is not configured, and no model request is issued for it.'; '**AC-6**: The explanation names what to do next (set a model key with the configuration command), is given for every such message while the engine is unconfigured, and a message answered this way is discarded and never delivered later, even after the engine becomes configured.'; '**AC-7**: After the explanation the session stays usable and the rest of the screen keeps working; the next input is handled normally.'; \"**AC-8**: Setting a valid model key through the client's configuration command ends the unconfigured state in the same session without a restart; free text then reaches the model and its answer is shown, and the whole command surface works again.\"; '**AC-9**: A model key set while the session is open by other means is noticed without restarting the session, at the latest when the next input is handled; and when the engine reports that it is not configured again during a running session, the unconfigured state and the restricted behaviour return.'; \"**AC-10**: When a model call from the session fails because the key and endpoint pair does not work, the owner sees the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly, naming the broken pair, and no generic model failure replaces it.\"; \"**AC-11**: A failing key and endpoint pair is presented as that failure and not as the unconfigured state; the normal command surface and message flow stay in place; the session stays usable and after the key or the endpoint is corrected through configuration the next message reaches the model and its answer is shown; the same explanation reaches the owner on the client's non-interactive surface for the same failing request.\"; \"**AC-12**: The client's own wording for the unconfigured state and its explanations follows the session's language, the engine's key and endpoint explanation is shown in the engine's own words, and neither the unconfigured state nor any explanation displays a secret value; the same holds for a local and for a remote engine, and with a configured engine all existing session behaviour keeps working with no existing check removed or weakened.\"; \"**AC-13**: Review of the client's user documentation confirms it describes the delivered behaviour, judged by reading the text alone.\""
+          ],
+          "at": "2026-12-31T21:39:36+00:00",
+          "verdict": "fail",
+          "findings": 1,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Opening the interactive session against an engine that reports it is not configured shows a clear statement that the engine is not configured, the minimal data to set (a model key, with endpoint and model name defaulting and every other setting optional) and the commands to use (configuration, help and exit).",
+              "**AC-2**: An unreachable, refused or failing engine is reported with the existing failure explanation and never as an unconfigured engine; the configuration state comes only from what the engine reports and never from configuration files or the client's own process environment.",
+              "**AC-3**: On an unconfigured engine only the configuration, help and exit commands are carried out — configuration opens its settings surface, help lists the commands with their syntax and description, exit ends the session; any other command is not carried out, nothing is sent to the engine for it, and the client explains that it is unavailable until the engine is configured and names the configuration command.",
+              "**AC-4**: Session-ending words and the end of input still end the session on an unconfigured engine, and after the unconfigured state and after any explanation the session does not crash and typing, cursor movement, suggestion navigation and Enter keep working.",
+              "**AC-5**: Free text other than session-ending words and commands typed on an unconfigured engine receives a clear explanation that it was not sent to the model because the engine is not configured, and no model request is issued for it.",
+              "**AC-6**: The explanation names what to do next (set a model key with the configuration command), is given for every such message while the engine is unconfigured, and a message answered this way is discarded and never delivered later, even after the engine becomes configured.",
+              "**AC-7**: After the explanation the session stays usable and the rest of the screen keeps working; the next input is handled normally.",
+              "**AC-8**: Setting a valid model key through the client's configuration command ends the unconfigured state in the same session without a restart; free text then reaches the model and its answer is shown, and the whole command surface works again.",
+              "**AC-9**: A model key set while the session is open by other means is noticed without restarting the session, at the latest when the next input is handled; and when the engine reports that it is not configured again during a running session, the unconfigured state and the restricted behaviour return.",
+              "**AC-10**: When a model call from the session fails because the key and endpoint pair does not work, the owner sees the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly, naming the broken pair, and no generic model failure replaces it.",
+              "**AC-11**: A failing key and endpoint pair is presented as that failure and not as the unconfigured state; the normal command surface and message flow stay in place; the session stays usable and after the key or the endpoint is corrected through configuration the next message reaches the model and its answer is shown; the same explanation reaches the owner on the client's non-interactive surface for the same failing request.",
+              "**AC-12**: The client's own wording for the unconfigured state and its explanations follows the session's language, the engine's key and endpoint explanation is shown in the engine's own words, and neither the unconfigured state nor any explanation displays a secret value; the same holds for a local and for a remote engine, and with a configured engine all existing session behaviour keeps working with no existing check removed or weakened.",
+              "**AC-13**: Review of the client's user documentation confirms it describes the delivered behaviour, judged by reading the text alone."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_unconfigured tests.test_config tests.test_slash",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The returned fail verdict is supported by a concrete blocking integration defect the diff exposes and the cited engine facts confirm: the client hardcodes the wrong model-key setting name, so a real configured engine is always treated as unconfigured.",
+          "errors": [],
+          "at": "2026-12-31T21:40:19+00:00",
+          "verdict": "fail",
+          "findings": 1,
+          "retained_findings": [
+            {
+              "index": 1,
+              "finding": "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name.",
+              "text": "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name.",
+              "supported": true,
+              "reason": "The change hardcodes MODEL_KEY = \"models.api_key\" and derives configuration state by scanning the settings listing for that key; against an engine whose catalog uses model.api_key this never matches, so configured engines are misclassified as unconfigured and the restricted state never clears. The repository's stand-in test engine using the same invented key explains why the recorded test command passes without catching it.",
+              "evidence": "forgel_code/config.py added MODEL_KEY = \"models.api_key\" and configuration_state() scans payload[\"settings\"] for that exact key; interactive.py guidance and README tell the owner to run `/config set models.api_key`; the returned review cites engine src/forgel/settings.py, docs/daemon-api.md, and engine configuration-state tests showing canonical `model.api_key` and the `settings-state` operation; the recorded QA check only ran the client-side unittest command."
+            }
+          ],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: Opening the interactive session against an engine that reports it is not configured shows a clear statement that the engine is not configured, the minimal data to set (a model key, with endpoint and model name defaulting and every other setting optional) and the commands to use (configuration, help and exit).",
+              "**AC-2**: An unreachable, refused or failing engine is reported with the existing failure explanation and never as an unconfigured engine; the configuration state comes only from what the engine reports and never from configuration files or the client's own process environment.",
+              "**AC-3**: On an unconfigured engine only the configuration, help and exit commands are carried out — configuration opens its settings surface, help lists the commands with their syntax and description, exit ends the session; any other command is not carried out, nothing is sent to the engine for it, and the client explains that it is unavailable until the engine is configured and names the configuration command.",
+              "**AC-4**: Session-ending words and the end of input still end the session on an unconfigured engine, and after the unconfigured state and after any explanation the session does not crash and typing, cursor movement, suggestion navigation and Enter keep working.",
+              "**AC-5**: Free text other than session-ending words and commands typed on an unconfigured engine receives a clear explanation that it was not sent to the model because the engine is not configured, and no model request is issued for it.",
+              "**AC-6**: The explanation names what to do next (set a model key with the configuration command), is given for every such message while the engine is unconfigured, and a message answered this way is discarded and never delivered later, even after the engine becomes configured.",
+              "**AC-7**: After the explanation the session stays usable and the rest of the screen keeps working; the next input is handled normally.",
+              "**AC-8**: Setting a valid model key through the client's configuration command ends the unconfigured state in the same session without a restart; free text then reaches the model and its answer is shown, and the whole command surface works again.",
+              "**AC-9**: A model key set while the session is open by other means is noticed without restarting the session, at the latest when the next input is handled; and when the engine reports that it is not configured again during a running session, the unconfigured state and the restricted behaviour return.",
+              "**AC-10**: When a model call from the session fails because the key and endpoint pair does not work, the owner sees the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly, naming the broken pair, and no generic model failure replaces it.",
+              "**AC-11**: A failing key and endpoint pair is presented as that failure and not as the unconfigured state; the normal command surface and message flow stay in place; the session stays usable and after the key or the endpoint is corrected through configuration the next message reaches the model and its answer is shown; the same explanation reaches the owner on the client's non-interactive surface for the same failing request.",
+              "**AC-12**: The client's own wording for the unconfigured state and its explanations follows the session's language, the engine's key and endpoint explanation is shown in the engine's own words, and neither the unconfigured state nor any explanation displays a secret value; the same holds for a local and for a remote engine, and with a configured engine all existing session behaviour keeps working with no existing check removed or weakened.",
+              "**AC-13**: Review of the client's user documentation confirms it describes the delivered behaviour, judged by reading the text alone."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_unconfigured tests.test_config tests.test_slash",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "feedback": [
+      "forgel_code/config.py hardcodes MODEL_KEY = \"models.api_key\" and decides the engine's configuration state by scanning the settings listing for that key. The engine declares the model key as `model.api_key` (engine repository src/forgel/settings.py MODEL_KEY_SETTING and its catalog entry, docs/daemon-api.md, and the engine's configuration-state tests) and serves a `settings-state` operation that reports `configured`, `missing` and `requirements` directly. Because the engine's catalog never contains `models.api_key`, `configuration_state()` returns False on every real session: a configured engine is reported as unconfigured, `refresh_configuration()` returns False on every say/command, and the client blocks free text and every command except /config, /help and /exit (AC-3, AC-5, AC-8 and AC-12 broken). The same wrong name is embedded in the user-facing guidance in forgel_code/interactive.py (the unconfigured_notice, unconfigured_free_text and unconfigured_command texts in all four languages) and in README.md: the owner is told to run `/config set models.api_key`, which the engine refuses with `unknown_setting`, so the unconfigured state can never be left from the client. The client's stand-in tests/settings_engine.py declares the same invented key, so the repository's own suite cannot detect the mismatch. The state should be read from the engine's own configuration report (`settings-state` `configured`), or at minimum from the engine's canonical `model.api_key` name."
+    ],
+    "rework_count": 1,
+    "last_failure": {
+      "kind": "review",
+      "message": "The client-side mechanics are well built: the unconfigured notice, the restriction to the configuration, help and exit commands, the free-text explanation with the message discarded for good (excluded from the model context and from the persisted transcript), the refresh on every input, the language handling, the verbatim relay of the engine's key and endpoint explanation on the interactive and non-interactive surfaces, the README text and a thorough new test suite. But the whole feature decides \"configured\" from a setting name the real engine does not declare: the client looks for `models.api_key` in the settings listing, while the engine's catalog declares the model key as `model.api_key` (engine `src/forgel/settings.py`, `docs/daemon-api.md`, and the engine's configuration-state tests) and already serves a `settings-state` operation reporting `configured`, `missing` and `requirements`. Because the engine's listing never contains `models.api_key`, the client concludes \"not configured\" on every session with a real engine: a configured engine opens in the unconfigured state, free text and every command outside the three is refused, and the guidance tells the owner to run `/config set models.api_key`, which the engine refuses as `unknown_setting`, so the owner can never leave the unconfigured state from the client. The client's stand-in uses the same invented name, so the repository's own suite cannot catch this.",
+      "retryable": false
+    }
   }
 }
