@@ -86,7 +86,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -115,11 +115,15 @@
     {
       "status": "running",
       "at": "2026-12-31T15:17:08+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T15:25:45+00:00"
     }
   ],
   "created_at": "2026-12-31T12:28:26+00:00",
   "started_at": "2026-12-31T15:15:54+00:00",
-  "finished_at": "2026-12-31T15:17:06+00:00",
+  "finished_at": "2026-12-31T15:25:45+00:00",
   "result": {
     "summary": "The repository already carries the complete implementation for this task from the earlier attempt (committed in the working history): the declared real-terminal `command_surface` scenario in the release-session e2e gate, its declaration in both the full declared e2e run and the named-scenario selection of `environment.yaml`, its documentation, and its unit tests, plus the console readline completion binding fix for the editline backend and its unit test. This retry complied with the accepted specification without changing it: the empty End-to-end Scope section was left untouched and no deviation was raised. Verification in this session: `python3 -m unittest tests.test_command_surface_gate tests.test_command_surface` ran 34 tests, all passing. The previously recorded declared-run observations, confirmed green in the last run of the scenario, show the scenario passing and reported per property (console terminal session, console help/completion/handled command set agreement and reachability, removed command refusal without state change, command-line listing/diagnostic/refusal free of deploy, chat action offering matching executable actions, controlling-agent refusal of unknown and obsolete `accept` operations), with state reset across orders within the proportionate limit (2.61s of an 11.24s limit) and sibling `confined_replan` green alongside it. Documentation mentions of \"deploy\"/\"deployment\" belong to model-deployment description and the unchanged staging/production human gates, not to a deploy capability.",
     "files_changed": [
@@ -818,6 +822,15 @@
         "tag": "v0.26.0-alpha.4"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
