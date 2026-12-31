@@ -1,0 +1,345 @@
+{
+  "id": "20261231181951_show-the-unconfigured-engine-state-and-t",
+  "title": "Show the unconfigured engine state and the broken key/endpoint explanation in Forgel Code",
+  "spec": "docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md",
+  "summary": "When Forgel Code runs against an unconfigured engine it shows a clear state: the engine is not configured, the minimal data that must be set and which commands to use. On such an engine only the configuration, help and exit commands work; any other free text receives a clear explanation that the text was not sent to the model because the engine is not configured, and the session stays usable and does not crash. When a model call, once issued, fails because the key/endpoint pair does not work, the owner sees the engine's explanation naming the broken pair rather than a generic failure, and after a valid model key is set the client returns to normal operation.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The unconfigured state shown when the session opens",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "What works and what is explained on an unconfigured engine",
+      "requirements": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Free text on an unconfigured engine is explained and not sent",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Returning to normal operation and back to the unconfigured state",
+      "requirements": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    },
+    {
+      "title": "The explanation for a key and endpoint pair that does not work",
+      "requirements": [
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "acceptance": [
+        9,
+        10
+      ]
+    },
+    {
+      "title": "Consistency across engines and languages, preserved behaviour and secret-free wording",
+      "requirements": [
+        22,
+        23,
+        24,
+        25
+      ],
+      "acceptance": [
+        11
+      ]
+    },
+    {
+      "title": "User documentation of the delivered behaviour",
+      "requirements": [
+        26
+      ],
+      "acceptance": [
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_unconfigured",
+    "tests.test_config",
+    "tests.test_slash"
+  ],
+  "assumptions": [],
+  "plan_id": "20261231164521_the-engine-owns-one-settings-catalog-cov",
+  "plan_goal": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-31T18:19:51+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T21:15:42+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T21:35:53+00:00"
+    }
+  ],
+  "created_at": "2026-12-31T18:19:51+00:00",
+  "started_at": "2026-12-31T21:15:42+00:00",
+  "finished_at": "2026-12-31T21:35:53+00:00",
+  "result": {
+    "summary": "Implemented the unconfigured engine state and the broken key/endpoint explanation in Forgel Code.\n\nThe client now reads the engine's configuration state only from the engine's own settings listing (`models.api_key` present or absent), never from configuration files or its own environment. When the engine reports no model key, the session shows a clear localized unconfigured state naming the model key, the defaults/stored values for endpoint and model name, optionality of all other settings, and the available `/config`, `/help` and `/exit` commands. While unconfigured, only those three commands are carried out: other forwarded commands are not sent and receive an explanation naming `/config`, and free text is not sent to the model and receives an explanation naming the key to set and the configuration command. Messages answered this way are marked discarded, excluded from later model context and from the stored conversation, and never delivered later. Unreachable, refused or failing engines report the existing failure explanation and are never classified as unconfigured.\n\nThe configuration state is refreshed at session startup, after configuration reads/changes, and before handling free text or forwarded commands, so keys set or removed elsewhere take effect without a restart: the notice disappears when configured and returns when the key is removed. The whole command surface resumes after a valid key is set. A failing key/endpoint pair is shown with the engine's own explanation on both interactive and non-interactive surfaces (local and remote), keeps the normal command surface, and lets the owner correct the pair through configuration and resend.\n\nUpdated README.md user documentation for the delivered behavior. Added tests/test_unconfigured.py covering startup, failures, command restrictions, free-text explanations and discarding, transitions, language, broken-pair explanations, non-interactive and remote behavior. Adjusted existing tests/test_config.py (configured engine test now stores a model key) and tests/test_slash.py (helper excludes the new configuration-state read from forwarded command logging).",
+    "files_changed": [
+      "README.md",
+      "forgel_code/config.py",
+      "forgel_code/interactive.py",
+      "forgel_code/transcript.py",
+      "tests/test_config.py",
+      "tests/test_slash.py",
+      "tests/test_unconfigured.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "wc",
+          "-l",
+          "forgel_code/session.py",
+          "forgel_code/interactive.py",
+          "forgel_code/commands.py",
+          "forgel_code/slash.py",
+          "forgel_code/render.py",
+          "forgel_code/engine.py",
+          "forgel_code/remote.py",
+          "forgel_code/session.py",
+          "forgel_code/markup.py",
+          "tests/settings_engine.py",
+          "docs/engine-contract.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import interactive; samples=[\"the model key and endpoint pair does not work: one of the two is specified incorrectly (models.api_key and models.base_url)\",\"the model key and endpoint pair does not work; one of the two is specified incorrectly: the key or the endpoint is wrong\",\"the key and endpoint pair does not work: the endpoint is specified incorrectly (models.base_url) for the model key\"]; [print(repr(interactive.redact(s))) for s in samples]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_config",
+          "tests.test_session_commands",
+          "tests.test_interactive",
+          "tests.test_stub_contract"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_localization",
+          "tests.test_live_work",
+          "tests.test_remote_target",
+          "tests.test_slash",
+          "tests.test_conversation",
+          "tests.test_work_feed",
+          "tests.test_work_section",
+          "tests.test_work_as_it_moves",
+          "tests.test_paste",
+          "tests.test_typing_delay",
+          "tests.test_actions",
+          "tests.test_questions",
+          "tests.test_proposal",
+          "tests.test_redact",
+          "tests.test_identity_block",
+          "tests.test_project"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_slash"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_session_stream",
+          "tests.test_answer_while_typing",
+          "tests.test_sent_message_visible",
+          "tests.test_idle_session",
+          "tests.test_live_activity",
+          "tests.test_release_audit_session"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/config.py",
+          "forgel_code/interactive.py",
+          "forgel_code/transcript.py",
+          "tests/test_unconfigured.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "tests.test_config",
+          "tests.test_session_commands"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "tests.test_config",
+          "tests.test_slash"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said (0.134s)\nrunning tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation\nFORGEL_TEST_EVENT {\"duration\": 0.133701, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation (0.506s)\nFORGEL_TEST_EVENT {\"duration\": 0.505706, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation (0.087s)\nrunning tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.087398, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour (0.113s)\nFORGEL_TEST_EVENT {\"duration\": 0.112846, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation (0.061s)\nFORGEL_TEST_EVENT {\"duration\": 0.060811, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart (0.085s)\nFORGEL_TEST_EVENT {\"duration\": 0.084921, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input (0.089s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine\nFORGEL_TEST_EVENT {\"duration\": 0.088597, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine (0.064s)\nFORGEL_TEST_EVENT {\"duration\": 0.064362, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable (0.124s)\nFORGEL_TEST_EVENT {\"duration\": 0.12445, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded (0.096s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine\nFORGEL_TEST_EVENT {\"duration\": 0.096046, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine (0.094s)\nFORGEL_TEST_EVENT {\"duration\": 0.094302, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back (0.096s)\nFORGEL_TEST_EVENT {\"duration\": 0.096052, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.376607, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session (0.154s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine\nFORGEL_TEST_EVENT {\"duration\": 0.153797, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine (0.055s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language\nFORGEL_TEST_EVENT {\"duration\": 0.055167, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language (0.069s)\nFORGEL_TEST_EVENT {\"duration\": 0.068984, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.3769, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.052983, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.064645, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly (0.377s)\nFORGEL_TEST_EVENT {\"duration\": 0.37696, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report\npassed tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report (0.000s)\nrunning tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages\nFORGEL_TEST_EVENT {\"duration\": 0.000124, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000165, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages\", \"type\": \"test_finish\"}\nrunning tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added\", \"type\": \"test_start\"}\npassed tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added (0.383s)\nFORGEL_TEST_EVENT {\"duration\": 0.382629, \"status\": \"passed\", \"test\": \"tests.test_config.CliCase.test_connection_settings_are_not_offered_and_no_connection_option_added\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report\", \"type\": \"test_start\"}\nrunning tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report\npassed tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report (0.503s)\nFORGEL_TEST_EVENT {\"duration\": 0.503022, \"status\": \"passed\", \"test\": \"tests.test_config.CliCase.test_failures_exit_non_zero_with_one_structured_report\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer\", \"type\": \"test_start\"}\nrunning tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer\npassed tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer (0.796s)\nFORGEL_TEST_EVENT {\"duration\": 0.795549, \"status\": \"passed\", \"test\": \"tests.test_config.CliCase.test_four_operations_readable_text_and_structured_answer\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change\", \"type\": \"test_start\"}\nrunning tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change\npassed tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change (0.550s)\nrunning tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text\nFORGEL_TEST_EVENT {\"duration\": 0.549555, \"status\": \"passed\", \"test\": \"tests.test_config.CliCase.test_no_configuration_file_and_no_process_environment_change\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text\", \"type\": \"test_start\"}\npassed tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text (0.433s)\nFORGEL_TEST_EVENT {\"duration\": 0.433256, \"status\": \"passed\", \"test\": \"tests.test_config.CliCase.test_override_restart_and_setting_information_in_readable_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed\", \"type\": \"test_start\"}\nrunning tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed\npassed tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed (0.635s)\nFORGEL_TEST_EVENT {\"duration\": 0.634883, \"status\": \"passed\", \"test\": \"tests.test_config.CliCase.test_secret_is_asked_without_echo_and_never_printed\", \"type\": \"test_finish\"}\nrunning tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read\", \"type\": \"test_start\"}\npassed tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read (0.135s)\nrunning tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable\nFORGEL_TEST_EVENT {\"duration\": 0.134589, \"status\": \"passed\", \"test\": \"tests.test_config.ClientAsInterfaceTest.test_a_change_made_elsewhere_shows_on_the_next_read\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable\", \"type\": \"test_start\"}\npassed tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable (0.090s)\nFORGEL_TEST_EVENT {\"duration\": 0.089703, \"status\": \"passed\", \"test\": \"tests.test_config.ClientAsInterfaceTest.test_connection_settings_are_never_offered_or_settable\", \"type\": \"test_finish\"}\nrunning tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change\", \"type\": \"test_start\"}\npassed tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change (0.128s)\nFORGEL_TEST_EVENT {\"duration\": 0.127956, \"status\": \"passed\", \"test\": \"tests.test_config.ClientAsInterfaceTest.test_no_configuration_file_and_no_process_environment_change\", \"type\": \"test_finish\"}\nrunning tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting\", \"type\": \"test_start\"}\npassed tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.068228, \"status\": \"passed\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_get_reads_one_setting\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model\", \"type\": \"test_start\"}\nrunning tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model\npassed tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model (0.155s)\nFORGEL_TEST_EVENT {\"duration\": 0.155278, \"status\": \"passed\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_incomplete_and_malformed_use_never_reaches_the_model\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting\", \"type\": \"test_start\"}\nrunning tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting\npassed tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.064995, \"status\": \"passed\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_list_reaches_the_engine_and_shows_every_setting\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine\", \"type\": \"test_start\"}\nrunning tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine\npassed tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine (0.071s)\nFORGEL_TEST_EVENT {\"duration\": 0.070925, \"status\": \"passed\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_set_takes_effect_through_the_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session\", \"type\": \"test_start\"}\nrunning tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session\npassed tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session (0.178s)\nFORGEL_TEST_EVENT {\"duration\": 0.178276, \"status\": \"passed\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_unknown_and_invalid_answers_explain_and_keep_the_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it\", \"type\": \"test_start\"}\nrunning tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it\npassed tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.068081, \"status\": \"passed\", \"test\": \"tests.test_config.InteractiveOperationsTest.test_unset_restores_the_default_and_reports_it\", \"type\": \"test_finish\"}\nrunning tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured\", \"type\": \"test_start\"}\npassed tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured (0.111s)\nFORGEL_TEST_EVENT {\"duration\": 0.110704, \"status\": \"passed\", \"test\": \"tests.test_config.OriginRestartTest.test_engine_without_a_model_key_can_be_configured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored\", \"type\": \"test_start\"}\nrunning tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored\npassed tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored (0.069s)\nFORGEL_TEST_EVENT {\"duration\": 0.068709, \"status\": \"passed\", \"test\": \"tests.test_config.OriginRestartTest.test_environment_override_is_marked_and_distinct_from_stored\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information\", \"type\": \"test_start\"}\nrunning tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information\npassed tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.066121, \"status\": \"passed\", \"test\": \"tests.test_config.OriginRestartTest.test_every_displayed_setting_carries_catalog_information\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect\", \"type\": \"test_start\"}\nrunning tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect\npassed tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect (0.069s)\nFORGEL_TEST_EVENT {\"duration\": 0.069415, \"status\": \"passed\", \"test\": \"tests.test_config.OriginRestartTest.test_removing_a_stored_value_leaves_the_override_in_effect\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer\", \"type\": \"test_start\"}\nrunning tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer\npassed tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer (0.071s)\nFORGEL_TEST_EVENT {\"duration\": 0.07072, \"status\": \"passed\", \"test\": \"tests.test_config.OriginRestartTest.test_restart_requirement_is_part_of_the_answer\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine\", \"type\": \"test_start\"}\nrunning tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine\npassed tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine (0.096s)\nFORGEL_TEST_EVENT {\"duration\": 0.096245, \"status\": \"passed\", \"test\": \"tests.test_config.PanelTest.test_change_and_reset_from_the_panel_take_effect_in_the_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input\", \"type\": \"test_start\"}\nrunning tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input\npassed tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input (0.125s)\nrunning tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind\nFORGEL_TEST_EVENT {\"duration\": 0.124934, \"status\": \"passed\", \"test\": \"tests.test_config.PanelTest.test_closing_the_panel_returns_to_a_usable_input\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind\", \"type\": \"test_start\"}\npassed tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind (0.066s)\nrunning tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset\nFORGEL_TEST_EVENT {\"duration\": 0.065562, \"status\": \"passed\", \"test\": \"tests.test_config.PanelTest.test_panel_groups_settings_with_value_origin_description_and_kind\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset\", \"type\": \"test_start\"}\npassed tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset (0.111s)\nFORGEL_TEST_EVENT {\"duration\": 0.111351, \"status\": \"passed\", \"test\": \"tests.test_config.PanelTest.test_panel_shows_the_retained_state_after_a_change_and_a_reset\", \"type\": \"test_finish\"}\nrunning tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine\", \"type\": \"test_start\"}\npassed tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine (0.082s)\nrunning tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine\nFORGEL_TEST_EVENT {\"duration\": 0.081575, \"status\": \"passed\", \"test\": \"tests.test_config.RemoteConfigTest.test_cli_configuration_reaches_the_remote_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine\", \"type\": \"test_start\"}\npassed tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine (0.078s)\nFORGEL_TEST_EVENT {\"duration\": 0.078499, \"status\": \"passed\", \"test\": \"tests.test_config.RemoteConfigTest.test_interactive_configuration_reaches_the_remote_engine\", \"type\": \"test_finish\"}\nrunning tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal\", \"type\": \"test_start\"}\npassed tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal (0.138s)\nrunning tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.138287, \"status\": \"passed\", \"test\": \"tests.test_config.SecretPromptTest.test_a_secret_is_read_without_echo_on_a_terminal\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing\", \"type\": \"test_start\"}\npassed tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing (0.095s)\nrunning tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn\nFORGEL_TEST_EVENT {\"duration\": 0.095038, \"status\": \"passed\", \"test\": \"tests.test_config.SecretTest.test_cancelling_a_secret_keeps_the_session_and_changes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn\", \"type\": \"test_start\"}\npassed tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn (0.101s)\nFORGEL_TEST_EVENT {\"duration\": 0.10067, \"status\": \"passed\", \"test\": \"tests.test_config.SecretTest.test_inline_secret_value_is_not_used_kept_or_drawn\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked\", \"type\": \"test_start\"}\nrunning tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked\npassed tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked (0.090s)\nFORGEL_TEST_EVENT {\"duration\": 0.09023, \"status\": \"passed\", \"test\": \"tests.test_config.SecretTest.test_panel_secret_entry_is_hidden_and_masked\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value\", \"type\": \"test_start\"}\nrunning tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value\npassed tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value (0.097s)\nrunning tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy\nFORGEL_TEST_EVENT {\"duration\": 0.096982, \"status\": \"passed\", \"test\": \"tests.test_config.SecretTest.test_refused_secret_is_reported_with_the_reason_and_not_the_value\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy\", \"type\": \"test_start\"}\npassed tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy (0.129s)\nFORGEL_TEST_EVENT {\"duration\": 0.129017, \"status\": \"passed\", \"test\": \"tests.test_config.SecretTest.test_setting_a_secret_asks_without_echo_and_keeps_no_copy\", \"type\": \"test_finish\"}\nrunning tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays\", \"type\": \"test_start\"}\npassed tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays (0.052s)\nrunning tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree\nFORGEL_TEST_EVENT {\"duration\": 0.052333, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_a_text_matching_nothing_sends_nothing_and_stays\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree\", \"type\": \"test_start\"}\npassed tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree (0.092s)\nFORGEL_TEST_EVENT {\"duration\": 0.092449, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_accepting_and_typing_the_command_by_hand_agree\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing\", \"type\": \"test_start\"}\nrunning tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.052553, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine\", \"type\": \"test_start\"}\npassed tests.test_slash.AcceptTest.test_dismissing_keeps_the_text_and_sends_nothing (0.053s)\nrunning tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine\npassed tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine (0.065s)\nrunning tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command\nFORGEL_TEST_EVENT {\"duration\": 0.065066, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_enter_runs_the_highlighted_command_in_the_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command\", \"type\": \"test_start\"}\npassed tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command (0.223s)\nFORGEL_TEST_EVENT {\"duration\": 0.22298, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_every_offered_command_reaches_the_engine_as_its_own_command\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing\", \"type\": \"test_start\"}\nrunning tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing\npassed tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052247, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_the_accept_command_shows_no_entry_and_sends_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window\", \"type\": \"test_start\"}\npassed tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065704, \"status\": \"passed\", \"test\": \"tests.test_slash.AcceptTest.test_the_rest_typed_after_the_name_stays_in_the_input_window\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all\", \"type\": \"test_start\"}\nrunning tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all\npassed tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000115, \"status\": \"passed\", \"test\": \"tests.test_slash.DrawnListTest.test_a_closed_list_draws_no_row_at_all\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again\", \"type\": \"test_start\"}\nrunning tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again\npassed tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again (0.000s)\nrunning tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why\nFORGEL_TEST_EVENT {\"duration\": 5.7e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.DrawnListTest.test_a_surface_that_says_what_it_says_is_not_set_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 8.2e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked\", \"type\": \"test_start\"}\npassed tests.test_slash.DrawnListTest.test_an_empty_list_names_no_command_and_says_why (0.000s)\nrunning tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked\npassed tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 8e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.DrawnListTest.test_one_row_per_entry_with_the_one_to_run_marked\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language\", \"type\": \"test_start\"}\nrunning tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language\npassed tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 8.9e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.DrawnListTest.test_the_empty_list_speaks_the_owner_language\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may\", \"type\": \"test_start\"}\nrunning tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may\npassed tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000107, \"status\": \"passed\", \"test\": \"tests.test_slash.DrawnListTest.test_the_list_never_draws_more_than_it_may\", \"type\": \"test_finish\"}\nrunning tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else\", \"type\": \"test_start\"}\npassed tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else (0.053s)\nrunning tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open\nFORGEL_TEST_EVENT {\"duration\": 0.052685, \"status\": \"passed\", \"test\": \"tests.test_slash.HighlightTest.test_the_arrows_move_the_highlight_and_nothing_else\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open\", \"type\": \"test_start\"}\npassed tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open (0.053s)\nrunning tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last\nFORGEL_TEST_EVENT {\"duration\": 0.052509, \"status\": \"passed\", \"test\": \"tests.test_slash.HighlightTest.test_the_arrows_never_recall_a_message_while_the_list_is_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last\", \"type\": \"test_start\"}\npassed tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last (0.053s)\nrunning tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again\nFORGEL_TEST_EVENT {\"duration\": 0.052824, \"status\": \"passed\", \"test\": \"tests.test_slash.HighlightTest.test_the_highlight_never_wraps_from_the_first_to_the_last\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.2e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name\", \"type\": \"test_start\"}\npassed tests.test_slash.OfferedCommandsTest.test_a_narrower_list_highlights_its_first_entry_again (0.000s)\nrunning tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name\npassed tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000126, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_slash_opens_the_whole_list_and_narrows_by_name\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 7.3e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards\", \"type\": \"test_start\"}\nrunning tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing\npassed tests.test_slash.OfferedCommandsTest.test_a_slash_that_does_not_open_the_message_opens_nothing (0.000s)\nrunning tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries\npassed tests.test_slash.OfferedCommandsTest.test_a_text_matching_no_command_leaves_the_list_without_entries (0.000s)\nrunning tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards\npassed tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000113, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_every_offered_command_is_one_the_client_forwards\", \"type\": \"test_finish\"}\nrunning tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered\npassed tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 5.6e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_no_acceptance_command_is_offered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.3e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 6e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical\", \"type\": \"test_start\"}\nFORGEL_TEST_EVENT {\"duration\": 4.5e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart\", \"type\": \"test_start\"}\nrunning tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered\npassed tests.test_slash.OfferedCommandsTest.test_the_free_text_entry_point_is_not_offered (0.000s)\nrunning tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry\npassed tests.test_slash.OfferedCommandsTest.test_the_highlight_stops_at_the_first_and_the_last_entry (0.000s)\nrunning tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical\npassed tests.test_slash.OfferedCommandsTest.test_the_order_is_stable_and_alphabetical (0.000s)\nrunning tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart\npassed tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart (0.000s)\nrunning tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once\nFORGEL_TEST_EVENT {\"duration\": 5.5e-05, \"status\": \"passed\", \"test\": \"tests.test_slash.OfferedCommandsTest.test_the_rest_typed_after_a_command_name_is_kept_apart\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once\", \"type\": \"test_start\"}\npassed tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once (0.052s)\nrunning tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads\nFORGEL_TEST_EVENT {\"duration\": 0.052176, \"status\": \"passed\", \"test\": \"tests.test_slash.OpeningTest.test_a_slash_at_the_start_opens_the_list_at_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads\", \"type\": \"test_start\"}\npassed tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads (0.052s)\nFORGEL_TEST_EVENT {\"duration\": 0.052159, \"status\": \"passed\", \"test\": \"tests.test_slash.OpeningTest.test_every_character_narrows_the_list_and_the_first_entry_leads\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind\", \"type\": \"test_start\"}\nrunning tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind\npassed tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.053089, \"status\": \"passed\", \"test\": \"tests.test_slash.OpeningTest.test_the_list_stands_beside_the_input_window_and_leaves_nothing_behind\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing\", \"type\": \"test_start\"}\nrunning tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing\npassed tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing (0.069s)\nFORGEL_TEST_EVENT {\"duration\": 0.069313, \"status\": \"passed\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_a_slash_inside_a_sentence_opens_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text\", \"type\": \"test_start\"}\npassed tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text (0.092s)\nFORGEL_TEST_EVENT {\"duration\": 0.092182, \"status\": \"passed\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_enter_still_sends_ordinary_and_multi_line_text\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message\", \"type\": \"test_start\"}\nrunning tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message\npassed tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message (0.053s)\nrunning tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message\nFORGEL_TEST_EVENT {\"duration\": 0.052968, \"status\": \"passed\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_the_arrows_move_the_caret_over_the_rows_of_a_long_message\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message\", \"type\": \"test_start\"}\npassed tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message (0.053s)\nFORGEL_TEST_EVENT {\"duration\": 0.05254, \"status\": \"passed\", \"test\": \"tests.test_slash.OrdinaryInputTest.test_the_arrows_still_recall_an_earlier_message\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 87 tests in 10.308s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 87, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Configured means the engine's settings listing reports the model key (`models.api_key`) present; an explicit empty or keyless catalog is unconfigured, while a missing, malformed or failed settings report is unknown and never presented as unconfigured.",
+      "The configuration state is refreshed at session startup and before free text and forwarded commands; /help and /exit continue to ask the engine nothing, matching the existing help/exit guarantee.",
+      "The unconfigured notice is removed from the current composition when configured; already printed terminal scrollback retains its history.",
+      "A message answered by the unconfigured explanation stays visible in the dialogue but is marked discarded, excluded from model context and not written to the stored conversation.",
+      "Existing tests that assumed a configured settings fixture or counted forwarded engine calls were adapted to store a model key or ignore the configuration-state read, without weakening their assertions."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 87,
+      "estimated_input_tokens": 16434570,
+      "provider_input_tokens": 19994664,
+      "provider_output_tokens": 97267,
+      "cache_hit_tokens": 19713280,
+      "cache_miss_tokens": 281384,
+      "estimated_tokens": 287767,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "c2654aab9d1331558a9757b8eb3b6a935f891635",
+      "head": "8c9da626dcb6f075da7d8737c061b73e67ad9773",
+      "commit": "8c9da626dcb6f075da7d8737c061b73e67ad9773",
+      "commits": [
+        "8c9da626dcb6f075da7d8737c061b73e67ad9773"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20261231181951_show-the-unconfigured-engine-state-and-t.md"
+  }
+}
