@@ -6,7 +6,7 @@
 - Release train: `20261231113839500964_deploy-is-deleted-everywhere-the-console-deploy-`
 - Preset: python
 - Version files: none
-- GitHub release: pending
+- GitHub release: https://github.com/forgel-dev/forgel/releases/tag/v0.26.0
 
 ## Tasks
 
