@@ -1359,6 +1359,7 @@ class Resolved:
     source: str
     stored: bool
     environment: bool
+    stored_value: Any = None
 
     @property
     def override(self) -> bool:
@@ -1401,23 +1402,53 @@ def resolve(
 
     stored_raw = _stored_raw(setting, home=home_path, control=control_path)
     stored = stored_raw is not None
+    stored_value: Any = None
+    if stored:
+        if setting.scope == SECRET:
+            stored_value = str(stored_raw).strip()
+        else:
+            try:
+                stored_value = setting.value.parse(_as_text(stored_raw))
+            except ValueError:
+                stored_value = _as_text(stored_raw)
     env_raw = _environment_raw(setting, env)
 
     if setting.scope == SECRET:
         if env_raw is not None:
-            return Resolved(setting, env_raw, ENVIRONMENT, stored, True)
+            return Resolved(
+                setting,
+                env_raw,
+                ENVIRONMENT,
+                stored,
+                True,
+                stored_value=stored_value,
+            )
         if stored:
             return Resolved(
-                setting, str(stored_raw).strip(), STORED, True, False
+                setting,
+                str(stored_raw).strip(),
+                STORED,
+                True,
+                False,
+                stored_value=stored_value,
             )
         return Resolved(setting, "", UNSET, False, False)
 
     if env_raw is not None:
         value = _parse(setting, env_raw, "environment value")
-        return Resolved(setting, value, ENVIRONMENT, stored, True)
+        return Resolved(
+            setting,
+            value,
+            ENVIRONMENT,
+            stored,
+            True,
+            stored_value=stored_value,
+        )
     if stored:
         value = _parse(setting, _as_text(stored_raw), "stored value")
-        return Resolved(setting, value, STORED, True, False)
+        return Resolved(
+            setting, value, STORED, True, False, stored_value=stored_value
+        )
     if default is not NO_DEFAULT:
         return Resolved(setting, default, DEFAULT, False, False)
     if setting.has_default:
@@ -1475,6 +1506,8 @@ class Entry:
     source: str
     stored: bool
     override: bool
+    stored_value: Any
+    present: bool
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -1492,6 +1525,8 @@ class Entry:
             "source": self.source,
             "stored": self.stored,
             "override": self.override,
+            "stored_value": self.stored_value,
+            "present": self.present,
         }
 
 
@@ -1523,6 +1558,9 @@ def _entry_of(setting: Setting, resolved: Resolved) -> Entry:
     default = setting.default if setting.has_default else None
     if setting.secret:
         default = None
+    stored_value: Any = None
+    if resolved.stored:
+        stored_value = MASK if setting.secret else resolved.stored_value
     return Entry(
         key=setting.key,
         kind=setting.kind,
@@ -1538,6 +1576,8 @@ def _entry_of(setting: Setting, resolved: Resolved) -> Entry:
         source=resolved.source,
         stored=resolved.stored,
         override=resolved.override,
+        stored_value=stored_value,
+        present=resolved.source != UNSET,
     )
 
 

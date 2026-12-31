@@ -38,6 +38,7 @@ from . import (
     access_tokens,
     api_questions,
     api_requests,
+    api_settings,
     daemon_api,
     daemon_http,
     event_stream,
@@ -58,8 +59,11 @@ DIRECT_COMMANDS = frozenset(
 
 # Operations the daemon's supervising part answers itself. They are never
 # placed on a project's order of work and never wait behind project work.
-SUPERVISOR_OPERATIONS = frozenset(
-    {"projects", "session", "use", "status", daemon_api.STREAM_OPERATION}
+SUPERVISOR_OPERATIONS = (
+    frozenset(
+        {"projects", "session", "use", "status", daemon_api.STREAM_OPERATION}
+    )
+    | daemon_api.SETTINGS_OPERATIONS
 )
 
 # Read-only state queries that report the state as it stands at the moment of
@@ -1433,7 +1437,10 @@ class DaemonRequestServer:
                     pass
                 return False
         request_id = str(request.get("request_id") or "")
-        handled = operation in api_questions.HANDLED_OPERATIONS
+        handled = (
+            operation in api_questions.HANDLED_OPERATIONS
+            or operation in api_settings.HANDLED_OPERATIONS
+        )
         arguments = (
             []
             if handled
@@ -1513,12 +1520,17 @@ class DaemonRequestServer:
                 with capture_context as captured:
                     try:
                         if handled:
-                            result = api_questions.execute(
-                                operation,
-                                self.home,
-                                params,
-                                self._requests,
-                            )
+                            if operation in api_settings.HANDLED_OPERATIONS:
+                                result = api_settings.execute(
+                                    operation, self.home, params
+                                )
+                            else:
+                                result = api_questions.execute(
+                                    operation,
+                                    self.home,
+                                    params,
+                                    self._requests,
+                                )
                             code = 0 if result.get("ok") else 1
                             if (
                                 str(context.get("surface") or "json")

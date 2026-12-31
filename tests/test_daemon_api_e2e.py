@@ -136,6 +136,33 @@ def _errors() -> dict[str, Any]:
             "unsupported_operation", names_operations=True
         ),
         "operation_failed": failed("operation_failed"),
+        "settings_unknown": {
+            "ok": False,
+            "code": "invalid_params",
+            "message": "refused",
+            "setting": "no.such.setting",
+            "reason": "unknown_setting",
+        },
+        "settings_override": {
+            "ok": False,
+            "code": "invalid_params",
+            "message": "refused",
+            "setting": "FORGEL_SANDBOX",
+            "reason": "override_name",
+        },
+        "settings_invalid": {
+            "ok": False,
+            "code": "invalid_params",
+            "message": "daemon.max_projects: a whole number of at least 1",
+            "setting": "daemon.max_projects",
+            "reason": "invalid_value",
+        },
+        "settings_unchanged": {
+            "ok": True,
+            "kind": "setting",
+            "stored": False,
+            "value": 4,
+        },
         "recovery": {"ok": True, "kind": "projects"},
         "running": True,
         "pid_same": True,
@@ -341,6 +368,21 @@ def _version() -> dict[str, Any]:
             "ok": False,
             "code": "version_mismatch",
             "client_version": 9,
+        },
+        "settings_version": {
+            "api_version": 1,
+            "compared": True,
+            "ok": True,
+        },
+        "settings_mismatch": {
+            "ok": False,
+            "code": "version_mismatch",
+            "client_version": 2,
+            "supported_versions": [1],
+        },
+        "settings_unchanged": {
+            "ok": True,
+            "stored": False,
         },
         "still_usable": {
             "projects_ok": True,
@@ -723,6 +765,16 @@ class FactRegressionTest(unittest.TestCase):
         self._assert_fact_turns_red(
             self.driver.error_facts,
             _errors(),
+            lambda o: o["settings_override"].update(
+                {"reason": "unknown_setting"}
+            ),
+            "a settings request naming an unknown setting, an override name or "
+            "an invalid value is refused with its structured error and changes "
+            "nothing",
+        )
+        self._assert_fact_turns_red(
+            self.driver.error_facts,
+            _errors(),
             lambda o: o.update({"recovery": {"ok": False, "kind": "projects"}}),
             "the daemon keeps running and serves later operations normally",
         )
@@ -875,6 +927,13 @@ class FactRegressionTest(unittest.TestCase):
             lambda o: o["missing"].update({"code": "malformed_request"}),
             "a request naming no protocol version receives the incompatibility "
             "statement too",
+        )
+        self._assert_fact_turns_red(
+            self.driver.version_facts,
+            _version(),
+            lambda o: o["settings_unchanged"].update({"stored": True}),
+            "the settings operations belong to the supported contract version "
+            "and answer with it, and an incompatible version changes nothing",
         )
 
     def test_the_progress_facts_fail_on_a_regression(self) -> None:
@@ -1112,6 +1171,13 @@ def _http_local() -> dict[str, Any]:
             "still_running": True,
             "pid_same": True,
         },
+        "settings": {
+            "list_ok": True,
+            "get_matches_list": True,
+            "set_applied": True,
+            "unset_falls_back": True,
+            "refused_invalid_value": True,
+        },
         "realtime": _realtime_prefix(),
         "question": _access_question(),
     }
@@ -1159,6 +1225,12 @@ def _http_remote() -> dict[str, Any]:
             "projects_count": 1,
             "local_ok": True,
             "local_kind": "projects",
+        },
+        "settings": {
+            "list_identical": True,
+            "get_identical": True,
+            "refusal_identical": True,
+            "remote_change_seen_locally": True,
         },
         "realtime": _realtime_prefix(),
         "question": _access_question(),
@@ -1298,6 +1370,13 @@ class HttpAccessFactTest(unittest.TestCase):
         self._assert_turns_red(
             self.driver.http_local_facts,
             _http_local(),
+            lambda o: o["settings"].update({"unset_falls_back": False}),
+            "the runtime settings operations are served over the local HTTP "
+            "interface like every other client operation",
+        )
+        self._assert_turns_red(
+            self.driver.http_local_facts,
+            _http_local(),
             lambda o: o["realtime"]["output"].update(
                 {"first_before_completion": False}
             ),
@@ -1394,6 +1473,14 @@ class HttpAccessFactTest(unittest.TestCase):
             lambda o: o["remote"].update({"local_ok": False}),
             "a same-machine client with no token keeps being served while the "
             "remote token is in use",
+        )
+        self._assert_turns_red(
+            self.driver.http_remote_facts,
+            _http_remote(),
+            lambda o: o["settings"].update({"refusal_identical": False}),
+            "the remote client receives the same settings content and the same "
+            "settings refusal as a same-machine client, and a remote change "
+            "is visible locally",
         )
         self._assert_turns_red(
             self.driver.http_remote_facts,

@@ -33,26 +33,39 @@ FORBIDDEN = "forbidden"
 # interrupted outcome and the part of the answer already delivered.
 INTERRUPTED = "interrupted"
 
-# The base client operations the contract serves.
-CLIENT_OPERATIONS = frozenset(
+# The runtime settings operations of the contract.
+SETTINGS_OPERATIONS = frozenset(
     {
-        "say",
-        "projects",
-        "session",
-        "use",
-        "history",
-        "tasks",
-        "active",
-        "project-for",
-        "questions",
-        "answer",
-        "interrupt",
-        "status",
-        "task",
-        "plan",
-        "pause",
-        "resume",
+        "settings-list",
+        "settings-get",
+        "settings-set",
+        "settings-unset",
     }
+)
+
+# The base client operations the contract serves.
+CLIENT_OPERATIONS = (
+    frozenset(
+        {
+            "say",
+            "projects",
+            "session",
+            "use",
+            "history",
+            "tasks",
+            "active",
+            "project-for",
+            "questions",
+            "answer",
+            "interrupt",
+            "status",
+            "task",
+            "plan",
+            "pause",
+            "resume",
+        }
+    )
+    | SETTINGS_OPERATIONS
 )
 
 # The engine command passthrough the command surface uses for operations that
@@ -120,6 +133,23 @@ _PARAMS: dict[str, dict[str, str]] = {
     },
     "pause": {"session": "str"},
     "resume": {"project": "str", "session": "str"},
+    "settings-list": {"project": "str", "session": "str"},
+    "settings-get": {
+        "key": "str",
+        "project": "str",
+        "session": "str",
+    },
+    "settings-set": {
+        "key": "str",
+        "value": "str",
+        "project": "str",
+        "session": "str",
+    },
+    "settings-unset": {
+        "key": "str",
+        "project": "str",
+        "session": "str",
+    },
     COMMAND_OPERATION: {"argv": "str_list"},
     STREAM_OPERATION: {"project": "str"},
 }

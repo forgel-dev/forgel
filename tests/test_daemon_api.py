@@ -67,6 +67,10 @@ BASE_CLIENT_OPERATIONS = (
     "plan",
     "pause",
     "resume",
+    "settings-list",
+    "settings-get",
+    "settings-set",
+    "settings-unset",
 )
 
 ERROR_CODES = frozenset(
@@ -312,6 +316,10 @@ class ContractOperationsTest(unittest.TestCase):
             "plan": {"project": self.project, "status": True},
             "pause": {},
             "resume": {},
+            "settings-list": {},
+            "settings-get": {"key": "daemon.interval"},
+            "settings-set": {"key": "daemon.max_projects", "value": "5"},
+            "settings-unset": {"key": "daemon.max_projects"},
         }
 
     def test_every_base_operation_returns_a_structured_result(self) -> None:
@@ -2309,12 +2317,13 @@ class ContractSchemaTest(unittest.TestCase):
     """The contract module defines every base operation the client offers."""
 
     def test_every_base_client_operation_is_in_the_contract(self) -> None:
-        # Interruption has no engine command surface: the daemon serves it
-        # itself, named by the request it stops.
+        # Interruption and the runtime settings operations have no engine
+        # command surface: the daemon serves them itself.
         expected = (
             ((client.CLIENT_COMMANDS - {"live"})
              | (client.JSON_COMMANDS - {"daemon"}))
             | {"interrupt"}
+            | daemon_api.SETTINGS_OPERATIONS
         )
         self.assertEqual(set(daemon_api.CLIENT_OPERATIONS), expected)
         for operation in daemon_api.CLIENT_OPERATIONS:

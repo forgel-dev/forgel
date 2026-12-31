@@ -247,9 +247,14 @@ the earlier ordering wording continues to be served.
 
 The live work-event stream described below is part of version `1`.
 
+The runtime settings operations described under [Operations](#operations) are
+part of version `1` as well.
+
 A version is introduced or withdrawn by changing this document and the daemon
-together. After a version is published, a compatible extension uses a new
-version rather than adding fields to it.
+together. Adding operations that leave every existing operation unchanged
+extends the version this daemon supports and keeps that version; adding or
+changing fields of an existing operation's result uses a new version rather
+than changing that version.
 
 ### Request context
 
@@ -342,7 +347,7 @@ carry further fields as listed.
 | `version_mismatch` | The request's contract version is missing or not supported. Carries `client_version` and `supported_versions`. |
 | `malformed_request` | The request is not a valid request of this interface: its body is not one JSON object, its `params` or `context` is not an object, or its target or method is not part of the interface. |
 | `unsupported_operation` | The named operation is not part of this contract. Carries `supported_operations`. |
-| `invalid_params` | A parameter or context field is unknown or wrongly typed. |
+| `invalid_params` | A parameter or context field is unknown or wrongly typed. A refused runtime settings request carries the setting name, the refusal reason or the refused parameter as described under [Runtime settings](#runtime-settings). |
 | `operation_failed` | The operation ran and did not succeed. The message states the failure; when the operation produced its own failure result, that object is the frame's `result`. |
 | `interrupted` | The request ended because a client interrupted it. Its `result` carries the interrupted outcome and the answer text already delivered. |
 | `forbidden` | The request is valid but not allowed from where it arrived, such as token administration requested from another machine. |
@@ -722,6 +727,158 @@ Resume daemon work, optionally continuing the session's selected project.
 Result: `paused` (`false`), `session` and, when a project is continued,
 `project` (an object with `id` and `name`); `kind` is `control`.
 
+### Runtime settings
+
+The four runtime settings operations — `settings-list`, `settings-get`,
+`settings-set` and `settings-unset` — serve the engine's runtime settings
+catalog and are part of contract version `1`. The engine owns the catalog, the
+validation, the precedence, the restart requirement and the secret store behind
+them; a client reads and changes configuration through these operations and
+needs no engine command line. The same operations, with the same results and
+the same refusals, serve a client on the engine's machine and a client reaching
+the engine from another machine under the access the owner grants.
+
+Every catalog setting is reported as one object with these fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key` | string | The canonical setting name. Only this name addresses the setting in these operations. |
+| `kind` | string | The value type: `string`, `boolean`, `integer`, `number`, `choice` or `list`. |
+| `validation` | string | The validation rule the value must satisfy, in readable words. |
+| `scope` | string | `engine` (engine-wide), `project` (one project) or `secret` (the engine's secret store). |
+| `description` | string | What the setting controls. |
+| `secret` | boolean | `true` when the setting is a secret. |
+| `restart` | boolean | `true` when a change applies only after the engine restarts. |
+| `aliases` | list of strings | The external override names (environment variable names) the engine understands for the setting. An alias is never a setting name of these operations. |
+| `default` | any | The declared default; `null` when the setting declares none. |
+| `has_default` | boolean | Whether the setting declares a default. |
+| `value` | any | The effective value. A secret's value is never shown: `********` when the secret is present and `null` when none is set. |
+| `source` | string | Where the effective value comes from: `environment` (a value supplied from outside the stored configuration), `stored` (the stored configuration, or the engine secret store for a secret) or `default`. |
+| `stored` | boolean | Whether a value is stored in the stored configuration or the engine secret store. |
+| `stored_value` | any | The stored value beneath the effective one; `null` when nothing is stored, and `********` for a stored secret. When an outside value overrides a stored value, the outside value is the effective one and this field shows the stored value beneath it. |
+| `override` | boolean | `true` when an outside value is in force above a stored value. |
+| `present` | boolean | Whether a value is present, including a secret's presence. |
+
+The precedence is an outside value over a stored value over the declared
+default. A project-scoped setting is read and stored for the project the
+request names or the project selected in the request's session; with no
+project available it reports the outside value in force or the declared default
+and nothing is read from any project. Settings the engine does not read,
+bootstrap and connection settings (the engine home, registry and jurisdiction
+data, the daemon address and the access token) and values used only for
+testing are not in the catalog and never appear.
+
+A request to any of these four operations is refused with the structured error
+`invalid_params` when its parameters or its value cannot be accepted. Besides
+its `message`, the error carries the fields that apply:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `setting` | string | The setting name the request named or the declared setting the value failed for; absent when the refusal names no setting. |
+| `reason` | string | The refusal: `unknown_setting` (the catalog declares no such setting name), `override_name` (the name is an external override name of a declared setting, not a setting name), `invalid_value` (the value failed the setting's validation), `no_project` (a project-scoped setting was changed with no project available) or `unknown_project` (the named project does not exist). |
+| `parameter` | string | The refused parameter, for a missing required parameter and for a project id naming no project. A wrongly typed parameter is refused by the common parameter rule with `invalid_params`. |
+
+A refused request changes nothing: the stored configuration stays exactly as
+it was and the engine keeps serving later requests. A secret value never
+appears in any result, message, error, engine record or log of these
+operations.
+
+### `settings-list`
+
+List every setting the engine's settings catalog declares with its catalog
+facts, effective value and source.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `project` | string | the session's project | The project whose project-scoped settings are reported. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `kind` `settings`, `project` (an object with `id` and `name`, or `null`
+when no project is set) and `settings`, the list of setting objects described
+under [Runtime settings](#runtime-settings). Listing is read-only and never
+waits behind a project's running work.
+
+### `settings-get`
+
+Read one declared setting with the same catalog facts, effective value and
+source that `settings-list` reports for it.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `key` | string | required | The canonical setting name. |
+| `project` | string | the session's project | The project whose project-scoped setting is read. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `kind` `setting`, `project` (an object with `id` and `name`, or `null`)
+and `setting`, one setting object as described under
+[Runtime settings](#runtime-settings). Reading is read-only and never waits
+behind a project's running work. A request naming a setting the catalog does
+not declare is refused with `invalid_params` naming it, and no value is
+returned in its place.
+
+### `settings-set`
+
+Store a value for one declared setting. The value is validated against the
+setting's declared validation rule, persisted in the setting's store — the
+engine configuration, the project's configuration for a project-scoped setting
+or the engine's secret store for a secret — and applied.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `key` | string | required | The canonical setting name. |
+| `value` | string | required | The value, as text, validated by the setting's rule. |
+| `project` | string | the session's project | The project a project-scoped setting is stored for. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `kind` `setting`; `text` states what happened; `changed` (`true`);
+`removed` (`false`); `restart_required` (`true` when the setting applies only
+after the engine restarts, `false` when the change applies at once); `setting`,
+the setting object after the change carrying the new effective value and
+source; and `project` (an object with `id` and `name`, or `null`).
+
+A stored value is accepted only for a canonical setting name: an unknown name
+and a name that is only an external override name of a declared setting are
+refused with `invalid_params` and change nothing. A value that fails the
+setting's validation is refused with `invalid_params` naming the setting and
+the reason; nothing is stored, the previous configuration stays intact and the
+engine keeps serving later operations. Storing a project-scoped setting when
+no project is available — neither named by the request nor selected in its
+session — is refused with `invalid_params`. When the setting applies at once,
+the result reports the new effective value and its source; when it applies only
+after a restart, `restart_required` is `true` and `text` says a restart is
+needed. When an outside value is in force, the result reports that source as
+the effective one and the stored value beneath it. A change is all or nothing,
+is serialised with other changes to the stored configuration, and a completed
+change is visible to every request that starts after it completes.
+
+### `settings-unset`
+
+Remove the stored value of one declared setting so the effective value falls
+back to an outside value when one is in force and otherwise to the declared
+default.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `key` | string | required | The canonical setting name. |
+| `project` | string | the session's project | The project a project-scoped setting is stored for. |
+| `session` | string | `local` | The session whose project is used when `project` is absent. |
+
+Result: `kind` `setting`; `text` states what now applies; `changed` (`true`
+when a stored value was removed, `false` when nothing was stored); `removed`
+(`true` when a stored value was removed); `restart_required` (`true` when the
+removed value applies only after the engine restarts); `setting`, the setting
+object after the removal carrying the effective value and source that now
+apply; and `project` (an object with `id` and `name`, or `null`).
+
+Removing the stored value of a declared setting that has no stored value
+succeeds with `changed` and `removed` `false` and reports the unchanged
+effective value and source. Removing a stored secret removes it from the
+engine's secret store and reports the secret absent unless an outside value is
+in force. A request naming a setting the catalog does not declare, or a name
+that is only an external override name, is refused with `invalid_params` and
+changes nothing; a project-scoped setting with no project available is refused
+the same way. A secret's content is never returned or echoed.
+
 ### `command`
 
 Run one engine command line through the daemon. This operation carries the
@@ -760,8 +917,9 @@ client with an answer it cannot read.
 - An operation that names a project — by its `project` parameter or through the
   session it belongs to — is carried out in that project's order and against
   that project. An operation naming a project the daemon does not know fails
-  with the documented failure outcome (`operation_failed`) and is never served
-  against another project.
+  with the documented failure outcome (`operation_failed`) — except a runtime
+  settings operation, which is refused with `invalid_params` — and is never
+  served against another project.
 - An operation that addresses no project is served separately from project
   work: it is not queued behind a project's running operation and completes
   without waiting for it. The operations that address no project are:
@@ -773,6 +931,12 @@ client with an answer it cannot read.
   - reading a session's conversation (`history`);
   - daemon-wide pause and resume (`pause`, `resume`);
   - opening the live work-event stream (`GET /v1/events`).
+- The runtime settings operations (`settings-list`, `settings-get`,
+  `settings-set`, `settings-unset`) are served separately from project work:
+  listing and reading never wait behind a project's running work and report
+  the configuration as it stands at the moment of the read, and a change is
+  serialised with other changes to the stored configuration and is visible to
+  every request that starts after it completes.
 - An operation that acts across projects without a project scope acts on its
   target without being queued behind the work it acts on, whichever project
   that work belongs to: an `interrupt` is taken up while the request it names

@@ -2456,6 +2456,32 @@ def error_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             and observed["operation_failed"]["code"] == "operation_failed"
             and observed["operation_failed"]["message"]
         ),
+        "a settings request naming an unknown setting, an override name or an "
+        "invalid value is refused with its structured error and changes "
+        "nothing": (
+            observed["settings_unknown"]["ok"] is False
+            and observed["settings_unknown"]["code"] == "invalid_params"
+            and observed["settings_unknown"]["setting"] == "no.such.setting"
+            and observed["settings_unknown"]["reason"] == "unknown_setting"
+            and observed["settings_unknown"]["message"]
+            and observed["settings_override"]["ok"] is False
+            and observed["settings_override"]["code"] == "invalid_params"
+            and observed["settings_override"]["setting"] == "FORGEL_SANDBOX"
+            and observed["settings_override"]["reason"] == "override_name"
+            and observed["settings_override"]["message"]
+            and observed["settings_invalid"]["ok"] is False
+            and observed["settings_invalid"]["code"] == "invalid_params"
+            and observed["settings_invalid"]["setting"]
+            == "daemon.max_projects"
+            and observed["settings_invalid"]["reason"] == "invalid_value"
+            and "daemon.max_projects"
+            in observed["settings_invalid"]["message"]
+            and "whole number" in observed["settings_invalid"]["message"]
+            and observed["settings_unchanged"]["ok"]
+            and observed["settings_unchanged"]["kind"] == "setting"
+            and observed["settings_unchanged"]["stored"] is False
+            and observed["settings_unchanged"]["value"] == 4
+        ),
         "the daemon keeps running and serves later operations normally": (
             observed["recovery"]["ok"]
             and observed["recovery"]["kind"] == "projects"
@@ -2471,6 +2497,16 @@ def _error_summary(exchange: Exchange, **extra: Any) -> dict[str, Any]:
         "code": exchange.code,
         "message": str(exchange.error.get("message") or ""),
         **extra,
+    }
+
+
+def _settings_error_summary(exchange: Exchange) -> dict[str, Any]:
+    return {
+        "ok": exchange.ok,
+        "code": exchange.code,
+        "message": str(exchange.error.get("message") or ""),
+        "setting": str(exchange.error.get("setting") or ""),
+        "reason": str(exchange.error.get("reason") or ""),
     }
 
 
@@ -2521,6 +2557,30 @@ def scenario_contract_errors() -> dict[str, Any]:
         observed["operation_failed"] = _error_summary(
             client.call("status", {"project": "missing-project"})
         )
+        observed["settings_unknown"] = _settings_error_summary(
+            client.call("settings-get", {"key": "no.such.setting"})
+        )
+        observed["settings_override"] = _settings_error_summary(
+            client.call(
+                "settings-set", {"key": "FORGEL_SANDBOX", "value": "docker"}
+            )
+        )
+        observed["settings_invalid"] = _settings_error_summary(
+            client.call(
+                "settings-set",
+                {"key": "daemon.max_projects", "value": "many"},
+            )
+        )
+        settings_after = client.call(
+            "settings-get", {"key": "daemon.max_projects"}
+        )
+        settings_item = settings_after.payload.get("setting") or {}
+        observed["settings_unchanged"] = {
+            "ok": settings_after.ok,
+            "kind": str(settings_after.payload.get("kind") or ""),
+            "stored": bool(settings_item.get("stored")),
+            "value": settings_item.get("value"),
+        }
         recovery = client.call("projects")
         observed["recovery"] = {
             "ok": recovery.ok,
@@ -4419,6 +4479,18 @@ def version_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             and observed["subscribe_mismatch"]["code"] == "version_mismatch"
             and observed["subscribe_mismatch"]["client_version"] == 9
         ),
+        "the settings operations belong to the supported contract version and "
+        "answer with it, and an incompatible version changes nothing": (
+            observed["settings_version"]["api_version"] == API_VERSION
+            and observed["settings_version"]["compared"]
+            and observed["settings_version"]["ok"]
+            and observed["settings_mismatch"]["ok"] is False
+            and observed["settings_mismatch"]["code"] == "version_mismatch"
+            and observed["settings_mismatch"]["client_version"] == 2
+            and observed["settings_mismatch"]["supported_versions"] == [1]
+            and observed["settings_unchanged"]["ok"]
+            and observed["settings_unchanged"]["stored"] is False
+        ),
         "the daemon stays usable after an incompatible request": (
             observed["still_usable"]["projects_ok"]
             and observed["still_usable"]["running"]
@@ -4482,6 +4554,39 @@ def scenario_protocol_version() -> dict[str, Any]:
             }
         finally:
             subscription.close()
+
+        settings_reply = client.call("settings-list")
+        settings_frame = settings_reply.result
+        settings_version = settings_frame.get("api_version")
+        observed["settings_version"] = {
+            "api_version": settings_version,
+            "compared": settings_version in CLIENT_SUPPORTED_VERSIONS,
+            "ok": settings_reply.ok
+            and str(settings_reply.payload.get("kind") or "") == "settings",
+        }
+        settings_unsupported = client.call(
+            "settings-set",
+            {"key": "daemon.max_projects", "value": "9"},
+            api_version=2,
+        )
+        observed["settings_mismatch"] = {
+            "ok": settings_unsupported.ok,
+            "code": settings_unsupported.code,
+            "client_version": settings_unsupported.error.get("client_version"),
+            "supported_versions": settings_unsupported.error.get(
+                "supported_versions"
+            ),
+        }
+        settings_after = client.call(
+            "settings-get", {"key": "daemon.max_projects"}
+        )
+        observed["settings_unchanged"] = {
+            "ok": settings_after.ok
+            and str(settings_after.payload.get("kind") or "") == "setting",
+            "stored": bool(
+                (settings_after.payload.get("setting") or {}).get("stored")
+            ),
+        }
 
         usable = client.call("projects")
         status = state.lifecycle.status()
@@ -5864,6 +5969,7 @@ def access_question_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
 def http_local_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
     fresh = observed["fresh"]
     access = observed["access"]
+    settings = observed["settings"]
     facts: dict[str, bool] = {
         "every scenario starts from freshly reset state with its own daemon, "
         "credential, tokens and project state": (
@@ -5910,6 +6016,14 @@ def http_local_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
             and access["untrusted_refused"]
             and access["untrusted_message"]
             and access["recovered_after_refusals"]
+        ),
+        "the runtime settings operations are served over the local HTTP "
+        "interface like every other client operation": (
+            settings["list_ok"]
+            and settings["get_matches_list"]
+            and settings["set_applied"]
+            and settings["unset_falls_back"]
+            and settings["refused_invalid_value"]
         ),
         "the daemon keeps running and serves later operations normally": (
             access["still_ok"]
@@ -5999,6 +6113,98 @@ def scenario_http_local_access() -> dict[str, Any]:
         observed["question"] = _exercise_question(
             client, project, bridge, responder
         )
+        settings_list = client.call(
+            "settings-list", {"project": project["id"]}
+        )
+        settings_set = client.call(
+            "settings-set",
+            {
+                "key": "daemon.max_projects",
+                "value": "6",
+                "project": project["id"],
+            },
+        )
+        settings_get = client.call(
+            "settings-get",
+            {"key": "daemon.max_projects", "project": project["id"]},
+        )
+        settings_unset = client.call(
+            "settings-unset",
+            {"key": "daemon.max_projects", "project": project["id"]},
+        )
+        settings_refused = client.call(
+            "settings-set",
+            {"key": "daemon.max_projects", "value": "many"},
+        )
+        listed_items = settings_list.payload.get("settings") or []
+        listed_by_key = {
+            str(item.get("key") or ""): item
+            for item in listed_items
+            if isinstance(item, dict)
+        }
+        get_item = settings_get.payload.get("setting") or {}
+        set_item = settings_set.payload.get("setting") or {}
+        unset_item = settings_unset.payload.get("setting") or {}
+        refusal_error = settings_refused.error
+        observed["settings"] = {
+            "list_ok": (
+                settings_list.ok
+                and str(settings_list.payload.get("kind") or "") == "settings"
+                and "daemon.max_projects" in listed_by_key
+                and all(
+                    {
+                        "key",
+                        "kind",
+                        "validation",
+                        "scope",
+                        "description",
+                        "secret",
+                        "restart",
+                        "aliases",
+                        "default",
+                        "has_default",
+                        "value",
+                        "source",
+                        "stored",
+                        "override",
+                        "stored_value",
+                        "present",
+                    }
+                    <= set(item)
+                    for item in listed_by_key.values()
+                )
+            ),
+            "get_matches_list": (
+                settings_get.ok
+                and str(settings_get.payload.get("kind") or "") == "setting"
+                and get_item.get("key") == "daemon.max_projects"
+                and get_item.get("value") == 6
+                and get_item.get("source") == "stored"
+            ),
+            "set_applied": (
+                settings_set.ok
+                and str(settings_set.payload.get("kind") or "") == "setting"
+                and settings_set.payload.get("changed") is True
+                and settings_set.payload.get("restart_required") is False
+                and set_item.get("value") == 6
+                and set_item.get("source") == "stored"
+            ),
+            "unset_falls_back": (
+                settings_unset.ok
+                and str(settings_unset.payload.get("kind") or "") == "setting"
+                and settings_unset.payload.get("removed") is True
+                and unset_item.get("value") == 4
+                and unset_item.get("source") == "default"
+            ),
+            "refused_invalid_value": (
+                settings_refused.ok is False
+                and settings_refused.code == "invalid_params"
+                and str(refusal_error.get("setting") or "")
+                == "daemon.max_projects"
+                and str(refusal_error.get("reason") or "") == "invalid_value"
+                and bool(refusal_error.get("message"))
+            ),
+        }
         still = client.call("projects")
         status = state.lifecycle.status()
 
@@ -6101,6 +6307,7 @@ def http_remote_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
     token = observed["token"]
     proxy = observed["proxy"]
     remote = observed["remote"]
+    settings = observed["settings"]
     facts: dict[str, bool] = {
         "the owner creates a token whose secret is shown only at creation and "
         "is never stored in the clear": (
@@ -6154,6 +6361,14 @@ def http_remote_facts(observed: Mapping[str, Any]) -> dict[str, bool]:
         "remote token is in use": (
             remote["local_ok"] and remote["local_kind"] == "projects"
         ),
+        "the remote client receives the same settings content and the same "
+        "settings refusal as a same-machine client, and a remote change is "
+        "visible locally": (
+            settings["list_identical"]
+            and settings["get_identical"]
+            and settings["refusal_identical"]
+            and settings["remote_change_seen_locally"]
+        ),
     }
     facts.update(realtime_delivery_facts(observed["realtime"]))
     facts.update(access_question_facts(observed["question"]))
@@ -6202,6 +6417,25 @@ def scenario_http_remote_token_access() -> dict[str, Any]:
         remote_projects = remote.call("projects")
         remote_items = _projects_by_id(remote_projects)
         local_projects = local.call("projects")
+        remote_settings = remote.call("settings-list")
+        local_settings = local.call("settings-list")
+        remote_get = remote.call("settings-get", {"key": "daemon.max_projects"})
+        local_get = local.call("settings-get", {"key": "daemon.max_projects"})
+        remote_refusal = remote.call(
+            "settings-set", {"key": "daemon.max_projects", "value": "many"}
+        )
+        local_refusal = local.call(
+            "settings-set", {"key": "daemon.max_projects", "value": "many"}
+        )
+        remote_set = remote.call(
+            "settings-set", {"key": "daemon.max_projects", "value": "6"}
+        )
+        local_after_remote_set = local.call(
+            "settings-get", {"key": "daemon.max_projects"}
+        )
+        remote_unset = remote.call(
+            "settings-unset", {"key": "daemon.max_projects"}
+        )
         daemon_handshake = _daemon_tls_handshake(address, port)
 
         observed: dict[str, Any] = {}
@@ -6261,6 +6495,49 @@ def scenario_http_remote_token_access() -> dict[str, Any]:
             "projects_count": len(remote_items),
             "local_ok": local_projects.ok,
             "local_kind": str(local_projects.payload.get("kind") or ""),
+        }
+        observed["settings"] = {
+            "list_identical": (
+                remote_settings.ok
+                and local_settings.ok
+                and remote_settings.result.get("api_version") == API_VERSION
+                and remote_settings.payload == local_settings.payload
+                and "daemon.max_projects"
+                in {
+                    str(item.get("key") or "")
+                    for item in (remote_settings.payload.get("settings") or [])
+                }
+            ),
+            "get_identical": (
+                remote_get.ok
+                and local_get.ok
+                and remote_get.payload == local_get.payload
+                and str(
+                    (remote_get.payload.get("setting") or {}).get("key") or ""
+                )
+                == "daemon.max_projects"
+            ),
+            "refusal_identical": (
+                remote_refusal.ok is False
+                and local_refusal.ok is False
+                and remote_refusal.error == local_refusal.error
+                and remote_refusal.code == "invalid_params"
+            ),
+            "remote_change_seen_locally": (
+                remote_set.ok
+                and bool(remote_set.payload.get("changed"))
+                and local_after_remote_set.ok
+                and (local_after_remote_set.payload.get("setting") or {}).get(
+                    "value"
+                )
+                == 6
+                and (
+                    local_after_remote_set.payload.get("setting") or {}
+                ).get("source")
+                == "stored"
+                and remote_unset.ok
+                and bool(remote_unset.payload.get("removed"))
+            ),
         }
 
         observed["realtime"] = _exercise_realtime(
