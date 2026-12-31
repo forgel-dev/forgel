@@ -3,8 +3,8 @@
 The gate drives asking the client to accept a finished task and sending a
 finished task back through the installed client in a real terminal and judges
 the screen the terminal shows and the engine's own task store. These checks
-keep that judgement honest: the client's own refusal is recognised both as its
-command and as an unmatched request typed at the prompt, no offered suggestion
+keep that judgement honest: the refusal of an accept request is recognised
+whether the installed client or the engine refuses it, no offered suggestion
 entry is mistaken for one, an acceptance outcome on the terminal is caught, a
 refusal is never read as a carried decision outcome, and the runs declare both
 scenarios among the set they can be driven on alone.
@@ -42,6 +42,8 @@ from run_client_terminal_e2e import (  # noqa: E402
     ACCEPT_TASK_ID,
     SEND_BACK_REASON,
     SEND_BACK_TASK_ID,
+    accept_command_not_carried_out,
+    accept_prompt_not_carried_out,
     acceptance_outcome_reported,
     client_command_refused,
     decision_exit_code,
@@ -213,6 +215,32 @@ class ClientRefusalTest(unittest.TestCase):
     def test_a_screen_without_an_exit_status_states_none(self) -> None:
         self.assertIsNone(decision_exit_code("forgel> a typed message"))
 
+    def test_a_client_refusal_of_the_accept_command_is_not_carried_out(
+        self,
+    ) -> None:
+        screen = refused(
+            "The client does not offer the command 'accept'. Available "
+            "commands: status, tasks, rework, resume, pause, plan, use.",
+            columns=48,
+        )
+        self.assertTrue(
+            accept_command_not_carried_out(screen, decision_exit_code(screen))
+        )
+
+    def test_an_engine_refusal_of_the_accept_action_is_not_carried_out(
+        self,
+    ) -> None:
+        screen = refused("unknown task action accept", columns=30)
+        self.assertTrue(
+            accept_command_not_carried_out(screen, decision_exit_code(screen))
+        )
+
+    def test_a_carried_out_acceptance_is_never_a_refusal(self) -> None:
+        screen = reported("Task accepted.", ACCEPT_TASK_ID, "done")
+        self.assertFalse(
+            accept_command_not_carried_out(screen, decision_exit_code(screen))
+        )
+
 
 class PromptRefusalTest(unittest.TestCase):
     """The prompt's own refusal of the typed text is read from the screen."""
@@ -259,6 +287,26 @@ class PromptRefusalTest(unittest.TestCase):
             ['No offered command begins with "/accept".'], ACCEPT_PROMPT_TEXT
         )
         self.assertFalse(acceptance_outcome_reported(screen))
+
+    def test_a_client_prompt_refusal_is_not_carried_out(self) -> None:
+        screen = window_screen(
+            ['No offered command begins with "/accept".'], ACCEPT_PROMPT_TEXT
+        )
+        self.assertTrue(accept_prompt_not_carried_out(screen))
+
+    def test_an_engine_prompt_refusal_is_not_carried_out(self) -> None:
+        screen = "\n".join(
+            [
+                '{"ok": false, "kind": "task", "error": "unknown task',
+                ' action accept"}',
+                "forgel> ",
+            ]
+        )
+        self.assertTrue(accept_prompt_not_carried_out(screen))
+
+    def test_an_acceptance_outcome_at_the_prompt_is_carried_out(self) -> None:
+        screen = reported("Task accepted.", ACCEPT_TASK_ID, "done")
+        self.assertFalse(accept_prompt_not_carried_out(screen))
 
 
 class DecisionContractTest(unittest.TestCase):
