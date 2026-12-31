@@ -56,7 +56,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -88,6 +88,10 @@
     },
     {
       "status": "done",
+      "at": "2026-12-31T10:08:13+00:00"
+    },
+    {
+      "status": "running",
       "at": "2026-12-31T10:08:13+00:00"
     }
   ],
@@ -869,61 +873,141 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The attributed change re-points the already-declared `task_accept` real-terminal scenario in place. `tests/e2e/run_client_terminal_e2e.py` now drives the installed client on a real xterm both as its own command (`accept <id> --json`) and as `/accept <id>` typed at the interactive prompt, judging the real terminal screen and the engine's own task store: the command is refused locally with a non-zero exit and the offered commands named, the slash request offers no suggestion entry, the prompt states that no offered command matches the typed text, Enter sends nothing (unchanged model-service request/prompt counters and ledger event count) and the typed text stays in the input window, the finished task keeps its status, finish moment, state history and result, and no acceptance record exists anywhere. From the same prompt the same task is then sent back for rework with a stated reason, which reaches the engine and leaves the task pending with the reason readable in its feedback. Added helpers are used only by this scenario and its unit checks; the declared scenario set in `environment.yaml` and every other scenario are untouched, and each scenario still begins from restored fixtures, its own fresh terminal and a reset model bridge. `tests/test_client_terminal_decisions.py` replaces the removed carried-acceptance test with an equivalent acceptance-outcome regression check (present in the diff) plus new checks of the refusal readers, with no assertion weakened, and `tests/e2e/README.md` now describes the client's own refusal and the rework from the same prompt and no longer describes an acceptance carried to the engine. Both the repository unit gate and the declared end-to-end gate pass.",
+      "summary": "The change re-points the declared `task_accept` real-terminal scenario in place (same name, same declared set in `environment.yaml` and `SCENARIOS`) to prove the installed client's own refusal of an accept request, both as its own command (non-zero exit status, a client-side refusal naming the commands it offers, exactly one structured failure, no acceptance outcome) and as words typed after a slash at the prompt (no suggestion entry, prompt states that no offered command matches, Enter sends nothing, text stays in the input window, model-service requests and ledger events unchanged), and then proves the unchanged rework path from the same prompt moves the finished task back to pending with the stated reason readable. Task state is asserted unchanged (status, finish moment, state history, result) together with the absence of any acceptance record (result key, ledger stages, approvals), and the engine's task actions and stage carry no acceptance. Every observation comes from the real terminal screen and the engine's own store; only the external model service is scripted through the documented bridge. Failure details name the failed observation with the terminal and task state shown. The pre-existing per-scenario fixture restore, bridge reset and fresh terminal session keep the scenario order-independent. Unit checks were re-premised, the two removed tests have named present replacements in `ClientRefusalTest`/`PromptRefusalTest` and the acceptance-report detector, the scenario-set pinning checks are untouched, and `tests/e2e/README.md` now describes the refusal and same-prompt rework without describing the client carrying an acceptance to the engine. No acceptance command, action, record or compatibility handling, and no other scenario, check or client change was introduced. QA's local, environment and declared e2e gates all passed.",
       "requirements": [
         {
-          "requirement": "**AC-1**: Work package 1 (criteria 0, 1, 2). AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate. AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate. AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.",
+          "requirement": "AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate.",
           "verdict": "pass",
-          "note": "AC0: `task_accept` and `task_send_back` keep their names and order in the driver's scenario list and in environment.yaml's declared set; tests/test_client_terminal_verify.py and DecisionScenarioTest still pin them and the repository test gate passes. AC1: the runner restores both project fixtures, the client home and the model bridge before each scenario and gives each Steps instance its own fresh terminal session, and the declared end-to-end gate passes. AC2: observations come from the xterm screen (real keystrokes and X events) and from the engine's task store and ledger (get_task, ledger.events, ledger.approvals), with the real installed client and real engine; only the genuinely external model service is scripted through the documented file bridge."
+          "note": "`SCENARIOS` in tests/e2e/run_client_terminal_e2e.py still lists `task_accept` and `task_send_back` in the same position and the environment.yaml declared command line is untouched; the scenario-set pinning checks in tests/test_client_terminal_verify.py and tests/test_client_terminal_decisions.py stay valid and the task test command passed."
         },
         {
-          "requirement": "**AC-2**: Work package 2 (criteria 3, 4, 5). AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate. AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate. AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.",
+          "requirement": "AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate.",
           "verdict": "pass",
-          "note": "AC3: the command form is judged by client_command_refused plus a non-zero decision exit and no acceptance outcome; the slash form by offers_suggestion_entry returning false, no_offered_command_stated returning true, ACCEPT_PROMPT_TEXT still in input_window_text after Return, and unchanged model-service request/prompt counters and ledger event count. AC4: snapshot()/unchanged() compare status, finished_at, state_history and result against the pre-attempt baseline and acceptance_recorded() checks the task result, ledger task_accept/task_reject events and task approvals; the engine's reported view is also checked for no acceptance action or stage. AC5: every check's failure detail names the failed observation and prints the exit status, refusal reading, task state, counters and the terminal tail."
+          "note": "The harness restores the fixture projects, resets the bridge and opens a fresh terminal per scenario before every scenario, and task_accept uses unique task ids and reads ledger events from an offset taken inside the scenario; the declared environment e2e gate ran the whole declared set and passed with exit 0."
         },
         {
-          "requirement": "**AC-3**: Work package 3 (criteria 6, 7). AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate. AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.",
+          "requirement": "AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.",
           "verdict": "pass",
-          "note": "AC6: after the refusal the owner types the free-text request at the same prompt; the bridge records it as received (bridge.said), the engine applies the scripted runtime task_rework action, and the store shows status pending, finished_at empty and SEND_BACK_REASON in the task's feedback. AC7: both rework checks fail with the expected status, finish and reason alongside the observed task state and the terminal tail."
+          "note": "`_decision_screen` drives the installed client in a real terminal and reads the screen back, the prompt path types real X keys into the session, and state is read through `get_task`/`Ledger` of the engine's own store; only the external model service is scripted through the documented bridge."
         },
         {
-          "requirement": "**AC-4**: Work package 4 (criteria 8, 9, 10). AC8: Every other declared real-terminal scenario and every other declared end-to-end check keeps its observations and still passes. Check: repository test gate. AC9: The repository's unit suite passes, with the checks that described the earlier acceptance outcome replaced by checks of the new observable behaviour and with no check deleted or weakened. Check: repository test gate. AC10: No acceptance command, action, record or compatibility handling is introduced anywhere. Check: review. AC11: The end-to-end documentation describes the client's own refusal and no longer describes the client carrying an acceptance to the engine. Check: review.",
+          "requirement": "AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate.",
           "verdict": "pass",
-          "note": "AC8: the diff touches only the task_accept step and adds helpers used by that step; no other scenario body or environment.yaml entry is modified and the declared end-to-end gate passes. AC9: the removed test is replaced by test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome, which keeps the acceptance-outcome assertion and adds a refusal check, and new ClientRefusalTest/PromptRefusalTest cover the refusal readers; the unit gate passes. AC10: the change is confined to tests and e2e documentation; the engine task surface still offers reject and no accept, and no acceptance record or compatibility handling is added. AC11: tests/e2e/README.md now states that the client refuses the accept command itself, that the slash request offers no entry and states no match, that nothing reaches the engine and no acceptance is recorded, and it describes the rework from the same prompt separately from the command-line send-back; it no longer describes carrying an acceptance to the engine."
+          "note": "The checks assert the client-side refusal (`client_command_refused`, non-zero exit, one structured failure, no acceptance outcome) for the command form, and for the slash form no suggestion entry (`offers_suggestion_entry`), the no-match statement (`no_offered_command_stated`), the typed text still held in the input window (`input_window_text`) and unchanged bridge request/prompt counts and ledger events."
+        },
+        {
+          "requirement": "AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate.",
+          "verdict": "pass",
+          "note": "`unchanged()` compares status, finished_at, state_history and result against a snapshot taken before both attempts, and `acceptance_recorded()` checks the result 'acceptance' key, `task_accept`/`task_reject` ledger stages and task approvals; the engine's reported view and task actions are also checked for any acceptance action or stage."
+        },
+        {
+          "requirement": "AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.",
+          "verdict": "pass",
+          "note": "A forwarded or recorded acceptance would break the client-refusal marks, the offered-command names, the single structured failure count, the unchanged-input check, the bridge and ledger counters or the unchanged task state; each check's detail prints the exit status, refusal reading, counts, task state and terminal tail."
+        },
+        {
+          "requirement": "AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate.",
+          "verdict": "pass",
+          "note": "The scenario types the rework message into the same open session, waits until the task is `pending` with `finished_at == ''` and the stated reason listed in `result.feedback`, and requires the model service to have received that message."
+        },
+        {
+          "requirement": "AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.",
+          "verdict": "pass",
+          "note": "Both rework checks report the observed task state, the recorded reason, how many times the message reached the model service and the terminal tail, so a failure names the expected outcome and the observed screen and task state."
+        },
+        {
+          "requirement": "AC8: Every other declared real-terminal scenario and every other declared end-to-end check keeps its observations and still passes. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "The diff touches only the `task_accept` step and the new helpers in tests/e2e/run_client_terminal_e2e.py, leaving every other scenario step and declared command as it was, and the declared e2e gate passed."
+        },
+        {
+          "requirement": "AC9: The repository's unit suite passes, with the checks that described the earlier acceptance outcome replaced by checks of the new observable behaviour and with no check deleted or weakened. Check: repository test gate.",
+          "verdict": "pass",
+          "note": "The two removed tests have justified, present replacements (`test_an_engine_refusal_of_the_accept_action_is_not_a_client_refusal`, `test_an_engine_prompt_refusal_is_not_a_client_refusal`) and the removed wrapped-acceptance test is replaced by `test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome`; the file grew from 9 to 33 tests with added refusal, prompt, contract and scenario coverage, and the task test command passed."
+        },
+        {
+          "requirement": "AC10: No acceptance command, action, record or compatibility handling is introduced anywhere. Check: review.",
+          "verdict": "pass",
+          "note": "Only assertions that acceptance is absent were added; no accept command, action, record, schema entry or compatibility path appears in the diff, and the client itself is untouched."
+        },
+        {
+          "requirement": "AC11: The end-to-end documentation describes the client's own refusal and no longer describes the client carrying an acceptance to the engine. Check: review.",
+          "verdict": "pass",
+          "note": "tests/e2e/README.md lines 561-578 now state that the client refuses the accept command itself and names the commands it offers, that the slash request offers no entry and the prompt states no offered command matches, that nothing reaches the engine and no acceptance is recorded, plus the same-prompt rework, replacing the earlier description of the acceptance not being carried out."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261230214302_tighten-the-declared-real-terminal-scena.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The attributed change re-points the already-declared `task_accept` real-terminal scenario in place. `tests/e2e/run_client_terminal_e2e.py` now drives the installed client on a real xterm both as its own command (`accept <id> --json`) and as `/accept <id>` typed at the interactive prompt, judging the real terminal screen and the engine's own task store: the command is refused locally with a non-zero exit and the offered commands named, the slash request offers no suggestion entry, the prompt states that no offered command matches the typed text, Enter sends nothing (unchanged model-service request/prompt counters and ledger event count) and the typed text stays in the input window, the finished task keeps its status, finish moment, state history and result, and no acceptance record exists anywhere. From the same prompt the same task is then sent back for rework with a stated reason, which reaches the engine and leaves the task pending with the reason readable in its feedback. Added helpers are used only by this scenario and its unit checks; the declared scenario set in `environment.yaml` and every other scenario are untouched, and each scenario still begins from restored fixtures, its own fresh terminal and a reset model bridge. `tests/test_client_terminal_decisions.py` replaces the removed carried-acceptance test with an equivalent acceptance-outcome regression check (present in the diff) plus new checks of the refusal readers, with no assertion weakened, and `tests/e2e/README.md` now describes the client's own refusal and the rework from the same prompt and no longer describes an acceptance carried to the engine. Both the repository unit gate and the declared end-to-end gate pass.",
+        "summary": "The change re-points the declared `task_accept` real-terminal scenario in place (same name, same declared set in `environment.yaml` and `SCENARIOS`) to prove the installed client's own refusal of an accept request, both as its own command (non-zero exit status, a client-side refusal naming the commands it offers, exactly one structured failure, no acceptance outcome) and as words typed after a slash at the prompt (no suggestion entry, prompt states that no offered command matches, Enter sends nothing, text stays in the input window, model-service requests and ledger events unchanged), and then proves the unchanged rework path from the same prompt moves the finished task back to pending with the stated reason readable. Task state is asserted unchanged (status, finish moment, state history, result) together with the absence of any acceptance record (result key, ledger stages, approvals), and the engine's task actions and stage carry no acceptance. Every observation comes from the real terminal screen and the engine's own store; only the external model service is scripted through the documented bridge. Failure details name the failed observation with the terminal and task state shown. The pre-existing per-scenario fixture restore, bridge reset and fresh terminal session keep the scenario order-independent. Unit checks were re-premised, the two removed tests have named present replacements in `ClientRefusalTest`/`PromptRefusalTest` and the acceptance-report detector, the scenario-set pinning checks are untouched, and `tests/e2e/README.md` now describes the refusal and same-prompt rework without describing the client carrying an acceptance to the engine. No acceptance command, action, record or compatibility handling, and no other scenario, check or client change was introduced. QA's local, environment and declared e2e gates all passed.",
         "requirements": [
           {
-            "requirement": "**AC-1**: Work package 1 (criteria 0, 1, 2). AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate. AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate. AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.",
+            "requirement": "AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate.",
             "verdict": "pass",
-            "note": "AC0: `task_accept` and `task_send_back` keep their names and order in the driver's scenario list and in environment.yaml's declared set; tests/test_client_terminal_verify.py and DecisionScenarioTest still pin them and the repository test gate passes. AC1: the runner restores both project fixtures, the client home and the model bridge before each scenario and gives each Steps instance its own fresh terminal session, and the declared end-to-end gate passes. AC2: observations come from the xterm screen (real keystrokes and X events) and from the engine's task store and ledger (get_task, ledger.events, ledger.approvals), with the real installed client and real engine; only the genuinely external model service is scripted through the documented file bridge."
+            "note": "`SCENARIOS` in tests/e2e/run_client_terminal_e2e.py still lists `task_accept` and `task_send_back` in the same position and the environment.yaml declared command line is untouched; the scenario-set pinning checks in tests/test_client_terminal_verify.py and tests/test_client_terminal_decisions.py stay valid and the task test command passed."
           },
           {
-            "requirement": "**AC-2**: Work package 2 (criteria 3, 4, 5). AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate. AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate. AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.",
+            "requirement": "AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate.",
             "verdict": "pass",
-            "note": "AC3: the command form is judged by client_command_refused plus a non-zero decision exit and no acceptance outcome; the slash form by offers_suggestion_entry returning false, no_offered_command_stated returning true, ACCEPT_PROMPT_TEXT still in input_window_text after Return, and unchanged model-service request/prompt counters and ledger event count. AC4: snapshot()/unchanged() compare status, finished_at, state_history and result against the pre-attempt baseline and acceptance_recorded() checks the task result, ledger task_accept/task_reject events and task approvals; the engine's reported view is also checked for no acceptance action or stage. AC5: every check's failure detail names the failed observation and prints the exit status, refusal reading, task state, counters and the terminal tail."
+            "note": "The harness restores the fixture projects, resets the bridge and opens a fresh terminal per scenario before every scenario, and task_accept uses unique task ids and reads ledger events from an offset taken inside the scenario; the declared environment e2e gate ran the whole declared set and passed with exit 0."
           },
           {
-            "requirement": "**AC-3**: Work package 3 (criteria 6, 7). AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate. AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.",
+            "requirement": "AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.",
             "verdict": "pass",
-            "note": "AC6: after the refusal the owner types the free-text request at the same prompt; the bridge records it as received (bridge.said), the engine applies the scripted runtime task_rework action, and the store shows status pending, finished_at empty and SEND_BACK_REASON in the task's feedback. AC7: both rework checks fail with the expected status, finish and reason alongside the observed task state and the terminal tail."
+            "note": "`_decision_screen` drives the installed client in a real terminal and reads the screen back, the prompt path types real X keys into the session, and state is read through `get_task`/`Ledger` of the engine's own store; only the external model service is scripted through the documented bridge."
           },
           {
-            "requirement": "**AC-4**: Work package 4 (criteria 8, 9, 10). AC8: Every other declared real-terminal scenario and every other declared end-to-end check keeps its observations and still passes. Check: repository test gate. AC9: The repository's unit suite passes, with the checks that described the earlier acceptance outcome replaced by checks of the new observable behaviour and with no check deleted or weakened. Check: repository test gate. AC10: No acceptance command, action, record or compatibility handling is introduced anywhere. Check: review. AC11: The end-to-end documentation describes the client's own refusal and no longer describes the client carrying an acceptance to the engine. Check: review.",
+            "requirement": "AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate.",
             "verdict": "pass",
-            "note": "AC8: the diff touches only the task_accept step and adds helpers used by that step; no other scenario body or environment.yaml entry is modified and the declared end-to-end gate passes. AC9: the removed test is replaced by test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome, which keeps the acceptance-outcome assertion and adds a refusal check, and new ClientRefusalTest/PromptRefusalTest cover the refusal readers; the unit gate passes. AC10: the change is confined to tests and e2e documentation; the engine task surface still offers reject and no accept, and no acceptance record or compatibility handling is added. AC11: tests/e2e/README.md now states that the client refuses the accept command itself, that the slash request offers no entry and states no match, that nothing reaches the engine and no acceptance is recorded, and it describes the rework from the same prompt separately from the command-line send-back; it no longer describes carrying an acceptance to the engine."
+            "note": "The checks assert the client-side refusal (`client_command_refused`, non-zero exit, one structured failure, no acceptance outcome) for the command form, and for the slash form no suggestion entry (`offers_suggestion_entry`), the no-match statement (`no_offered_command_stated`), the typed text still held in the input window (`input_window_text`) and unchanged bridge request/prompt counts and ledger events."
+          },
+          {
+            "requirement": "AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate.",
+            "verdict": "pass",
+            "note": "`unchanged()` compares status, finished_at, state_history and result against a snapshot taken before both attempts, and `acceptance_recorded()` checks the result 'acceptance' key, `task_accept`/`task_reject` ledger stages and task approvals; the engine's reported view and task actions are also checked for any acceptance action or stage."
+          },
+          {
+            "requirement": "AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.",
+            "verdict": "pass",
+            "note": "A forwarded or recorded acceptance would break the client-refusal marks, the offered-command names, the single structured failure count, the unchanged-input check, the bridge and ledger counters or the unchanged task state; each check's detail prints the exit status, refusal reading, counts, task state and terminal tail."
+          },
+          {
+            "requirement": "AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate.",
+            "verdict": "pass",
+            "note": "The scenario types the rework message into the same open session, waits until the task is `pending` with `finished_at == ''` and the stated reason listed in `result.feedback`, and requires the model service to have received that message."
+          },
+          {
+            "requirement": "AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.",
+            "verdict": "pass",
+            "note": "Both rework checks report the observed task state, the recorded reason, how many times the message reached the model service and the terminal tail, so a failure names the expected outcome and the observed screen and task state."
+          },
+          {
+            "requirement": "AC8: Every other declared real-terminal scenario and every other declared end-to-end check keeps its observations and still passes. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "The diff touches only the `task_accept` step and the new helpers in tests/e2e/run_client_terminal_e2e.py, leaving every other scenario step and declared command as it was, and the declared e2e gate passed."
+          },
+          {
+            "requirement": "AC9: The repository's unit suite passes, with the checks that described the earlier acceptance outcome replaced by checks of the new observable behaviour and with no check deleted or weakened. Check: repository test gate.",
+            "verdict": "pass",
+            "note": "The two removed tests have justified, present replacements (`test_an_engine_refusal_of_the_accept_action_is_not_a_client_refusal`, `test_an_engine_prompt_refusal_is_not_a_client_refusal`) and the removed wrapped-acceptance test is replaced by `test_a_terminal_reporting_an_accepted_task_is_caught_as_an_outcome`; the file grew from 9 to 33 tests with added refusal, prompt, contract and scenario coverage, and the task test command passed."
+          },
+          {
+            "requirement": "AC10: No acceptance command, action, record or compatibility handling is introduced anywhere. Check: review.",
+            "verdict": "pass",
+            "note": "Only assertions that acceptance is absent were added; no accept command, action, record, schema entry or compatibility path appears in the diff, and the client itself is untouched."
+          },
+          {
+            "requirement": "AC11: The end-to-end documentation describes the client's own refusal and no longer describes the client carrying an acceptance to the engine. Check: review.",
+            "verdict": "pass",
+            "note": "tests/e2e/README.md lines 561-578 now state that the client refuses the accept command itself and names the commands it offers, that the slash request offers no entry and the prompt states no offered command matches, that nothing reaches the engine and no acceptance is recorded, plus the same-prompt rework, replacing the earlier description of the acceptance not being carried out."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned pass is consistent with the recorded evidence: QA reports pass, both recorded checks (the declared end-to-end task_accept run and the unit suite) exited 0, and each acceptance criterion's pass note matches the attributed diff (client-side refusal of the command and slash form, unchanged task/ledger state, rework from the same prompt, documentation and unit-test updates), with no blocking finding left unaddressed.",
+        "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both recorded gates (environment e2e for task_accept and the unit test command) exited 0, and the diff implements the client-side refusal checks, unchanged-task/no-acceptance assertions, same-prompt rework and README update claimed for every acceptance criterion, with no blocking findings carried.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -958,9 +1042,9 @@
           "decision": "return",
           "reason": "The review result contradicts the recorded evidence.",
           "errors": [
-            "the review does not cover every acceptance criterion: missing \"**AC-1**: Work package 1 (criteria 0, 1, 2). AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate. AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate. AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.\"; \"**AC-2**: Work package 2 (criteria 3, 4, 5). AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate. AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate. AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.\"; '**AC-3**: Work package 3 (criteria 6, 7). AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate. AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.'"
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: Work package 1 (criteria 0, 1, 2). AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate. AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate. AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.\"; \"**AC-2**: Work package 2 (criteria 3, 4, 5). AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate. AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate. AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.\"; '**AC-3**: Work package 3 (criteria 6, 7). AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate. AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.'; \"**AC-4**: Work package 4 (criteria 8, 9, 10). AC8: Every other declared real-terminal scenario and every other declared end-to-end check keeps its observations and still passes. Check: repository test gate. AC9: The repository's unit suite passes, with the checks that described the earlier acceptance outcome replaced by checks of the new observable behaviour and with no check deleted or weakened. Check: repository test gate. AC10: No acceptance command, action, record or compatibility handling is introduced anywhere. Check: review. AC11: The end-to-end documentation describes the client's own refusal and no longer describes the client carrying an acceptance to the engine. Check: review.\""
           ],
-          "at": "2026-12-30T23:45:18+00:00",
+          "at": "2026-12-31T10:12:51+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -995,7 +1079,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing \"**AC-1**: Work package 1 (criteria 0, 1, 2). AC0: The scenario keeps its declared name and the declared scenario set of the real-terminal end-to-end run is unchanged, and the checks that pin that set still pass. Check: repository test gate. AC1: The named scenario succeeds when run alone and when the whole declared real-terminal set runs, and its outcome does not depend on the order of the scenarios. Check: declared end-to-end gate. AC2: Every observation of the scenario is read from the real terminal's screen and from the engine's own recorded state, with the real installed client and the real engine. Check: review.\"; \"**AC-2**: Work package 2 (criteria 3, 4, 5). AC3: On a real terminal the scenario shows that asking the client to accept a finished task — as its own command and as words typed after a slash — offers no suggestion entry, states at the prompt that no offered command matches what was typed, leaves the typed text in the input window and sends nothing to the engine. Check: declared end-to-end gate. AC4: After both attempts the engine's own task state still shows the finished task with the same status, finish moment and state history, and no acceptance record exists anywhere. Check: declared end-to-end gate. AC5: A regression that lets the accept request reach the engine or that records an acceptance makes the scenario fail with an explanation naming the broken behaviour. Check: declared end-to-end gate, whose failure evidence names the failed observation.\"; '**AC-3**: Work package 3 (criteria 6, 7). AC6: In the same scenario, sending the same finished task back for rework with a stated reason from the same prompt reaches the engine and leaves the task waiting for implementation again with that reason readable. Check: declared end-to-end gate. AC7: A regression in the rework path makes the scenario fail with an explanation naming what was expected and what the terminal and the task state showed. Check: declared end-to-end gate.'; \"**AC-4**: Work package 4 (criteria 8, 9, 10). AC8: Every other declared real-terminal scenario and every other declared end-to-end check keeps its observations and still passes. Check: repository test gate. AC9: The repository's unit suite passes, with the checks that described the earlier acceptance outcome replaced by checks of the new observable behaviour and with no check deleted or weakened. Check: repository test gate. AC10: No acceptance command, action, record or compatibility handling is introduced anywhere. Check: review. AC11: The end-to-end documentation describes the client's own refusal and no longer describes the client carrying an acceptance to the engine. Check: review.\""
           ],
-          "at": "2026-12-30T23:45:25+00:00",
+          "at": "2026-12-31T10:12:57+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -1026,9 +1110,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned pass is consistent with the recorded evidence: QA reports pass, both recorded checks (the declared end-to-end task_accept run and the unit suite) exited 0, and each acceptance criterion's pass note matches the attributed diff (client-side refusal of the command and slash form, unchanged task/ledger state, rework from the same prompt, documentation and unit-test updates), with no blocking finding left unaddressed.",
+          "reason": "The returned pass is consistent with the recorded evidence: QA status is pass, both recorded gates (environment e2e for task_accept and the unit test command) exited 0, and the diff implements the client-side refusal checks, unchanged-task/no-acceptance assertions, same-prompt rework and README update claimed for every acceptance criterion, with no blocking findings carried.",
           "errors": [],
-          "at": "2026-12-30T23:45:35+00:00",
+          "at": "2026-12-31T10:13:22+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -1060,15 +1144,15 @@
       ]
     },
     "prerelease": {
-      "version": "0.25.0-alpha.2",
-      "tag": "v0.25.0-alpha.2",
+      "version": "0.25.0-alpha.4",
+      "tag": "v0.25.0-alpha.4",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.25.0-alpha.2"
+        "tag": "v0.25.0-alpha.4"
       },
       "status": "pushed"
     },
