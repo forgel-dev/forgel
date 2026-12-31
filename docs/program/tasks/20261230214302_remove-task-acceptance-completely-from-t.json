@@ -143,7 +143,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -260,11 +260,15 @@
     {
       "status": "running",
       "at": "2026-12-31T05:20:56+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T05:36:01+00:00"
     }
   ],
   "created_at": "2026-12-30T21:43:02+00:00",
   "started_at": "2026-12-31T05:10:09+00:00",
-  "finished_at": "2026-12-31T05:20:56+00:00",
+  "finished_at": "2026-12-31T05:36:01+00:00",
   "result": {
     "summary": "Addressed the two review blocking defects on top of the earlier engine-side acceptance removal, which stays intact.\n\n1. FR-17 — re-pointed the declared real-terminal `task_accept` scenario to the outcome shared by both refusal paths. In `tests/e2e/run_client_terminal_e2e.py` the scenario no longer asserts client-side refusal mechanics (a refusal naming the offered commands, no suggestion entry for `/accept`, a no-match prompt statement, Enter sending nothing and nothing reaching the engine), which only hold once the sibling client removes its accept command. It now asks for acceptance in the client's command form and as a request typed after a slash, and asserts at each step that the request is refused — either by the installed client itself or by the engine as an unknown task action — with a failure exit status for the command, no acceptance outcome on the terminal, nothing recorded, the finished task keeping its status, finish moment, history and result, and the engine's reported view and task actions offering no acceptance action or stage; the same task is then sent back for rework from the same prompt and waits for implementation again with the stated reason readable. The scenario keeps its declared name `task_accept` and place in `SCENARIOS`, and the declared state reset between scenarios is unchanged. Two small gate predicates (`accept_command_not_carried_out`, `accept_prompt_not_carried_out`) state that shared criterion, the engine's \"unknown task action\" refusal is recognised by the gate's refusal marks, and unit tests cover both a client-side and an engine-side refusal as well as an acceptance that would count as carried out.\n\n2. AC-19 — `done.test_removals` now records a justification for each of the 15 test definitions removed in the attributed commits, each naming the replacement test that now asserts the removed-acceptance behaviour.\n\nVerification: the declared task test command (17 modules, 506 tests) passed; `tests.test_client_terminal_decisions`, `tests.test_client_terminal_verify` and `tests.test_client_terminal_remote` (65 tests) passed.",
     "files_changed": [
@@ -1528,7 +1532,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
