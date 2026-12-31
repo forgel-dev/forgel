@@ -1,0 +1,158 @@
+{
+  "id": "20261231181951_prove-configuration-from-the-client-and-",
+  "title": "Prove configuration from the client and the broken key/endpoint explanation in declared real-terminal scenarios",
+  "spec": "docs/program/specs/20261231181951_prove-configuration-from-the-client-and-.md",
+  "summary": "The declared end-to-end suite gains real-terminal scenarios that drive the real client against a fresh engine, each starting from fully reset state with a deterministic verifiable outcome and failing with the name of the broken property on regression. The configuration scenario: the unconfigured state is shown with its minimal data and the commands to use; the help command lists the commands the session offers and one of them works; free text gets the not-sent-to-the-model explanation and the session remains usable; setting a valid model key through the configuration command asks for the secret value without echo and turns the engine configured; a normal message then reaches the model; the secret value appears in no answer, transcript or input history; an environment override of a stored setting is shown as the effective source; a reset returns a setting to its default. The failure scenario: a model key with an endpoint that cannot work is configured and a real failing model call is triggered, proving that the owner sees the clear explanation that the key/endpoint pair does not work and that one of the two is specified incorrectly rather than a generic model failure, and that the session stays usable afterwards.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Unconfigured engine shown on a real terminal",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Model key entered without echo and the secret kept inside the engine",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "Source visibility, a value supplied from outside the client, and reset to default",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Broken key and model service address explained from a real failing call",
+      "requirements": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "title": "Deterministic isolated proof and existing sessions kept truthful",
+      "requirements": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "acceptance": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "title": "Describing the new proof in the end-to-end documentation",
+      "requirements": [
+        20
+      ],
+      "acceptance": [
+        19
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20261231164521_the-engine-owns-one-settings-catalog-cov",
+  "plan_goal": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "External model service",
+      "interface": "The engine's own HTTP request path is used unchanged, with both answers supplied from inside this environment and no network access. (a) Successful answer for the step where a configured engine reaches the model: the outside-supplied model answers the declared real-terminal run already uses — the file bridge started as `Bridge(home / \"bridge\")` (tests/e2e/run_client_terminal_e2e.py:11251-11253, delays in `configure_bridge` 11163-11171, and `bridge.reset()` between scenarios at 11418-11419), which answers `*.request.json` files by writing `*.response.txt` (tests/e2e/terminal_driver.py:567-618, 929-933); the engine reads it through `FORGEL_MODEL_MODE=bridge` + `FORGEL_MODEL_BRIDGE_DIR` (default `home/model-bridge`). The scripted variant used by the other declared e2e commands is `FORGEL_MODEL_MODE=script` reading `home/model-script.json` (model.py:1081-1098). (b) Failing call: the engine's real request `POST {base_url}/chat/completions` with `Authorization: Bearer <key>` (model.py:353-413, urllib) sent to a locally started Python `http.server` bound to 127.0.0.1 on an ephemeral port that answers deterministically — 401 refusing the presented credential, or a body saying it serves no model — so the engine's request path and its diagnostic run unchanged and no network is touched. The configured endpoint is `models.base_url` from the daemon config or `FORGEL_MODEL_BASE_URL`, validated only as `http://` or `https://` (model.py:1100-1114), so a loopback address is accepted; the key comes from the secret store key `model.api_key` (model.py:1100). HTTP status handling on that path is at model.py:402-413.",
+      "docs": "src/forgel/model.py (openai-compatible request path, mode selection, HTTP error mapping); tests/e2e/README.md (only the external model service's answers come from outside, through the engine's file bridge); environment.yaml e2e commands with FORGEL_MODEL_MODE=script.",
+      "mode": "direct",
+      "evidence": "src/forgel/model.py:369-386 builds `request_url = f\"{self.config.base_url.rstrip('/')}/chat/completions\"` and the `Authorization: Bearer {self.config.api_key}` header; model.py:1073-1098 selects `bridge`/`subagent` (directory from FORGEL_MODEL_BRIDGE_DIR, default `home / \"model-bridge\"`) and `script` (`home / \"model-script.json\"`); model.py:1100-1114 takes the key with `get_secret(home, \"model.api_key\", env)` and the endpoint from FORGEL_MODEL_BASE_URL or `daemon_config.get_value(home, \"models.base_url\")`, rejecting anything not starting with http:// or https://, i.e. an `http://127.0.0.1:<port>` stand-in is a valid endpoint; model.py:402-413 turns HTTP responses into `ModelError(... \"HTTP {exc.code}\")`, which is the diagnosis surface the owner-visible explanation is built on. tests/e2e/run_client_terminal_e2e.py:18-20: \"Only the answer of the external model service the engine depends on is supplied from outside the stack, through the engine's documented file bridge.\"; the same file creates the bridge at 11251-11253 (`Bridge(home / \"bridge\")`, `configure_bridge`, `bridge.start()`). tests/e2e/terminal_driver.py:1-13 and 567-572 (`class Bridge: \"\"\"Answer the engine's model requests from outside the local stack. The engine owns everything else ... Nothing here touches the terminal.\"\"\"`) with its request/response file loop at 604-618 and 929-933. environment.yaml:179-182: \"Every scenario starts from a fresh engine home ... No scenario touches the network, Docker or cloud resources\"; environment.yaml:186-187 runs the client gates with `FORGEL_MODEL_MODE=script`.",
+      "stub": ""
+    },
+    {
+      "name": "Real terminal stack with a virtual display and a terminal emulator",
+      "interface": "Built into the declared environment image (`environment/Dockerfile`) and driven by the gate's own driver `tests/e2e/terminal_driver.py`: `x_libraries()` loads the machine's libX11 by ctypes with its XTest extension (libXtst) and raises GateError naming the missing library; `Terminal.__init__` requires `Xvfb` and `xterm` on PATH (raises `GateError(\"<program> is not installed, so no real terminal can be driven\")`) and then starts `Xvfb <display> -screen 0 1280x960x24` and `xterm -display <display> -geometry <cols>x<rows> -xrm ... -e <command>` on a private display. Keys, pointer drags, button/wheel events and moves are delivered as real X events through `XTestFakeKeyEvent`, `XTestFakeButtonEvent`, `XTestFakeMotionEvent`; judgements are read back from the terminal itself — its own selection through a real pointer drag (`observe_row`, `screen`, `band`, `copy`, `paste`) and its painted pixels via `XGetImage` (`image`, `colour`). A machine without this stack makes the driver fail before any scenario runs; it is never a skip.",
+      "docs": "tests/e2e/terminal_driver.py (module docstring and Terminal/x_libraries/X11 driver); environment/Dockerfile (image contents); environment.yaml (sixth e2e command and its scenario list).",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile:16-24: \"the client terminal gate drives an installed client inside a real interactive terminal: a private X display, a terminal emulator, its fonts and the X11 client library its driver loads to press keys, drag the pointer and read the terminal's selections, with the input extension that delivers those events\" and `apt-get install ... xvfb xterm xfonts-base libx11-6 libxtst6`. tests/e2e/terminal_driver.py:1-13 docstring: \"``Xvfb`` provides a display of the run's own and ``xterm`` the terminal ... The screen is read back by selecting the window with a real pointer drag and reading the selection the terminal published.\"; 1001-1007 `x_libraries()` plus the Xvfb/xterm `shutil.which` check raising `GateError`; 1018-1022 Xvfb launch; 1029-1050 xterm launch with the copy/paste/select key translations; 1777-1810 `x_libraries()` docstring \"a machine that does not have it cannot be driven at all. That is a failure of the run, named with the library it lacks, never a step that is quietly passed over\" and the `GateError(\"the X11 client library (X11 and Xtst) is not installed, so no real terminal can be driven\")`; 1974-1989 XTest key/button events, 2355-2365 XTest motion/button; 2171-2201 `image()` via XGetImage and 1385-1405 pixel-based `colour()`; 2203+ selection-based `select_row`. environment.yaml:81-99 declares the installed client on a real interactive terminal against a real running daemon; environment.yaml:196 lists the scenario names for that gate.",
+      "stub": ""
+    },
+    {
+      "name": "Installed client and its client library from the sibling project repositories",
+      "interface": "Both sibling repositories of this project are present in this environment and are installed from their current sources into the run's own isolated environment with no network and no substitute: `tests/e2e/client_path.py install_client(home, client_root, sdk_root)` creates `python -m venv <home>/client`, then for (sdk_root, client_root) runs `<venv>/bin/pip install --no-index --no-build-isolation --disable-pip-version-check <source>`, reads the venv interpreter's own `importlib.metadata` report (including `direct_url.json`) and requires the installed `sdk` to come from the sdk repository root and `forgel-code` from the client repository root; the client is launched as `<venv>/bin/forgel-code`. Roots come from `FORGEL_REPO_CODE` and `FORGEL_REPO_SDK` (environment.yaml `mounts: [code, sdk]`), falling back to the sibling directories next to this repository. The engine executable the client sees is a logged wrapper (`write_engine_wrapper`), and every invocation is judged: only the local daemon's life cycle (`daemon --ensure|--stop|--status`) and the engine's own `version --json` report are allowed; any other invocation is forbidden and makes the gate red.",
+      "docs": "environment.yaml (mounts and the client-gate description); tests/e2e/client_path.py (provisioning, provenance verification and engine-invocation judging); tests/e2e/README.md (client gate section: FORGEL_REPO_CODE / FORGEL_REPO_SDK, offline install).",
+      "mode": "direct",
+      "evidence": "Repositories `code` and `sdk` of this project are inspectable: repo_id `code` contains the real client package (`forgel_code/cli.py`, `forgel_code/interactive.py`, `forgel_code/keys.py`, `forgel_code/screen.py`, `forgel_code/slash.py`, `forgel_code/transcript.py`, `forgel_code/commands.py`, `forgel_code/engine.py`, `forgel_code/remote.py`, `pyproject.toml`, `docs/engine-contract.md`); repo_id `sdk` contains the real client library (`sdk/__init__.py`, `sdk/client.py`, `sdk/connection.py`, `sdk/events.py`, `pyproject.toml`). environment.yaml:184 `mounts: [code, sdk]`; environment.yaml:72-88: the gate \"installs the real client from the `code` repository together with the project's real client library from the `sdk` repository in its own isolated environment and drives the installed client on a real interactive terminal against a real running daemon of this repository through the library over the daemon API, with the engine executable used only for the local daemon's life cycle and the engine's own version report; every invocation of the engine executable made on behalf of the client is recorded and judged per scenario\", with `mounts` exposing the real sibling paths locally and `/code` and `/sdk` in the sandbox; environment.yaml:191 declares the command. tests/e2e/client_path.py:1-10 states the contract (only the daemon life cycle and the version report may use the engine executable; \"every client operation goes through the daemon API by way of the installed library\"); 2223-2312 `install_client` with the offline `pip install --no-index --no-build-isolation <source>` loop for both repositories and `verify_installation`; 165-220 `verify_installation` requiring the installed `sdk`/`forgel-code` files to live inside the run's venv and their recorded source to equal the sibling repository roots; 315-444 the logged engine wrapper and 499-519/644-672 `invocation_kind` and `judge_engine_invocations` marking anything but lifecycle/version as FORBIDDEN. tests/e2e/run_client_terminal_e2e.py:11174-11187 `client_root()`/`sdk_root()`/`install_client(home, root, sdk)` in `run_gate`, 11210-11246 the provisioning judgement, 11200-11201 the `FORGEL_REPO_SDK` fallback `ROOT.parent / \"sdk\"`. tests/e2e/README.md:88-93: \"The client repository is located through FORGEL_REPO_CODE and the SDK repository through FORGEL_REPO_SDK ... Without a variable the driver falls back to the matching sibling next to this repository. No network, Docker or provider model is used.\"",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "configuration_lifecycle",
+        "broken_key_endpoint",
+        "remote_daemon",
+        "pickup_planning",
+        "pickup_requirements",
+        "pickup_coding",
+        "pickup_quality",
+        "pickup_review",
+        "pickup_audit",
+        "pickup_finalization"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2026-12-31T18:19:51+00:00"
+    }
+  ],
+  "created_at": "2026-12-31T18:19:51+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {}
+}
