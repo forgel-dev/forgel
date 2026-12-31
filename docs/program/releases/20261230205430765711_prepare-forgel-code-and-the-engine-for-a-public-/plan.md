@@ -3,7 +3,7 @@
 - Project: `forgel-1d2bf685`
 - Request: Remove task acceptance everywhere in the engine and client
 - Class: minor
-- Status: finalizing
+- Status: released
 - Created: 2026-12-30T21:43:03+00:00
 - Plan: `20261230205816_remove-task-acceptance-everywhere-in-the`
 
@@ -21,8 +21,8 @@ Prepare Forgel Code and the engine for a public launch: a complete, working comm
 
 ## Repositories
 
-- `main` — pending, preset python, base 0.24.0, releases 0.25.0
-- `code` — pending, preset python, base 0.16.0, releases 0.17.0
+- `main` — released, preset python, base 0.24.0, releases 0.25.0
+- `code` — released, preset python, base 0.16.0, releases 0.17.0
 
 ## Tasks
 
