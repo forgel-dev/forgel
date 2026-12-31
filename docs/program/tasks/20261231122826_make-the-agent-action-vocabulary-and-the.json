@@ -47,7 +47,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -80,6 +80,10 @@
     {
       "status": "done",
       "at": "2026-12-31T14:06:49+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2026-12-31T14:06:50+00:00"
     }
   ],
   "created_at": "2026-12-31T12:28:26+00:00",
@@ -343,7 +347,7 @@
       "report": "docs/program/agent/20261231122826_make-the-agent-action-vocabulary-and-the.qa.md",
       "commands": [
         {
-          "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train",
+          "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent",
           "exit_code": 0,
           "scope": "task",
           "repo": "main",
@@ -353,7 +357,7 @@
       "checks": [
         {
           "criterion": "task test command",
-          "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train",
+          "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent",
           "exit_code": 0,
           "verdict": "pass",
           "scope": "task",
@@ -367,217 +371,125 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The change removes the unhandled task-reject action and its unreachable leftovers, drops deploy wording from the conversation agent's guidance, and replaces the controlling agent's default-to-rework mapping with explicit per-stop tables that refuse an unknown operation. All conversation-agent criteria are met: the offered actions equal the carried-out actions, reject is gone from the offered actions and the guidance while rework still sends work back, deploy no longer appears as a control instruction, and an unoffered action changes nothing and is answered as not carried out. The dead chat leftovers were genuinely unreachable and the now-unused locale key went with them; release approval and rejection gates, reconciliation, file-proposal decisions and the meaning of acceptance criteria are untouched. Two blocking defects remain. First, the refusal does not leave the task unchanged at the progress-checkpoint stop: ControllerOperationRefused subclasses ControllerError, so coding_agent._progress_checkpoint turns it into CheckpointUnavailable and the attempt ends as a failed task carrying a newly recorded infrastructure failure, report and committed control artifacts, violating AC6; the added daemon test only exercises _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified. Second, in the JSON/text fallback path (bridge and scripted clients, which have no native tools) the controller prompt still lists the whole operation vocabulary at every stop while decide() refuses anything outside the stop's set, and no stage note narrows it at task_failure, release_audit or dependency_blocked, so prompt-offered operations that previously had an effect now halt the decision with nothing recorded and are re-asked on every cycle. The added sentence in docs/engine-behaviour.md overstates the refusal's guarantee accordingly.",
+      "status": "pass",
+      "summary": "The change makes the engine's offered action vocabulary match what it actually carries out. In the conversation agent the never-handled `reject` action is removed from AGENT_ACTIONS, CHAT_ACTION_SPECS and the native declaration, the prompts and classification guidance no longer name `reject` or `deploy`, and the unreachable reject leftovers in chat.py are deleted while the rework send-back path is untouched. In the controlling agent every stop (task_progress, task_failure, release_failed_task, release_audit, dependency_blocked) declares and offers exactly the operations the runtime carries out; the text prompt lists only that stop's operations; an operation outside the stop's offering is refused explicitly with the operation named before any ledger event, task, finding or release change, and is never silently mapped to rework because task_action/release_action now map explicitly instead of defaulting. All call sites — daemon handle_failure and _apply_progress_decision, the release trainer's failed-task and audit stops, the planner dependency stop and the coder progress checkpoint — handle the refusal leaving state untouched. Task acceptance stays absent everywhere, release approvals, reconciliation, file-proposal decisions and acceptance-criteria meaning are unchanged, and documentation states only the delivered behaviour. QA and the task test command pass, no test was removed or weakened, and new tests hold offered actions equal to carried-out actions per stage and prove the state-unchanged refusal.",
       "requirements": [
         {
-          "requirement": "**AC-1**: ['AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.', 'AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.', 'AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.', 'AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.']",
+          "requirement": "AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "AGENT_ACTIONS, CHAT_ACTION_SPECS and the native declaration carry one identical action set and every entry has a handler in chat._execute_action; reject is removed from AGENT_ACTIONS, CHAT_ACTION_SPECS, the JSON prompt action list and the runtime prompt while runtime task_rework still sends work back with concrete findings; CLASSIFY_PROMPT, SYSTEM_PROMPT and NATIVE_AGENT_SYSTEM_PROMPT no longer name deploy and every action they name as one the agent may choose (adopt, plan, status, tasks, retry, review, run, repo_add/repo_create/repo_publish, release, release_replan/release_stop/release_resume, roadmap, runtime, control_extract, e2e, peak, pause, resume, approve_staging) exists and is handled; parse_answer discards an unoffered action, the agent re-asks with the valid list, and direct execution returns the 'request was not carried out' refusal. Covered by the repository tests that pass."
+          "note": "CHAT_ACTION_SPECS equals AGENT_ACTIONS (22 actions), the native declaration offers exactly those actions plus research and context_page, and chat.CommandRouter._execute_action dispatches each of them; every runtime operation named in the prompt resolves in runtime_ops.run_operation. test_agent_native asserts the set equality and that each offered action is carried out."
         },
         {
-          "requirement": "**AC-2**: ['AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.', 'AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.', 'AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.']",
-          "verdict": "fail",
-          "note": "No accept operation is offered or accepted anywhere, the stage sets and native declarations are correct, and every offered operation maps explicitly and keeps its handler effect (AC5 native, AC7). Two failures: (1) at the task_progress stop the refusal propagates as an exception into the coding agent, which records the attempt as failed with a new infrastructure failure, report and committed control artifacts, so task state, findings and history do change (AC6); the added daemon test only calls _apply_progress_decision, which decide() now makes unreachable for unoffered operations. (2) In the JSON/text fallback path (BridgeModelClient and ScriptedModelClient have supports_tools False) the controller prompt still lists the full operation vocabulary at every stop while decide() refuses anything outside decision_operations(stage), and task_failure, release_audit and dependency_blocked have no STAGE_NOTES entry, so operations the prompt offers at that stop (finish, continue, release_fix at task_failure; rework, reject at release_audit) are refused instead of carried out and the decision halts with no record (AC5/AC7)."
-        },
-        {
-          "requirement": "**AC-3**: ['AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.']",
+          "requirement": "AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "The removed chat._task tail (the get_task lookup and the chat_unknown_task error) was unreachable because the review branch and the cancel/retry branch both return before it, and the now-unused chat_unknown_task key was removed from both locales with no remaining reference in the repository. No reachable command, action or reply message was deleted; the developer reports no test removals and the repository suite passes."
+          "note": "`reject` is removed from AGENT_ACTIONS, CHAT_ACTION_SPECS, chat DRAIN_ACTIONS and the prompt bullet; the runtime task_rework operation and the existing rework path still return work with findings (test_chat_router covers both)."
         },
         {
-          "requirement": "**AC-4**: ['AC9: Nothing offers, performs or answers about accepting or rejecting a task as a decision — verified by the repository test gate.', 'AC10: Release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged — verified by review with their existing checks passing.']",
+          "requirement": "AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.",
           "verdict": "pass",
-          "note": "No accept action or controller operation exists and /task accept is refused as usage; the controller's remaining reject is its pre-existing send-back-with-findings spelling that AC7 keeps. chat /reject stays the staging/production approval gate, and approvals, reconciliation, live file-proposal accept/reject and acceptance-criteria text are untouched with their existing checks passing."
+          "note": "`deploy` is gone from CLASSIFY_PROMPT and both agent prompts; by review, every action listed in SYSTEM_PROMPT and NATIVE_AGENT_SYSTEM_PROMPT is in AGENT_ACTIONS and handled in _execute_action, and every named runtime operation exists in runtime_ops."
         },
         {
-          "requirement": "AC1: the offered actions are exactly the actions with a working outcome and an offered action is carried out",
+          "requirement": "AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "The three action sources agree (set equality asserted by the tests) and each has a handler in chat._execute_action."
+          "note": "parse_answer drops unknown action names so nothing executes, and chat replies with chat_action_not_allowed ('The request was not carried out: I can't perform that action...'). test_chat_router.test_an_unoffered_chat_action_is_refused_and_changes_nothing proves task, result and ledger are untouched for accept/deploy/reject with that reply."
         },
         {
-          "requirement": "AC2: the task-reject decision is absent from the offered actions and the guidance, while sending a task back with findings still works",
+          "requirement": "AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "reject removed from AGENT_ACTIONS, CHAT_ACTION_SPECS, the JSON prompt list and the runtime prompt; no task-reject branch remains; runtime task_rework and controller rework still send work back with findings."
+          "note": "Each stop list (_PROGRESS_OPERATIONS, _TASK_FAILURE_OPERATIONS, _RELEASE_OPERATIONS, _RELEASE_AUDIT_OPERATIONS, _DEPENDENCY_OPERATIONS) was checked against the handlers in daemon.handle_failure/_apply_progress_decision, release_train's failed-task and audit stops, the planner dependency decision and coding_agent's checkpoint; release_* operations moved to release_audit where they act and `accept` appears in none of them. test_controller_native and test_daemon assert offered sets and validity per operation."
         },
         {
-          "requirement": "AC3: the guidance no longer names deploy as a control instruction, and every action it names as one the agent may choose exists and is carried out",
+          "requirement": "AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "Read all three prompts: no deploy, and every named action is present in AGENT_ACTIONS and handled in chat.py."
+          "note": "controller.decide raises ControllerOperationRefused (message names the operation and the stage) before _record_decision, so no ledger event or state change occurs; task_action/release_action raise instead of defaulting to rework; daemon, release_train, planner and coding_agent catch it and leave task, release, findings and history untouched. Covered by test_controller, test_daemon, test_release_train and test_coding_agent."
         },
         {
-          "requirement": "AC4: a model answer naming an unoffered action changes nothing and yields a reply stating the request was not carried out",
+          "requirement": "AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "parse_answer drops the unoffered action, the agent re-asks with the valid list, and direct execution returns the 'not carried out' refusal; the tests cover both the model flow and direct execution."
+          "note": "The explicit operation-to-action maps reproduce the previous effects (continue/finish/reject/release_* to rework at task stops; cancel/stop/block to block and release_finalize/fix to fix at release stops; review stays review). test_daemon loops every task_failure operation, test_release_train loops every OPERATIONS member on both release stops, and test_controller_native checks each stage's decision actions."
         },
         {
-          "requirement": "AC5: at every stop every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted",
-          "verdict": "fail",
-          "note": "No accept anywhere, but in the JSON/text fallback path the controller prompt still lists the whole operation vocabulary at every stop while decide() refuses anything outside the stop's set, and three stops have no stage note narrowing that list."
-        },
-        {
-          "requirement": "AC6: a decision naming an operation not offered at that stop leaves task and release state, findings and history untouched, produces an explicit refusal naming the operation, and is not sent back as rework",
-          "verdict": "fail",
-          "note": "Holds at task_failure, release_failed_task and release_audit, but not at task_progress: the refusal is raised into coding_agent, which fails the attempt and writes a new failure, report and committed control artifacts; the added test does not cover that path."
-        },
-        {
-          "requirement": "AC7: each decision operation the controlling agent legitimately chooses keeps its present effect",
+          "requirement": "AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.",
           "verdict": "pass",
-          "note": "Every offered operation maps explicitly in task_action/release_action and its handler effect is unchanged; the tests loop all offered operations at task_failure, release_failed_task and release_audit."
+          "note": "Removed items were the never-carried-out `reject` action, the post-return unreachable task lookup in chat._task, the now-unused chat_unknown_task locale key and the dead task_respec/task_cancel spellings in the controller stage note. The live task command, live task actions and the rework send-back path are unchanged, and the automated check reports no test removals."
         },
         {
-          "requirement": "AC8: nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable",
+          "requirement": "AC9: Nothing offers, performs or answers about accepting or rejecting a task as a decision — verified by the repository test gate.",
           "verdict": "pass",
-          "note": "Both removed blocks (the chat._task tail and the chat_unknown_task locale key) were unreachable/unused; nothing else was deleted."
+          "note": "`accept` appears in no controller stop list, chat action spec, agent action or prompt; the task command usage still lists cancel|retry|review, and tests confirm 'accept' is refused with no state change (test_chat_router, test_controller, test_controller_native)."
         },
         {
-          "requirement": "AC9: nothing offers, performs or answers about accepting or rejecting a task as a decision",
+          "requirement": "AC10: Release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged — verified by review with their existing checks passing.",
           "verdict": "pass",
-          "note": "No accept action or operation; /task accept is refused as usage; no task-level reject action remains."
-        },
-        {
-          "requirement": "AC10: release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged",
-          "verdict": "pass",
-          "note": "chat /reject remains the approval gate; approvals, reconciliation, live proposals and acceptance-criteria text are untouched and their checks pass."
+          "note": "approvals.py, file_changes.py, proposals.py and sync.py are untouched, the release `/reject` approval command and the client task-reject send-back remain, and 'acceptance criteria' in the prompts keeps its original meaning; the repository test gate passes."
         }
       ],
-      "blocking": [
-        "src/forgel/controller.py together with src/forgel/coding_agent.py (the coding agent needed the refusal handled but is not part of the change): at the task_progress stop an unoffered operation raises ControllerOperationRefused, which subclasses ControllerError, so coding_agent._progress_checkpoint (lines 3080-3088) converts it to CheckpointUnavailable and the run loop (2263-2275) ends the attempt as failed; coding_agent.run then sets the task to failed with a new infrastructure failure message and report (1416-1453). Task state, recorded findings and history therefore change on a refusal, violating AC6, and the added test only calls _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified.",
-        "src/forgel/controller.py: in the JSON/text fallback path (BridgeModelClient and ScriptedModelClient report supports_tools False, so this path is live for bridge and scripted runs) SYSTEM_PROMPT still lists every operation at every stop while decide() now refuses any operation outside decision_operations(stage); STAGE_NOTES only covers release_failed_task and task_progress, so at task_failure, release_audit and dependency_blocked the prompt offers operations the stop refuses (finish, continue, release_fix, release_resume, release_replan at task_failure; rework and reject at release_audit). Those operations previously had a carried-out effect and now halt the decision with nothing recorded, so the same context and answer are re-asked on every cycle — a refusal loop contradicting AC5 and the risk the specification itself records.",
-        "docs/engine-behaviour.md: the added sentence stating that at every stop an operation outside what that stop offers 'leaves the task, the release, the recorded findings and the history unchanged' is inaccurate — the progress-checkpoint refusal marks the running task failed and records a new failure — and the fallback prompt still presents unoffered operations at the stop."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20261231122826_make-the-agent-action-vocabulary-and-the.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The change removes the unhandled task-reject action and its unreachable leftovers, drops deploy wording from the conversation agent's guidance, and replaces the controlling agent's default-to-rework mapping with explicit per-stop tables that refuse an unknown operation. All conversation-agent criteria are met: the offered actions equal the carried-out actions, reject is gone from the offered actions and the guidance while rework still sends work back, deploy no longer appears as a control instruction, and an unoffered action changes nothing and is answered as not carried out. The dead chat leftovers were genuinely unreachable and the now-unused locale key went with them; release approval and rejection gates, reconciliation, file-proposal decisions and the meaning of acceptance criteria are untouched. Two blocking defects remain. First, the refusal does not leave the task unchanged at the progress-checkpoint stop: ControllerOperationRefused subclasses ControllerError, so coding_agent._progress_checkpoint turns it into CheckpointUnavailable and the attempt ends as a failed task carrying a newly recorded infrastructure failure, report and committed control artifacts, violating AC6; the added daemon test only exercises _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified. Second, in the JSON/text fallback path (bridge and scripted clients, which have no native tools) the controller prompt still lists the whole operation vocabulary at every stop while decide() refuses anything outside the stop's set, and no stage note narrows it at task_failure, release_audit or dependency_blocked, so prompt-offered operations that previously had an effect now halt the decision with nothing recorded and are re-asked on every cycle. The added sentence in docs/engine-behaviour.md overstates the refusal's guarantee accordingly.",
+        "status": "pass",
+        "summary": "The change makes the engine's offered action vocabulary match what it actually carries out. In the conversation agent the never-handled `reject` action is removed from AGENT_ACTIONS, CHAT_ACTION_SPECS and the native declaration, the prompts and classification guidance no longer name `reject` or `deploy`, and the unreachable reject leftovers in chat.py are deleted while the rework send-back path is untouched. In the controlling agent every stop (task_progress, task_failure, release_failed_task, release_audit, dependency_blocked) declares and offers exactly the operations the runtime carries out; the text prompt lists only that stop's operations; an operation outside the stop's offering is refused explicitly with the operation named before any ledger event, task, finding or release change, and is never silently mapped to rework because task_action/release_action now map explicitly instead of defaulting. All call sites — daemon handle_failure and _apply_progress_decision, the release trainer's failed-task and audit stops, the planner dependency stop and the coder progress checkpoint — handle the refusal leaving state untouched. Task acceptance stays absent everywhere, release approvals, reconciliation, file-proposal decisions and acceptance-criteria meaning are unchanged, and documentation states only the delivered behaviour. QA and the task test command pass, no test was removed or weakened, and new tests hold offered actions equal to carried-out actions per stage and prove the state-unchanged refusal.",
         "requirements": [
           {
-            "requirement": "**AC-1**: ['AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.', 'AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.', 'AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.', 'AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.']",
+            "requirement": "AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "AGENT_ACTIONS, CHAT_ACTION_SPECS and the native declaration carry one identical action set and every entry has a handler in chat._execute_action; reject is removed from AGENT_ACTIONS, CHAT_ACTION_SPECS, the JSON prompt action list and the runtime prompt while runtime task_rework still sends work back with concrete findings; CLASSIFY_PROMPT, SYSTEM_PROMPT and NATIVE_AGENT_SYSTEM_PROMPT no longer name deploy and every action they name as one the agent may choose (adopt, plan, status, tasks, retry, review, run, repo_add/repo_create/repo_publish, release, release_replan/release_stop/release_resume, roadmap, runtime, control_extract, e2e, peak, pause, resume, approve_staging) exists and is handled; parse_answer discards an unoffered action, the agent re-asks with the valid list, and direct execution returns the 'request was not carried out' refusal. Covered by the repository tests that pass."
+            "note": "CHAT_ACTION_SPECS equals AGENT_ACTIONS (22 actions), the native declaration offers exactly those actions plus research and context_page, and chat.CommandRouter._execute_action dispatches each of them; every runtime operation named in the prompt resolves in runtime_ops.run_operation. test_agent_native asserts the set equality and that each offered action is carried out."
           },
           {
-            "requirement": "**AC-2**: ['AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.', 'AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.', 'AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.']",
-            "verdict": "fail",
-            "note": "No accept operation is offered or accepted anywhere, the stage sets and native declarations are correct, and every offered operation maps explicitly and keeps its handler effect (AC5 native, AC7). Two failures: (1) at the task_progress stop the refusal propagates as an exception into the coding agent, which records the attempt as failed with a new infrastructure failure, report and committed control artifacts, so task state, findings and history do change (AC6); the added daemon test only calls _apply_progress_decision, which decide() now makes unreachable for unoffered operations. (2) In the JSON/text fallback path (BridgeModelClient and ScriptedModelClient have supports_tools False) the controller prompt still lists the full operation vocabulary at every stop while decide() refuses anything outside decision_operations(stage), and task_failure, release_audit and dependency_blocked have no STAGE_NOTES entry, so operations the prompt offers at that stop (finish, continue, release_fix at task_failure; rework, reject at release_audit) are refused instead of carried out and the decision halts with no record (AC5/AC7)."
-          },
-          {
-            "requirement": "**AC-3**: ['AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.']",
+            "requirement": "AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "The removed chat._task tail (the get_task lookup and the chat_unknown_task error) was unreachable because the review branch and the cancel/retry branch both return before it, and the now-unused chat_unknown_task key was removed from both locales with no remaining reference in the repository. No reachable command, action or reply message was deleted; the developer reports no test removals and the repository suite passes."
+            "note": "`reject` is removed from AGENT_ACTIONS, CHAT_ACTION_SPECS, chat DRAIN_ACTIONS and the prompt bullet; the runtime task_rework operation and the existing rework path still return work with findings (test_chat_router covers both)."
           },
           {
-            "requirement": "**AC-4**: ['AC9: Nothing offers, performs or answers about accepting or rejecting a task as a decision — verified by the repository test gate.', 'AC10: Release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged — verified by review with their existing checks passing.']",
+            "requirement": "AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.",
             "verdict": "pass",
-            "note": "No accept action or controller operation exists and /task accept is refused as usage; the controller's remaining reject is its pre-existing send-back-with-findings spelling that AC7 keeps. chat /reject stays the staging/production approval gate, and approvals, reconciliation, live file-proposal accept/reject and acceptance-criteria text are untouched with their existing checks passing."
+            "note": "`deploy` is gone from CLASSIFY_PROMPT and both agent prompts; by review, every action listed in SYSTEM_PROMPT and NATIVE_AGENT_SYSTEM_PROMPT is in AGENT_ACTIONS and handled in _execute_action, and every named runtime operation exists in runtime_ops."
           },
           {
-            "requirement": "AC1: the offered actions are exactly the actions with a working outcome and an offered action is carried out",
+            "requirement": "AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "The three action sources agree (set equality asserted by the tests) and each has a handler in chat._execute_action."
+            "note": "parse_answer drops unknown action names so nothing executes, and chat replies with chat_action_not_allowed ('The request was not carried out: I can't perform that action...'). test_chat_router.test_an_unoffered_chat_action_is_refused_and_changes_nothing proves task, result and ledger are untouched for accept/deploy/reject with that reply."
           },
           {
-            "requirement": "AC2: the task-reject decision is absent from the offered actions and the guidance, while sending a task back with findings still works",
+            "requirement": "AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "reject removed from AGENT_ACTIONS, CHAT_ACTION_SPECS, the JSON prompt list and the runtime prompt; no task-reject branch remains; runtime task_rework and controller rework still send work back with findings."
+            "note": "Each stop list (_PROGRESS_OPERATIONS, _TASK_FAILURE_OPERATIONS, _RELEASE_OPERATIONS, _RELEASE_AUDIT_OPERATIONS, _DEPENDENCY_OPERATIONS) was checked against the handlers in daemon.handle_failure/_apply_progress_decision, release_train's failed-task and audit stops, the planner dependency decision and coding_agent's checkpoint; release_* operations moved to release_audit where they act and `accept` appears in none of them. test_controller_native and test_daemon assert offered sets and validity per operation."
           },
           {
-            "requirement": "AC3: the guidance no longer names deploy as a control instruction, and every action it names as one the agent may choose exists and is carried out",
+            "requirement": "AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "Read all three prompts: no deploy, and every named action is present in AGENT_ACTIONS and handled in chat.py."
+            "note": "controller.decide raises ControllerOperationRefused (message names the operation and the stage) before _record_decision, so no ledger event or state change occurs; task_action/release_action raise instead of defaulting to rework; daemon, release_train, planner and coding_agent catch it and leave task, release, findings and history untouched. Covered by test_controller, test_daemon, test_release_train and test_coding_agent."
           },
           {
-            "requirement": "AC4: a model answer naming an unoffered action changes nothing and yields a reply stating the request was not carried out",
+            "requirement": "AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "parse_answer drops the unoffered action, the agent re-asks with the valid list, and direct execution returns the 'not carried out' refusal; the tests cover both the model flow and direct execution."
+            "note": "The explicit operation-to-action maps reproduce the previous effects (continue/finish/reject/release_* to rework at task stops; cancel/stop/block to block and release_finalize/fix to fix at release stops; review stays review). test_daemon loops every task_failure operation, test_release_train loops every OPERATIONS member on both release stops, and test_controller_native checks each stage's decision actions."
           },
           {
-            "requirement": "AC5: at every stop every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted",
-            "verdict": "fail",
-            "note": "No accept anywhere, but in the JSON/text fallback path the controller prompt still lists the whole operation vocabulary at every stop while decide() refuses anything outside the stop's set, and three stops have no stage note narrowing that list."
-          },
-          {
-            "requirement": "AC6: a decision naming an operation not offered at that stop leaves task and release state, findings and history untouched, produces an explicit refusal naming the operation, and is not sent back as rework",
-            "verdict": "fail",
-            "note": "Holds at task_failure, release_failed_task and release_audit, but not at task_progress: the refusal is raised into coding_agent, which fails the attempt and writes a new failure, report and committed control artifacts; the added test does not cover that path."
-          },
-          {
-            "requirement": "AC7: each decision operation the controlling agent legitimately chooses keeps its present effect",
+            "requirement": "AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.",
             "verdict": "pass",
-            "note": "Every offered operation maps explicitly in task_action/release_action and its handler effect is unchanged; the tests loop all offered operations at task_failure, release_failed_task and release_audit."
+            "note": "Removed items were the never-carried-out `reject` action, the post-return unreachable task lookup in chat._task, the now-unused chat_unknown_task locale key and the dead task_respec/task_cancel spellings in the controller stage note. The live task command, live task actions and the rework send-back path are unchanged, and the automated check reports no test removals."
           },
           {
-            "requirement": "AC8: nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable",
+            "requirement": "AC9: Nothing offers, performs or answers about accepting or rejecting a task as a decision — verified by the repository test gate.",
             "verdict": "pass",
-            "note": "Both removed blocks (the chat._task tail and the chat_unknown_task locale key) were unreachable/unused; nothing else was deleted."
+            "note": "`accept` appears in no controller stop list, chat action spec, agent action or prompt; the task command usage still lists cancel|retry|review, and tests confirm 'accept' is refused with no state change (test_chat_router, test_controller, test_controller_native)."
           },
           {
-            "requirement": "AC9: nothing offers, performs or answers about accepting or rejecting a task as a decision",
+            "requirement": "AC10: Release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged — verified by review with their existing checks passing.",
             "verdict": "pass",
-            "note": "No accept action or operation; /task accept is refused as usage; no task-level reject action remains."
-          },
-          {
-            "requirement": "AC10: release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged",
-            "verdict": "pass",
-            "note": "chat /reject remains the approval gate; approvals, reconciliation, live proposals and acceptance-criteria text are untouched and their checks pass."
+            "note": "approvals.py, file_changes.py, proposals.py and sync.py are untouched, the release `/reject` approval command and the client task-reject send-back remain, and 'acceptance criteria' in the prompts keeps its original meaning; the repository test gate passes."
           }
         ],
-        "blocking": [
-          "src/forgel/controller.py together with src/forgel/coding_agent.py (the coding agent needed the refusal handled but is not part of the change): at the task_progress stop an unoffered operation raises ControllerOperationRefused, which subclasses ControllerError, so coding_agent._progress_checkpoint (lines 3080-3088) converts it to CheckpointUnavailable and the run loop (2263-2275) ends the attempt as failed; coding_agent.run then sets the task to failed with a new infrastructure failure message and report (1416-1453). Task state, recorded findings and history therefore change on a refusal, violating AC6, and the added test only calls _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified.",
-          "src/forgel/controller.py: in the JSON/text fallback path (BridgeModelClient and ScriptedModelClient report supports_tools False, so this path is live for bridge and scripted runs) SYSTEM_PROMPT still lists every operation at every stop while decide() now refuses any operation outside decision_operations(stage); STAGE_NOTES only covers release_failed_task and task_progress, so at task_failure, release_audit and dependency_blocked the prompt offers operations the stop refuses (finish, continue, release_fix, release_resume, release_replan at task_failure; rework and reject at release_audit). Those operations previously had a carried-out effect and now halt the decision with nothing recorded, so the same context and answer are re-asked on every cycle — a refusal loop contradicting AC5 and the risk the specification itself records.",
-          "docs/engine-behaviour.md: the added sentence stating that at every stop an operation outside what that stop offers 'leaves the task, the release, the recorded findings and the history unchanged' is inaccurate — the progress-checkpoint refusal marks the running task failed and records a new failure — and the fallback prompt still presents unoffered operations at the stop."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The fail verdict is consistent with the recorded change: the new ControllerOperationRefused is a ControllerError raised only after decide() refuses, and the fallback prompt/STAGE_NOTES were not narrowed in step, so the three blocking findings are supported despite the passing test gate.",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command exited 0, and the verdict's per-criterion notes match the shown diff (removal of reject/deploy from chat actions and prompts, explicit controller operation refusal, and documentation updates).",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "The diff defines ControllerOperationRefused as a subclass of ControllerError and raises it from decide(), while no coding_agent change is present; the existing ControllerError-to-CheckpointUnavailable handling therefore turns a task_progress refusal into a failed attempt, recording new failure state and violating AC6. The added test only reaches _apply_progress_decision directly, which decide() now bypasses for unoffered operations.",
-            "evidence": "Diff: `class ControllerOperationRefused(ControllerError, ValueError)` and `raise ControllerOperationRefused(...)` in decide(); no changes to src/forgel/coding_agent.py; AC6 requires task/release state, findings and history to remain untouched on refusal."
-          },
-          {
-            "index": 2,
-            "supported": true,
-            "reason": "decide() now refuses any operation outside decision_operations(stage), but the visible diff narrows the stage tuples without changing the JSON/text fallback prompt, and STAGE_NOTES is not extended for release_audit, task_failure or dependency_blocked. Operations the fallback prompt still lists are therefore refused at those stops, producing no record and a repeated decision cycle, contradicting AC5/AC7.",
-            "evidence": "Diff: `if operation not in decision_operations(stage)` in decide(); narrowed `_TASK_FAILURE_OPERATIONS`, new `_RELEASE_AUDIT_OPERATIONS`, and `_DEPENDENCY_OPERATIONS`; no fallback prompt change; AC5 requires every operation offered at a stop to be one the engine carries out."
-          },
-          {
-            "index": 3,
-            "supported": true,
-            "reason": "The documentation sentence claims a refused operation leaves task, release, findings and history unchanged, but the progress-checkpoint refusal path changes task state by failing the attempt, and the fallback prompt still presents operations that will be refused.",
-            "evidence": "Diff: docs/engine-behaviour.md added sentence promising unchanged task/release/findings/history on refusal; combined with the ControllerOperationRefused/ControllerError path and unchanged fallback prompt."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "src/forgel/controller.py together with src/forgel/coding_agent.py (the coding agent needed the refusal handled but is not part of the change): at the task_progress stop an unoffered operation raises ControllerOperationRefused, which subclasses ControllerError, so coding_agent._progress_checkpoint (lines 3080-3088) converts it to CheckpointUnavailable and the run loop (2263-2275) ends the attempt as failed; coding_agent.run then sets the task to failed with a new infrastructure failure message and report (1416-1453). Task state, recorded findings and history therefore change on a refusal, violating AC6, and the added test only calls _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified.",
-            "text": "src/forgel/controller.py together with src/forgel/coding_agent.py (the coding agent needed the refusal handled but is not part of the change): at the task_progress stop an unoffered operation raises ControllerOperationRefused, which subclasses ControllerError, so coding_agent._progress_checkpoint (lines 3080-3088) converts it to CheckpointUnavailable and the run loop (2263-2275) ends the attempt as failed; coding_agent.run then sets the task to failed with a new infrastructure failure message and report (1416-1453). Task state, recorded findings and history therefore change on a refusal, violating AC6, and the added test only calls _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified.",
-            "supported": true,
-            "reason": "The diff defines ControllerOperationRefused as a subclass of ControllerError and raises it from decide(), while no coding_agent change is present; the existing ControllerError-to-CheckpointUnavailable handling therefore turns a task_progress refusal into a failed attempt, recording new failure state and violating AC6. The added test only reaches _apply_progress_decision directly, which decide() now bypasses for unoffered operations.",
-            "evidence": "Diff: `class ControllerOperationRefused(ControllerError, ValueError)` and `raise ControllerOperationRefused(...)` in decide(); no changes to src/forgel/coding_agent.py; AC6 requires task/release state, findings and history to remain untouched on refusal."
-          },
-          {
-            "index": 2,
-            "finding": "src/forgel/controller.py: in the JSON/text fallback path (BridgeModelClient and ScriptedModelClient report supports_tools False, so this path is live for bridge and scripted runs) SYSTEM_PROMPT still lists every operation at every stop while decide() now refuses any operation outside decision_operations(stage); STAGE_NOTES only covers release_failed_task and task_progress, so at task_failure, release_audit and dependency_blocked the prompt offers operations the stop refuses (finish, continue, release_fix, release_resume, release_replan at task_failure; rework and reject at release_audit). Those operations previously had a carried-out effect and now halt the decision with nothing recorded, so the same context and answer are re-asked on every cycle — a refusal loop contradicting AC5 and the risk the specification itself records.",
-            "text": "src/forgel/controller.py: in the JSON/text fallback path (BridgeModelClient and ScriptedModelClient report supports_tools False, so this path is live for bridge and scripted runs) SYSTEM_PROMPT still lists every operation at every stop while decide() now refuses any operation outside decision_operations(stage); STAGE_NOTES only covers release_failed_task and task_progress, so at task_failure, release_audit and dependency_blocked the prompt offers operations the stop refuses (finish, continue, release_fix, release_resume, release_replan at task_failure; rework and reject at release_audit). Those operations previously had a carried-out effect and now halt the decision with nothing recorded, so the same context and answer are re-asked on every cycle — a refusal loop contradicting AC5 and the risk the specification itself records.",
-            "supported": true,
-            "reason": "decide() now refuses any operation outside decision_operations(stage), but the visible diff narrows the stage tuples without changing the JSON/text fallback prompt, and STAGE_NOTES is not extended for release_audit, task_failure or dependency_blocked. Operations the fallback prompt still lists are therefore refused at those stops, producing no record and a repeated decision cycle, contradicting AC5/AC7.",
-            "evidence": "Diff: `if operation not in decision_operations(stage)` in decide(); narrowed `_TASK_FAILURE_OPERATIONS`, new `_RELEASE_AUDIT_OPERATIONS`, and `_DEPENDENCY_OPERATIONS`; no fallback prompt change; AC5 requires every operation offered at a stop to be one the engine carries out."
-          },
-          {
-            "index": 3,
-            "finding": "docs/engine-behaviour.md: the added sentence stating that at every stop an operation outside what that stop offers 'leaves the task, the release, the recorded findings and the history unchanged' is inaccurate — the progress-checkpoint refusal marks the running task failed and records a new failure — and the fallback prompt still presents unoffered operations at the stop.",
-            "text": "docs/engine-behaviour.md: the added sentence stating that at every stop an operation outside what that stop offers 'leaves the task, the release, the recorded findings and the history unchanged' is inaccurate — the progress-checkpoint refusal marks the running task failed and records a new failure — and the fallback prompt still presents unoffered operations at the stop.",
-            "supported": true,
-            "reason": "The documentation sentence claims a refused operation leaves task, release, findings and history unchanged, but the progress-checkpoint refusal path changes task state by failing the attempt, and the fallback prompt still presents operations that will be refused.",
-            "evidence": "Diff: docs/engine-behaviour.md added sentence promising unchanged task/release/findings/history on refusal; combined with the ControllerOperationRefused/ControllerError path and unchanged fallback prompt."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -590,7 +502,7 @@
           "checks": [
             {
               "criterion": "task test command",
-              "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train",
+              "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent",
               "verdict": "pass",
               "exit_code": 0
             }
@@ -603,11 +515,11 @@
           "decision": "return",
           "reason": "The review result contradicts the recorded evidence.",
           "errors": [
-            "the review does not cover every acceptance criterion: missing \"**AC-1**: ['AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.', 'AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.', 'AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.', 'AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.']\"; \"**AC-2**: ['AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.', 'AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.', 'AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.']\"; \"**AC-3**: ['AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.']\""
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: ['AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.', 'AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.', 'AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.', 'AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.']\"; \"**AC-2**: ['AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.', 'AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.', 'AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.']\"; \"**AC-3**: ['AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.']\"; \"**AC-4**: ['AC9: Nothing offers, performs or answers about accepting or rejecting a task as a decision — verified by the repository test gate.', 'AC10: Release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged — verified by review with their existing checks passing.']\""
           ],
-          "at": "2026-12-31T13:43:26+00:00",
-          "verdict": "fail",
-          "findings": 3,
+          "at": "2026-12-31T14:20:26+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -621,7 +533,7 @@
             "checks": [
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train",
+                "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -634,9 +546,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing \"**AC-1**: ['AC1: For the conversation agent, the actions offered to the model are exactly the actions with a working outcome, and an offered action returned by the model is carried out rather than refused — verified by the repository test gate.', 'AC2: The task-reject decision is absent from the actions offered and from the guidance the agent receives, while sending a task back with findings still works — verified by the repository test gate.', 'AC3: The guidance the conversation agent receives no longer names deploy as a control instruction it may perform — verified by the repository test gate; and by review, every action that guidance names as one the agent may choose exists and is carried out.', 'AC4: A model answer naming an action the engine does not offer changes nothing and yields a reply stating that the request was not carried out — verified by the repository test gate.']\"; \"**AC-2**: ['AC5: At every stop, every decision operation offered to the controlling agent is one the engine carries out, and no task-accept operation is offered or accepted — verified by the repository test gate.', 'AC6: A controlling-agent decision naming an operation not offered at that stop — including an obsolete task-accept operation — leaves task and release state, findings and history untouched and produces an explicit refusal naming the operation, without sending the task back — verified by the repository test gate.', 'AC7: Each decision operation the controlling agent legitimately chooses keeps its present effect — verified by the repository test gate.']\"; \"**AC-3**: ['AC8: Nothing reachable through any command, action or reply was removed or weakened, and the removed leftovers were unreachable — verified by review together with a passing repository test gate.']\"; \"**AC-4**: ['AC9: Nothing offers, performs or answers about accepting or rejecting a task as a decision — verified by the repository test gate.', 'AC10: Release approval and rejection gates, reconciliation decisions, file-proposal acceptance and rejection, and the meaning of acceptance criteria are unchanged — verified by review with their existing checks passing.']\""
           ],
-          "at": "2026-12-31T13:43:34+00:00",
-          "verdict": "fail",
-          "findings": 3,
+          "at": "2026-12-31T14:20:34+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -650,7 +562,7 @@
             "checks": [
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train",
+                "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -659,37 +571,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The fail verdict is consistent with the recorded change: the new ControllerOperationRefused is a ControllerError raised only after decide() refuses, and the fallback prompt/STAGE_NOTES were not narrowed in step, so the three blocking findings are supported despite the passing test gate.",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command exited 0, and the verdict's per-criterion notes match the shown diff (removal of reject/deploy from chat actions and prompts, explicit controller operation refusal, and documentation updates).",
           "errors": [],
-          "at": "2026-12-31T13:44:21+00:00",
-          "verdict": "fail",
-          "findings": 3,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "src/forgel/controller.py together with src/forgel/coding_agent.py (the coding agent needed the refusal handled but is not part of the change): at the task_progress stop an unoffered operation raises ControllerOperationRefused, which subclasses ControllerError, so coding_agent._progress_checkpoint (lines 3080-3088) converts it to CheckpointUnavailable and the run loop (2263-2275) ends the attempt as failed; coding_agent.run then sets the task to failed with a new infrastructure failure message and report (1416-1453). Task state, recorded findings and history therefore change on a refusal, violating AC6, and the added test only calls _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified.",
-              "text": "src/forgel/controller.py together with src/forgel/coding_agent.py (the coding agent needed the refusal handled but is not part of the change): at the task_progress stop an unoffered operation raises ControllerOperationRefused, which subclasses ControllerError, so coding_agent._progress_checkpoint (lines 3080-3088) converts it to CheckpointUnavailable and the run loop (2263-2275) ends the attempt as failed; coding_agent.run then sets the task to failed with a new infrastructure failure message and report (1416-1453). Task state, recorded findings and history therefore change on a refusal, violating AC6, and the added test only calls _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified.",
-              "supported": true,
-              "reason": "The diff defines ControllerOperationRefused as a subclass of ControllerError and raises it from decide(), while no coding_agent change is present; the existing ControllerError-to-CheckpointUnavailable handling therefore turns a task_progress refusal into a failed attempt, recording new failure state and violating AC6. The added test only reaches _apply_progress_decision directly, which decide() now bypasses for unoffered operations.",
-              "evidence": "Diff: `class ControllerOperationRefused(ControllerError, ValueError)` and `raise ControllerOperationRefused(...)` in decide(); no changes to src/forgel/coding_agent.py; AC6 requires task/release state, findings and history to remain untouched on refusal."
-            },
-            {
-              "index": 2,
-              "finding": "src/forgel/controller.py: in the JSON/text fallback path (BridgeModelClient and ScriptedModelClient report supports_tools False, so this path is live for bridge and scripted runs) SYSTEM_PROMPT still lists every operation at every stop while decide() now refuses any operation outside decision_operations(stage); STAGE_NOTES only covers release_failed_task and task_progress, so at task_failure, release_audit and dependency_blocked the prompt offers operations the stop refuses (finish, continue, release_fix, release_resume, release_replan at task_failure; rework and reject at release_audit). Those operations previously had a carried-out effect and now halt the decision with nothing recorded, so the same context and answer are re-asked on every cycle — a refusal loop contradicting AC5 and the risk the specification itself records.",
-              "text": "src/forgel/controller.py: in the JSON/text fallback path (BridgeModelClient and ScriptedModelClient report supports_tools False, so this path is live for bridge and scripted runs) SYSTEM_PROMPT still lists every operation at every stop while decide() now refuses any operation outside decision_operations(stage); STAGE_NOTES only covers release_failed_task and task_progress, so at task_failure, release_audit and dependency_blocked the prompt offers operations the stop refuses (finish, continue, release_fix, release_resume, release_replan at task_failure; rework and reject at release_audit). Those operations previously had a carried-out effect and now halt the decision with nothing recorded, so the same context and answer are re-asked on every cycle — a refusal loop contradicting AC5 and the risk the specification itself records.",
-              "supported": true,
-              "reason": "decide() now refuses any operation outside decision_operations(stage), but the visible diff narrows the stage tuples without changing the JSON/text fallback prompt, and STAGE_NOTES is not extended for release_audit, task_failure or dependency_blocked. Operations the fallback prompt still lists are therefore refused at those stops, producing no record and a repeated decision cycle, contradicting AC5/AC7.",
-              "evidence": "Diff: `if operation not in decision_operations(stage)` in decide(); narrowed `_TASK_FAILURE_OPERATIONS`, new `_RELEASE_AUDIT_OPERATIONS`, and `_DEPENDENCY_OPERATIONS`; no fallback prompt change; AC5 requires every operation offered at a stop to be one the engine carries out."
-            },
-            {
-              "index": 3,
-              "finding": "docs/engine-behaviour.md: the added sentence stating that at every stop an operation outside what that stop offers 'leaves the task, the release, the recorded findings and the history unchanged' is inaccurate — the progress-checkpoint refusal marks the running task failed and records a new failure — and the fallback prompt still presents unoffered operations at the stop.",
-              "text": "docs/engine-behaviour.md: the added sentence stating that at every stop an operation outside what that stop offers 'leaves the task, the release, the recorded findings and the history unchanged' is inaccurate — the progress-checkpoint refusal marks the running task failed and records a new failure — and the fallback prompt still presents unoffered operations at the stop.",
-              "supported": true,
-              "reason": "The documentation sentence claims a refused operation leaves task, release, findings and history unchanged, but the progress-checkpoint refusal path changes task state by failing the attempt, and the fallback prompt still presents operations that will be refused.",
-              "evidence": "Diff: docs/engine-behaviour.md added sentence promising unchanged task/release/findings/history on refusal; combined with the ControllerOperationRefused/ControllerError path and unchanged fallback prompt."
-            }
-          ],
+          "at": "2026-12-31T14:21:27+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -702,7 +589,7 @@
             "checks": [
               {
                 "criterion": "task test command",
-                "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train",
+                "command": "python3 -m unittest tests.test_controller tests.test_controller_native tests.test_agent tests.test_agent_native tests.test_chat_router tests.test_daemon tests.test_release_train tests.test_coding_agent",
                 "verdict": "pass",
                 "exit_code": 0
               }
@@ -722,6 +609,19 @@
       "message": "The change removes the unhandled task-reject action and its unreachable leftovers, drops deploy wording from the conversation agent's guidance, and replaces the controlling agent's default-to-rework mapping with explicit per-stop tables that refuse an unknown operation. All conversation-agent criteria are met: the offered actions equal the carried-out actions, reject is gone from the offered actions and the guidance while rework still sends work back, deploy no longer appears as a control instruction, and an unoffered action changes nothing and is answered as not carried out. The dead chat leftovers were genuinely unreachable and the now-unused locale key went with them; release approval and rejection gates, reconciliation, file-proposal decisions and the meaning of acceptance criteria are untouched. Two blocking defects remain. First, the refusal does not leave the task unchanged at the progress-checkpoint stop: ControllerOperationRefused subclasses ControllerError, so coding_agent._progress_checkpoint turns it into CheckpointUnavailable and the attempt ends as a failed task carrying a newly recorded infrastructure failure, report and committed control artifacts, violating AC6; the added daemon test only exercises _apply_progress_decision, a branch decide() now makes unreachable for unoffered operations, so the reachable refusal path is unverified. Second, in the JSON/text fallback path (bridge and scripted clients, which have no native tools) the controller prompt still lists the whole operation vocabulary at every stop while decide() refuses anything outside the stop's set, and no stage note narrows it at task_failure, release_audit or dependency_blocked, so prompt-offered operations that previously had an effect now halt the decision with nothing recorded and are re-asked on every cycle. The added sentence in docs/engine-behaviour.md overstates the refusal's guarantee accordingly.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.26.0-alpha.2",
+      "tag": "v0.26.0-alpha.2",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.26.0-alpha.2"
+      },
+      "status": "pushed"
+    }
   }
 }
