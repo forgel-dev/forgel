@@ -1125,7 +1125,6 @@ UNKNOWN_REQUEST_MARKS = (
     "invalidrequest",
     "unrecognizedarguments",
     "unknownaction",
-    "unknowntaskaction",
     "unknowncommand",
     "unsupported",
     "noenginecommand",
@@ -1327,42 +1326,43 @@ def client_command_refused(screen: str, command: str) -> bool:
     return "rework" in offered and len(offered) >= 2
 
 
-def accept_command_not_carried_out(screen: str, exit_code: int | None) -> bool:
-    """Whether a client command asking to accept a task was refused.
+def structured_failure_count(screen: str) -> int:
+    """How many structured failure answers the screen shows."""
 
-    The request is refused either by the installed client itself, which names
-    the commands it offers, or by the engine, which answers that the task
-    action is unknown. Either way the command ends with a failure status and
-    the terminal reports no acceptance outcome.
+    return drawn_text(screen).casefold().count('"ok":false')
+
+
+def accept_command_not_carried_out(screen: str, exit_code: int | None) -> bool:
+    """Whether the installed client itself refused the accept command.
+
+    The client states that it does not offer the command and names the
+    commands it does offer, ends with a failure status, prints one structured
+    failure and reports no acceptance outcome. A refusal by the engine of a
+    forwarded request is not a client refusal.
     """
 
     return (
         exit_code is not None
         and exit_code != 0
+        and client_command_refused(screen, "accept")
+        and structured_failure_count(screen) == 1
+        and '"ok":true' not in drawn_text(screen).casefold()
         and not acceptance_outcome_reported(screen)
-        and (
-            refused_as_unknown(screen)
-            or client_command_refused(screen, "accept")
-        )
     )
 
 
 def accept_prompt_not_carried_out(screen: str) -> bool:
-    """Whether a prompt request asking to accept a task was refused.
+    """Whether the installed client itself refused the request at the prompt.
 
-    The installed client either refuses the typed request itself — stating
-    that none of the commands it offers matches or leaving the typed text in
-    the input window — or forwards it to the engine, which refuses the task
-    action as one it does not have. Either way the terminal reports no
-    acceptance outcome.
+    The client states at the prompt that none of the commands it offers
+    matches the typed text and reports no acceptance outcome. An engine
+    refusal of a forwarded request or the typed text merely remaining in the
+    input window is not a client refusal.
     """
 
-    return not acceptance_outcome_reported(screen) and (
-        refused_as_unknown(screen)
-        or client_command_refused(screen, "accept")
-        or no_offered_command_stated(screen)
-        or ACCEPT_PROMPT_TEXT in input_window_text(screen)
-    )
+    return no_offered_command_stated(
+        screen
+    ) and not acceptance_outcome_reported(screen)
 
 
 def engine_task_actions() -> list[str]:
@@ -8435,20 +8435,20 @@ class Steps:
             terminal.close()
 
     def task_accept(self) -> None:
-        """Asking the client to accept a finished task is not carried out.
+        """The installed client refuses the accept request itself.
 
         The owner asks to accept a finished task in the client's own command
         form and as words typed after a slash at the interactive prompt. The
-        request is refused — by the installed client itself when it does not
-        offer the command, or by the engine when the client forwards it as an
-        action the engine does not have. Either way the request is not carried
-        out and no acceptance outcome is reported on the terminal: the
-        finished task keeps its status, finish moment, history and result, no
-        acceptance is recorded anywhere and the engine's reported view offers
-        no acceptance action or stage. From the same prompt the owner then
-        sends the same task back for rework with a stated reason, and the
-        engine's task store shows it waiting for implementation again with
-        that reason readable.
+        command is refused locally with the commands the client offers, the
+        slash request offers no suggestion entry, the prompt states in plain
+        words that none of the commands it offers matches what was typed, Enter
+        sends nothing and the typed text stays in the input window. Nothing
+        reaches the engine: the finished task keeps its status, finish moment,
+        history and result, no acceptance is recorded anywhere and the engine's
+        reported view offers no acceptance action or stage. From the same
+        prompt the owner then sends the same task back for rework with a stated
+        reason, and the engine's task store shows it waiting for implementation
+        again with that reason readable.
         """
 
         from forgel import client_cli
@@ -8518,19 +8518,24 @@ class Steps:
         command_refused = accept_command_not_carried_out(
             command_screen, command_code
         )
+        acceptance_shown = acceptance_outcome_reported(command_screen)
         self._add(
-            "task accept: asking the client to accept a finished task in its "
-            "own command form is refused by the client or the engine, ends "
-            "with a failure status and reports no acceptance outcome",
+            "task accept: the client refuses the accept command itself, ends "
+            "with a failure status, names the commands it offers and reports "
+            "no acceptance outcome",
             command_refused,
-            "expected the accept request for the finished task %r to be "
-            "refused by the client or the engine with a failure status and no "
-            "acceptance outcome; the exit status was %r and an acceptance "
-            "outcome was shown: %s; the terminal shows: %s"
+            "expected the client itself to refuse the accept command for the "
+            "finished task %r with a failure status, a statement of the "
+            "commands it offers, one structured failure and no acceptance "
+            "outcome; the exit status was %r, the refusal was read as %s, "
+            "the screen shows %d structured failure(s), an acceptance outcome "
+            "was shown: %s; the terminal shows: %s"
             % (
                 task_id,
                 command_code,
-                acceptance_outcome_reported(command_screen),
+                client_command_refused(command_screen, "accept"),
+                structured_failure_count(command_screen),
+                acceptance_shown,
                 tail(command_screen, 1200),
             ),
         )
@@ -8554,24 +8559,89 @@ class Steps:
         self._settled()
         terminal = self.terminal
         terminal.kill_line()
-        terminal.type(ACCEPT_PROMPT_TEXT, delay=0.01)
-        time.sleep(0.5)
+        terminal.type("/accept", delay=0.01)
+        entry_screen = terminal.wait_for(
+            lambda value: no_offered_command_stated(value)
+            or offers_suggestion_entry(value, "accept"),
+            timeout=30.0,
+        )
+        entry_offered = offers_suggestion_entry(entry_screen, "accept")
+        self._add(
+            "task accept: the accept command typed after a slash offers no "
+            "suggestion entry",
+            not entry_offered,
+            "expected no suggestion entry for the accept command; the entries "
+            "above the input window are %s and the terminal shows: %s"
+            % (
+                " | ".join(self._suggestions(entry_screen)) or "none",
+                tail(entry_screen, 900),
+            ),
+        )
+        self._add(
+            "task accept: the prompt states that none of the commands it "
+            "offers matches the typed text",
+            no_offered_command_stated(entry_screen),
+            "expected the prompt to state in plain words that none of the "
+            "commands it offers matches what was typed; the terminal shows: %s"
+            % tail(entry_screen, 900),
+        )
+        terminal.type(" " + task_id, delay=0.01)
+        typed_screen = terminal.wait_for(
+            lambda value: ACCEPT_PROMPT_TEXT in input_window_text(value)
+            and no_offered_command_stated(value),
+            timeout=30.0,
+        )
+        self._add(
+            "task accept: the accept request typed after a slash offers no "
+            "suggestion entry and the prompt states no offered command matches "
+            "it",
+            not offers_suggestion_entry(typed_screen, "accept")
+            and no_offered_command_stated(typed_screen),
+            "expected no suggestion entry for the request %r and the prompt to "
+            "state that no offered command matches it; the entries are %s and "
+            "the terminal shows: %s"
+            % (
+                ACCEPT_PROMPT_TEXT,
+                " | ".join(self._suggestions(typed_screen)) or "none",
+                tail(typed_screen, 900),
+            ),
+        )
+        requests_before = self.bridge.requests
+        prompts_before = len(self.bridge.prompts)
+        events_before = len(self.fixture.ledger.events(project_id))
         terminal.press("Return")
         time.sleep(1.5)
         screen = self._read(settle=2.0)
+        held = input_window_text(screen)
         after_prompt = snapshot()
+        acceptance_shown = acceptance_outcome_reported(screen)
         self._add(
-            "task accept: the accept request typed after a slash is refused "
-            "by the client or the engine and reports no acceptance outcome",
-            accept_prompt_not_carried_out(screen),
-            "expected the request %r typed at the prompt to be refused by the "
-            "client or the engine with no acceptance outcome; the input "
-            "window holds %r and an acceptance outcome was shown: %s; the "
-            "terminal shows: %s"
+            "task accept: pressing Enter on the slash request sends nothing to "
+            "the engine and leaves the typed text in the input window",
+            ACCEPT_PROMPT_TEXT in held
+            and accept_prompt_not_carried_out(screen)
+            and self.bridge.requests == requests_before
+            and len(self.bridge.prompts) == prompts_before
+            and len(self.fixture.ledger.events(project_id)) == events_before
+            and not acceptance_shown,
+            "expected the request %r to stay in the input window with the "
+            "client refusing it at the prompt, nothing sent to the engine and "
+            "no acceptance outcome shown; the input window holds %r, the "
+            "prompt states no offered command matches: %s, the model service "
+            "requests went from %d to %d and its prompts from %d to %d, the "
+            "engine's events went from %d to %d, an acceptance outcome was "
+            "shown: %s; the terminal shows: %s"
             % (
                 ACCEPT_PROMPT_TEXT,
-                input_window_text(screen),
-                acceptance_outcome_reported(screen),
+                held,
+                no_offered_command_stated(screen),
+                requests_before,
+                self.bridge.requests,
+                prompts_before,
+                len(self.bridge.prompts),
+                events_before,
+                len(self.fixture.ledger.events(project_id)),
+                acceptance_shown,
                 tail(screen, 1000),
             ),
         )
