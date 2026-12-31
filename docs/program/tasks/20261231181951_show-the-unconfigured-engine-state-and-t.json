@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -153,11 +153,15 @@
     {
       "status": "running",
       "at": "2026-12-31T21:49:19+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2026-12-31T21:54:54+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2026-12-31T21:41:17+00:00",
-  "finished_at": "2026-12-31T21:49:19+00:00",
+  "finished_at": "2026-12-31T21:54:54+00:00",
   "result": {
     "summary": "Fixed the configuration-state source and the model key name in the unconfigured-engine feature. The client now asks the engine for its own configuration report (`settings-state` and its `configured` flag) first, and falls back to the engine's settings listing read through the engine's canonical model key `model.api_key` when the engine answers no separate report; a failure of both still reports the existing failure and never reads as unconfigured. The user-facing unconfigured notice, free-text and unavailable-command guidance in all four languages now name `model.api_key` (previously `models.api_key`, which the engine rejects as an unknown setting), and README.md was corrected to the canonical name. The client's engine contract doc documents the `settings-state` operation the client relies on. The settings stand-in (tests/settings_engine.py) declares the canonical `model.api_key`, serves `settings-state` with `configured`/`missing`/`requirements`, and its fixtures in tests/test_config.py, tests/test_unconfigured.py and tests/test_session_commands.py were updated to the canonical name. tests/test_unconfigured.py gained tests that the engine's configuration report decides the state and that the canonical listing answers when no separate report exists; tests/test_slash.py ignores the new session read in its forwarded-command helper. Existing behaviour for configured engines, broken key/endpoint explanation delivery (interactive and non-interactive, local and remote) and the discard of unconfigured free text is unchanged. Verified by running tests.test_unconfigured, tests.test_config, tests.test_slash and tests.test_session_commands (all passing) and a broader set of session/documentation-related modules (all passing).",
     "files_changed": [
