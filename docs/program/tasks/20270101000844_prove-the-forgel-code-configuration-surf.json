@@ -82,7 +82,7 @@
   "e2e": [],
   "language": "",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -99,11 +99,15 @@
     {
       "status": "running",
       "at": "2027-01-01T10:21:08+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T10:25:51+00:00"
     }
   ],
   "created_at": "2027-01-01T00:08:44+00:00",
   "started_at": "2027-01-01T05:36:20+00:00",
-  "finished_at": "2027-01-01T10:21:07+00:00",
+  "finished_at": "2027-01-01T10:25:51+00:00",
   "result": {
     "summary": "Added the two declared end-to-end scenarios that prove the Forgel Code configuration surfaces on the real stack, and declared them by name.\n\n**Package 1 — interactive settings panel (`settings_panel`)**\nA new scenario of the declared real-terminal gate. It starts one real interactive session of the installed client against a really running engine from freshly reset state, opens the client's configuration panel with its own command, and walks the panel entry by entry (the panel draws a scrolling window), reading what the client draws for each setting. It reports, each as its own named property: the panel opens in a real terminal session against a running engine from freshly reset state; the settings are grouped as the engine groups them (each setting sits under a heading naming the scope the engine reports, in the engine's own group order, every catalog setting once); every setting is presented under its own key; every setting shows the effective value the engine reports; every setting shows the source the engine reports; every setting shows its description; every secret setting appears only in the masked form the engine reports; giving a setting a new value from the panel is held in the engine's own state (read outside the client) and the panel prints the engine's own answer; resetting a stored setting leaves the engine holding no stored value for it and the panel prints the engine's own answer; after the panel closes the session still handles a further command without a restart; and the secret the scenario put into the engine's own secret store appears on no recorded terminal screen and in no file of the client's own home.\n\n**Package 2 — non-interactive configuration surface (`configuration_commands`)**\nA new scenario that drives the installed client's configuration commands in the owner's working folder against the really running engine: listing the settings, reading one setting (including a secret read that is masked), giving a setting a value and removing a stored value — each reporting the engine's own answer with a success outcome and each checked against the engine's own state read outside the client; naming a setting the engine does not know is refused with the engine's own refusal (message and reason taken from the engine's settings API), a failure outcome and a clear explanation naming the setting and how to see the settings, with the engine's settings and stored files unchanged; and no secret value appears in any recorded output or in the client's home. The scenario stores a secret and one setting value directly in the engine's own state outside the client, so the client's answers can only come from the running engine.\n\n**Package 3 — isolation, selection, regression signal**\nBoth scenarios are declared in `SCENARIOS` and in the contract's named scenarios, so they are selectable by name like every other scenario. They use their own client home and engine config state, rely on the gate's per-scenario reset and daemon handling, and clean up their state on exit. Reading helpers (`_panel_row_parts`, `_panel_row`, `_panel_group`, `_panel_open`, `_panel_answer`, `_presented_value_matches`, `_different_valid_value`, `_client_success`, `_client_failure`) are covered by unit tests so a wrong key, value, source, description, group heading, revealed secret or missing outcome is refused. No existing check was weakened, skipped or removed. The end-to-end description in `tests/e2e/README.md` and `environment.yaml` was brought into line.\n\nVerification: the two scenarios were run through the declared gate command and are green alone (`FORGEL_E2E_SCENARIOS=settings_panel`, `FORGEL_E2E_SCENARIOS=configuration_commands`) and together in both orders (`settings_panel,configuration_commands` and `configuration_commands,settings_panel`), including the gate's own isolation, daemon-life-cycle, cleanup and budget checks. Unit tests: `tests.test_client_terminal_configuration` (16 tests), plus the coupled `tests.test_client_terminal_verify`, `tests.test_client_terminal_gate`, `tests.test_environment` and `tests.test_e2e.DeclaredE2ETest` modules, all green.",
     "files_changed": [
@@ -708,6 +712,15 @@
         "tag": "v0.27.0-alpha.7"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   },
   "request": ""
