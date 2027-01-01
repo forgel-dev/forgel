@@ -3,8 +3,8 @@
 - Task: `20261231181951_prove-configuration-from-the-client-and-`
 - Status: `done`
 - Repository: `main`
-- Steps: 143
-- Finished: 2026-12-31T22:44:10+00:00
+- Steps: 197
+- Finished: 2027-01-01T14:15:33+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The shared real-terminal run carries a placeholder model key through the bridge so existing scenarios count as configured; every model answer still comes from outside the product.
-- The configuration-lifecycle scenario supplies the engine's runtime environment from outside the client through its scenario-owned logged engine launcher and an overlay file, so the client itself never sets environment or configuration files.
-- The broken-pair proof uses a local loopback HTTP server as the stand-in for the genuinely external model service, answering the engine's real request with HTTP 401; `models.retries` is used for the stored/outside/default source and reset proof.
+- The client's state notice is the block that states the engine is not configured, names the missing data and lists the available commands; answers explaining that one message or command was not sent are separate dialog answers.
+- The client ends the unconfigured state in the same session after the model key is accepted and draws no unconfigured notice afterwards; this was observed on the real terminal run.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 143
-- Estimated input tokens (all calls): 30512427
-- Provider input/output tokens: 39066318 / 148950
-- Provider cache hit/miss tokens: 38740224 / 326094
-- Estimated prompt at the end: 343524 tokens
+- Model calls: 197
+- Estimated input tokens (all calls): 35974355
+- Provider input/output tokens: 45862148 / 206767
+- Provider cache hit/miss tokens: 45410432 / 451716
+- Estimated prompt at the end: 140752 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261231181951_prove-configuration-from-the-client-and-.md`)
@@ -288,16 +287,7 @@ The owner opens the installed client in a terminal against a fresh engine. The s
 
 ## Summary
 
-Implemented two new declared real-terminal scenarios and kept the existing terminal proofs truthful under the configured-engine rule.
-
-What changed:
-- Added `configuration_lifecycle` and `broken_key_endpoint` to the real-terminal gate, the declared scenario list in `environment.yaml`, and the end-to-end documentation.
-- `configuration_lifecycle` drives one continuous installed-client session against a fresh engine with no model key and proves: the unconfigured notice with the model key and actions; the help listing with descriptions and a listed settings action; free text explained as not sent to the model with no model request and the session still usable; a forwarded action refused as unavailable; `/exit` ending an unconfigured session; the model key entered through the client's hidden prompt with no typed character drawn and the engine then reported configured; an ordinary message reaching the model with its answer shown; the secret absent from every terminal screen, answer, stored conversation transcript and input history; the stored source, an outside environment value in force with precedence over the stored value, the stored value shown again once the outside value is gone, and a reset to default that removes the stored value from the engine's own state.
-- `broken_key_endpoint` configures a model key and a locally reachable model-service address from the client; the address really receives the engine's `POST /chat/completions` with the presented credential and answers HTTP 401, and the terminal shows the clear pair-failure explanation naming `model.api_key`, `models.base_url` and the address instead of a generic failure, with the session still usable afterwards.
-- Configured the shared terminal run's engine with a placeholder model key (answers still supplied by the file bridge), gave the remote-daemon engine its own key, and gave the pick-up scenarios' fresh engines a stored key, so scenarios whose subject is not the unconfigured state keep running against a configured engine without weakening any existing check.
-- Added a fresh per-scenario configuration reset and unit checks for the new scenario declarations, the real refusing endpoint, and the setting observation window.
-
-Verified: both new scenarios pass alone and in reversed order together with an existing terminal scenario (`free_text`); `remote_daemon`, `pickup_planning`, and all remaining `pickup_*` scenarios pass; the new unit checks and all 202 `test_client_terminal*` unit tests pass.
+Addressed the remaining failure of the declared `configuration_lifecycle` real-terminal scenario: the "engine reported as configured" check no longer scans every line of the terminal screen, where earlier free-text explanations and refused-command answers still naming the unconfigured engine defeated it. The scenario now reads the configuration state from the client's own unconfigured state notice block (the block stating the engine is not configured, naming the missing data and listing the available commands) through a new `Steps._state_notice` reader; the opening check uses the same reader. The client ends the unconfigured state in the same session without a restart and draws no unconfigured notice after the key is accepted, as observed on the real stack, so no client change was required. Added unit checks that the opening notice is read from the notice block, that earlier explanations/refusals are not mistaken for it, and that a notice kept after the key is accepted is still detected. Verified the scenario passes on the real stack with the installed client and real engine (`SCENARIO run_client_terminal_e2e.py::configuration_lifecycle ... passed in 73.373s`) and that the unit checks pass.
 
 ## Files Changed
 
@@ -343,471 +333,391 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "FORGEL_E2E_SCENARIOS=configuration_lifecycle", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client_terminal_configuration", "tests.test_client_terminal_gate", "tests.test_client_terminal_remote"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_client_terminal_configuration", "tests.test_client_terminal_gate", "tests.test_client_terminal_remote"]` → exit 0
+- `["ls", "-lt", "tmp"]` → exit 0
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "FORGEL_E2E_DEBUG_SCREEN=1", "FORGEL_E2E_SCENARIOS=configuration_lifecycle", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 1
+- `["ls", "-lt", "docs/program/tasks"]` → exit 0
+- `["ls", "-lt", "docs/program/specs"]` → exit 0
+- `["ls", "-lt", "docs/program"]` → exit 0
+- `["ls", "-lt", "docs/program/command-output"]` → exit 0
+- `["grep", "-rl", "configuration_lifecycle", "docs/program/command-output"]` → exit 0
+- `["grep", "-n", "-A", "4", "configuration lifecycle: after the key is accepted", "docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt"]` → exit 0
+- `["grep", "-n", "-A", "4", "configuration lifecycle: after the key is accepted", "docs/program/command-output/20270101T140504-users-okalistratov-local-share-forgel-ve-exit1.txt"]` → exit 0
+- `["grep", "-c", "the engine is configured", "docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt"]` → exit 1
+- `["grep", "-n", "the engine is configured", "docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt"]` → exit 1
+- `["grep", "-o", "[^[]*not configured[^]]*", "docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt"]` → exit 1
+- `["grep", "-n", "not configured", "docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_client_terminal_configuration", "tests.test_client_terminal_gate", "tests.test_client_terminal_remote"]` → exit 0
+- `["python3", "-m", "py_compile", "tests/e2e/run_client_terminal_e2e.py"]` → exit 2
+- `["python3", "-m", "forgel.test_wrapper", "--adapter", "forgel-e2e", "--", "env", "FORGEL_E2E_SCENARIOS=configuration_lifecycle", "PYTHONPATH=src", "python3", "tests/e2e/run_client_terminal_e2e.py"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_configuration"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_terminal_configuration", "tests.test_client_terminal_gate", "tests.test_client_terminal_remote"]` → exit 0
 
 ## Final Test Output
 
 ```
+running tests.test_client_terminal_configuration.ConfigurationCommandOutcomeTest.test_a_success_needs_the_command_result_and_its_outcome
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationCommandOutcomeTest.test_a_success_needs_the_command_result_and_its_outcome", "type": "test_start"}
+passed tests.test_client_terminal_configuration.ConfigurationCommandOutcomeTest.test_a_success_needs_the_command_result_and_its_outcome (0.000s)
 running tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_both_scenarios_are_declared_in_order
+FORGEL_TEST_EVENT {"duration": 0.000305, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationCommandOutcomeTest.test_a_success_needs_the_command_result_and_its_outcome", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_both_scenarios_are_declared_in_order", "type": "test_start"}
-passed tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_both_scenarios_are_declared_in_order (0.004s)
-FORGEL_TEST_EVENT {"duration": 0.003612, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_both_scenarios_are_declared_in_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_each_scenario_is_selected_on_its_own_and_in_another_order", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.1e-05, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_each_scenario_is_selected_on_its_own_and_in_another_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_the_configuration_scenario_manages_its_daemon_lifecycle", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.6e-05, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_the_configuration_scenario_manages_its_daemon_lifecycle", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized", "type": "test_start"}
+passed tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_both_scenarios_are_declared_in_order (0.010s)
 running tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_each_scenario_is_selected_on_its_own_and_in_another_order
+FORGEL_TEST_EVENT {"duration": 0.010197, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_both_scenarios_are_declared_in_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_each_scenario_is_selected_on_its_own_and_in_another_order", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000126, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_each_scenario_is_selected_on_its_own_and_in_another_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_the_configuration_scenario_manages_its_daemon_lifecycle", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.5e-05, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_the_configuration_scenario_manages_its_daemon_lifecycle", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_both_surfaces_are_declared_scenarios_of_the_gate", "type": "test_start"}
 passed tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_each_scenario_is_selected_on_its_own_and_in_another_order (0.000s)
 running tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_the_configuration_scenario_manages_its_daemon_lifecycle
 passed tests.test_client_terminal_configuration.ConfigurationScenarioDeclarationTest.test_the_configuration_scenario_manages_its_daemon_lifecycle (0.000s)
+running tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_both_surfaces_are_declared_scenarios_of_the_gate
+passed tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_both_surfaces_are_declared_scenarios_of_the_gate (0.004s)
+running tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_each_surface_is_selected_by_name_alone_and_in_another_order
+passed tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_each_surface_is_selected_by_name_alone_and_in_another_order (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.003895, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_both_surfaces_are_declared_scenarios_of_the_gate", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_each_surface_is_selected_by_name_alone_and_in_another_order", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000241, "status": "passed", "test": "tests.test_client_terminal_configuration.ConfigurationSurfacesScenarioTest.test_each_surface_is_selected_by_name_alone_and_in_another_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.OfferedValueTest.test_the_offered_setting_takes_a_value_that_differs_and_the_engine_accepts", "type": "test_start"}
+running tests.test_client_terminal_configuration.OfferedValueTest.test_the_offered_setting_takes_a_value_that_differs_and_the_engine_accepts
+passed tests.test_client_terminal_configuration.OfferedValueTest.test_the_offered_setting_takes_a_value_that_differs_and_the_engine_accepts (0.001s)
+running tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_is_read_for_its_own_key_only
+passed tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_is_read_for_its_own_key_only (0.000s)
+running tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_reads_its_key_its_value_and_its_source
+passed tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_reads_its_key_its_value_and_its_source (0.000s)
+running tests.test_client_terminal_configuration.PanelReadingTest.test_the_answer_rows_are_read_below_the_list
+passed tests.test_client_terminal_configuration.PanelReadingTest.test_the_answer_rows_are_read_below_the_list (0.000s)
+running tests.test_client_terminal_configuration.PanelReadingTest.test_the_group_is_the_heading_the_engine_groups_by
+passed tests.test_client_terminal_configuration.PanelReadingTest.test_the_group_is_the_heading_the_engine_groups_by (0.000s)
+running tests.test_client_terminal_configuration.PanelReadingTest.test_the_panel_is_open_at_its_first_setting_under_its_first_group
+passed tests.test_client_terminal_configuration.PanelReadingTest.test_the_panel_is_open_at_its_first_setting_under_its_first_group (0.000s)
+running tests.test_client_terminal_configuration.PresentedValueTest.test_a_value_the_engine_does_not_report_is_refused
+FORGEL_TEST_EVENT {"duration": 0.001368, "status": "passed", "test": "tests.test_client_terminal_configuration.OfferedValueTest.test_the_offered_setting_takes_a_value_that_differs_and_the_engine_accepts", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_is_read_for_its_own_key_only", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00016, "status": "passed", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_is_read_for_its_own_key_only", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_reads_its_key_its_value_and_its_source", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000119, "status": "passed", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_a_panel_row_reads_its_key_its_value_and_its_source", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_the_answer_rows_are_read_below_the_list", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000113, "status": "passed", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_the_answer_rows_are_read_below_the_list", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_the_group_is_the_heading_the_engine_groups_by", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000154, "status": "passed", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_the_group_is_the_heading_the_engine_groups_by", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_the_panel_is_open_at_its_first_setting_under_its_first_group", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000143, "status": "passed", "test": "tests.test_client_terminal_configuration.PanelReadingTest.test_the_panel_is_open_at_its_first_setting_under_its_first_group", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PresentedValueTest.test_a_value_the_engine_does_not_report_is_refused", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000312, "status": "passed", "test": "tests.test_client_terminal_configuration.PresentedValueTest.test_a_value_the_engine_does_not_report_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.PresentedValueTest.test_the_engine_value_is_recognised_in_the_form_the_panel_draws", "type": "test_start"}
+passed tests.test_client_terminal_configuration.PresentedValueTest.test_a_value_the_engine_does_not_report_is_refused (0.000s)
+running tests.test_client_terminal_configuration.PresentedValueTest.test_the_engine_value_is_recognised_in_the_form_the_panel_draws
+passed tests.test_client_terminal_configuration.PresentedValueTest.test_the_engine_value_is_recognised_in_the_form_the_panel_draws (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000488, "status": "passed", "test": "tests.test_client_terminal_configuration.PresentedValueTest.test_the_engine_value_is_recognised_in_the_form_the_panel_draws", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized", "type": "test_start"}
 running tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized
-passed tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized (0.522s)
+passed tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized (1.053s)
 running tests.test_client_terminal_configuration.SettingWindowTest.test_the_value_row_is_kept_when_a_closing_notice_names_the_setting
-FORGEL_TEST_EVENT {"duration": 0.522118, "status": "passed", "test": "tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.SettingWindowTest.test_the_value_row_is_kept_when_a_closing_notice_names_the_setting", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.1e-05, "status": "passed", "test": "tests.test_client_terminal_configuration.SettingWindowTest.test_the_value_row_is_kept_when_a_closing_notice_names_the_setting", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_start"}
 passed tests.test_client_terminal_configuration.SettingWindowTest.test_the_value_row_is_kept_when_a_closing_notice_names_the_setting (0.000s)
+running tests.test_client_terminal_configuration.StateNoticeTest.test_a_state_notice_kept_after_the_key_is_accepted_is_found
+passed tests.test_client_terminal_configuration.StateNoticeTest.test_a_state_notice_kept_after_the_key_is_accepted_is_found (0.000s)
+running tests.test_client_terminal_configuration.StateNoticeTest.test_earlier_explanations_are_not_read_as_the_state_notice
+passed tests.test_client_terminal_configuration.StateNoticeTest.test_earlier_explanations_are_not_read_as_the_state_notice (0.000s)
+running tests.test_client_terminal_configuration.StateNoticeTest.test_the_opening_state_notice_names_the_key_and_the_actions
+passed tests.test_client_terminal_configuration.StateNoticeTest.test_the_opening_state_notice_names_the_key_and_the_actions (0.000s)
 running tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times
-passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times (0.001s)
+FORGEL_TEST_EVENT {"duration": 1.052799, "status": "passed", "test": "tests.test_client_terminal_configuration.RefusingEndpointTest.test_it_refuses_a_model_request_with_unauthorized", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.SettingWindowTest.test_the_value_row_is_kept_when_a_closing_notice_names_the_setting", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000128, "status": "passed", "test": "tests.test_client_terminal_configuration.SettingWindowTest.test_the_value_row_is_kept_when_a_closing_notice_names_the_setting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.StateNoticeTest.test_a_state_notice_kept_after_the_key_is_accepted_is_found", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000144, "status": "passed", "test": "tests.test_client_terminal_configuration.StateNoticeTest.test_a_state_notice_kept_after_the_key_is_accepted_is_found", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.StateNoticeTest.test_earlier_explanations_are_not_read_as_the_state_notice", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 9.6e-05, "status": "passed", "test": "tests.test_client_terminal_configuration.StateNoticeTest.test_earlier_explanations_are_not_read_as_the_state_notice", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_configuration.StateNoticeTest.test_the_opening_state_notice_names_the_key_and_the_actions", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000165, "status": "passed", "test": "tests.test_client_terminal_configuration.StateNoticeTest.test_the_opening_state_notice_names_the_key_and_the_actions", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_start"}
+passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times (0.002s)
 running tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers
-FORGEL_TEST_EVENT {"duration": 0.001238, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_start"}
-passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers (0.000s)
+passed tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers (0.001s)
 running tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically
-FORGEL_TEST_EVENT {"duration": 0.000374, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_start"}
 passed tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.7e-05, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_start"}
 running tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed
 passed tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed (0.000s)
 running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_answering_the_handshake_is_ready
-FORGEL_TEST_EVENT {"duration": 9.7e-05, "status": "passed", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.002136, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_clears_progressive_holds_and_reply_times", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000813, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_reset_forgets_requests_and_restores_the_answers", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000182, "status": "passed", "test": "tests.test_client_terminal_gate.BridgeStateTest.test_the_new_messages_are_answered_deterministically", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000187, "status": "passed", "test": "tests.test_client_terminal_gate.DeadDisplayTest.test_a_dead_display_names_the_failure_and_what_it_observed", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_answering_the_handshake_is_ready", "type": "test_start"}
-passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_answering_the_handshake_is_ready (0.001s)
-running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said
-FORGEL_TEST_EVENT {"duration": 0.001071, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_answering_the_handshake_is_ready", "type": "test_finish"}
+passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_answering_the_handshake_is_ready (0.138s)
+FORGEL_TEST_EVENT {"duration": 0.137811, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_answering_the_handshake_is_ready", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said", "type": "test_start"}
-passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said (0.001s)
-running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_ends_the_probe_within_budget
-FORGEL_TEST_EVENT {"duration": 0.001439, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said", "type": "test_finish"}
+running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said
+passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said (0.004s)
+FORGEL_TEST_EVENT {"duration": 0.003591, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_does_not_start_names_it_and_what_xvfb_said", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_ends_the_probe_within_budget", "type": "test_start"}
+running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_ends_the_probe_within_budget
 passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_ends_the_probe_within_budget (0.402s)
-FORGEL_TEST_EVENT {"duration": 0.402327, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_ends_the_probe_within_budget", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.402393, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_ends_the_probe_within_budget", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_is_stopped_and_cleaned", "type": "test_start"}
 running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_is_stopped_and_cleaned
-passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_is_stopped_and_cleaned (0.169s)
-FORGEL_TEST_EVENT {"duration": 0.168603, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_is_stopped_and_cleaned", "type": "test_finish"}
+passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_is_stopped_and_cleaned (0.477s)
+FORGEL_TEST_EVENT {"duration": 0.476626, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_that_never_answers_is_stopped_and_cleaned", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_wait_returns_within_its_limit", "type": "test_start"}
 running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_wait_returns_within_its_limit
-passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_wait_returns_within_its_limit (0.326s)
-FORGEL_TEST_EVENT {"duration": 0.326103, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_wait_returns_within_its_limit", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_local_display_names_its_unix_socket", "type": "test_start"}
+passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_wait_returns_within_its_limit (0.317s)
+FORGEL_TEST_EVENT {"duration": 0.316977, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_display_wait_returns_within_its_limit", "type": "test_finish"}
 running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_local_display_names_its_unix_socket
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_local_display_names_its_unix_socket", "type": "test_start"}
 passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_local_display_names_its_unix_socket (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.1e-05, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_local_display_names_its_unix_socket", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_run_display_stays_out_of_the_ephemeral_port_range", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000193, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_local_display_names_its_unix_socket", "type": "test_finish"}
 running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_run_display_stays_out_of_the_ephemeral_port_range
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_run_display_stays_out_of_the_ephemeral_port_range", "type": "test_start"}
 passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_run_display_stays_out_of_the_ephemeral_port_range (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000214, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_run_display_stays_out_of_the_ephemeral_port_range", "type": "test_finish"}
 running tests.test_client_terminal_gate.DisplayReadinessTest.test_a_started_process_output_never_fills_a_pipe
-FORGEL_TEST_EVENT {"duration": 0.000101, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_run_display_stays_out_of_the_ephemeral_port_range", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_started_process_output_never_fills_a_pipe", "type": "test_start"}
-passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_started_process_output_never_fills_a_pipe (0.047s)
-FORGEL_TEST_EVENT {"duration": 0.04722, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_started_process_output_never_fills_a_pipe", "type": "test_finish"}
+passed tests.test_client_terminal_gate.DisplayReadinessTest.test_a_started_process_output_never_fills_a_pipe (0.187s)
+FORGEL_TEST_EVENT {"duration": 0.186924, "status": "passed", "test": "tests.test_client_terminal_gate.DisplayReadinessTest.test_a_started_process_output_never_fills_a_pipe", "type": "test_finish"}
 running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty", "type": "test_start"}
-passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty (0.000s)
-running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read
-FORGEL_TEST_EVENT {"duration": 0.000292, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty", "type": "test_finish"}
+passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000554, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_a_screen_with_tasks_is_not_read_as_empty", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read", "type": "test_start"}
+running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read
 passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read (0.000s)
-running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read
-FORGEL_TEST_EVENT {"duration": 0.000192, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000423, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_client_s_empty_task_list_panel_is_read", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_start"}
-passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read (0.000s)
-FORGEL_TEST_EVENT {"duration": 5e-05, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_finish"}
-running tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository
+FORGEL_TEST_EVENT {"duration": 0.000105, "status": "passed", "test": "tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository", "type": "test_start"}
-passed tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository (0.269s)
-FORGEL_TEST_EVENT {"duration": 0.268626, "status": "passed", "test": "tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository", "type": "test_finish"}
+running tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read
+passed tests.test_client_terminal_gate.EmptyTaskListReadingTest.test_the_engine_s_no_tasks_statement_is_read (0.000s)
+running tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository
+passed tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository (0.639s)
+FORGEL_TEST_EVENT {"duration": 0.63936, "status": "passed", "test": "tests.test_client_terminal_gate.FixtureTest.test_the_empty_project_holds_no_task_and_has_a_repository", "type": "test_finish"}
 running tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal", "type": "test_start"}
 passed tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000204, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal", "type": "test_finish"}
 running tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal
-FORGEL_TEST_EVENT {"duration": 7.7e-05, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_a_task_without_an_action_answer_is_read_as_a_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_start"}
 passed tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal (0.000s)
-FORGEL_TEST_EVENT {"duration": 4.7e-05, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000167, "status": "passed", "test": "tests.test_client_terminal_gate.FreeTextReadingTest.test_an_ordinary_answer_is_not_read_as_a_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named", "type": "test_start"}
 running tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named
-passed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000862, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named", "type": "test_finish"}
+passed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001844, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_terminal_program_is_named", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_start"}
 running tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named
 passed tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000214, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000486, "status": "passed", "test": "tests.test_client_terminal_gate.MissingCapabilityTest.test_a_missing_x11_library_is_named", "type": "test_finish"}
 running tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared", "type": "test_start"}
-passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared (0.224s)
-FORGEL_TEST_EVENT {"duration": 0.224358, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared", "type": "test_finish"}
+passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared (1.387s)
+FORGEL_TEST_EVENT {"duration": 1.386715, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_leftover_process_is_found_and_cleared", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children", "type": "test_start"}
 running tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children
-passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children (0.267s)
-FORGEL_TEST_EVENT {"duration": 0.267198, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children", "type": "test_finish"}
+passed tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children (0.485s)
 running tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_start"}
-passed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough (0.000s)
+passed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough (0.001s)
 running tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining
 passed tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000393, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_finish"}
 running tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain
 passed tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.2e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_start"}
 running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused
 passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000104, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_start"}
 running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step
-passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step (0.000s)
-running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order
-FORGEL_TEST_EVENT {"duration": 0.000461, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_finish"}
+passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.485285, "status": "passed", "test": "tests.test_client_terminal_gate.ProcessCleanupTest.test_a_terminated_session_ends_the_leader_and_its_children", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000778, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_remaining_count_without_the_position_is_not_enough", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 9.4e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_a_total_alone_is_not_the_position_and_remaining", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.9e-05, "status": "passed", "test": "tests.test_client_terminal_gate.QuestionListProgressTest.test_the_live_list_states_the_position_and_how_many_remain", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000175, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_an_unknown_scenario_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.001067, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_every_declared_scenario_is_an_executable_step", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order", "type": "test_start"}
-passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order (0.002s)
+running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order
+passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order (0.004s)
 running tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is
-FORGEL_TEST_EVENT {"duration": 0.001554, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.003742, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_declaration_matches_the_gate_scenarios_in_order", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is", "type": "test_start"}
-passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001202, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 6.2e-05, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_start"}
+passed tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is (0.008s)
 running tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in
 passed tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in (0.000s)
 running tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set
 passed tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set (0.000s)
-FORGEL_TEST_EVENT {"duration": 4.5e-05, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_finish"}
 running tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals
+FORGEL_TEST_EVENT {"duration": 0.008053, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioDeclarationTest.test_the_release_scenarios_are_declared_and_no_unstable_one_is", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000128, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_a_selection_sets_the_order_it_runs_in", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_client_terminal_gate.ScenarioSelectionTest.test_an_empty_selection_is_the_whole_declared_set", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals", "type": "test_start"}
-passed tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals (0.006s)
-FORGEL_TEST_EVENT {"duration": 0.005638, "status": "passed", "test": "tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals", "type": "test_finish"}
+passed tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals (0.023s)
 running tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 8.6e-05, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_start"}
 passed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears (0.000s)
 running tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly
-passed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly (0.207s)
-FORGEL_TEST_EVENT {"duration": 0.206921, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.023397, "status": "passed", "test": "tests.test_client_terminal_gate.StateResetTest.test_the_snapshot_restores_changes_additions_and_removals", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000148, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_returns_as_soon_as_the_screen_appears", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_start"}
+passed tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly (0.200s)
+FORGEL_TEST_EVENT {"duration": 0.200209, "status": "passed", "test": "tests.test_client_terminal_gate.TerminalWaitBoundTest.test_a_wait_that_times_out_returns_the_last_screen_promptly", "type": "test_finish"}
 running tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record", "type": "test_start"}
-passed tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001082, "status": "passed", "test": "tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record", "type": "test_finish"}
+passed tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.002818, "status": "passed", "test": "tests.test_client_terminal_remote.LocalAccessTest.test_a_fresh_home_has_no_local_access_record", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record", "type": "test_start"}
 running tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record
-passed tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000766, "status": "passed", "test": "tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record", "type": "test_finish"}
+passed tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.00171, "status": "passed", "test": "tests.test_client_terminal_remote.LocalAccessTest.test_a_local_credential_counts_as_a_record", "type": "test_finish"}
 running tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised", "type": "test_start"}
 passed tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised (0.000s)
-running tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct
-FORGEL_TEST_EVENT {"duration": 0.000228, "status": "passed", "test": "tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000355, "status": "passed", "test": "tests.test_client_terminal_remote.LoopbackTest.test_loopback_addresses_are_recognised", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 4.6e-05, "status": "passed", "test": "tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece", "type": "test_start"}
+running tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct
 passed tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct (0.000s)
+FORGEL_TEST_EVENT {"duration": 9.3e-05, "status": "passed", "test": "tests.test_client_terminal_remote.LoopbackTest.test_the_remote_fixture_names_are_distinct", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece", "type": "test_start"}
 running tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece
 passed tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece (0.001s)
-running tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named
-FORGEL_TEST_EVENT {"duration": 0.000684, "status": "passed", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece", "type": "test_finish"}
-passed tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.001437, "status": "passed", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_an_ordinary_session_screen_names_no_missing_piece", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 9.6e-05, "status": "passed", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000139, "status": "passed", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.7e-05, "status": "passed", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds", "type": "test_start"}
+running tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named
+passed tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_address_is_named (0.000s)
 running tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named
 passed tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000106, "status": "passed", "test": "tests.test_client_terminal_remote.MissingRemotePieceTest.test_the_missing_token_is_named", "type": "test_finish"}
 running tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds", "type": "test_start"}
 passed tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.00012, "status": "passed", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0002, "status": "passed", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_a_verified_forwarded_connection_holds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold", "type": "test_start"}
 running tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold
 passed tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold (0.000s)
-FORGEL_TEST_EVENT {"duration": 7.3e-05, "status": "passed", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold", "type": "test_finish"}
-running tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal
+FORGEL_TEST_EVENT {"duration": 0.000146, "status": "passed", "test": "tests.test_client_terminal_remote.ProtectedChannelTest.test_an_unverified_or_plain_path_does_not_hold", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal", "type": "test_start"}
-passed tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal (0.000s)
-FORGEL_TEST_EVENT {"duration": 5.2e-05, "status": "passed", "test": "tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000104, "status": "passed", "test": "tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised", "type": "test_start"}
+running tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal
+passed tests.test_client_terminal_remote.RefusalTest.test_an_ordinary_answer_is_not_a_refusal (0.000s)
 running tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised
 passed tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised (0.000s)
-FORGEL_TEST_EVENT {"duration": 8.3e-05, "status": "passed", "test": "tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised", "type": "test_finish"}
-running tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold
+FORGEL_TEST_EVENT {"duration": 0.000165, "status": "passed", "test": "tests.test_client_terminal_remote.RefusalTest.test_refusal_statements_are_recognised", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold", "type": "test_start"}
-passed tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold (0.000s)
-FORGEL_TEST_EVENT {"duration": 0.000304, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds", "type": "test_start"}
+running tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold
+passed tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000632, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_lifecycle_or_forbidden_invocation_does_not_hold", "type": "test_finish"}
 running tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds
 passed tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds (0.000s)
-FORGEL_TEST_EVENT {"duration": 5.3e-05, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds", "type": "test_finish"}
-running tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.00011, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteEngineUseTest.test_a_version_report_only_holds", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable", "type": "test_start"}
-passed tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable (0.003s)
-running tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order
-FORGEL_TEST_EVENT {"duration": 0.002535, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable", "type": "test_finish"}
-passed tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order (0.000s)
+running tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable
+passed tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable (0.007s)
+FORGEL_TEST_EVENT {"duration": 0.006851, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_is_declared_and_executable", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7e-05, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 5.3e-05, "status": "passed", "test": "tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected", "type": "test_finish"}
+running tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order
+passed tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order (0.000s)
 running tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected
+FORGEL_TEST_EVENT {"duration": 0.000122, "status": "passed", "test": "tests.test_client_terminal_remote.RemoteScenarioDeclarationTest.test_the_remote_scenario_runs_on_its_own_and_in_order", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected", "type": "test_start"}
 passed tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000104, "status": "passed", "test": "tests.test_client_terminal_remote.SecretTest.test_a_secret_in_any_observation_is_detected", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 55 tests in 2.463s
+Ran 69 tests in 5.376s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 55, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 69, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- read_file: tests/e2e/README.md — read end-to-end documentation
-- search_files: settings|config|unconfigured @ tests/e2e — locate existing settings or config e2e coverage
-- read_file: environment.yaml — see declared e2e commands and scenarios
-- search_files: def scenario_|SCENARIOS|scenario_names|choices=|--scenario @ tests/e2e/run_client_terminal_e2e.py — find scenario structure in terminal e2e driver
-- read_file: tests/e2e/run_client_terminal_e2e.py — read header, scenario declarations and helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — read scenario list and scenario selection
-- read_file: tests/e2e/run_client_terminal_e2e.py — read scenario selection function
-- read_file: src/forgel/api_settings.py — understand engine settings API delivered by other tasks
-- read_file: src/forgel/settings.py — read engine settings catalog
-- read_file: src/forgel/secrets.py — read secret store behaviour
-- list_files — inspect program artifacts for release tasks and state
-- search_files: settings|configuration|unconfigured|broken @ docs/program/specs 202612311*.md — find sibling task specs in this release
-- bash: ls docs/program && ls docs/program/specs | tail -30 — list program artifacts and specs
-- run: ['ls', 'docs/program'] — list program artifacts
-- run: ['ls', 'docs/program/specs'] — list specs in this release
-- run: ['bash', '-lc', "python3 - <<'EOF'\nfrom pathlib import Path\nfor n in ['20261231181951_show-the-unconfigured-engine-state-and-t.md','20261231181951_report-the-configured-state-and-explain-.md','20261231181951_add-the-forgel-code-configuration-comman.md','20261231181951_add-a-working-help-command-and-an-exit-c.md']:\n    p=Path('docs/program/specs')/n\n    print('='*30,n)\n    print(p.read_text()[:12000])\nEOF"] — read sibling task specs for product behavior contracts
-- read_file: docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — read unconfigured state behavior spec
-- read_file: docs/program/specs/20261231181951_report-the-configured-state-and-explain-.md — read configured state and broken-pair spec
-- read_file: docs/program/specs/20261231181951_add-the-forgel-code-configuration-comman.md — read client configuration command spec
-- read_file: docs/program/specs/20261231181951_add-a-working-help-command-and-an-exit-c.md — read client help command spec
-- search_files: /config|/help|/exit|model key|broken|unconfigured|not configured @ docs — find documented client configuration and unconfigured behaviour
-- search_files: /config|unconfigured|not configured|settings-list|settings-set|settings-unset|broken|one of the two @ src/forgel — find engine strings for configuration state and broken pair
-- search_files: /config|unconfigured|not configured|settings|secret @ tests/test_client_terminal_behaviours.py — see client terminal test expectations
-- search_files: /config|unconfigured|not configured|settings|secret @ tests/test_client_terminal_verify.py — see client verification tests
-- search_files: /config|unconfigured|not configured|settings|secret @ tests/e2e/terminal_driver.py — see terminal e2e driver fixtures
-- read_file: tests/e2e/run_client_terminal_e2e.py — read fixture setup and engine environment preparation
-- read_file: tests/e2e/run_client_terminal_e2e.py — read main runner and scenario dispatch
-- search_files: ^    def |^def |if name ==|elif name ==|requested @ tests/e2e/run_client_terminal_e2e.py — map methods and scenario dispatch
-- read_file: tests/e2e/run_client_terminal_e2e.py — read scenario loop and checks
-- read_file: tests/e2e/run_client_terminal_e2e.py — read rest of scenario loop and main
-- read_file: tests/e2e/run_client_terminal_e2e.py — read tail of run_gate and main
-- read_file: tests/e2e/run_client_terminal_e2e.py — read engine daemon preparation and checks before scenarios
-- search_files: model\.api_key|model-key|API_KEY|base_url|FORGEL_MODEL @ src/forgel/settings.py — find model key setting aliases and related settings
-- read_file: src/forgel/settings.py — read configuration report and resolution behaviour
-- read_file: docs/program/state.md — check release task statuses and current state
-- run: ['ls', 'docs/program/tasks'] — list task records to see status
-- read_file: docs/program/tasks/20261231181951_prove-configuration-from-the-client-and-.json — read our task record including declared e2e scope
-- read_file: docs/program/tasks/20261231181951_show-the-unconfigured-engine-state-and-t.json — check sibling client task status
-- read_file: docs/program/tasks/20261231181951_add-the-forgel-code-configuration-comman.json — check client config task status
-- read_file: docs/program/tasks/20261231181951_add-a-working-help-command-and-an-exit-c.json — check client help task status
-- read_file: docs/program/tasks/20261231181951_prove-configuration-from-the-client-and-.json — read our task's e2e scope and status
-- search_files: "e2e"|"status"|"scenarios"|"files_changed"|"summary" @ docs/program/tasks/20261231181951_prove-configuration-from-the-client-and-.json — find e2e scope and status in task record
-- search_files: "scenarios"|"status" @ docs/program/tasks/20261231181951_report-the-configured-state-and-explain-.json — check engine sibling task status and e2e scope
-- read_file: docs/program/tasks/20261231181951_prove-configuration-from-the-client-and-.json — read tail of our task record
-- search_files: api_key|model_key|FORGEL_MODEL|secret|unconfigured|/config|/help|settings|configured @ tests/e2e/run_client_terminal_e2e.py — find any existing configuration support in terminal e2e driver
-- search_files: api_key|FORGEL_MODEL|secret|configured|bridge @ tests/e2e/terminal_driver.py — understand Bridge and model answer mechanism
-- read_file: docs/program/tasks/20261231181951_add-the-forgel-code-configuration-comman.json — read client configuration implementation summary
-- read_file: docs/program/tasks/20261231181951_show-the-unconfigured-engine-state-and-t.json — read client unconfigured-state implementation summary
-- read_file: docs/program/tasks/20261231181951_add-a-working-help-command-and-an-exit-c.json — read client help implementation summary
-- search_files: run_client_terminal_e2e|SCENARIOS|configuration_lifecycle|broken_key_endpoint @ tests — find tests guarding the terminal e2e gate
-- read_file: docs/install.md — read documented client configuration behavior
-- read_file: docs/engine-behaviour.md — read documented configuration state and broken-pair explanation
-- read_file: tests/test_client_terminal_gate.py — read gate test constraints on SCENARIOS and environment.yaml
-- read_file: tests/test_client_terminal_remote.py — read remote scenario tests
-- read_file: tests/e2e/README.md — read terminal gate documentation section
-- search_files: def pickup_|ISOLATED_DAEMON|_isolated|daemon.*ensure|start_daemon|FORGEL_HOME @ tests/e2e/run_client_terminal_e2e.py — locate isolated daemon scenario helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — read remote daemon scenario setup
-- read_file: tests/e2e/run_client_terminal_e2e.py — read pickup scenario setup and env
-- read_file: tests/e2e/run_client_terminal_e2e.py — read pickup scenarios
-- search_files: FORGEL_MODEL_API_KEY|FORGEL_MODEL_MODE|FORGEL_MODEL_BRIDGE_DIR|def _env|env = @ tests/e2e/run_release_session_e2e.py — see how release session scenario env is built for pickup scenarios
-- search_files: configuration_report|not configured @ src/forgel — find where engine gates work on configuration state
-- search_files: FORGEL_MODEL_API_KEY|model.api_key @ tests — see existing test expectations around model key
-- read_file: tests/e2e/run_release_session_e2e.py — read release session environment builder
-- read_file: tests/e2e/run_release_session_e2e.py — see environment assertions in release session e2e
-- search_files: class OwnerMessageRun|def start_daemon|def close\(|environment @ tests/e2e/run_release_session_e2e.py — find OwnerMessageRun daemon env
-- read_file: tests/e2e/run_release_session_e2e.py — read OwnerMessageRun daemon start implementation
-- read_file: tests/e2e/client_path.py — understand client-daemon lifecycle and invocation judging
-- search_files: daemon.*ensure|ensure|DAEMON_LIFECYCLE|start @ tests/e2e/client_path.py — see how daemon ensure calls are judged
-- read_file: tests/e2e/client_path.py — read one-local-daemon judgement
-- search_files: ISOLATED_DAEMON_SCENARIOS @ tests — check tests referencing isolated daemon scenarios set
-- search_files: def _engine_command|def hold_engine_daemon|def engine_status_of|def local_running @ tests/e2e/run_client_terminal_e2e.py — find helper commands used by scenarios
-- read_file: tests/e2e/run_client_terminal_e2e.py — read daemon hold helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read Steps helpers _engine_command and session helpers
-- search_files: ^    def _session|^    def _prompted|^    def _still|^    def _at_prompt|^    def _type|^    def _run|^    def _screen|^    def _wait @ tests/e2e/run_client_terminal_e2e.py — find terminal session helpers in Steps
-- read_file: tests/e2e/run_client_terminal_e2e.py — read session launch and prompt helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — read prompt/command helpers used by scenarios
-- search_files: ^    def (free_text|command|slash|hand_typed|startup_identity|_verification_values|session_exit)\b @ tests/e2e/run_client_terminal_e2e.py — locate simple scenarios to model new ones after
-- read_file: tests/e2e/run_client_terminal_e2e.py — read unique verification values helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read free_text scenario as model for interactive steps
-- read_file: tests/e2e/run_client_terminal_e2e.py — read slash scenario for command entry via suggestions
-- read_file: tests/e2e/run_client_terminal_e2e.py — read hand_typed scenario
-- read_file: tests/e2e/run_client_terminal_e2e.py — read command scenario for typed forwarded command
-- search_files: def _ready|def _suggestions|def _wait_list|def _type_command|def _run_command @ tests/e2e/run_client_terminal_e2e.py — read command helper and ready helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read suggestions/wait_list helpers
-- read_file: tests/e2e/run_client_terminal_e2e.py — read wait/ask/ready helpers
-- search_files: ^COMMAND =|^COMMAND_ANSWER|^HAND_COMMAND|^PROMPT =|^WORKING|^LEAVE|EXIT_PHRASE @ tests/e2e/run_client_terminal_e2e.py — see command constants and prompt
-- read_file: tests/e2e/run_client_terminal_e2e.py — read session_exit scenario to see exit command behaviour
-- run: ['python3', '-c', "import os,shutil; print('Xvfb', shutil.which('Xvfb')); print('xterm', shutil.which('xterm')); print('code env', os.environ.get('FORGEL_REPO_CODE')); print('sdk env', os.environ.get('FORGEL_REPO_SDK')); print('exists', os.path.isdir(os.path.join(os.getcwd(),'..','code')))"] — check whether real-terminal e2e stack and sibling repos are available
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_gate'] — confirm current gate declaration tests pass before changes
-- read_file: src/forgel/settings.py — read Entry as_dict and settings entry fields
-- search_files: class Entry|def as_dict|def describe|source @ src/forgel/settings.py — see entry serialization and source naming
-- read_file: docs/daemon-api.md — read settings API contract and source values
-- run: ['ls', '../code'] — locate the sibling client repository used by the declared e2e gate
-- run: ['ls', '../sdk'] — locate the sibling SDK repository used by the declared e2e gate
-- search_files: not configured|/config|unconfigured|not sent to the model|model.api_key|environment|stored|default|Reset|reset|secret|Enter @ ../code/forgel_code — read client unconfigured and configuration UI contract needed by the scenarios
-- search_files: not configured|/config|/help|/exit|model.api_key|secret|source|reset @ ../code/README.md — read client documentation of configuration and session commands
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=startup_identity', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — observe current installed client on a real terminal against the engine before editing scenarios
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=free_text', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — observe current session screen and whether unconfigured state already appears
-- search_files: ^(COMMAND|COMMAND_ANSWER|FREE_TEXT|PROMPT|SEND_TIMEOUT|WORKING|SLOW_MESSAGE|ACTIVITY_MESSAGE|LIVE_MESSAGE|MESSAGE|ANSWER)\b @ tests/e2e/run_client_terminal_e2e.py — find command and response constants
-- search_files: COMMAND =|COMMAND_ANSWER =|MESSAGE =|ANSWER =|PROMPT =|SEND_TIMEOUT =|WORKING = @ tests/e2e/run_client_terminal_e2e.py — find constants definitions
-- search_files: COMMAND|MESSAGE|ANSWER|PROMPT|WORKING|SEND_TIMEOUT @ tests/e2e/terminal_driver.py — find terminal driver shared constants
-- read_file: tests/e2e/terminal_driver.py — read Bridge file protocol to add new scenario messages
-- read_file: tests/e2e/terminal_driver.py — read Bridge reply matching rules
-- search_files: ^    def (type|press|kill_line|ended|screen|wait_for|paste|type_character|select|band|copy|close)\b @ tests/e2e/terminal_driver.py — read Terminal interaction API available to the scenario
-- search_files: def type\(|def press\(|def kill_line|def ended|def screen\(|def wait_for @ tests/e2e/terminal_driver.py — read Terminal methods implementation details
-- read_file: tests/e2e/terminal_driver.py — read key typing and screen methods
-- read_file: src/forgel/conversation.py — find where the engine stores the conversation transcript
-- search_files: conversation|transcript|history|FORGEL_CODE_HOME @ tests/e2e/run_client_terminal_e2e.py — see how existing scenario inspects client/engine conversation storage
-- read_file: src/forgel/settings.py — read model address and model name catalog defaults
-- read_file: src/forgel/settings.py — read model name setting definition and default
-- read_file: tests/e2e/client_path.py — read engine wrapper and call log handling for isolated homes
-- search_files: endpoint_record_path|daemon.endpoint|daemon.token|def stop|def ensure @ src/forgel — see daemon restart effect on endpoint and token files
-- search_files: CREDENTIAL_FILE|ENDPOINT_FILE|unlink|write_private @ src/forgel/daemon_http.py — see whether daemon access files survive restart
-- search_files: def ensure_daemon|def stop_daemon @ src/forgel/daemon.py — read daemon ensure/stop lifecycle
-- read_file: src/forgel/daemon_http.py — read access file writing behaviour
-- read_file: src/forgel/daemon.py — read daemon ensure behaviour when already running
-- search_files: def _daemon_spawn_environment @ src/forgel/daemon.py — see daemon spawn environment propagation
-- read_file: src/forgel/daemon.py — read daemon spawn env
-- read_file: tests/e2e/run_client_terminal_e2e.py — read helpers for input window text and suggestions
-- search_files: def _frame_rows|def _input @ tests/e2e/run_client_terminal_e2e.py — find frame row helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read input content helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read frame rows helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read _client_home helper
-- read_file: src/forgel/model.py — read exact broken key/endpoint explanation from engine
-- read_file: src/forgel/model.py — read engine HTTP failure classification and base_url/key resolution
-- search_files: def folder_project @ tests/e2e/run_client_terminal_e2e.py — see how a fresh client home picks the project from the folder
-- read_file: tests/e2e/run_client_terminal_e2e.py — read folder_project scenario
-- read_file: tests/e2e/run_client_terminal_e2e.py — read pickup scenario runner flow for configured engine preparation
-- read_file: tests/e2e/run_client_terminal_e2e.py — see callable runner path in pickup helper
-- read_file: src/forgel/model.py — read model mode selection and configured key/base_url resolution
-- read_file: src/forgel/model.py — read model client factory for mode auto and stored key/base_url
-- read_file: tests/e2e/client_path.py — see how daemon_pids matches home path tokens
-- read_file: tests/e2e/run_client_terminal_e2e.py — read secret leak helper semantics
-- read_file: environment.yaml — read declared e2e command and scenario lists to update
-- search_files: def scenarios|def commands|e2e_scenarios @ src/forgel/environment.py — understand environment.yaml scenario declaration parsing
-- search_files: FORGEL_E2E_SCENARIOS|scenario|Scenario|selected|declared @ tests/e2e/README.md — locate scenario selection documentation to update
-- read_file: tests/e2e/README.md — read remainder of client terminal gate documentation
-- read_file: tests/e2e/README.md — read terminal gate isolation and scenario selection documentation
-- read_file: tests/e2e/run_client_terminal_e2e.py — find insertion point for new scenario methods
-- edit_file: tests/e2e/run_client_terminal_e2e.py — add standard-library HTTP server and threading for the locally reachable refusing endpoint
-- edit_file: tests/e2e/run_client_terminal_e2e.py — inspect the engine's own stored configuration and workspace files in the new scenarios
-- edit_file: tests/e2e/run_client_terminal_e2e.py — declare scenario constants and daemon-managed scenario membership
-- edit_file: tests/e2e/run_client_terminal_e2e.py — declare the two new named real-terminal scenarios
-- edit_file: tests/e2e/run_client_terminal_e2e.py — give the shared run an engine that counts as configured
-- edit_file: tests/e2e/run_client_terminal_e2e.py — reset the run engine's stored configuration between scenarios for order independence
-- edit_file: tests/e2e/run_client_terminal_e2e.py — keep the pick-up scenarios' terminal sessions on a configured engine
-- edit_file: tests/e2e/run_client_terminal_e2e.py — keep the remote-daemon scenario's terminal session on a configured engine
-- edit_file: tests/e2e/run_client_terminal_e2e.py — add the locally reachable endpoint that answers a model request with a credential refusal
-- read_file: tests/e2e/terminal_driver.py — read Terminal.ended to check the client process is alive
-- edit_file: tests/e2e/run_client_terminal_e2e.py — implement the configuration-lifecycle and broken key/endpoint real-terminal scenarios
-- edit_file: environment.yaml — declare the two new scenarios as selectable members of the end-to-end set
-- edit_file: tests/e2e/README.md — document how the new scenarios are selected
-- edit_file: tests/e2e/README.md — document the two new scenarios, what each proves and their isolation
-- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — check the edited driver compiles
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_remote'] — verify the declared scenario list matches environment.yaml and gate tests
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — run the new configuration-lifecycle real-terminal scenario to observe and fix its checks
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the client's actual override rendering and wait for the stored change in the engine
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the reset rendering when its check fails
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — rerun the configuration scenario to see the observed override and reset rows
-- read_file: tests/e2e/gate_report.py — see how check details are printed so we can read full failure evidence
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the actual client rows for the environment override once
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the actual client rows after setting a stored value under the override
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the actual client rows after resetting the setting
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — capture the client's actual override and reset screens
-- context_page: obs-164 page 2 — read the middle of the run output with the debug screen observations
-- search_files: ensure_daemon|daemon_ensure|--ensure @ src/forgel/cli.py — check how the daemon ensure command spawns the daemon and handles environment
-- read_file: src/forgel/cli.py — read daemon ensure CLI handling
-- search_files: def inspection_values|inspection_values\( @ tests/e2e/run_client_terminal_e2e.py — verify inspection_values used for harness daemon start strips the scenario call log
-- search_files: def inspection_values @ tests/e2e/client_path.py — confirm inspection_values implementation
-- edit_file: tests/e2e/run_client_terminal_e2e.py — inspect which daemon was started and whether the outside value reached its environment
-- edit_file: tests/e2e/run_client_terminal_e2e.py — inspect which daemon serves the client's operation after the restart
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the daemon pids after the client's get
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — see which daemon serves the overridden setting and whether it carries the outside value
-- context_page: obs-172 page 2 — read debug lines for daemon start and env get
-- search_files: os\.environ|environ\[|environ\.pop|clear @ src/forgel/daemon.py — check whether the daemon modifies its environment at startup
-- run: ['python3', '-c', "import os,sys; sys.path.insert(0,'src'); from forgel import settings; os.environ['FORGEL_MODEL_RETRIES']='3'; print(settings.entry('models.retries', home='/tmp/none', environ=None))"] — confirm the alias resolves the outside value through the engine's settings module
-- search_files: write_engine_wrapper @ tests/e2e/run_client_terminal_e2e.py — check whether the standard engine wrapper writer is imported
-- read_file: tests/e2e/run_client_terminal_e2e.py — read the client_path imports
-- edit_file: tests/e2e/run_client_terminal_e2e.py — name the file through which the scenario supplies the engine's runtime environment
-- edit_file: tests/e2e/run_client_terminal_e2e.py — include the value row above a setting's closing notice in the observed window
-- edit_file: tests/e2e/run_client_terminal_e2e.py — supply the engine's runtime environment from outside the client deterministically
-- search_files: DEBUG|_start_daemon_and_wait|_stop_daemon_and_wait|configuration-engine|_configuration_values\( @ tests/e2e/run_client_terminal_e2e.py — locate the override steps to replace with the overlay-controlled restart
-- read_file: tests/e2e/run_client_terminal_e2e.py — read scenario start to set the configuration engine wrapper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read override and reset region to replace daemon starts with overlay control
-- edit_file: tests/e2e/run_client_terminal_e2e.py — launch the scenario's engine through the launcher that supplies its outside environment
-- edit_file: tests/e2e/run_client_terminal_e2e.py — put the outside value into the engine's runtime environment through its launcher and observe the effective source
-- edit_file: tests/e2e/run_client_terminal_e2e.py — check the effective outside value and stored value beneath it while the override is in force
-- edit_file: tests/e2e/run_client_terminal_e2e.py — release the outside value from the engine's runtime environment and observe the stored value again
-- edit_file: tests/e2e/run_client_terminal_e2e.py — remove the temporary reset debug observation
-- edit_file: tests/e2e/run_client_terminal_e2e.py — leave no outside value, stored configuration or daemon behind
-- edit_file: tests/e2e/run_client_terminal_e2e.py — let the client restart its daemon under the outside environment without racing the harness
-- edit_file: tests/e2e/run_client_terminal_e2e.py — restart the engine daemon under the outside environment
-- edit_file: tests/e2e/run_client_terminal_e2e.py — restart the engine daemon without the outside environment
-- edit_file: tests/e2e/run_client_terminal_e2e.py — remove any stored configuration or supplied outside environment between scenarios
-- edit_file: tests/e2e/run_client_terminal_e2e.py — keep the scenario's engine launcher bound to the run's engine home
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — run the configuration scenario with the outside environment supplied through the engine launcher
-- search_files: DEBUG @ tests/e2e/run_client_terminal_e2e.py — confirm no temporary debug output remains
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=broken_key_endpoint', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — run the new broken key/endpoint real-terminal scenario
-- read_file: tests/e2e/run_client_terminal_e2e.py — read broken scenario setup and message step to debug why no request arrived
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the stored pair, the engine environment and the failing call path
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=broken_key_endpoint', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — observe why the broken-pair model request did not reach the local endpoint
-- edit_file: tests/e2e/run_client_terminal_e2e.py — let the real failing model call run instead of being held by the provider pause
-- edit_file: tests/e2e/run_client_terminal_e2e.py — remove the temporary debug observation of the broken-pair call
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=broken_key_endpoint', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the broken key/endpoint scenario against the real refusing endpoint
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe the actual explanation the terminal drew for the broken pair
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=broken_key_endpoint', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — see the terminal's actual broken key/endpoint explanation
-- read_file: tests/e2e/run_client_terminal_e2e.py — check how _text normalises the screen for the explanation predicate
-- search_files: ^def _text @ tests/e2e/run_client_terminal_e2e.py — read _text helper
-- read_file: tests/e2e/run_client_terminal_e2e.py — read _text implementation
-- edit_file: tests/e2e/run_client_terminal_e2e.py — read the explanation as wrapped prose across terminal rows
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=broken_key_endpoint', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the broken key/endpoint scenario now passes
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=broken_key_endpoint,configuration_lifecycle,free_text', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the new scenarios are order-independent and an existing terminal scenario runs against the configured engine
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=remote_daemon', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the remote-daemon scenario's engine counts as configured after the change
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=pickup_planning', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify a pick-up scenario's own fresh engine counts as configured for its terminal session
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=pickup_requirements,pickup_coding,pickup_quality,pickup_review,pickup_audit,pickup_finalization', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the remaining pick-up scenarios keep their terminal sessions on a configured engine
-- read_file: environment.yaml — read environment.yaml terminal gate description to bring it in line with the new scenarios
-- edit_file: environment.yaml — describe the two new real-terminal scenarios and their selection in the environment contract
-- write_file: tests/test_client_terminal_configuration.py — add unit checks for the new scenario declarations, the real refusing endpoint and the setting window reader
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_configuration', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_remote'] — run the new unit checks and the gate declaration tests
-- search_files: DEBUG|configuration-outside-env|_start_daemon_and_wait @ tests/e2e/run_client_terminal_e2e.py — ensure no debug code or obsolete helper remains in the driver
-- search_files: environment\(|RUN_MODEL_KEY|PICKUP_MODEL_KEY|REMOTE_MODEL_KEY|ISOLATED_DAEMON_SCENARIOS @ tests test_client_terminal*.py — check existing terminal unit tests for assumptions about the shared engine environment
-- edit_file: tests/test_client_terminal_configuration.py — close the refused response cleanly in the unit test
-- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_client_terminal*.py'] — run every terminal gate unit test module affected by the declaration and scenario changes
-- edit_file: tests/e2e/run_client_terminal_e2e.py — observe how the client answers a forwarded command on the unconfigured engine
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — observe the client's answer to a forwarded command on the unconfigured engine
-- context_page: obs-223 page 2 — read the client's answer to /tasks on the unconfigured engine
-- edit_file: tests/e2e/run_client_terminal_e2e.py — prove a forwarded action is refused on the unconfigured engine while the session stays usable
-- edit_file: tests/e2e/run_client_terminal_e2e.py — prove the session-ending action works in the same configured session
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the added forwarded-command refusal and session-ending checks pass
-- edit_file: tests/e2e/run_client_terminal_e2e.py — prove the session-ending action works on the unconfigured engine
-- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — verify the unconfigured session-ending check passes within the configuration scenario
-- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_configuration', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_remote'] — final run of the unit checks that cover the new declarations and helpers
-- search_files: DEBUG|print\( @ tests/e2e/run_client_terminal_e2e.py — confirm no temporary debug printing remains in the terminal driver
+- search_files: configured|not_configured|unconfigured @ tests/e2e/run_client_terminal_e2e.py — Locate the configured-state checks in the retry scenario.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the configuration_lifecycle scenario to find the failing configured-state check.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the remaining configuration_lifecycle scenario checks including the failing one.
+- search_files: def _latest_window|def _enter_secret|def _wait_latest|def _still|def _session|def _submit_typed|CONFIG_MASK|CONFIG_SECRET|CONFIG_FREE_TEXT|CONFIG_OVERLAY_FILE @ tests/e2e/run_client_terminal_e2e.py — Find the helpers used in the configuration scenario so I can see how to read the state notice.
+- read_file: tests/test_client_terminal_configuration.py — Read the unit tests added for the new scenarios.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read session helpers to see how the client is launched and how screens are captured.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read configuration scenario helpers including latest window, waiting and secret entry.
+- run: ['ls', '-lt', 'tmp'] — Check for recent e2e run logs stored inside the repository.
+- search_files: engine: not configured|not configured @ tests/e2e/README.md — Check the e2e documentation for the unconfigured state wording.
+- recall: from 135 — Review the most recent edits and run results from the previous session.
+- recall: from 140 — See the last scenario run output and current check status.
+- search_files: not configured @ tests — Find how the unconfigured notice text appears in existing checks.
+- search_files: configuration|state notice @ tests/e2e/README.md — Read the e2e documentation of the configuration scenarios and notice.
+- read_file: tests/test_configuration_state.py — Read how the unconfigured state notice text is produced and checked.
+- read_file: tests/e2e/README.md — Review the e2e documentation of the two configuration scenarios.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the rest of configuration_lifecycle to see helpers and checks.
+- search_files: ^def (input_window_text|first_frame_drawn|screen_lines|_text|tail|secret_appears)|^STATE|^HEADER|^REGION|── state @ tests/e2e/run_client_terminal_e2e.py — Find screen parsing helpers that identify client regions.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read screen constants and patterns for the client's regions.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read input_window_text helper.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read first_frame_drawn helper to understand screen structure.
+- search_files: def describe|class ConfigurationReport|not configured|configured @ src/forgel/settings.py — Read the engine's configured-state report text that the client shows.
+- read_file: tests/test_configuration_state.py — Read the rest of the configuration state tests to see the report wording.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Temporarily dump the opening screen to see the client's state notice shape.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Temporarily dump the screen after the key is accepted to locate the state notice.
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_DEBUG_SCREEN=1', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Run the configuration scenario with debug screen dumps to observe the client's state notice.
+- context_page: obs-253 page 2 — Read the configured screen dump and the failing check detail.
+- read_file: src/forgel/settings.py — Read the engine's configuration report and state text the client consumes.
+- search_files: settings-state|configuration_report|ConfigurationReport|not configured|configured @ src/forgel/daemon_api.py — Find the daemon API settings-state operation and its payload.
+- search_files: settings-state|settings_state|describe\(\) @ src/forgel — Find the settings-state operation implementation and payload text.
+- read_file: src/forgel/api_settings.py — Read the settings-state operation payload the client receives.
+- search_files: settings-state|settings_state|notice|unconfigured|not configured @ tests/test_daemon_api_settings.py — Check expected settings-state payload fields used by the client and tests.
+- read_file: docs/program/state.md — Check the current release task statuses to know which client-side pieces are delivered.
+- run: ['ls', '-lt', 'docs/program/tasks'] — List release task records and their recent updates.
+- run: ['python3', '-c', "import json,pathlib\nfor n in ['20261231181951_report-the-configured-state-and-explain-.json','20261231181951_show-the-unconfigured-engine-state-and-t.json','20270101000844_prove-the-forgel-code-configuration-surf.json','20261231181951_prove-configuration-from-the-client-and-.json']:\n p=pathlib.Path('docs/program/tasks')/n\n d=json.loads(p.read_text())\n print(n, '|', d.get('status'), '|', d.get('title'))\n print('  keys:', sorted(d.keys()))\n"] — Check statuses and structure of related release tasks.
+- search_files: "status"|"title"|"stage" @ docs/program/tasks/20261231181951_report-the-configured-state-and-explain-.json — Check whether the configured-state client/engine task passed.
+- search_files: "status"|"title"|"stage" @ docs/program/tasks/20261231181951_show-the-unconfigured-engine-state-and-t.json — Check whether the unconfigured-state task passed.
+- search_files: "status"|"title"|"stage" @ docs/program/tasks/20270101000844_prove-the-forgel-code-configuration-surf.json — Check status of the configuration surfaces e2e task.
+- read_file: docs/program/tasks/20261231181951_report-the-configured-state-and-explain-.json — Inspect the task record structure to find status and review outcome.
+- read_file: docs/program/tasks/20261231181951_show-the-unconfigured-engine-state-and-t.json — Read the client-side unconfigured-state task summary and repository.
+- read_file: docs/program/tasks/20261231181951_add-the-forgel-code-configuration-comman.json — Read the client configuration command task summary.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the broken_key_endpoint scenario to see how it sets settings and observes the client.
+- search_files: engine is configured|engine is not configured|missing or unusable|Available commands @ tests/e2e/run_client_terminal_e2e.py — See how other scenarios observe the client's unconfigured/configured notices.
+- search_files: def settings_panel|def configuration_commands @ tests/e2e/run_client_terminal_e2e.py — Locate the other configuration scenarios for comparison.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the settings_panel scenario to see how it observes client state and panel headings.
+- search_files: configured|notice|state @ docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Read the client specification to see what the configured notice is supposed to be.
+- run: ['ls', '-lt', 'docs/program/specs'] — List the specs of the release tasks.
+- search_files: configured|notice @ docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Search the client-side unconfigured-state spec for the notice wording and returning-to-normal behaviour.
+- read_file: docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Check the spec file content and whether it holds this task's spec only.
+- search_files: not configured|configured|notice|settings-state|settings_state @ ../code/forgel_code — Inspect the installed client's rendering of the unconfigured state notice to identify it on the screen.
+- search_files: Acceptance Criteria|notice|reports the engine|configured @ docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Read the client task's acceptance to understand how the configured transition is observed.
+- search_files: configured @ docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Retry searching the client spec for the configured transition.
+- read_file: docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Read the client specification requirements and acceptance criteria.
+- run: ['ls', '-lt', 'docs/program'] — Look for recent program artifacts that may hold the e2e output referenced by the review.
+- search_files: configuration_lifecycle @ docs/program — Find reports mentioning the failing configuration_lifecycle check.
+- run: ['ls', '-lt', 'docs/program/command-output'] — Find the stored e2e command output referenced by the review.
+- search_files: configuration_lifecycle @ docs/program/command-output — Find stored e2e output containing the failing configuration_lifecycle check.
+- bash: grep -l "configuration_lifecycle" docs/program/command-output/* | tail -5 — Locate the stored e2e output containing the failing scenario.
+- run: ['grep', '-rl', 'configuration_lifecycle', 'docs/program/command-output'] — Find stored e2e output that holds the failing configuration lifecycle check.
+- run: ['grep', '-n', '-A', '4', 'configuration lifecycle: after the key is accepted', 'docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt'] — Read the failing check detail from the stored e2e output.
+- run: ['grep', '-n', '-A', '4', 'configuration lifecycle: after the key is accepted', 'docs/program/command-output/20270101T140504-users-okalistratov-local-share-forgel-ve-exit1.txt'] — Check the other stored failing output for the same check detail.
+- run: ['grep', '-c', 'the engine is configured', 'docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt'] — Check whether any stored e2e screen shows the client's configured notice.
+- run: ['grep', '-n', 'the engine is configured', 'docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt'] — Find lines of the e2e output mentioning the configured engine notice.
+- run: ['grep', '-o', '[^[]*not configured[^]]*', 'docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt'] — See every form of the unconfigured wording that appeared in the declared e2e run.
+- run: ['grep', '-n', 'not configured', 'docs/program/command-output/20270101T133213-users-okalistratov-local-share-forgel-ve-exit1.txt'] — List the lines of the declared e2e output that mention an unconfigured engine.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Read the configuration scenario constants before adding a notice helper.
+- read_file: tests/e2e/run_client_terminal_e2e.py — Confirm the temporary debug print location to remove.
+- search_files: def input_frame|def input_content_rows|def screen_lines @ tests/e2e/run_client_terminal_e2e.py — Read the input frame helper for isolating the latest answer block.
+- read_file: tests/test_client_terminal_configuration.py — Read the rest of the configuration unit tests to add notice-reading checks in the same style.
+- read_file: tests/test_client_terminal_configuration.py — Read the final tests of the configuration test module.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Remove the debug print and read the unconfigured state from the client's state notice instead of every screen line.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Read the unconfigured state from the client's state notice after the key is accepted.
+- edit_file: tests/e2e/run_client_terminal_e2e.py — Add the state notice reader the scenario uses to tell the notice from earlier explanations.
+- edit_file: tests/test_client_terminal_configuration.py — Add unit checks that the scenario reads the unconfigured state from the state notice and ignores earlier explanations.
+- edit_file: tests/test_client_terminal_configuration.py — Describe the added notice-reading check in the module docstring.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_configuration', 'tests.test_client_terminal_gate', 'tests.test_client_terminal_remote'] — Run the task's unit checks after the notice-reader change.
+- run: ['python3', '-m', 'py_compile', 'tests/e2e/run_client_terminal_e2e.py'] — Check the scenario file compiles after the edits.
+- run: ['python3', '-m', 'forgel.test_wrapper', '--adapter', 'forgel-e2e', '--', 'env', 'FORGEL_E2E_SCENARIOS=configuration_lifecycle', 'PYTHONPATH=src', 'python3', 'tests/e2e/run_client_terminal_e2e.py'] — Verify the configuration lifecycle scenario now passes on the real stack.
+- search_files: FORGEL_E2E_DEBUG_SCREEN|DEBUG OPENING|DEBUG CONFIGURED|_state_notice @ tests/e2e/run_client_terminal_e2e.py — Confirm no temporary debug output remains and the state notice helper is used as intended.
+- run: ['python3', '-m', 'unittest', 'tests.test_client_terminal_configuration'] — Re-run the configuration unit tests that carry the new notice checks.
