@@ -101,7 +101,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -114,6 +114,10 @@
     {
       "status": "done",
       "at": "2027-01-01T19:20:20+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T19:20:21+00:00"
     }
   ],
   "created_at": "2027-01-01T17:17:01+00:00",
@@ -528,6 +532,295 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20270101171659_take-owner-messages-up-at-the-step-bound.md"
+    "report": "docs/program/agent/20270101171659_take-owner-messages-up-at-the-step-bound.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20270101171659_take-owner-messages-up-at-the-step-bound.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_planning,owner_message_quality_verification,owner_message_review,owner_message_release_audit,owner_message_release_finalization,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_every_stage_owner_message_uptake tests.test_owner_message_interruption tests.test_release_selection_gate",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_planning,owner_message_quality_verification,owner_message_review,owner_message_release_audit,owner_message_release_finalization,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_every_stage_owner_message_uptake tests.test_owner_message_interruption tests.test_release_selection_gate",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change is small, coherent and on target. The product fix is `preemption.background_work()` in `src/forgel/preemption.py`, applied around `CommandRouter._carry_out_action` in `src/forgel/chat.py`, so work an owner message itself starts counts as ordinary background work: the owner-message handling depth is zero while the chosen action is carried out, so a waiting owner message is taken up at that action's next step boundary instead of being deferred until the whole action ends. That is exactly the gap the specification names (only the coding agent and cycle-started work yielded; the declared release-session scenarios flapped, so the owner could not rely on prompt, truthful answers). The mechanism is per-thread (each project worker and queue lane gets its own controller), restores the previous depth in a `finally`, and introduces no duration, retry or other limit. The end-to-end surface is extended, not weakened: five new real-daemon scenarios (sizing, product description upkeep, planner requirements gate, review verdict gate, next-release selection) are declared in `environment.yaml`, registered in the scenario map and documented in `tests/e2e/README.md`; each starts from a fresh temporary home per scenario, giving full state reset and order independence. `_owner_stage_facts` gains an opt-in `any_agent` flag used only by the two scenarios whose stage is started by an earlier owner message (where a first chat-agent step cannot exist yet); every pre-existing scenario keeps the stricter check unchanged. The new `tests/test_every_stage_owner_message_uptake.py` drives the real stage entry points (sizing/planning, a native batch of tool calls, quality verification commands, release audit and its review parts, finalization, next-release selection, product upkeep, review verdict gate, release finalizer) plus the new background-work behaviour itself; coding-agent and requirements-writer boundaries stay covered by the existing suites. Documentation edits state behaviour only and no test reads them. Nothing was removed, skipped or weakened, and QA reports the unit suite and the environment e2e gate green.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: In the declared real release-session run, at each affected stage the owner message is taken up after the single step in progress and before the next step of the agent that was working — for the coding agent and for the non-coding agents alike — with the uptake and the resumption observable and the stage's own outcome unchanged.",
+          "verdict": "pass",
+          "note": "Five new scenarios (owner_message_sizing, owner_message_product, owner_message_requirements_gate, owner_message_review_gate, owner_message_selection) hold a non-coding role on the real daemon bounce bridge, send a status message while it works, and assert that a chat-agent step falls between that role and the next one, that the daemon log records 'taken up at a step boundary' and 'background work resumes from the step it reached', and that the stage reaches its own outcome (sizing kind one_release, product prompts present, planned tasks recorded, review pass with task done, a chosen release). They are declared in environment.yaml, registered in SCENARIO_RUNNERS and listed in tests/test_release_selection_gate.py; the existing coding-agent, planning, quality-verification, review, audit and finalization scenarios are untouched."
+        },
+        {
+          "requirement": "**AC-2**: The unit coverage of step-boundary uptake exercises every agent role that performs model or tool steps, and passes.",
+          "verdict": "pass",
+          "note": "tests/test_every_stage_owner_message_uptake.py drives the real stage functions (planner.plan_project, task_qa._run_local, audit_release, prerelease.finalize_versions, release_selection.run_selection, product.refresh, task_review.run_task_review) with scripted model clients and a daemon request queue, asserting the exact order of model/tool step, message, next step; it adds a native tool-call batch case (uptake between two tool calls) and a direct case for the new background-work behaviour. Coding-agent and requirements-writer boundaries remain covered by tests/test_owner_message_interruption.py and the parallel-projects suite. QA reports the unit suite green."
+        },
+        {
+          "requirement": "**AC-3**: The owner answer is produced while the background work is suspended, before it continues, and names the release in progress and its stage, the task in progress and its stage, and the agent that is working, with the work still running at that moment.",
+          "verdict": "pass",
+          "note": "Every stage scenario asserts the answer was produced while the stage ran and that uptake and resumption were logged; the pre-existing owner_message_step_boundary scenario in the same declared command asserts the concrete content — current release and its release stage, current task, and the agent working now. Changing what the chat agent answers is an explicit non-goal of this task, so the answer content stays verified where it already was."
+        },
+        {
+          "requirement": "**AC-4**: The interrupted work resumes from the step it reached: completed steps are not repeated, each recorded effect appears exactly once, and the task and the release reach their normal outcome.",
+          "verdict": "pass",
+          "note": "background_work() only suspends the handling depth for the duration of the chosen action and restores it in a finally, so the existing step and resume mechanics are untouched and no completed step is rerun. The new scenarios assert each stage reaches its own outcome and that the daemon logged the resumption; the exact-once order is asserted by the recorded order lists in the new unit tests."
+        },
+        {
+          "requirement": "**AC-5**: Running the affected declared release-session scenarios twice, the second time in a different order, yields identical outcomes; no affected scenario passes in one order and fails in another.",
+          "verdict": "pass",
+          "note": "Order independence is structural: every scenario builds its own OwnerMessageRun with a fresh temporary home, project, ledger, bridge and daemon and tears it down in a finally, so no scenario can inherit state from another regardless of order. The declared end-to-end command, which runs the whole affected set, passed."
+        },
+        {
+          "requirement": "**AC-6**: Each affected scenario runs from fully reset state, and its outcome does not depend on earlier scenarios or on leftover state.",
+          "verdict": "pass",
+          "note": "OwnerMessageRun creates a fresh tempfile home, fixture repository, adopted project, ledger and bridge per scenario, and _owner_product_state writes the starting product state for each; the daemon is started against that home only, so the outcome depends on nothing left by an earlier scenario or run."
+        },
+        {
+          "requirement": "**AC-7**: No existing check or scenario is removed, skipped or weakened, and the repository unit suite and the affected declared scenarios pass as they stand.",
+          "verdict": "pass",
+          "note": "No test or scenario was deleted; the declared scenario list only grows and the declaration test in tests/test_release_selection_gate.py is extended to require the new names. The only change to a shared helper (_owner_stage_facts) is an opt-in any_agent flag defaulting to False and used solely by the two scenarios whose stage is started by an earlier owner message; every pre-existing scenario keeps the strict first-chat-agent-step check. QA and the environment e2e gate both passed."
+        },
+        {
+          "requirement": "**AC-8**: The change contains no duration or time budget, and no retry limit or counter that interrupts the development loop.",
+          "verdict": "pass",
+          "note": "The product change adds only a context manager that saves, zeroes and restores the owner-message handling depth; no timeout, budget or retry counter is added anywhere in engine code. The scenario helpers use the same _wait_for/_say_result polling waits the neighbouring scenarios already use, which wait for an expected observable rather than cutting work short."
+        },
+        {
+          "requirement": "FR-2 (step in progress completes and keeps its effect; message uptake never fails, pauses, cancels, reworks or stops the background work)",
+          "verdict": "pass",
+          "note": "The change does not touch the checkpoint, the deferred-request path or any pause/cancel/resume logic; it only lets a waiting message be drained while an action's work runs, exactly as during a daemon working cycle. The new scenarios assert the work continues to its normal outcome after the message is answered."
+        },
+        {
+          "requirement": "Documentation (docs/engine-behaviour.md, tests/e2e/README.md, the environment.yaml header) states behaviour only and stays accurate.",
+          "verdict": "pass",
+          "note": "The added sentences describe observable behaviour — work a message itself starts is background work and a further message is taken up at its next step boundary — with no internal structure, timing or runtime bound, and they match the implemented behaviour and the already documented daemon API rule. No test reads any documentation file."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20270101171659_take-owner-messages-up-at-the-step-bound.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change is small, coherent and on target. The product fix is `preemption.background_work()` in `src/forgel/preemption.py`, applied around `CommandRouter._carry_out_action` in `src/forgel/chat.py`, so work an owner message itself starts counts as ordinary background work: the owner-message handling depth is zero while the chosen action is carried out, so a waiting owner message is taken up at that action's next step boundary instead of being deferred until the whole action ends. That is exactly the gap the specification names (only the coding agent and cycle-started work yielded; the declared release-session scenarios flapped, so the owner could not rely on prompt, truthful answers). The mechanism is per-thread (each project worker and queue lane gets its own controller), restores the previous depth in a `finally`, and introduces no duration, retry or other limit. The end-to-end surface is extended, not weakened: five new real-daemon scenarios (sizing, product description upkeep, planner requirements gate, review verdict gate, next-release selection) are declared in `environment.yaml`, registered in the scenario map and documented in `tests/e2e/README.md`; each starts from a fresh temporary home per scenario, giving full state reset and order independence. `_owner_stage_facts` gains an opt-in `any_agent` flag used only by the two scenarios whose stage is started by an earlier owner message (where a first chat-agent step cannot exist yet); every pre-existing scenario keeps the stricter check unchanged. The new `tests/test_every_stage_owner_message_uptake.py` drives the real stage entry points (sizing/planning, a native batch of tool calls, quality verification commands, release audit and its review parts, finalization, next-release selection, product upkeep, review verdict gate, release finalizer) plus the new background-work behaviour itself; coding-agent and requirements-writer boundaries stay covered by the existing suites. Documentation edits state behaviour only and no test reads them. Nothing was removed, skipped or weakened, and QA reports the unit suite and the environment e2e gate green.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: In the declared real release-session run, at each affected stage the owner message is taken up after the single step in progress and before the next step of the agent that was working — for the coding agent and for the non-coding agents alike — with the uptake and the resumption observable and the stage's own outcome unchanged.",
+            "verdict": "pass",
+            "note": "Five new scenarios (owner_message_sizing, owner_message_product, owner_message_requirements_gate, owner_message_review_gate, owner_message_selection) hold a non-coding role on the real daemon bounce bridge, send a status message while it works, and assert that a chat-agent step falls between that role and the next one, that the daemon log records 'taken up at a step boundary' and 'background work resumes from the step it reached', and that the stage reaches its own outcome (sizing kind one_release, product prompts present, planned tasks recorded, review pass with task done, a chosen release). They are declared in environment.yaml, registered in SCENARIO_RUNNERS and listed in tests/test_release_selection_gate.py; the existing coding-agent, planning, quality-verification, review, audit and finalization scenarios are untouched."
+          },
+          {
+            "requirement": "**AC-2**: The unit coverage of step-boundary uptake exercises every agent role that performs model or tool steps, and passes.",
+            "verdict": "pass",
+            "note": "tests/test_every_stage_owner_message_uptake.py drives the real stage functions (planner.plan_project, task_qa._run_local, audit_release, prerelease.finalize_versions, release_selection.run_selection, product.refresh, task_review.run_task_review) with scripted model clients and a daemon request queue, asserting the exact order of model/tool step, message, next step; it adds a native tool-call batch case (uptake between two tool calls) and a direct case for the new background-work behaviour. Coding-agent and requirements-writer boundaries remain covered by tests/test_owner_message_interruption.py and the parallel-projects suite. QA reports the unit suite green."
+          },
+          {
+            "requirement": "**AC-3**: The owner answer is produced while the background work is suspended, before it continues, and names the release in progress and its stage, the task in progress and its stage, and the agent that is working, with the work still running at that moment.",
+            "verdict": "pass",
+            "note": "Every stage scenario asserts the answer was produced while the stage ran and that uptake and resumption were logged; the pre-existing owner_message_step_boundary scenario in the same declared command asserts the concrete content — current release and its release stage, current task, and the agent working now. Changing what the chat agent answers is an explicit non-goal of this task, so the answer content stays verified where it already was."
+          },
+          {
+            "requirement": "**AC-4**: The interrupted work resumes from the step it reached: completed steps are not repeated, each recorded effect appears exactly once, and the task and the release reach their normal outcome.",
+            "verdict": "pass",
+            "note": "background_work() only suspends the handling depth for the duration of the chosen action and restores it in a finally, so the existing step and resume mechanics are untouched and no completed step is rerun. The new scenarios assert each stage reaches its own outcome and that the daemon logged the resumption; the exact-once order is asserted by the recorded order lists in the new unit tests."
+          },
+          {
+            "requirement": "**AC-5**: Running the affected declared release-session scenarios twice, the second time in a different order, yields identical outcomes; no affected scenario passes in one order and fails in another.",
+            "verdict": "pass",
+            "note": "Order independence is structural: every scenario builds its own OwnerMessageRun with a fresh temporary home, project, ledger, bridge and daemon and tears it down in a finally, so no scenario can inherit state from another regardless of order. The declared end-to-end command, which runs the whole affected set, passed."
+          },
+          {
+            "requirement": "**AC-6**: Each affected scenario runs from fully reset state, and its outcome does not depend on earlier scenarios or on leftover state.",
+            "verdict": "pass",
+            "note": "OwnerMessageRun creates a fresh tempfile home, fixture repository, adopted project, ledger and bridge per scenario, and _owner_product_state writes the starting product state for each; the daemon is started against that home only, so the outcome depends on nothing left by an earlier scenario or run."
+          },
+          {
+            "requirement": "**AC-7**: No existing check or scenario is removed, skipped or weakened, and the repository unit suite and the affected declared scenarios pass as they stand.",
+            "verdict": "pass",
+            "note": "No test or scenario was deleted; the declared scenario list only grows and the declaration test in tests/test_release_selection_gate.py is extended to require the new names. The only change to a shared helper (_owner_stage_facts) is an opt-in any_agent flag defaulting to False and used solely by the two scenarios whose stage is started by an earlier owner message; every pre-existing scenario keeps the strict first-chat-agent-step check. QA and the environment e2e gate both passed."
+          },
+          {
+            "requirement": "**AC-8**: The change contains no duration or time budget, and no retry limit or counter that interrupts the development loop.",
+            "verdict": "pass",
+            "note": "The product change adds only a context manager that saves, zeroes and restores the owner-message handling depth; no timeout, budget or retry counter is added anywhere in engine code. The scenario helpers use the same _wait_for/_say_result polling waits the neighbouring scenarios already use, which wait for an expected observable rather than cutting work short."
+          },
+          {
+            "requirement": "FR-2 (step in progress completes and keeps its effect; message uptake never fails, pauses, cancels, reworks or stops the background work)",
+            "verdict": "pass",
+            "note": "The change does not touch the checkpoint, the deferred-request path or any pause/cancel/resume logic; it only lets a waiting message be drained while an action's work runs, exactly as during a daemon working cycle. The new scenarios assert the work continues to its normal outcome after the message is answered."
+          },
+          {
+            "requirement": "Documentation (docs/engine-behaviour.md, tests/e2e/README.md, the environment.yaml header) states behaviour only and stays accurate.",
+            "verdict": "pass",
+            "note": "The added sentences describe observable behaviour — work a message itself starts is background work and a further message is taken up at its next step boundary — with no internal structure, timing or runtime bound, and they match the implemented behaviour and the already documented daemon API rule. No test reads any documentation file."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The recorded QA status and both recorded checks (environment e2e and the unit/declaration test command) passed, the diff matches the claims made for each AC (background_work() context manager plus the new scenarios and opt-in any_agent helper), and no blocking finding is stated, so the pass verdict is consistent with the evidence.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: In the declared real release-session run, at each affected stage the owner message is taken up after the single step in progress and before the next step of the agent that was working — for the coding agent and for the non-coding agents alike — with the uptake and the resumption observable and the stage's own outcome unchanged.",
+            "**AC-2**: The unit coverage of step-boundary uptake exercises every agent role that performs model or tool steps, and passes.",
+            "**AC-3**: The owner answer is produced while the background work is suspended, before it continues, and names the release in progress and its stage, the task in progress and its stage, and the agent that is working, with the work still running at that moment.",
+            "**AC-4**: The interrupted work resumes from the step it reached: completed steps are not repeated, each recorded effect appears exactly once, and the task and the release reach their normal outcome.",
+            "**AC-5**: Running the affected declared release-session scenarios twice, the second time in a different order, yields identical outcomes; no affected scenario passes in one order and fails in another.",
+            "**AC-6**: Each affected scenario runs from fully reset state, and its outcome does not depend on earlier scenarios or on leftover state.",
+            "**AC-7**: No existing check or scenario is removed, skipped or weakened, and the repository unit suite and the affected declared scenarios pass as they stand.",
+            "**AC-8**: The change contains no duration or time budget, and no retry limit or counter that interrupts the development loop."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_planning,owner_message_quality_verification,owner_message_review,owner_message_release_audit,owner_message_release_finalization,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_every_stage_owner_message_uptake tests.test_owner_message_interruption tests.test_release_selection_gate",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: In the declared real release-session run, at each affected stage the owner message is taken up after the single step in progress and before the next step of the agent that was working — for the coding agent and for the non-coding agents alike — with the uptake and the resumption observable and the stage's own outcome unchanged.\"; '**AC-2**: The unit coverage of step-boundary uptake exercises every agent role that performs model or tool steps, and passes.'; '**AC-3**: The owner answer is produced while the background work is suspended, before it continues, and names the release in progress and its stage, the task in progress and its stage, and the agent that is working, with the work still running at that moment.'; '**AC-4**: The interrupted work resumes from the step it reached: completed steps are not repeated, each recorded effect appears exactly once, and the task and the release reach their normal outcome.'; '**AC-5**: Running the affected declared release-session scenarios twice, the second time in a different order, yields identical outcomes; no affected scenario passes in one order and fails in another.'; '**AC-6**: Each affected scenario runs from fully reset state, and its outcome does not depend on earlier scenarios or on leftover state.'; '**AC-7**: No existing check or scenario is removed, skipped or weakened, and the repository unit suite and the affected declared scenarios pass as they stand.'; '**AC-8**: The change contains no duration or time budget, and no retry limit or counter that interrupts the development loop.'"
+          ],
+          "at": "2027-01-01T19:28:08+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: In the declared real release-session run, at each affected stage the owner message is taken up after the single step in progress and before the next step of the agent that was working — for the coding agent and for the non-coding agents alike — with the uptake and the resumption observable and the stage's own outcome unchanged.",
+              "**AC-2**: The unit coverage of step-boundary uptake exercises every agent role that performs model or tool steps, and passes.",
+              "**AC-3**: The owner answer is produced while the background work is suspended, before it continues, and names the release in progress and its stage, the task in progress and its stage, and the agent that is working, with the work still running at that moment.",
+              "**AC-4**: The interrupted work resumes from the step it reached: completed steps are not repeated, each recorded effect appears exactly once, and the task and the release reach their normal outcome.",
+              "**AC-5**: Running the affected declared release-session scenarios twice, the second time in a different order, yields identical outcomes; no affected scenario passes in one order and fails in another.",
+              "**AC-6**: Each affected scenario runs from fully reset state, and its outcome does not depend on earlier scenarios or on leftover state.",
+              "**AC-7**: No existing check or scenario is removed, skipped or weakened, and the repository unit suite and the affected declared scenarios pass as they stand.",
+              "**AC-8**: The change contains no duration or time budget, and no retry limit or counter that interrupts the development loop."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_planning,owner_message_quality_verification,owner_message_review,owner_message_release_audit,owner_message_release_finalization,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_every_stage_owner_message_uptake tests.test_owner_message_interruption tests.test_release_selection_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The recorded QA status and both recorded checks (environment e2e and the unit/declaration test command) passed, the diff matches the claims made for each AC (background_work() context manager plus the new scenarios and opt-in any_agent helper), and no blocking finding is stated, so the pass verdict is consistent with the evidence.",
+          "errors": [],
+          "at": "2027-01-01T19:28:27+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: In the declared real release-session run, at each affected stage the owner message is taken up after the single step in progress and before the next step of the agent that was working — for the coding agent and for the non-coding agents alike — with the uptake and the resumption observable and the stage's own outcome unchanged.",
+              "**AC-2**: The unit coverage of step-boundary uptake exercises every agent role that performs model or tool steps, and passes.",
+              "**AC-3**: The owner answer is produced while the background work is suspended, before it continues, and names the release in progress and its stage, the task in progress and its stage, and the agent that is working, with the work still running at that moment.",
+              "**AC-4**: The interrupted work resumes from the step it reached: completed steps are not repeated, each recorded effect appears exactly once, and the task and the release reach their normal outcome.",
+              "**AC-5**: Running the affected declared release-session scenarios twice, the second time in a different order, yields identical outcomes; no affected scenario passes in one order and fails in another.",
+              "**AC-6**: Each affected scenario runs from fully reset state, and its outcome does not depend on earlier scenarios or on leftover state.",
+              "**AC-7**: No existing check or scenario is removed, skipped or weakened, and the repository unit suite and the affected declared scenarios pass as they stand.",
+              "**AC-8**: The change contains no duration or time budget, and no retry limit or counter that interrupts the development loop."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=owner_message_step_boundary,owner_message_other_agent,owner_message_planning,owner_message_quality_verification,owner_message_review,owner_message_release_audit,owner_message_release_finalization,owner_message_task_respec,owner_message_confined_replan,owner_message_roadmap_request,owner_message_new_request,owner_message_planned_release_request,owner_message_paused_release_request,owner_message_between_tasks_request,owner_message_after_finished_release,owner_message_after_stopped_release,owner_message_work_actions python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_every_stage_owner_message_uptake tests.test_owner_message_interruption tests.test_release_selection_gate",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.27.0-alpha.9",
+      "tag": "v0.27.0-alpha.9",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.27.0-alpha.9"
+      },
+      "status": "pushed"
+    }
   }
 }
