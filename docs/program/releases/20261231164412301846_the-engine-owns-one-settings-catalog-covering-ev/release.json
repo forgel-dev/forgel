@@ -9,12 +9,21 @@
   "created_at": "2026-12-31T18:19:51+00:00",
   "status": "planned",
   "tasks": [
+    "20270101172353_keep-every-model-request-inside-the-mode",
+    "20270101180641_send-the-engine-s-model-request-to-the-c",
+    "20261231181951_give-the-engine-one-settings-catalog-and",
     "20270101171658_record-the-owner-s-prohibition-on-durati",
+    "20261231181951_expose-settings-list-get-set-and-unset-t",
     "20270101171659_remove-the-duration-budget-from-the-decl",
+    "20261231181951_report-the-configured-state-and-explain-",
     "20270101171659_fix-the-leak-of-processes-and-temporary-",
+    "20261231181951_add-the-settings-operations-to-the-clien",
     "20270101171659_take-owner-messages-up-at-the-step-bound",
+    "20261231181951_add-the-forgel-code-configuration-comman",
     "20270101171659_explain-a-broken-model-key-and-endpoint-",
+    "20261231181951_add-a-working-help-command-and-an-exit-c",
     "20270101171659_keep-forgel-code-typing-responsive-in-ev",
+    "20261231181951_show-the-unconfigured-engine-state-and-t",
     "20270101171659_keep-the-work-state-area-and-its-selecti",
     "20270101171700_prove-configuration-from-the-client-and-"
   ],
@@ -64,12 +73,21 @@
     "verdict": "",
     "summary": "",
     "report": "",
-    "task_ids": []
+    "task_ids": [
+      "20270101171658_record-the-owner-s-prohibition-on-durati",
+      "20270101171659_remove-the-duration-budget-from-the-decl",
+      "20270101171659_fix-the-leak-of-processes-and-temporary-",
+      "20270101171659_take-owner-messages-up-at-the-step-bound",
+      "20270101171659_explain-a-broken-model-key-and-endpoint-",
+      "20270101171659_keep-forgel-code-typing-responsive-in-ev",
+      "20270101171659_keep-the-work-state-area-and-its-selecti",
+      "20270101171700_prove-configuration-from-the-client-and-"
+    ]
   },
   "control_push": {},
   "finalized_at": "",
-  "detail": "",
-  "revision": 16,
+  "detail": "replanned",
+  "revision": 20,
   "state_history": [
     {
       "status": "planned",
@@ -90,5 +108,23 @@
     "index": 1
   },
   "next_at": "",
-  "error_retries": 0
+  "error_retries": 0,
+  "plan_notes": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
+  "superseded_tasks": [
+    "20270101000844_prove-the-forgel-code-configuration-surf",
+    "20270101140103_explain-a-broken-model-key-and-endpoint-",
+    "20270101140103_keep-forgel-code-typing-responsive-in-ev",
+    "20270101140103_keep-the-work-state-area-and-its-selecti",
+    "20270101140103_take-owner-messages-up-at-the-step-bound",
+    "20261231181951_prove-configuration-from-the-client-and-"
+  ],
+  "carried_tasks": [
+    "20261231181951_give-the-engine-one-settings-catalog-and",
+    "20261231181951_expose-settings-list-get-set-and-unset-t",
+    "20261231181951_report-the-configured-state-and-explain-",
+    "20261231181951_add-the-settings-operations-to-the-clien",
+    "20261231181951_add-the-forgel-code-configuration-comman",
+    "20261231181951_add-a-working-help-command-and-an-exit-c",
+    "20261231181951_show-the-unconfigured-engine-state-and-t"
+  ]
 }

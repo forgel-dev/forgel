@@ -100,7 +100,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -112,6 +112,10 @@
     },
     {
       "status": "done",
+      "at": "2027-01-01T18:32:35+00:00"
+    },
+    {
+      "status": "running",
       "at": "2027-01-01T18:32:35+00:00"
     }
   ],
@@ -367,6 +371,356 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20270101171659_fix-the-leak-of-processes-and-temporary-.md"
+    "report": "docs/program/agent/20270101171659_fix-the-leak-of-processes-and-temporary-.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20270101171659_fix-the-leak-of-processes-and-temporary-.qa.md",
+      "commands": [
+        {
+          "command": "python3 -m unittest tests.test_resource_cleanup",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_resource_cleanup",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "main",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "I reviewed the attributed change (daemon.py, test_wrapper.py, watchdog.py, the e2e marker propagation and the new real-process test suite) against the specification. Test supervision, the liveness watchdog and the engine daemon now carry a per-run token in the environment of every child they start, find those processes through /proc (or ps) regardless of process-group or session detachment, escalate SIGTERM to SIGKILL so a stubborn descendant still ends, remove the run's own temporary root and the watchdog's capture logs on normal completion and on interruption, register each wrapped run so a later run reaps the homes and processes of a run whose owner is gone (never a live one, never raising, repeatable), and stop the daemon's whole task tree when the daemon stops while still reporting the stop as success. The tests exercise real processes (detached children, a SIGTERM-ignoring child, a real daemon stopped mid-task, reaping, repeatability, a live run left untouched), assert nothing about elapsed time, and do not weaken or remove any existing check. The e2e scripts only gain the run-marker propagation into the isolated environments they build, matching every place that strips FORGEL_* variables; the per-scenario and whole-run cleanup checks that already existed are untouched. No duration or time budget, no new gate, and no product behaviour, command surface or engine-to-client interface change was introduced: the only new time values are SIGTERM-to-SIGKILL escalation waits inside cleanup that never raise, never fail and never stop a run, reset or gate. QA passed, the task test command exited 0, and the reset-cost-proportionality rule is unchanged.",
+      "requirements": [
+        {
+          "requirement": "**AC-1**: {'criterion': 'A supervised test command that starts descendant processes that detach themselves from the run ends with none of those descendants alive.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "run_wrapped puts a per-run token into the child environment (add_marker), registers the run and calls terminate_marked([run_token]) in its finally, so descendants are found by environment rather than by process group. test_a_supervised_command_ends_its_detached_descendants proves it with two start_new_session children, one of which ignores SIGTERM."
+        },
+        {
+          "requirement": "**AC-2**: {'criterion': 'A supervised test run that is interrupted or terminated ends every process it started, detached descendants included, removes its own temporary working directories, and reports itself as not successful.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "The SIGTERM/SIGINT handler sets the stop event, _terminate is called with the marker, the finally removes the run root, and the summary is emitted as terminated with exit code 130. test_interrupted_supervision_ends_descendants_and_removes_temp_dirs asserts returncode 130, status 'terminated', both pids gone and no leftover temp entries."
+        },
+        {
+          "requirement": "**AC-3**: {'criterion': 'When the liveness watchdog stops a watched command or is itself stopped, every descendant of that command ends, including a detached descendant and one that does not end when asked to stop.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "watchdog.run_command marks the child environment; _stop and watch_process's finally call test_wrapper.terminate_marked, which escalates from SIGTERM to SIGKILL. WatchdogContainmentTest drives a real hung command with a detached and a SIGTERM-ignoring child and asserts code 137 and both pids gone."
+        },
+        {
+          "requirement": "**AC-4**: {'criterion': 'The temporary working directories created for test supervision and watchdog bookkeeping no longer exist after their run ends, normally or by interruption.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "The wrapper builds one run root holding the guard and TMPDIR contents and removes it in its finally; watchdog captures unlink their log in watch_process's finally and cleanup_temp_files closes and removes any still active on daemon stop. The tests assert the run temp dir, guard dir and capture log no longer exist, on normal completion and on interruption."
+        },
+        {
+          "requirement": "**AC-5**: {'criterion': 'After the engine daemon is stopped while working on a task, no process that task started is alive, including one that detached from the daemon.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "_run_daemon sets a run marker in its own environment so every task subprocess inherits it, and its finally calls terminate_marked([run_marker]) before releasing the lease. test_stopping_the_daemon_ends_the_active_tasks_process_tree starts a real daemon on a QA task whose command detaches two children and asserts all recorded pids are gone."
+        },
+        {
+          "requirement": "**AC-6**: {'criterion': 'The daemon stop reports success, and an engine started afterwards takes up work again normally.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "Cleanup sits in the finally with all exceptions swallowed, so the stop response is unchanged. test_an_engine_started_after_the_stop_takes_up_work_again asserts ok/stopped, that the first daemon and its task's pids are gone, and that a second daemon completes a new task."
+        },
+        {
+          "requirement": "**AC-7**: {'criterion': 'An end-to-end or test run that reaches normal completion leaves no process and no temporary home it started.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "Wrapped runs place TMPDIR/TMP/TEMP inside the run root (removed at the end) and sweep marked processes after normal completion; the e2e scripts already remove their homes in finally and now carry the marker into isolated environments. test_a_run_that_completes_leaves_no_process_or_temp_home proves it with a detached process and a temporary home."
+        },
+        {
+          "requirement": "**AC-8**: {'criterion': 'An end-to-end or test run that is interrupted or terminated leaves no process and no temporary home it started, including processes the run detached from itself, and reports itself as not successful.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "On SIGTERM the wrapper kills the command and every marked descendant, deletes the run root (which holds the e2e temporary home) and exits 130 with a terminated summary; keep_run_marker in the e2e scripts reaches displays, terminals and daemons started from stripped environments. test_an_interrupted_run_leaves_no_process_or_temp_home proves it."
+        },
+        {
+          "requirement": "**AC-9**: {'criterion': 'A run started after an aborted run produces the same result as after a clean run; nothing the aborted run left changes its outcome.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "Each wrapped run calls reap_stale_runs at start before creating its own root; test_a_run_after_an_aborted_one_sees_the_same_starting_state compares exit code and the summary event and finds no leftover temp entry."
+        },
+        {
+          "requirement": "**AC-10**: {'criterion': 'Repeated runs accumulate no temporary homes, processes or other leftovers from the runs before them.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "test_repeated_runs_accumulate_nothing runs the wrapped command three times and asserts no pid, no home and no temp entry survives each round."
+        },
+        {
+          "requirement": "**AC-11**: {'criterion': 'Given temporary homes and orphaned processes left by an aborted run, a later run reaps them: those homes are gone and those processes are no longer alive.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "register_run records marker, owner pid, owner start signature and temp root; reap_stale_runs ends the marker's processes and removes the temp root once the owner is gone. test_a_later_run_reaps_a_stale_home_and_its_orphaned_processes proves it with a dead owner, a live orphan and a recorded temp root."
+        },
+        {
+          "requirement": "**AC-12**: {'criterion': 'A reaping pass leaves the processes and temporary homes of a currently running run untouched.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "_reap_record checks the owner's liveness and its process start signature first and returns without touching the record; test_reaping_leaves_a_live_run_untouched asserts the live process, its temp root and its record all survive reaping."
+        },
+        {
+          "requirement": "**AC-13**: {'criterion': 'A second reaping pass immediately after the first finds nothing left to reap.', 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "_reap_record unlinks a record only after ending its processes and removing its root, so the next pass has nothing to do; test_reaping_is_repeatable asserts the first pass reaps the marker and the second returns an empty list."
+        },
+        {
+          "requirement": "**AC-14**: {'criterion': \"The repository's own checks stay green with no scenario, test or assertion removed, skipped or weakened, and the reset-cost-proportionality rule is still stated and unchanged.\", 'check': 'review'}",
+          "verdict": "pass",
+          "note": "QA passed and the task test command exited 0; no test removal was detected and no existing test or e2e assertion was edited or weakened (the e2e scripts only gain the marker propagation). runtime_model.py, AGENTS.md, FORGEL.md and tests/e2e/README.md are untouched, so the reset-cost-proportionality rule stands unchanged."
+        },
+        {
+          "requirement": "**AC-15**: {'criterion': 'Review of the change finds no duration or time budget, limit or share introduced by this work, and no run, reset, cleanup or gate that fails or stops because of how long it took.', 'check': 'review'}",
+          "verdict": "pass",
+          "note": "No budget, share or deadline was added. The only new time values are the SIGTERM-to-SIGKILL escalation wait and the SIGKILL rounds inside terminate_marked plus the 15s bound on the helper ps calls; they only decide how long cleanup waits for a process to die, terminate_marked returns leftovers instead of raising, and every caller wraps it so nothing fails, stops or changes outcome because of elapsed time. The tests contain no elapsed-time assertion."
+        },
+        {
+          "requirement": "**AC-16**: {'criterion': 'Review finds no new deterministic gate or scenario-level pass/fail rule added by this work, and no change to product behaviour, command surface or engine-to-client interface behaviour.', 'check': 'review'}",
+          "verdict": "pass",
+          "note": "run_wrapped's outcome and exit code are still derived only from the command's return code and adapter events; the daemon stop still reports success. No e2e check was added — the per-scenario and whole-run cleanup checks and the README describing them predate this change, verified against the pre-task baseline tree. The added FORGEL_RUN_MARKER variable is not part of the settings catalog and is ignored by configuration resolution; no command, API or interface changed."
+        },
+        {
+          "requirement": "**AC-17**: {'criterion': \"A run's pass/fail result, exit outcome and structured test-progress reporting are decided only by the tests and scenarios it ran, and not by cleanup timing or by a leftover being reaped.\", 'check': 'repository checks'}",
+          "verdict": "pass",
+          "note": "Cleanup runs in the finally with all exceptions swallowed; the summary status and exit code are computed from returncode, timed_out, cancelled_signal and adapter counts only. Whether the run record is unregistered depends on cleanup success, but that value never enters the outcome or the progress stream."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20270101171659_fix-the-leak-of-processes-and-temporary-.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "I reviewed the attributed change (daemon.py, test_wrapper.py, watchdog.py, the e2e marker propagation and the new real-process test suite) against the specification. Test supervision, the liveness watchdog and the engine daemon now carry a per-run token in the environment of every child they start, find those processes through /proc (or ps) regardless of process-group or session detachment, escalate SIGTERM to SIGKILL so a stubborn descendant still ends, remove the run's own temporary root and the watchdog's capture logs on normal completion and on interruption, register each wrapped run so a later run reaps the homes and processes of a run whose owner is gone (never a live one, never raising, repeatable), and stop the daemon's whole task tree when the daemon stops while still reporting the stop as success. The tests exercise real processes (detached children, a SIGTERM-ignoring child, a real daemon stopped mid-task, reaping, repeatability, a live run left untouched), assert nothing about elapsed time, and do not weaken or remove any existing check. The e2e scripts only gain the run-marker propagation into the isolated environments they build, matching every place that strips FORGEL_* variables; the per-scenario and whole-run cleanup checks that already existed are untouched. No duration or time budget, no new gate, and no product behaviour, command surface or engine-to-client interface change was introduced: the only new time values are SIGTERM-to-SIGKILL escalation waits inside cleanup that never raise, never fail and never stop a run, reset or gate. QA passed, the task test command exited 0, and the reset-cost-proportionality rule is unchanged.",
+        "requirements": [
+          {
+            "requirement": "**AC-1**: {'criterion': 'A supervised test command that starts descendant processes that detach themselves from the run ends with none of those descendants alive.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "run_wrapped puts a per-run token into the child environment (add_marker), registers the run and calls terminate_marked([run_token]) in its finally, so descendants are found by environment rather than by process group. test_a_supervised_command_ends_its_detached_descendants proves it with two start_new_session children, one of which ignores SIGTERM."
+          },
+          {
+            "requirement": "**AC-2**: {'criterion': 'A supervised test run that is interrupted or terminated ends every process it started, detached descendants included, removes its own temporary working directories, and reports itself as not successful.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "The SIGTERM/SIGINT handler sets the stop event, _terminate is called with the marker, the finally removes the run root, and the summary is emitted as terminated with exit code 130. test_interrupted_supervision_ends_descendants_and_removes_temp_dirs asserts returncode 130, status 'terminated', both pids gone and no leftover temp entries."
+          },
+          {
+            "requirement": "**AC-3**: {'criterion': 'When the liveness watchdog stops a watched command or is itself stopped, every descendant of that command ends, including a detached descendant and one that does not end when asked to stop.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "watchdog.run_command marks the child environment; _stop and watch_process's finally call test_wrapper.terminate_marked, which escalates from SIGTERM to SIGKILL. WatchdogContainmentTest drives a real hung command with a detached and a SIGTERM-ignoring child and asserts code 137 and both pids gone."
+          },
+          {
+            "requirement": "**AC-4**: {'criterion': 'The temporary working directories created for test supervision and watchdog bookkeeping no longer exist after their run ends, normally or by interruption.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "The wrapper builds one run root holding the guard and TMPDIR contents and removes it in its finally; watchdog captures unlink their log in watch_process's finally and cleanup_temp_files closes and removes any still active on daemon stop. The tests assert the run temp dir, guard dir and capture log no longer exist, on normal completion and on interruption."
+          },
+          {
+            "requirement": "**AC-5**: {'criterion': 'After the engine daemon is stopped while working on a task, no process that task started is alive, including one that detached from the daemon.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "_run_daemon sets a run marker in its own environment so every task subprocess inherits it, and its finally calls terminate_marked([run_marker]) before releasing the lease. test_stopping_the_daemon_ends_the_active_tasks_process_tree starts a real daemon on a QA task whose command detaches two children and asserts all recorded pids are gone."
+          },
+          {
+            "requirement": "**AC-6**: {'criterion': 'The daemon stop reports success, and an engine started afterwards takes up work again normally.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "Cleanup sits in the finally with all exceptions swallowed, so the stop response is unchanged. test_an_engine_started_after_the_stop_takes_up_work_again asserts ok/stopped, that the first daemon and its task's pids are gone, and that a second daemon completes a new task."
+          },
+          {
+            "requirement": "**AC-7**: {'criterion': 'An end-to-end or test run that reaches normal completion leaves no process and no temporary home it started.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "Wrapped runs place TMPDIR/TMP/TEMP inside the run root (removed at the end) and sweep marked processes after normal completion; the e2e scripts already remove their homes in finally and now carry the marker into isolated environments. test_a_run_that_completes_leaves_no_process_or_temp_home proves it with a detached process and a temporary home."
+          },
+          {
+            "requirement": "**AC-8**: {'criterion': 'An end-to-end or test run that is interrupted or terminated leaves no process and no temporary home it started, including processes the run detached from itself, and reports itself as not successful.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "On SIGTERM the wrapper kills the command and every marked descendant, deletes the run root (which holds the e2e temporary home) and exits 130 with a terminated summary; keep_run_marker in the e2e scripts reaches displays, terminals and daemons started from stripped environments. test_an_interrupted_run_leaves_no_process_or_temp_home proves it."
+          },
+          {
+            "requirement": "**AC-9**: {'criterion': 'A run started after an aborted run produces the same result as after a clean run; nothing the aborted run left changes its outcome.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "Each wrapped run calls reap_stale_runs at start before creating its own root; test_a_run_after_an_aborted_one_sees_the_same_starting_state compares exit code and the summary event and finds no leftover temp entry."
+          },
+          {
+            "requirement": "**AC-10**: {'criterion': 'Repeated runs accumulate no temporary homes, processes or other leftovers from the runs before them.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "test_repeated_runs_accumulate_nothing runs the wrapped command three times and asserts no pid, no home and no temp entry survives each round."
+          },
+          {
+            "requirement": "**AC-11**: {'criterion': 'Given temporary homes and orphaned processes left by an aborted run, a later run reaps them: those homes are gone and those processes are no longer alive.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "register_run records marker, owner pid, owner start signature and temp root; reap_stale_runs ends the marker's processes and removes the temp root once the owner is gone. test_a_later_run_reaps_a_stale_home_and_its_orphaned_processes proves it with a dead owner, a live orphan and a recorded temp root."
+          },
+          {
+            "requirement": "**AC-12**: {'criterion': 'A reaping pass leaves the processes and temporary homes of a currently running run untouched.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "_reap_record checks the owner's liveness and its process start signature first and returns without touching the record; test_reaping_leaves_a_live_run_untouched asserts the live process, its temp root and its record all survive reaping."
+          },
+          {
+            "requirement": "**AC-13**: {'criterion': 'A second reaping pass immediately after the first finds nothing left to reap.', 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "_reap_record unlinks a record only after ending its processes and removing its root, so the next pass has nothing to do; test_reaping_is_repeatable asserts the first pass reaps the marker and the second returns an empty list."
+          },
+          {
+            "requirement": "**AC-14**: {'criterion': \"The repository's own checks stay green with no scenario, test or assertion removed, skipped or weakened, and the reset-cost-proportionality rule is still stated and unchanged.\", 'check': 'review'}",
+            "verdict": "pass",
+            "note": "QA passed and the task test command exited 0; no test removal was detected and no existing test or e2e assertion was edited or weakened (the e2e scripts only gain the marker propagation). runtime_model.py, AGENTS.md, FORGEL.md and tests/e2e/README.md are untouched, so the reset-cost-proportionality rule stands unchanged."
+          },
+          {
+            "requirement": "**AC-15**: {'criterion': 'Review of the change finds no duration or time budget, limit or share introduced by this work, and no run, reset, cleanup or gate that fails or stops because of how long it took.', 'check': 'review'}",
+            "verdict": "pass",
+            "note": "No budget, share or deadline was added. The only new time values are the SIGTERM-to-SIGKILL escalation wait and the SIGKILL rounds inside terminate_marked plus the 15s bound on the helper ps calls; they only decide how long cleanup waits for a process to die, terminate_marked returns leftovers instead of raising, and every caller wraps it so nothing fails, stops or changes outcome because of elapsed time. The tests contain no elapsed-time assertion."
+          },
+          {
+            "requirement": "**AC-16**: {'criterion': 'Review finds no new deterministic gate or scenario-level pass/fail rule added by this work, and no change to product behaviour, command surface or engine-to-client interface behaviour.', 'check': 'review'}",
+            "verdict": "pass",
+            "note": "run_wrapped's outcome and exit code are still derived only from the command's return code and adapter events; the daemon stop still reports success. No e2e check was added — the per-scenario and whole-run cleanup checks and the README describing them predate this change, verified against the pre-task baseline tree. The added FORGEL_RUN_MARKER variable is not part of the settings catalog and is ignored by configuration resolution; no command, API or interface changed."
+          },
+          {
+            "requirement": "**AC-17**: {'criterion': \"A run's pass/fail result, exit outcome and structured test-progress reporting are decided only by the tests and scenarios it ran, and not by cleanup timing or by a leftover being reaped.\", 'check': 'repository checks'}",
+            "verdict": "pass",
+            "note": "Cleanup runs in the finally with all exceptions swallowed; the summary status and exit code are computed from returncode, timed_out, cancelled_signal and adapter counts only. Whether the run record is unregistered depends on cleanup success, but that value never enters the outcome or the progress stream."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command exited 0, and all 17 acceptance criteria are supported with no blocking findings.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: {'criterion': 'A supervised test command that starts descendant processes that detach themselves from the run ends with none of those descendants alive.', 'check': 'repository checks'}",
+            "**AC-2**: {'criterion': 'A supervised test run that is interrupted or terminated ends every process it started, detached descendants included, removes its own temporary working directories, and reports itself as not successful.', 'check': 'repository checks'}",
+            "**AC-3**: {'criterion': 'When the liveness watchdog stops a watched command or is itself stopped, every descendant of that command ends, including a detached descendant and one that does not end when asked to stop.', 'check': 'repository checks'}",
+            "**AC-4**: {'criterion': 'The temporary working directories created for test supervision and watchdog bookkeeping no longer exist after their run ends, normally or by interruption.', 'check': 'repository checks'}",
+            "**AC-5**: {'criterion': 'After the engine daemon is stopped while working on a task, no process that task started is alive, including one that detached from the daemon.', 'check': 'repository checks'}",
+            "**AC-6**: {'criterion': 'The daemon stop reports success, and an engine started afterwards takes up work again normally.', 'check': 'repository checks'}",
+            "**AC-7**: {'criterion': 'An end-to-end or test run that reaches normal completion leaves no process and no temporary home it started.', 'check': 'repository checks'}",
+            "**AC-8**: {'criterion': 'An end-to-end or test run that is interrupted or terminated leaves no process and no temporary home it started, including processes the run detached from itself, and reports itself as not successful.', 'check': 'repository checks'}",
+            "**AC-9**: {'criterion': 'A run started after an aborted run produces the same result as after a clean run; nothing the aborted run left changes its outcome.', 'check': 'repository checks'}",
+            "**AC-10**: {'criterion': 'Repeated runs accumulate no temporary homes, processes or other leftovers from the runs before them.', 'check': 'repository checks'}",
+            "**AC-11**: {'criterion': 'Given temporary homes and orphaned processes left by an aborted run, a later run reaps them: those homes are gone and those processes are no longer alive.', 'check': 'repository checks'}",
+            "**AC-12**: {'criterion': 'A reaping pass leaves the processes and temporary homes of a currently running run untouched.', 'check': 'repository checks'}",
+            "**AC-13**: {'criterion': 'A second reaping pass immediately after the first finds nothing left to reap.', 'check': 'repository checks'}",
+            "**AC-14**: {'criterion': \"The repository's own checks stay green with no scenario, test or assertion removed, skipped or weakened, and the reset-cost-proportionality rule is still stated and unchanged.\", 'check': 'review'}",
+            "**AC-15**: {'criterion': 'Review of the change finds no duration or time budget, limit or share introduced by this work, and no run, reset, cleanup or gate that fails or stops because of how long it took.', 'check': 'review'}",
+            "**AC-16**: {'criterion': 'Review finds no new deterministic gate or scenario-level pass/fail rule added by this work, and no change to product behaviour, command surface or engine-to-client interface behaviour.', 'check': 'review'}",
+            "**AC-17**: {'criterion': \"A run's pass/fail result, exit outcome and structured test-progress reporting are decided only by the tests and scenarios it ran, and not by cleanup timing or by a leftover being reaped.\", 'check': 'repository checks'}"
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_resource_cleanup",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: {'criterion': 'A supervised test command that starts descendant processes that detach themselves from the run ends with none of those descendants alive.', 'check': 'repository checks'}\"; \"**AC-2**: {'criterion': 'A supervised test run that is interrupted or terminated ends every process it started, detached descendants included, removes its own temporary working directories, and reports itself as not successful.', 'check': 'repository checks'}\"; \"**AC-3**: {'criterion': 'When the liveness watchdog stops a watched command or is itself stopped, every descendant of that command ends, including a detached descendant and one that does not end when asked to stop.', 'check': 'repository checks'}\"; \"**AC-4**: {'criterion': 'The temporary working directories created for test supervision and watchdog bookkeeping no longer exist after their run ends, normally or by interruption.', 'check': 'repository checks'}\"; \"**AC-5**: {'criterion': 'After the engine daemon is stopped while working on a task, no process that task started is alive, including one that detached from the daemon.', 'check': 'repository checks'}\"; \"**AC-6**: {'criterion': 'The daemon stop reports success, and an engine started afterwards takes up work again normally.', 'check': 'repository checks'}\"; \"**AC-7**: {'criterion': 'An end-to-end or test run that reaches normal completion leaves no process and no temporary home it started.', 'check': 'repository checks'}\"; \"**AC-8**: {'criterion': 'An end-to-end or test run that is interrupted or terminated leaves no process and no temporary home it started, including processes the run detached from itself, and reports itself as not successful.', 'check': 'repository checks'}\"; \"**AC-9**: {'criterion': 'A run started after an aborted run produces the same result as after a clean run; nothing the aborted run left changes its outcome.', 'check': 'repository checks'}\"; \"**AC-10**: {'criterion': 'Repeated runs accumulate no temporary homes, processes or other leftovers from the runs before them.', 'check': 'repository checks'}\"; \"**AC-11**: {'criterion': 'Given temporary homes and orphaned processes left by an aborted run, a later run reaps them: those homes are gone and those processes are no longer alive.', 'check': 'repository checks'}\"; \"**AC-12**: {'criterion': 'A reaping pass leaves the processes and temporary homes of a currently running run untouched.', 'check': 'repository checks'}\"; \"**AC-13**: {'criterion': 'A second reaping pass immediately after the first finds nothing left to reap.', 'check': 'repository checks'}\"; '**AC-14**: {\\'criterion\\': \"The repository\\'s own checks stay green with no scenario, test or assertion removed, skipped or weakened, and the reset-cost-proportionality rule is still stated and unchanged.\", \\'check\\': \\'review\\'}'; \"**AC-15**: {'criterion': 'Review of the change finds no duration or time budget, limit or share introduced by this work, and no run, reset, cleanup or gate that fails or stops because of how long it took.', 'check': 'review'}\"; \"**AC-16**: {'criterion': 'Review finds no new deterministic gate or scenario-level pass/fail rule added by this work, and no change to product behaviour, command surface or engine-to-client interface behaviour.', 'check': 'review'}\"; '**AC-17**: {\\'criterion\\': \"A run\\'s pass/fail result, exit outcome and structured test-progress reporting are decided only by the tests and scenarios it ran, and not by cleanup timing or by a leftover being reaped.\", \\'check\\': \\'repository checks\\'}'"
+          ],
+          "at": "2027-01-01T18:42:25+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: {'criterion': 'A supervised test command that starts descendant processes that detach themselves from the run ends with none of those descendants alive.', 'check': 'repository checks'}",
+              "**AC-2**: {'criterion': 'A supervised test run that is interrupted or terminated ends every process it started, detached descendants included, removes its own temporary working directories, and reports itself as not successful.', 'check': 'repository checks'}",
+              "**AC-3**: {'criterion': 'When the liveness watchdog stops a watched command or is itself stopped, every descendant of that command ends, including a detached descendant and one that does not end when asked to stop.', 'check': 'repository checks'}",
+              "**AC-4**: {'criterion': 'The temporary working directories created for test supervision and watchdog bookkeeping no longer exist after their run ends, normally or by interruption.', 'check': 'repository checks'}",
+              "**AC-5**: {'criterion': 'After the engine daemon is stopped while working on a task, no process that task started is alive, including one that detached from the daemon.', 'check': 'repository checks'}",
+              "**AC-6**: {'criterion': 'The daemon stop reports success, and an engine started afterwards takes up work again normally.', 'check': 'repository checks'}",
+              "**AC-7**: {'criterion': 'An end-to-end or test run that reaches normal completion leaves no process and no temporary home it started.', 'check': 'repository checks'}",
+              "**AC-8**: {'criterion': 'An end-to-end or test run that is interrupted or terminated leaves no process and no temporary home it started, including processes the run detached from itself, and reports itself as not successful.', 'check': 'repository checks'}",
+              "**AC-9**: {'criterion': 'A run started after an aborted run produces the same result as after a clean run; nothing the aborted run left changes its outcome.', 'check': 'repository checks'}",
+              "**AC-10**: {'criterion': 'Repeated runs accumulate no temporary homes, processes or other leftovers from the runs before them.', 'check': 'repository checks'}",
+              "**AC-11**: {'criterion': 'Given temporary homes and orphaned processes left by an aborted run, a later run reaps them: those homes are gone and those processes are no longer alive.', 'check': 'repository checks'}",
+              "**AC-12**: {'criterion': 'A reaping pass leaves the processes and temporary homes of a currently running run untouched.', 'check': 'repository checks'}",
+              "**AC-13**: {'criterion': 'A second reaping pass immediately after the first finds nothing left to reap.', 'check': 'repository checks'}",
+              "**AC-14**: {'criterion': \"The repository's own checks stay green with no scenario, test or assertion removed, skipped or weakened, and the reset-cost-proportionality rule is still stated and unchanged.\", 'check': 'review'}",
+              "**AC-15**: {'criterion': 'Review of the change finds no duration or time budget, limit or share introduced by this work, and no run, reset, cleanup or gate that fails or stops because of how long it took.', 'check': 'review'}",
+              "**AC-16**: {'criterion': 'Review finds no new deterministic gate or scenario-level pass/fail rule added by this work, and no change to product behaviour, command surface or engine-to-client interface behaviour.', 'check': 'review'}",
+              "**AC-17**: {'criterion': \"A run's pass/fail result, exit outcome and structured test-progress reporting are decided only by the tests and scenarios it ran, and not by cleanup timing or by a leftover being reaped.\", 'check': 'repository checks'}"
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_resource_cleanup",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass verdict is consistent with the recorded evidence: QA passed, the task test command exited 0, and all 17 acceptance criteria are supported with no blocking findings.",
+          "errors": [],
+          "at": "2027-01-01T18:42:37+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: {'criterion': 'A supervised test command that starts descendant processes that detach themselves from the run ends with none of those descendants alive.', 'check': 'repository checks'}",
+              "**AC-2**: {'criterion': 'A supervised test run that is interrupted or terminated ends every process it started, detached descendants included, removes its own temporary working directories, and reports itself as not successful.', 'check': 'repository checks'}",
+              "**AC-3**: {'criterion': 'When the liveness watchdog stops a watched command or is itself stopped, every descendant of that command ends, including a detached descendant and one that does not end when asked to stop.', 'check': 'repository checks'}",
+              "**AC-4**: {'criterion': 'The temporary working directories created for test supervision and watchdog bookkeeping no longer exist after their run ends, normally or by interruption.', 'check': 'repository checks'}",
+              "**AC-5**: {'criterion': 'After the engine daemon is stopped while working on a task, no process that task started is alive, including one that detached from the daemon.', 'check': 'repository checks'}",
+              "**AC-6**: {'criterion': 'The daemon stop reports success, and an engine started afterwards takes up work again normally.', 'check': 'repository checks'}",
+              "**AC-7**: {'criterion': 'An end-to-end or test run that reaches normal completion leaves no process and no temporary home it started.', 'check': 'repository checks'}",
+              "**AC-8**: {'criterion': 'An end-to-end or test run that is interrupted or terminated leaves no process and no temporary home it started, including processes the run detached from itself, and reports itself as not successful.', 'check': 'repository checks'}",
+              "**AC-9**: {'criterion': 'A run started after an aborted run produces the same result as after a clean run; nothing the aborted run left changes its outcome.', 'check': 'repository checks'}",
+              "**AC-10**: {'criterion': 'Repeated runs accumulate no temporary homes, processes or other leftovers from the runs before them.', 'check': 'repository checks'}",
+              "**AC-11**: {'criterion': 'Given temporary homes and orphaned processes left by an aborted run, a later run reaps them: those homes are gone and those processes are no longer alive.', 'check': 'repository checks'}",
+              "**AC-12**: {'criterion': 'A reaping pass leaves the processes and temporary homes of a currently running run untouched.', 'check': 'repository checks'}",
+              "**AC-13**: {'criterion': 'A second reaping pass immediately after the first finds nothing left to reap.', 'check': 'repository checks'}",
+              "**AC-14**: {'criterion': \"The repository's own checks stay green with no scenario, test or assertion removed, skipped or weakened, and the reset-cost-proportionality rule is still stated and unchanged.\", 'check': 'review'}",
+              "**AC-15**: {'criterion': 'Review of the change finds no duration or time budget, limit or share introduced by this work, and no run, reset, cleanup or gate that fails or stops because of how long it took.', 'check': 'review'}",
+              "**AC-16**: {'criterion': 'Review finds no new deterministic gate or scenario-level pass/fail rule added by this work, and no change to product behaviour, command surface or engine-to-client interface behaviour.', 'check': 'review'}",
+              "**AC-17**: {'criterion': \"A run's pass/fail result, exit outcome and structured test-progress reporting are decided only by the tests and scenarios it ran, and not by cleanup timing or by a leftover being reaped.\", 'check': 'repository checks'}"
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_resource_cleanup",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.27.0-alpha.8",
+      "tag": "v0.27.0-alpha.8",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.27.0-alpha.8"
+      },
+      "status": "pushed"
+    }
   }
 }
