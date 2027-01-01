@@ -100,7 +100,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -117,11 +117,15 @@
     {
       "status": "running",
       "at": "2027-01-01T18:32:35+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T18:42:54+00:00"
     }
   ],
   "created_at": "2027-01-01T17:17:01+00:00",
   "started_at": "2027-01-01T18:07:12+00:00",
-  "finished_at": "2027-01-01T18:32:35+00:00",
+  "finished_at": "2027-01-01T18:42:54+00:00",
   "result": {
     "summary": "Implemented full resource cleanup for test/e2e runs, the liveness watchdog and the engine daemon.\n\n- test_wrapper.py: each supervised run gets a unique run marker inherited by every descendant (even after setsid/double-fork), a private temp root handed to children via TMPDIR/TMP/TEMP, and a registry record. On normal completion, timeout or interruption the wrapper ends all marked processes (SIGTERM then SIGKILL escalation), removes its private temp root and guard directory, and reports the existing outcome (interrupted runs still report terminated/non-zero). At start of each run it reaps records of dead earlier runs in the same workspace (orphaned processes ended, temp roots removed, records dropped) and likewise leftovers of workspaces that no longer exist, never touching records whose owner process is alive. Run records are written atomically and corrupt records never fail a run.\n- watchdog.py: every watched command carries a marker in its environment; stopping a hung or unanswered command ends its marked descendants together with the process group, and the watchdog removes its capture log files and exposes cleanup_temp_files for runtime stop.\n- daemon.py: the daemon marks its own process tree; on stop (and exit) it ends every marked descendant of the active task (detached and SIGTERM-ignoring), removes watchdog capture logs, restores the inherited marker and still reports a successful stop; a daemon restarted after the stop takes work again.\n- tests/e2e: child-environment builders keep the run marker so displays, terminal emulators and engine daemons detached by an e2e run stay part of that run and end with it.\n- tests/test_resource_cleanup.py: new tests using real processes cover supervised command containment, interruption, watchdog stops, daemon stop and restart, run leftovers on completion/interruption, repeatability and reaping (stale, live and corrupt records).\n\nTargeted suites run and passing: tests.test_resource_cleanup (13), tests.test_watchdog, tests.test_test_progress, tests.test_task_qa, tests.test_proc, tests.test_daemon_lifecycle, tests.test_daemon, tests.test_e2e, tests.test_e2e_policy, tests.test_e2e_layout, tests.test_coding_agent, tests.test_controller, tests.test_sandbox, tests.test_environment, tests.test_daemon_api, tests.test_command_forwarding, tests.test_daemon_api_e2e, tests.test_client_terminal_gate; make lint passes.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
@@ -721,6 +725,15 @@
         "tag": "v0.27.0-alpha.8"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
