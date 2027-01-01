@@ -1,0 +1,372 @@
+{
+  "id": "20270101171659_fix-the-leak-of-processes-and-temporary-",
+  "title": "Fix the leak of processes and temporary homes left behind by end-to-end and test runs",
+  "spec": "docs/program/specs/20270101171659_fix-the-leak-of-processes-and-temporary-.md",
+  "summary": "No process or temporary working directory an end-to-end or test run started outlives that run: stopping a test wrapper or the watchdog ends every descendant it started, including processes launched in their own sessions that today survive and reparent; stopping the engine daemon ends the subprocess tree of the task it is working on; every end-to-end and test run removes every process and temporary home it started both on normal exit and on termination signals, so no terminal, display or engine daemon can escape cleanup; and stale temporary homes and orphaned test processes left by earlier aborted runs are reaped. Needed because leaked engine daemons, displays, terminals and temporary homes survive aborted runs and make later end-to-end outcomes depend on earlier runs. This is resource cleanup only: no duration or time limit is introduced and no new deterministic gate is added.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "A — Containment of the processes a test run and the liveness watchdog start",
+      "requirements": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "B — Stopping the engine daemon ends the active task's process tree",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "C — Cleanup of a run on normal completion and on interruption or termination",
+      "requirements": [
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "acceptance": [
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "title": "D — Reaping what earlier aborted runs left behind",
+      "requirements": [
+        14,
+        15,
+        16,
+        17
+      ],
+      "acceptance": [
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "title": "E — Preservation of behaviour, no duration limit and no new gate",
+      "requirements": [
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "acceptance": [
+        13,
+        14,
+        15,
+        16
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_resource_cleanup"
+  ],
+  "assumptions": [],
+  "plan_id": "20270101144603_engine-owned-runtime-settings-and-config",
+  "plan_goal": "Engine-owned runtime settings and configuration from Forgel Code",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 3,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2027-01-01T17:17:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T18:07:12+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T18:32:35+00:00"
+    }
+  ],
+  "created_at": "2027-01-01T17:17:01+00:00",
+  "started_at": "2027-01-01T18:07:12+00:00",
+  "finished_at": "2027-01-01T18:32:35+00:00",
+  "result": {
+    "summary": "Implemented full resource cleanup for test/e2e runs, the liveness watchdog and the engine daemon.\n\n- test_wrapper.py: each supervised run gets a unique run marker inherited by every descendant (even after setsid/double-fork), a private temp root handed to children via TMPDIR/TMP/TEMP, and a registry record. On normal completion, timeout or interruption the wrapper ends all marked processes (SIGTERM then SIGKILL escalation), removes its private temp root and guard directory, and reports the existing outcome (interrupted runs still report terminated/non-zero). At start of each run it reaps records of dead earlier runs in the same workspace (orphaned processes ended, temp roots removed, records dropped) and likewise leftovers of workspaces that no longer exist, never touching records whose owner process is alive. Run records are written atomically and corrupt records never fail a run.\n- watchdog.py: every watched command carries a marker in its environment; stopping a hung or unanswered command ends its marked descendants together with the process group, and the watchdog removes its capture log files and exposes cleanup_temp_files for runtime stop.\n- daemon.py: the daemon marks its own process tree; on stop (and exit) it ends every marked descendant of the active task (detached and SIGTERM-ignoring), removes watchdog capture logs, restores the inherited marker and still reports a successful stop; a daemon restarted after the stop takes work again.\n- tests/e2e: child-environment builders keep the run marker so displays, terminal emulators and engine daemons detached by an e2e run stay part of that run and end with it.\n- tests/test_resource_cleanup.py: new tests using real processes cover supervised command containment, interruption, watchdog stops, daemon stop and restart, run leftovers on completion/interruption, repeatability and reaping (stale, live and corrupt records).\n\nTargeted suites run and passing: tests.test_resource_cleanup (13), tests.test_watchdog, tests.test_test_progress, tests.test_task_qa, tests.test_proc, tests.test_daemon_lifecycle, tests.test_daemon, tests.test_e2e, tests.test_e2e_policy, tests.test_e2e_layout, tests.test_coding_agent, tests.test_controller, tests.test_sandbox, tests.test_environment, tests.test_daemon_api, tests.test_command_forwarding, tests.test_daemon_api_e2e, tests.test_client_terminal_gate; make lint passes.",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
+    "files_changed": [
+      "src/forgel/daemon.py",
+      "src/forgel/test_wrapper.py",
+      "src/forgel/watchdog.py",
+      "tests/e2e/run_client_e2e.py",
+      "tests/e2e/run_client_terminal_e2e.py",
+      "tests/e2e/run_daemon_api_e2e.py",
+      "tests/e2e/run_release_session_e2e.py",
+      "tests/e2e/run_resources.py",
+      "tests/e2e/run_session_e2e.py",
+      "tests/test_resource_cleanup.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys,platform,subprocess;print(sys.platform, platform.system());import os;print('proc', os.path.isdir('/proc'));print(subprocess.run(['ps','eww','-axo','pid=,command='],capture_output=True,text=True).stdout[:500])"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_watchdog",
+          "tests.test_test_progress",
+          "tests.test_proc",
+          "tests.test_task_qa",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resource_cleanup",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resource_cleanup",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "find",
+          "/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T/forgel-runs",
+          "-maxdepth",
+          "3"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resource_cleanup",
+          "tests.test_daemon_lifecycle",
+          "tests.test_test_progress",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_e2e",
+          "tests.test_e2e_policy",
+          "tests.test_e2e_layout",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "find",
+          "/var/folders/2g/9_qkdxhs6hx0fm8bm1wtlshr0000gq/T",
+          "-maxdepth",
+          "1",
+          "-name",
+          "data-gym-cache"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_e2e",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon",
+          "tests.test_e2e_policy",
+          "tests.test_e2e_layout"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_coding_agent",
+          "tests.test_controller",
+          "tests.test_sandbox",
+          "tests.test_environment"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resource_cleanup"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "make",
+          "lint"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api",
+          "tests.test_command_forwarding"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_daemon_api_e2e",
+          "tests.test_client_terminal_gate"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "env",
+          "PYTHONPATH=src",
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resource_cleanup",
+          "tests.test_watchdog"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resource_cleanup"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_resource_cleanup.DaemonStopContainmentTest.test_an_engine_started_after_the_stop_takes_up_work_again\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.DaemonStopContainmentTest.test_an_engine_started_after_the_stop_takes_up_work_again\", \"type\": \"test_start\"}\npassed tests.test_resource_cleanup.DaemonStopContainmentTest.test_an_engine_started_after_the_stop_takes_up_work_again (3.502s)\nFORGEL_TEST_EVENT {\"duration\": 3.501855, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.DaemonStopContainmentTest.test_an_engine_started_after_the_stop_takes_up_work_again\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.DaemonStopContainmentTest.test_stopping_the_daemon_ends_the_active_tasks_process_tree\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.DaemonStopContainmentTest.test_stopping_the_daemon_ends_the_active_tasks_process_tree\npassed tests.test_resource_cleanup.DaemonStopContainmentTest.test_stopping_the_daemon_ends_the_active_tasks_process_tree (3.051s)\nFORGEL_TEST_EVENT {\"duration\": 3.050911, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.DaemonStopContainmentTest.test_stopping_the_daemon_ends_the_active_tasks_process_tree\", \"type\": \"test_finish\"}\nrunning tests.test_resource_cleanup.ReapingTest.test_a_corrupt_record_never_fails_a_run\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_a_corrupt_record_never_fails_a_run\", \"type\": \"test_start\"}\npassed tests.test_resource_cleanup.ReapingTest.test_a_corrupt_record_never_fails_a_run (0.455s)\nFORGEL_TEST_EVENT {\"duration\": 0.454621, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_a_corrupt_record_never_fails_a_run\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_a_later_run_reaps_a_stale_home_and_its_orphaned_processes\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.ReapingTest.test_a_later_run_reaps_a_stale_home_and_its_orphaned_processes\npassed tests.test_resource_cleanup.ReapingTest.test_a_later_run_reaps_a_stale_home_and_its_orphaned_processes (0.865s)\nFORGEL_TEST_EVENT {\"duration\": 0.864833, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_a_later_run_reaps_a_stale_home_and_its_orphaned_processes\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_reaping_is_repeatable\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.ReapingTest.test_reaping_is_repeatable\npassed tests.test_resource_cleanup.ReapingTest.test_reaping_is_repeatable (0.418s)\nFORGEL_TEST_EVENT {\"duration\": 0.417725, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_reaping_is_repeatable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_reaping_leaves_a_live_run_untouched\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.ReapingTest.test_reaping_leaves_a_live_run_untouched\npassed tests.test_resource_cleanup.ReapingTest.test_reaping_leaves_a_live_run_untouched (0.506s)\nFORGEL_TEST_EVENT {\"duration\": 0.505529, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.ReapingTest.test_reaping_leaves_a_live_run_untouched\", \"type\": \"test_finish\"}\nrunning tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_after_an_aborted_one_sees_the_same_starting_state\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_after_an_aborted_one_sees_the_same_starting_state\", \"type\": \"test_start\"}\npassed tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_after_an_aborted_one_sees_the_same_starting_state (1.956s)\nFORGEL_TEST_EVENT {\"duration\": 1.955561, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_after_an_aborted_one_sees_the_same_starting_state\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_that_completes_leaves_no_process_or_temp_home\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_that_completes_leaves_no_process_or_temp_home\npassed tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_that_completes_leaves_no_process_or_temp_home (0.605s)\nFORGEL_TEST_EVENT {\"duration\": 0.605048, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_a_run_that_completes_leaves_no_process_or_temp_home\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_an_interrupted_run_leaves_no_process_or_temp_home\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.RunLeftoverCleanupTest.test_an_interrupted_run_leaves_no_process_or_temp_home\npassed tests.test_resource_cleanup.RunLeftoverCleanupTest.test_an_interrupted_run_leaves_no_process_or_temp_home (1.001s)\nFORGEL_TEST_EVENT {\"duration\": 1.00089, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_an_interrupted_run_leaves_no_process_or_temp_home\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_repeated_runs_accumulate_nothing\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.RunLeftoverCleanupTest.test_repeated_runs_accumulate_nothing\npassed tests.test_resource_cleanup.RunLeftoverCleanupTest.test_repeated_runs_accumulate_nothing (1.813s)\nFORGEL_TEST_EVENT {\"duration\": 1.812539, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.RunLeftoverCleanupTest.test_repeated_runs_accumulate_nothing\", \"type\": \"test_finish\"}\nrunning tests.test_resource_cleanup.SupervisedRunContainmentTest.test_a_supervised_command_ends_its_detached_descendants\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.SupervisedRunContainmentTest.test_a_supervised_command_ends_its_detached_descendants\", \"type\": \"test_start\"}\npassed tests.test_resource_cleanup.SupervisedRunContainmentTest.test_a_supervised_command_ends_its_detached_descendants (1.410s)\nFORGEL_TEST_EVENT {\"duration\": 1.409743, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.SupervisedRunContainmentTest.test_a_supervised_command_ends_its_detached_descendants\", \"type\": \"test_finish\"}\nrunning tests.test_resource_cleanup.SupervisedRunContainmentTest.test_interrupted_supervision_ends_descendants_and_removes_temp_dirs\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.SupervisedRunContainmentTest.test_interrupted_supervision_ends_descendants_and_removes_temp_dirs\", \"type\": \"test_start\"}\npassed tests.test_resource_cleanup.SupervisedRunContainmentTest.test_interrupted_supervision_ends_descendants_and_removes_temp_dirs (1.743s)\nFORGEL_TEST_EVENT {\"duration\": 1.743103, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.SupervisedRunContainmentTest.test_interrupted_supervision_ends_descendants_and_removes_temp_dirs\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_resource_cleanup.WatchdogContainmentTest.test_the_watchdog_ends_a_stopped_commands_detached_and_stubborn_tree\", \"type\": \"test_start\"}\nrunning tests.test_resource_cleanup.WatchdogContainmentTest.test_the_watchdog_ends_a_stopped_commands_detached_and_stubborn_tree\npassed tests.test_resource_cleanup.WatchdogContainmentTest.test_the_watchdog_ends_a_stopped_commands_detached_and_stubborn_tree (1.327s)\nFORGEL_TEST_EVENT {\"duration\": 1.327227, \"status\": \"passed\", \"test\": \"tests.test_resource_cleanup.WatchdogContainmentTest.test_the_watchdog_ends_a_stopped_commands_detached_and_stubborn_tree\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 13 tests in 18.651s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 13, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "Process containment identifies a run's descendants by an inherited environment marker scanned from /proc on Linux and from ps environments on macOS/BSD, so it works after detachment; reaping protects live runs by owner pid plus process start signature.",
+      "Each supervised run works in a private temporary root passed to its children through TMPDIR/TMP/TEMP and removed at the end; an already-present shared tokenizer cache in the system temp directory is linked into that root so offline runs keep it.",
+      "Reaping runs automatically at the start of every supervised test or end-to-end run in the same workspace; declared e2e child environments keep the run marker so detached displays, terminals and daemons remain part of the run.",
+      "The SIGTERM-to-SIGKILL escalation pauses in cleanup are escalation steps only: they never fail or stop a run because of elapsed time and never decide a run outcome."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 96,
+      "estimated_input_tokens": 16046734,
+      "provider_input_tokens": 22200467,
+      "provider_output_tokens": 135522,
+      "cache_hit_tokens": 21958144,
+      "cache_miss_tokens": 242323,
+      "estimated_tokens": 257365,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "fac9cbbd9953353dcd30ad359de06ffdc5c9a677",
+      "head": "0b0e6e0f64c69bd372b09d01d6283823eb4d8f86",
+      "commit": "0b0e6e0f64c69bd372b09d01d6283823eb4d8f86",
+      "commits": [
+        "0b0e6e0f64c69bd372b09d01d6283823eb4d8f86"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20270101171659_fix-the-leak-of-processes-and-temporary-.md"
+  }
+}
