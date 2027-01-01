@@ -2,9 +2,10 @@
 
 These checks keep the configuration scenarios declared and executable, keep the
 locally reachable stand-in answering the engine's request with a real
-credential refusal, keep the observed setting window reading the value row
-beside its closing notice, and keep the settings panel and the configuration
-command readings naming the broken property when a behaviour regresses.
+credential refusal, keep the unconfigured state read from the state notice the
+client draws, keep the observed setting window reading the value row beside its
+closing notice, and keep the settings panel and the configuration command
+readings naming the broken property when a behaviour regresses.
 """
 
 from __future__ import annotations
@@ -397,6 +398,53 @@ class RefusingEndpointTest(unittest.TestCase):
             self.assertEqual(recorded["answered"], 401)
         finally:
             endpoint.stop()
+
+
+class StateNoticeTest(unittest.TestCase):
+    """The unconfigured state is read from the state notice the client draws."""
+
+    OPENING = "\n".join(
+        [
+            "the engine is not configured: missing or unusable: model.api_key, models.base_url, models.default.",
+            "Set model.api_key, models.base_url, models.default with /config (for example /config set model.api_key); the model endpo",
+            "int and model name have defaults or stored values, and every other setting is optional.",
+            "Available commands: /config, /help, /exit.",
+            "the engine is not configured: set model.api_key; models.base_url, models.default already satisfied by defaults or stored",
+            " values",
+            "── state ───────────────────────────────────────────────────",
+            "project: terminal e2e (from the startup folder)",
+        ]
+    )
+
+    AFTER_KEY = "\n".join(
+        [
+            "this message was not sent to the model because the engine is not configured.",
+            "Set a model key (model.api_key) with /config (for example /config set model.api_key), then send the message again.",
+            "you /tasks",
+            "this command is unavailable until the engine is configured; nothing was sent to the engine: missing or unusable: model.api_key, models.base_url, models.default.",
+            "Set model.api_key, models.base_url, models.default with /config (for example /config set model.api_key), or use /help and /exit.",
+            "the engine is not configured: set model.api_key; models.base_url, models.default already satisfied by defaults or stored values",
+            "you /config set model.api_key",
+            "model.api_key = ******** (source: stored)",
+            "the setting was changed",
+            "state: ready for the next message",
+        ]
+    )
+
+    def test_the_opening_state_notice_names_the_key_and_the_actions(self) -> None:
+        notice = Steps._state_notice(self.OPENING)
+        self.assertIn("not configured", notice)
+        self.assertIn("model.api_key", notice)
+        for action in ("/config", "/help", "/exit"):
+            with self.subTest(action=action):
+                self.assertIn(action, notice)
+
+    def test_earlier_explanations_are_not_read_as_the_state_notice(self) -> None:
+        self.assertEqual(Steps._state_notice(self.AFTER_KEY), "")
+
+    def test_a_state_notice_kept_after_the_key_is_accepted_is_found(self) -> None:
+        kept = self.AFTER_KEY + "\n" + self.OPENING
+        self.assertIn("not configured", Steps._state_notice(kept))
 
 
 class SettingWindowTest(unittest.TestCase):

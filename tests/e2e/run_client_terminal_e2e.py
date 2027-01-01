@@ -10398,6 +10398,32 @@ class Steps:
         return dict(values, FORGEL_CODE_HOME=str(client_home))
 
     @staticmethod
+    def _state_notice(screen: str) -> str:
+        """The configuration state notice the client draws, when it draws one.
+
+        The client draws the unconfigured state as a block of its own: it
+        states that the engine is not configured, names the minimal data to
+        set and lists the actions the session offers on such an engine. An
+        answer that explains why one message or command was not sent names the
+        unconfigured engine too, but it stays in the dialog as an answer; the
+        state notice is read from the block that carries the missing data and
+        the offered actions, not from every line on the screen.
+        """
+
+        rows = [row.strip() for row in screen_lines(screen)]
+        for index, row in enumerate(rows):
+            if not row.casefold().startswith("the engine is not configured:"):
+                continue
+            block: list[str] = []
+            for item in rows[index : index + 8]:
+                if not item:
+                    break
+                block.append(item)
+                if item.casefold().startswith("available commands:"):
+                    return " ".join(" ".join(block).split())
+        return ""
+
+    @staticmethod
     def _latest_window(screen: str, needle: str, after: int = 4) -> str:
         """The latest rows around the last row naming one setting."""
 
@@ -10959,19 +10985,23 @@ class Steps:
             terminal = self._session(values, self.repo, rows=40, columns=120)
             screen = self._still(terminal)
             screens.append(screen)
-            opened = _text(screen).casefold()
+            notice = self._state_notice(screen)
             self._add(
                 "configuration lifecycle: the unconfigured state names the "
                 "missing model key and the actions to use",
-                "not configured" in opened
-                and settings_store.MODEL_KEY_SETTING in opened
-                and "/config" in opened
-                and "/help" in opened
-                and "/exit" in opened,
-                "expected the opening screen to say the engine is not "
-                "configured, name %r and the /config, /help and /exit actions; "
-                "the screen shows: %s"
-                % (settings_store.MODEL_KEY_SETTING, tail(screen, 1200)),
+                "not configured" in notice
+                and settings_store.MODEL_KEY_SETTING in notice
+                and "/config" in notice
+                and "/help" in notice
+                and "/exit" in notice,
+                "expected the client's unconfigured state notice to say the "
+                "engine is not configured, name %r and the /config, /help and "
+                "/exit actions; the state notice is %r and the screen shows: %s"
+                % (
+                    settings_store.MODEL_KEY_SETTING,
+                    notice,
+                    tail(screen, 1200),
+                ),
             )
 
             self._submit_typed(terminal, "/help")
@@ -11156,7 +11186,7 @@ class Steps:
             configured = settings_store.configuration_report(
                 home=home, environ={}
             )
-            notice_gone = "not configured" not in _text(screen).casefold()
+            notice = self._state_notice(screen)
             self._add(
                 "configuration lifecycle: after the key is accepted the client "
                 "reports the engine as configured and the engine's own state "
@@ -11170,15 +11200,15 @@ class Steps:
                 in self._latest_window(
                     screen, settings_store.MODEL_KEY_SETTING
                 ).casefold()
-                and notice_gone,
+                and not notice,
                 "expected the accepted key to be stored in the engine, the "
                 "client to report the engine configured and its unconfigured "
-                "notice to be gone; the engine report says configured=%s "
-                "missing=%s, the notice is gone: %s, and the screen shows: %s"
+                "state notice to be gone; the engine report says configured=%s "
+                "missing=%s, the state notice is %r, and the screen shows: %s"
                 % (
                     configured.configured,
                     ", ".join(configured.missing) or "none",
-                    notice_gone,
+                    notice,
                     tail(screen, 1100),
                 ),
             )
