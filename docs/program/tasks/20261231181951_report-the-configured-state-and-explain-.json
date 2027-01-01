@@ -102,7 +102,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -139,11 +139,15 @@
     {
       "status": "running",
       "at": "2027-01-01T05:10:58+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T05:17:45+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2027-01-01T04:11:22+00:00",
-  "finished_at": "2027-01-01T05:10:57+00:00",
+  "finished_at": "2027-01-01T05:17:44+00:00",
   "result": {
     "summary": "Addressed the reviewer's remaining failure and kept the task's finished work.\n\n- tests/test_sqlite_requirement.py: the doctor diagnostic tests now set up a configured engine under the accepted definition — `_doctor_environment` stores a `model.api_key` secret, matching how tests/test_doctor.py was reconciled. All storage-library assertions (OK/WARN sqlite lines, version, refusal message, no ledger created, exit codes) are unchanged.\n- src/forgel/model.py: the real HTTP error responses for refused-credential (401/403), non-model address (404), retryable and other HTTP failures are now closed before the explanation is raised, so no unclosed-socket/HTTPError ResourceWarning leaks from the new real-endpoint tests into other in-process tests (this had broken the recorded command-forwarding baseline when task tests ran in one process).\n\nVerified with the task test command (54 tests, all pass), the affected model/contract/i18n modules (100 tests, all pass), and `compileall`. Also ran the whole main repository unit suite: 2925 tests, 2923 passed; the only 2 failures are environment-sensitive timing tests unrelated to this change (tests/test_client_remote_access.py::RemoteClientTest.test_remote_operation_streams_past_the_connect_wait and tests/test_watchdog.py::WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks), which fail identically in isolation and touch no code changed by this task. tests/test_sqlite_requirement.py and tests/test_doctor.py pass in full.",
     "files_changed": [
@@ -864,7 +868,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "feedback": [
