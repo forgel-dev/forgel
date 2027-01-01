@@ -1,0 +1,131 @@
+{
+  "id": "20270101171700_prove-configuration-from-the-client-and-",
+  "title": "Prove configuration from the client and the broken key/endpoint explanation in declared real-terminal scenarios",
+  "spec": "docs/program/specs/20270101171700_prove-configuration-from-the-client-and-.md",
+  "summary": "The declared real-terminal scenarios prove configuration from the client and the broken key/endpoint explanation from a real failing model call: the unconfigured state with only /config, /help and /exit, the explanation that free text was not sent to the model, the client reporting the engine configured once the key is accepted, a message reaching the model, setting origins and reset, and the broken pair explanation naming the key and address — deterministically, each from freshly reset state, with no duration budget and without removing or weakening any scenario. This is the rework of the release's running real-terminal proof task, carried into this plan; it runs after the engine and client fixes it proves.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The unconfigured engine on a real terminal",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "From unconfigured to configured",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "title": "Where a setting's value comes from",
+      "requirements": [
+        6
+      ],
+      "acceptance": [
+        5
+      ]
+    },
+    {
+      "title": "The broken key and endpoint pair from a real failing call",
+      "requirements": [
+        7,
+        8
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "title": "Determinism, no duration budget, nothing weakened, documentation",
+      "requirements": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "acceptance": [
+        9,
+        10,
+        11,
+        12
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "20270101144603_engine-owned-runtime-settings-and-config",
+  "plan_goal": "Engine-owned runtime settings and configuration from Forgel Code",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 8,
+  "external_dependencies": [
+    {
+      "name": "Model provider chat-completions API reached under a configured base address ending in /v1",
+      "interface": "The scenario's local stand-in (RefusingModelEndpoint in tests/e2e/run_client_terminal_e2e.py, started by Steps.broken_key_endpoint) is an in-process Python-stdlib HTTP server bound to 127.0.0.1 on an ephemeral port whose base address ends in /v1. The scenario configures model.api_key = BROKEN_SECRET (M4K9T2V7X3Q8P5R1) and models.base_url = <that address> from the installed client on the real terminal, then sends BROKEN_MESSAGE. The engine's daemon makes its real HTTP POST to f\"{base_url}/chat/completions\" with 'Authorization: Bearer <key>'; the stand-in really reads the request, records method/path/authorization, and answers HTTP 401 with a JSON error body {\"error\": {\"message\": \"...\", \"type\": \"invalid_request_error\", \"code\": \"invalid_api_key\"}}. The engine routes 401/403 to _key_endpoint_explanation and does not retry, so the terminal shows the key/endpoint explanation naming model.api_key, models.base_url and the address in use without the key value. Deterministic: loopback only, ephemeral port, stdlib-only, no sleeps, no randomness, no network (environment.yaml line 211: 'No scenario touches the network, Docker or cloud resources').",
+      "docs": "docs/engine-behaviour.md section 3 'Model communication' -> 'A key/endpoint pair that does not work' (lines 529-538); tests/e2e/README.md lines 622-654 (configuration_lifecycle and broken_key_endpoint); tests/model_endpoint_stub.py module docstring lines 1-25 (the exact wire contract the engine speaks: URL f\"{base_url}/chat/completions\", headers Content-Type/Authorization Bearer, 401 and 404 not retried, only 429/500/502/503/504 are).",
+      "mode": "direct",
+      "evidence": "environment.yaml lines 108-113 declares the scenario: 'broken_key_endpoint, which configures from the client a model key and a locally reachable model service address that really answers the engine's model request and refuses the presented credential'. src/forgel/model.py:409 request_url = f\"{cfg.base_url.rstrip('/')}/chat/completions\"; :419-426 the request headers ('Content-Type: application/json', f\"Authorization: Bearer {self.config.api_key}\"); :444-452 HTTP 401/403 -> ModelError(_key_endpoint_explanation(base_url, _credential_refused_detail(code))); :453-461 404 -> 'the address does not serve a model'; :78-97 _key_endpoint_explanation('the model key and endpoint pair does not work: one of the two is specified incorrectly; check <model.api_key> and <models.base_url> (address in use: ...)'). tests/e2e/README.md:639-654 'where the address is a locally reachable stand-in for the external model service that really answers the engine's request and refuses the presented credential ... the recorded requests show the request really arrived and was refused'. tests/model_endpoint_stub.py:1-25 'The model service is genuinely external: the environment contract keeps every run off the network ... this single external call is stubbed. The stub is stdlib-only, binds 127.0.0.1 on an ephemeral port'. tests/test_client_terminal_configuration.py:368-400 RefusingEndpointTest asserts RefusingModelEndpoint's address starts with 'http://127.0.0.1:' and ends with '/v1', answers POST .../chat/completions with HTTPError code 401, and records method, path, authorization and answered=401. Scenario declaration: tests/e2e/run_client_terminal_e2e.py:499-502 (BROKEN_SECRET, BROKEN_MESSAGE), :592 SCENARIOS includes 'broken_key_endpoint', environment.yaml:227 lists it in e2e_scenarios.",
+      "stub": ""
+    },
+    {
+      "name": "Xvfb (X virtual framebuffer)",
+      "interface": "Provided by the project's own environment image (environment/Dockerfile line 23 installs xvfb) and required on the host by the gate. tests/e2e/terminal_driver.py:1002-1007 checks shutil.which('Xvfb') and raises GateError('Xvfb is not installed, so no real terminal can be driven') when it is absent; :1018-1027 starts it as a private display per scenario: subprocess ['Xvfb', display, '-screen', '0', '1280x960x24'] with start_new_session=True and output to a log file that never fills; :1062-1073 waits for the display by probing the X handshake on /tmp/.X11-unix/X<n> or 127.0.0.1:6000+n within a bounded budget (:485-535). The display name is chosen by the scenario (Steps.displays) and passed to xterm with -display and to the client environment as DISPLAY. The driver loads the machine's own libX11/libXtst through ctypes for real key, pointer and selection events.",
+      "docs": "tests/e2e/terminal_driver.py module docstring lines 1-13 ('Xvfb provides a display of the run's own and xterm the terminal'); tests/e2e/README.md lines 355-432 ('a real display with a real terminal emulator on it', 'Nothing on the terminal is simulated'); environment/Dockerfile lines 16-24 documents why the image carries the private X display.",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile:21-24 'RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates xvfb xterm xfonts-base libx11-6 libxtst6' with the comment 'the client terminal gate drives an installed client inside a real interactive terminal: a private X display, a terminal emulator, its fonts and the X11 client library its driver loads'. environment.yaml:8-88 describes the real-terminal commands and the Xvfb+xterm stack; environment.yaml:99-130 declares configuration_lifecycle, broken_key_endpoint, settings_panel, configuration_commands; environment.yaml:210-213 'Every scenario starts from a fresh engine home ... No scenario touches the network, Docker or cloud resources'. tests/e2e/terminal_driver.py:1018-1022 the 'Xvfb' command line, :1028 DISPLAY=display, TERM='xterm', :503-535 socket-based X handshake probe, :1062-1073 bounded display start wait.",
+      "stub": ""
+    },
+    {
+      "name": "xterm (real terminal emulator)",
+      "interface": "Provided by the environment image (environment/Dockerfile line 23 installs xterm and xfonts-base) and required on the host: tests/e2e/terminal_driver.py:1002-1007 raises GateError when shutil.which('xterm') is None. Terminal.__init__ (:1029-1050) starts the gate's program inside a real emulator: ['xterm', '-display', display, '-geometry', f'{columns}x{rows}', '-xrm', 'XTerm*VT100.Translations: #override <Shift Ctrl C/V for copy-selection(CLIPBOARD)/insert-selection(CLIPBOARD), Shift Ctrl F5/F6 for select-start/select-extend/select-end(PRIMARY)>', '-e', *command] with cwd and env {DISPLAY, TERM: xterm}, start_new_session=True. Keystrokes, pointer drags, wheel turns, resizes and interrupts are delivered as real X events through the host's libX11/libXtst (ctypes), and the screen is judged only from what the terminal draws and publishes: rows are read back by making a real selection and reading the selection the terminal filled. Terminal sessions and displays are torn down after each scenario (terminate_process_tree, :405-433).",
+      "docs": "tests/e2e/terminal_driver.py module docstring lines 1-13 ('xterm the terminal ... The screen is read back by selecting the window with a real pointer drag and reading the selection the terminal published, so what is judged is what the terminal shows and holds'); tests/e2e/README.md lines 380-385 ('Nothing on the terminal is simulated. Keystrokes, pointer drags and releases, wheel turns, window resizes and interrupts are delivered to the session as real terminal events ... the terminal's own selection ... the clipboard the terminal filled'); FORGEL.md 'End-to-end verification is the real user experience (D-112)' (an interactive console product is verified as a real interactive session).",
+      "mode": "direct",
+      "evidence": "environment/Dockerfile:21-24 installs xterm and xfonts-base with libx11-6 and libxtst6 for the real-terminal gate. tests/e2e/terminal_driver.py:1002-1007 the installed-program check for 'Xvfb' and 'xterm'; :1028-1050 the exact xterm invocation with -display, -geometry, the copy/paste key translations and -e <command>; :1051-1053 opens the X11 client library and focuses the terminal window; :1097-1109 selects the terminal's own top-level window on the display. Scenario declaration: environment.yaml:227 lists configuration_lifecycle, broken_key_endpoint, settings_panel and configuration_commands in the run_client_terminal_e2e.py e2e_scenarios command; tests/e2e/README.md:622-680 documents both configuration scenarios on 'the installed client in a real terminal against a real engine'.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "configuration_lifecycle",
+        "broken_key_endpoint"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "pending",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2027-01-01T17:17:01+00:00"
+    }
+  ],
+  "created_at": "2027-01-01T17:17:01+00:00",
+  "started_at": "",
+  "finished_at": "",
+  "result": {
+    "summary": "plan note: the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src"
+  }
+}
