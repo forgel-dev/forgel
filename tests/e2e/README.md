@@ -637,9 +637,11 @@ The run also proves configuration from the client and the broken key/endpoint
 explanation on the real terminal against a real engine. The
 `configuration_lifecycle` scenario starts one continuous interactive session
 against a fresh engine holding no model key: the opening screen states that the
-engine is not configured, names the model key to set and the configuration,
-help and exit actions; the help action lists every action the session offers
-with what each does and a listed settings action is exercised successfully;
+engine is not configured, names the data the engine itself reports as missing
+and the configuration, help and exit actions, and shows no setting as missing
+that the engine does not report as missing; the help action lists every action
+the session offers with what each does and a listed settings action is exercised
+successfully;
 free text is explained as not sent to the model with no model request and the
 session stays usable; the model key is entered through the client's settings
 with no character of the value drawn while it is typed, after which the client
@@ -654,12 +656,15 @@ own state holding no old stored value afterwards. The `broken_key_endpoint`
 scenario configures a model key and a model service address from the client,
 where the address is a locally reachable stand-in for the external model
 service that really answers the engine's request and refuses the presented
-credential; an ordinary message makes the engine's real model call and the
+credential; the engine's own state holds both values and counts as configured;
+an ordinary message makes the engine's real model call and the
 terminal shows the clear explanation that the key and address pair does not
 work and that one of the two is specified incorrectly, naming the pair and the
 address instead of a generic model failure, while the recorded requests show
 the request really arrived and was refused, and a following action in the same
-session still works. Both start from fully reset state of their own, run on the
+session still works, and the configured key appears on no terminal screen, in
+no answer, in no stored conversation transcript and in no input history. Both
+start from fully reset state of their own, run on the
 installed client in a real terminal against a real engine, give the same
 outcome alone or in any order with the other scenarios, and fail naming the
 broken property on regression. The shared run's engine carries a model key so

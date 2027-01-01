@@ -10419,6 +10419,91 @@ class Steps:
         return ""
 
     @staticmethod
+    def _notice_missing(notice: str) -> tuple[str, ...]:
+        """The setting names a state notice presents as missing or unusable."""
+
+        text = " ".join(str(notice).split()).casefold()
+        marker = "missing or unusable:"
+        if marker not in text:
+            return ()
+        listed = text.split(marker, 1)[1].split(". ", 1)[0].rstrip(".")
+        return tuple(
+            item.strip() for item in listed.split(",") if item.strip()
+        )
+
+    @classmethod
+    def _notice_agrees(
+        cls, notice: str, report: settings_store.ConfigurationReport
+    ) -> bool:
+        """Whether a state notice presents exactly the engine's missing data."""
+
+        if not notice:
+            return False
+        text = " ".join(str(notice).split()).casefold()
+        missing = tuple(str(key).casefold() for key in report.missing)
+        if not all(key in text for key in missing):
+            return False
+        presented = cls._notice_missing(notice)
+        if [key for key in presented if key not in missing]:
+            return False
+        satisfied = tuple(
+            str(item.key).casefold()
+            for item in report.requirements
+            if item.satisfied
+        )
+        for sentence in re.split(r"\.(?:\s|$)", text):
+            claims_missing = any(
+                word in sentence
+                for word in ("missing", "unusable", "not set")
+            )
+            if claims_missing and any(key in sentence for key in satisfied):
+                return False
+        return True
+
+    @staticmethod
+    def _help_listing(screen: str) -> list[tuple[str, str]]:
+        """Every action the help listing states and the description it gives."""
+
+        rows = [row.strip() for row in screen_lines(screen)]
+        try:
+            start = next(
+                index
+                for index, row in enumerate(rows)
+                if row.casefold() == "commands:"
+            )
+        except StopIteration:
+            return []
+        actions: list[list[str]] = []
+        stop = (
+            "state:",
+            "── ",
+            "in progress:",
+            "completed ",
+            "project:",
+            "no task",
+            "release:",
+            "┌",
+            "│",
+            "└",
+            "• ",
+            "▸ ",
+        )
+        for row in rows[start + 1 :]:
+            if not row:
+                continue
+            if row.startswith(stop):
+                break
+            if " — " in row:
+                left, description = row.split(" — ", 1)
+                token = left.strip().split()[0] if left.strip() else ""
+                actions.append([token.rstrip(","), description.strip()])
+            elif row.startswith("/"):
+                actions.append([row.split()[0].rstrip(","), ""])
+            elif actions:
+                actions[-1][1] = (actions[-1][1] + row).strip()
+        return [(name, description) for name, description in actions]
+
+    @staticmethod
     def _latest_window(screen: str, needle: str, after: int = 4) -> str:
         """The latest rows around the last row naming one setting."""
 
@@ -10985,17 +11070,41 @@ class Steps:
                 "configuration lifecycle: the unconfigured state names the "
                 "missing model key and the actions to use",
                 "not configured" in notice
+                and all(key in notice for key in fresh.missing)
                 and settings_store.MODEL_KEY_SETTING in notice
                 and "/config" in notice
                 and "/help" in notice
                 and "/exit" in notice,
                 "expected the client's unconfigured state notice to say the "
-                "engine is not configured, name %r and the /config, /help and "
+                "engine is not configured, name %s and the /config, /help and "
                 "/exit actions; the state notice is %r and the screen shows: %s"
                 % (
-                    settings_store.MODEL_KEY_SETTING,
+                    ", ".join(fresh.missing) or "the missing data",
                     notice,
                     tail(screen, 1200),
+                ),
+            )
+            presented = self._notice_missing(notice)
+            stray = [key for key in presented if key not in fresh.missing]
+            self._add(
+                "configuration lifecycle: the unconfigured state the client "
+                "shows agrees with the engine's own configuration report",
+                self._notice_agrees(notice, fresh),
+                "expected the client's state notice to present no setting the "
+                "engine does not report as missing; the screen shows: %s; the "
+                "engine reports missing %s and satisfied %s; the notice presents "
+                "%s; the state notice is %r"
+                % (
+                    tail(screen, 1200),
+                    ", ".join(fresh.missing) or "nothing",
+                    ", ".join(
+                        str(item.key)
+                        for item in fresh.requirements
+                        if item.satisfied
+                    )
+                    or "nothing",
+                    ", ".join(stray) or "nothing beyond the engine report",
+                    notice,
                 ),
             )
 
@@ -11013,21 +11122,32 @@ class Steps:
             help_rows = [
                 row.strip() for row in screen_lines(screen) if row.strip()
             ]
+            help_actions = self._help_listing(screen)
+            described = dict(help_actions)
             listed = ("/config", "/help", "/exit", "/status", "/tasks", "/use")
-            described: list[str] = []
-            for command in listed:
-                row = next(
-                    (item for item in help_rows if command in item), ""
-                )
-                rest = row.split(command, 1)[1].strip() if command in row else ""
-                described.append(command if rest else "")
+            undescribed = [
+                name for name, description in help_actions
+                if not name or not description
+            ]
+            missing_listed = [
+                command for command in listed if not described.get(command)
+            ]
             self._add(
                 "configuration lifecycle: the help action lists the actions "
                 "the session offers with what each does",
-                all(described),
-                "expected the help listing to name %s and describe what each "
-                "one does; the rows it drew are: %s"
-                % (", ".join(listed), " | ".join(help_rows[:24]) or "none"),
+                bool(help_actions)
+                and not undescribed
+                and not missing_listed,
+                "expected the help listing to name every offered action with a "
+                "description, including %s; action rows without a description: "
+                "%s; expected actions missing or without a description: %s; "
+                "the rows it drew are: %s"
+                % (
+                    ", ".join(listed),
+                    ", ".join(undescribed) or "none",
+                    ", ".join(missing_listed) or "none",
+                    " | ".join(help_rows[:24]) or "none",
+                ),
             )
             self._submit_typed(
                 terminal, "/config get " + settings_store.MODEL_ADDRESS_SETTING
@@ -11547,8 +11667,15 @@ class Steps:
             },
         )
         # The failing call goes to the provider path, not the local bridge, so
-        # the provider's peak-hour pause must not hold the request.
+        # the provider's peak-hour pause must not hold the request. The
+        # project's own stored policy overrides the runtime setting, so the
+        # scenario's project pins it to always, as the unit fixtures do.
         values["FORGEL_PEAK_POLICY"] = "always"
+        config_store.set_project_value(
+            self.fixture.selected_layout.control,
+            "models.peak_policy",
+            "always",
+        )
         client_home = Path(values["FORGEL_CODE_HOME"])
         endpoint = RefusingModelEndpoint()
         endpoint.start()
@@ -11585,21 +11712,56 @@ class Steps:
             configured = settings_store.configuration_report(
                 home=home, environ={}
             )
+            address_entry = settings_store.resolve(
+                settings_store.MODEL_ADDRESS_SETTING, home=home, environ={}
+            )
+            key_entry = settings_store.resolve(
+                settings_store.MODEL_KEY_SETTING, home=home, environ={}
+            )
+            notice = self._state_notice(screen)
+            key_stored = (
+                key_entry.source == settings_store.STORED
+                and str(key_entry.value) == BROKEN_SECRET
+            )
+            address_configured = (
+                address_entry.source == settings_store.STORED
+                and str(address_entry.value) == endpoint.address
+            )
             self._add(
                 "broken key/endpoint: the client configures the model key and "
                 "a model service address that really answers and refuses the "
                 "credential",
                 configured.configured
-                and settings_store.MODEL_ADDRESS_SETTING in screen
+                and address_configured
+                and key_stored
+                and endpoint.address
+                in self._latest_window(
+                    screen, settings_store.MODEL_ADDRESS_SETTING
+                )
+                and CONFIG_MASK
+                in self._latest_window(
+                    screen, settings_store.MODEL_KEY_SETTING
+                )
+                and not notice
                 and not secret_appears(screens, BROKEN_SECRET),
-                "expected the client to configure %r and %r and the engine to "
-                "count as configured; the engine report says configured=%s "
-                "missing=%s, the last screen shows: %s"
+                "expected the client to configure %r and %r in the engine and "
+                "the engine to count as configured; the engine report says "
+                "configured=%s missing=%s; the engine reports %s source %r "
+                "value %r stored=%s; the key source is %r and holds the "
+                "configured secret: %s; the state notice is %r; the last "
+                "screen shows: %s"
                 % (
                     settings_store.MODEL_KEY_SETTING,
                     settings_store.MODEL_ADDRESS_SETTING,
                     configured.configured,
                     ", ".join(configured.missing) or "none",
+                    settings_store.MODEL_ADDRESS_SETTING,
+                    address_entry.source,
+                    address_entry.value,
+                    address_entry.stored,
+                    key_entry.source,
+                    key_stored,
+                    notice,
                     tail(screen, 1000),
                 ),
             )
@@ -11693,6 +11855,29 @@ class Steps:
                 and not terminal.ended(timeout=0.2),
                 "expected the session to keep its prompt and answer the next "
                 "action; the screen shows: %s" % tail(screen, 1000),
+            )
+            conversation_layout = self.fixture.selected_layout
+            conversation_texts = self._tree_texts(conversation_layout.root)
+            conversation_texts += self._tree_texts(self.repo)
+            client_texts = self._tree_texts(client_home)
+            self._add(
+                "broken key/endpoint: the configured key appears on no terminal "
+                "screen, in no answer, in no stored conversation transcript and "
+                "in no input history",
+                not secret_appears(screens, BROKEN_SECRET)
+                and not secret_appears(self.bridge.prompts, BROKEN_SECRET)
+                and not secret_appears(client_texts, BROKEN_SECRET)
+                and not secret_appears(conversation_texts, BROKEN_SECRET),
+                "expected the configured secret to appear nowhere in the "
+                "session's observations; the terminal screens observed: %d; "
+                "the model prompts: %d; the client home files: %d; the project "
+                "files: %d"
+                % (
+                    len(screens),
+                    len(self.bridge.prompts),
+                    len(client_texts),
+                    len(conversation_texts),
+                ),
             )
         finally:
             if terminal is not None:

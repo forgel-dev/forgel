@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
@@ -445,6 +446,99 @@ class StateNoticeTest(unittest.TestCase):
     def test_a_state_notice_kept_after_the_key_is_accepted_is_found(self) -> None:
         kept = self.AFTER_KEY + "\n" + self.OPENING
         self.assertIn("not configured", Steps._state_notice(kept))
+
+    def test_the_missing_settings_are_read_as_the_notice_presents_them(self) -> None:
+        self.assertEqual(
+            Steps._notice_missing(self.OPENING),
+            ("model.api_key", "models.base_url", "models.default"),
+        )
+        corrected = (
+            "the engine is not configured: missing or unusable: model.api_key. "
+            "Set model.api_key with /config. Available commands: /config, "
+            "/help, /exit."
+        )
+        self.assertEqual(Steps._notice_missing(corrected), ("model.api_key",))
+        self.assertEqual(Steps._notice_missing("the engine is ready"), ())
+
+    def test_a_notice_agrees_only_with_the_engine_s_reported_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            report = settings_store.configuration_report(
+                home=Path(raw), environ={}
+            )
+        self.assertFalse(report.configured)
+        self.assertEqual(
+            tuple(report.missing), (settings_store.MODEL_KEY_SETTING,)
+        )
+        corrected = (
+            "the engine is not configured: missing or unusable: model.api_key. "
+            "Set model.api_key with /config. Available commands: /config, "
+            "/help, /exit."
+        )
+        self.assertFalse(Steps._notice_agrees(self.OPENING, report))
+        self.assertTrue(Steps._notice_agrees(corrected, report))
+        self.assertFalse(Steps._notice_agrees("", report))
+
+
+HELP_SCREEN = "\n".join(
+    [
+        "── answer ──────────────────────────────────────────────────",
+        "commands:",
+        "  /config [list | get <key> | set <key> <value> | unset <key>] — show or change the engine's runtime settings",
+        "  /help — list the commands this session offers",
+        "  /exit — end the session",
+        "  /pause — pause the engine's work",
+        "  /plan — ask the engine to plan the work",
+        "  /resume — start or resume the engine's work",
+        "  /status — show the engine's work status",
+        "  /task — show one task from the engine",
+        "  /tasks — list the tasks from the engine",
+        "  /use — select the active project in the engine",
+        "  bye, exit, leave, quit — end the session with a s",
+        "ession-ending word",
+        "state: ready for the next message",
+    ]
+)
+
+
+class HelpListingTest(unittest.TestCase):
+    """The help listing reads every offered action with its description."""
+
+    def test_every_offered_action_is_read_with_its_description(self) -> None:
+        actions = dict(Steps._help_listing(HELP_SCREEN))
+        for command in (
+            "/config",
+            "/help",
+            "/exit",
+            "/pause",
+            "/plan",
+            "/resume",
+            "/status",
+            "/task",
+            "/tasks",
+            "/use",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, actions)
+                self.assertTrue(actions[command])
+
+    def test_the_wrapped_session_ending_row_keeps_its_description(self) -> None:
+        actions = dict(Steps._help_listing(HELP_SCREEN))
+        self.assertIn("bye", actions)
+        self.assertIn("session-ending word", actions["bye"])
+
+    def test_an_action_without_a_description_is_read_as_undescribed(self) -> None:
+        screen = "\n".join(
+            [
+                "commands:",
+                "/config",
+                "/help — list the commands this session offers",
+                "state: ready for the next message",
+            ]
+        )
+        self.assertEqual(
+            Steps._help_listing(screen),
+            [("/config", ""), ("/help", "list the commands this session offers")],
+        )
 
 
 class SettingWindowTest(unittest.TestCase):

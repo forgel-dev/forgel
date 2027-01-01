@@ -101,7 +101,9 @@
 # afterwards, and the access token's secret appears on no terminal screen and in
 # no recorded observation. The same gate declares `configuration_lifecycle`, one
 # continuous real-terminal session against a fresh engine with no model key that
-# proves the unconfigured state and its actions, the help listing and one listed
+# proves the unconfigured state and its actions, that the state shown agrees with
+# the engine's own configuration report and presents no setting as missing that
+# the engine does not report, the help listing and one listed
 # action, the free-text explanation with the session still usable, entering the
 # model key without echo and the transition to a configured engine, a message
 # reaching the model, the secret appearing nowhere on the terminal, in an answer,
@@ -111,6 +113,7 @@
 # default in the engine's own state; and `broken_key_endpoint`, which configures
 # from the client a model key and a locally reachable model service address that
 # really answers the engine's model request and refuses the presented credential,
+# with the engine's own state holding both and counting as configured,
 # proving from that real failing call that the owner sees the clear explanation
 # that the key and address pair does not work and that one of the two is
 # specified incorrectly, and that the session stays usable. Both scenarios are
