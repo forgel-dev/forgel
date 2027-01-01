@@ -1,0 +1,918 @@
+{
+  "id": "20270101171659_explain-a-broken-model-key-and-endpoint-",
+  "title": "Explain a broken model key and endpoint pair from a real client session",
+  "spec": "docs/program/specs/20270101171659_explain-a-broken-model-key-and-endpoint-.md",
+  "summary": "In a real client session the client reports the engine as configured exactly as the engine reports it, stores the model key and model address through the engine, sends the owner's free text to the engine instead of refusing it locally, and shows the engine's explanation that the key and endpoint pair does not work and that one of the two is specified incorrectly instead of a generic failure; the session stays usable afterwards. Needed because the real-terminal run shows the client not treating the engine as configured after the key is accepted, the configured model address receiving no request, and the owner never seeing the explanation.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The session's configuration state follows the engine's own report",
+      "requirements": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "title": "Model key and address stored by the engine and owner free text delivered",
+      "requirements": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "title": "A broken model key and endpoint pair explained in the session",
+      "requirements": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "title": "Real-terminal proof, preservation of existing checks and thin-client scope",
+      "requirements": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "acceptance": [
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_unconfigured"
+  ],
+  "assumptions": [],
+  "plan_id": "20270101144603_engine-owned-runtime-settings-and-config",
+  "plan_goal": "Engine-owned runtime settings and configuration from Forgel Code",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 5,
+  "external_dependencies": [
+    {
+      "name": "External model service",
+      "interface": "Available in this environment through local test services already present in the project's engine repository (main), declared by the project's environment contract. The client repository (code) never calls the service itself: it stores model.api_key and models.base_url through the engine's daemon API and shows the engine's explanation verbatim. (1) Real-terminal gate fixture: `tests/e2e/run_client_terminal_e2e.py::RefusingModelEndpoint` in the engine repository — `endpoint.start()`, `endpoint.address` is `http://127.0.0.1:<ephemeral port>/v1`; a POST to `address + '/chat/completions'` with `Authorization: Bearer <key>` is answered 401 (credential refused) and recorded in `endpoint.requests` as {'method','path','authorization','answered'}; `endpoint.stop()`. It is the locally reachable stand-in used by the declared scenario `broken_key_endpoint`. (2) Engine unit-test fixture: `tests/model_endpoint_stub.py::LocalModelEndpoint` in the engine repository — stdlib-only, binds 127.0.0.1 on an ephemeral port, `base_url` (`/v1`) answers the engine's chat-completions request and refuses any credential other than `expected_key` with 401, `wrong_base_url` (`/v1-other`) answers 404, `requests` records each call. Used by `tests/test_key_endpoint_failure.py` (e.g. `client.complete([ModelMessage('user','hello')])` with FORGEL_MODEL_API_KEY='wrong-key' raises ModelError containing 'model key and endpoint pair does not work' and 'one of the two is specified incorrectly', after exactly one request). (3) For the client's own unit tests in repository `code` no model service is contacted at all: the client is exercised against the stand-in engine script `STUB_ENGINE` and `tests/fake_daemon.py` / `tests/settings_engine.py`, asserting the client presents the engine's broken-pair explanation (code/tests/test_unconfigured.py, BROKEN_PAIR constant, lines 40-59).",
+      "docs": "Specification docs: OpenAI chat-completions API reference https://platform.openai.com/docs/api-reference/chat. Repository sources of the contract: tests/model_endpoint_stub.py module docstring (lines 1-25) states the exact wire contract it answers and cites the engine source: request URL `f\"{base_url.rstrip('/')}/chat/completions\"` (src/forgel/model.py:0409), headers `Content-Type: application/json` + `Authorization: Bearer <key>` (src/forgel/model.py:0419-0426), body {model, messages, temperature} plus tools/tool_choice, and that 401 (wrong key) and 404 (address not served) are not retried while only 429/500/502/503/504 are. The engine produces the owner-visible explanation at src/forgel/model.py:0402-0408 (`_key_endpoint_explanation`). The client-side contract (the client uses no other engine interface and never imports the engine) is recorded in code/docs/engine-contract.md, sections 5-7.",
+      "mode": "direct",
+      "evidence": "1) environment.yaml (project environment contract, engine repository), e2e scenario declaration, lines 0108-0114: '`broken_key_endpoint`, which configures from the client a model key and a locally reachable model service address that really answers the engine's model request and refuses the presented credential, proving from that real failing call that the owner sees the clear explanation that the key and address pair does not work and that one of the two is specified incorrectly, and that the session stays usable'; line 0227 lists `broken_key_endpoint` among the scenarios selected by name of the `run_client_terminal_e2e.py` gate; lines 0211-0213: 'No scenario touches the network, Docker or cloud resources' — so the external service is reached only through the local stand-in. 2) tests/e2e/run_client_terminal_e2e.py module docstring lines 18-20: 'Only the answer of the external model service the engine depends on is supplied from outside the stack, through the engine's documented file bridge.' 3) tests/test_client_terminal_configuration.py lines 368-400 (class RefusingEndpointTest): the local stand-in `RefusingModelEndpoint` really answers the engine's request with a 401 refusal, `endpoint.address` starts with `http://127.0.0.1:` and ends with `/v1`, records {'method','path','authorization','answered'}. 4) tests/model_endpoint_stub.py lines 1-25 and 122-135, 222-302: `LocalModelEndpoint` — 'A running local endpoint standing in for the external model service', 401 `Incorrect API key provided.` (code `invalid_api_key`), 404 `Resource not found`, `expected_key`, `base_url`, `wrong_base_url`, `requests`; lines 1-5: 'The model service is genuinely external: the environment contract keeps every run off the network ... so this single external call is stubbed.' 5) tests/test_key_endpoint_failure.py lines 39-70: the real request path against `LocalModelEndpoint` yields 'model key and endpoint pair does not work' + 'one of the two is specified incorrectly' naming model.api_key and models.base_url. 6) code/docs/engine-contract.md lines 022-024 and 212-234: the client's only engine interfaces are the installer, `forgel version --json`, the daemon life-cycle commands and the daemon API through the SDK, including `settings-state/get/set/unset` — so the model key and model address are stored through the engine and the model service is never called by the client.",
+      "stub": ""
+    }
+  ],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "configuration_lifecycle",
+        "broken_key_endpoint"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2027-01-01T17:17:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T19:29:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T19:55:01+00:00"
+    }
+  ],
+  "created_at": "2027-01-01T17:17:01+00:00",
+  "started_at": "2027-01-01T19:29:02+00:00",
+  "finished_at": "2027-01-01T19:55:00+00:00",
+  "result": {
+    "summary": "Corrected the Forgel Code client so its configuration state never invents a missing model key and always follows the engine's own report, and so the broken key/endpoint explanation stays readable.\n\nChanges:\n- forgel_code/config.py: the configuration report no longer fills in `model.api_key` when an unconfigured report names no missing setting; a settings listing now yields a state only when its model key entry actually reports presence (`present`, `value`, `stored` or `source`). A listing without that report (empty catalog, absent key entry, or an entry that states no presence) is treated as no state rather than as \"unconfigured with a missing model key\".\n- forgel_code/interactive.py: `refresh_configuration` treats a failed or incomplete refresh as unknown state (clears the unconfigured notice, never flips back to unconfigured, keeps the engine's own failure when one was given and the call is not quiet); it only drops the earlier failure when the listing actually produced a state. Added neutral unconfigured wording (all four session languages) used when the engine reports unconfigured without naming a missing setting, so the client never names a setting the engine did not report. `show_failure` now redacts the engine's quoted failure with a `keep_places` rule that leaves dotted setting names and http(s) addresses visible while every real secret value is still masked; the rest of the display masking is unchanged.\n- tests/test_unconfigured.py: updated two expectations that encoded the old invented-key behaviour, and added checks for an answer without configuration state, a listing without a key report, a key entry without presence, a failed refresh after a configured engine, a failed state report with an incomplete listing, neutral wording in all languages, an explanation with the address in use surviving wrapping and masking, a masking-hostile wording that still hides a secret while keeping setting names and the address, a non-broken model failure on both surfaces, and the key value staying out of screen, notices, kept conversation and input history after the broken-pair explanation.\n- README.md: described the corrected state reading (listing-based state, no invented missing setting, unknown state) consistently with the delivered behaviour.\n\nVerification: ran `python3 -m unittest tests.test_unconfigured` and the related modules (test_config, test_cli, test_cli_extra, test_interactive, test_localization, test_live_work, test_session_stream, test_slash, test_sent_message_visible, test_session_commands, test_redact*, test_retained_text); all passed.",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
+    "files_changed": [
+      "README.md",
+      "forgel_code/config.py",
+      "forgel_code/interactive.py",
+      "tests/test_unconfigured.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact; samples=['the model key and endpoint pair does not work: one of the two (model.api_key or models.base_url) is specified incorrectly; address in use: https://wrong.example/v1','model_config_error: the model key and endpoint pair does not work: one of the two (model.api_key or models.base_url) is specified incorrectly; the address in use is https://wrong.example/v1','the model key and endpoint pair does not work: check model.api_key and models.base_url, the model address in use is http://127.0.0.1:8123/v1','the model call failed: the model key and endpoint pair does not work. One of the two is specified incorrectly: model.api_key or models.base_url. The address in use is https://api.example.invalid/v1.','models.base_url = https://wrong.example/v1, model.api_key = ********']; [print('IN :', s, '\\nOUT:', redact(s), '\\n') for s in samples]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "unconfigured\\|runtime settings\\|broken\\|endpoint pair",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "model key\\|/config\\|settings\\|configuration command",
+          "CHANGELOG.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "version",
+          "pyproject.toml",
+          "forgel_code/__init__.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-12"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "8c9da62"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "f5657bc"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "9b24e10"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "9b24e10",
+          "--",
+          "forgel_code/config.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "\"failure\"\\|\"engine_quote\"\\|\"next_step\"",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "fields\\|Result(",
+          "forgel_code/stream.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_structured_message\\|import",
+          "forgel_code/daemon.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sdk, inspect; print(sdk.__file__)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import io, os, sys, contextlib, unittest\nfrom unittest import mock\nsys.path.insert(0,'.')\nimport tests.test_unconfigured as m\ncase = m.BrokenPairTest('test_the_non_interactive_surface_carries_the_same_explanation')\ncase.setUp()\ntry:\n    case.state.stored['model.api_key']='sk-present'\n    case.state.stored['models.base_url']='https://wrong.example/v1'\n    case.say_error=m.BROKEN_PAIR\n    out, err = io.StringIO(), io.StringIO()\n    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):\n        with mock.patch('sys.stdin', io.StringIO('')):\n            code=m.cli_main(['say','hello','--json'])\n    print('CODE', code)\n    print('STDOUT:', out.getvalue())\n    print('STDERR:', err.getvalue())\nfinally:\n    case.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "engine reported code=\\|failure_statement\\|the engine said",
+          "tests",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "model\\|failure\\|error",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "9b24e10",
+          "--",
+          "README.md",
+          "docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "f5657bc",
+          "--",
+          "forgel_code/config.py",
+          "forgel_code/interactive.py",
+          "docs/engine-contract.md",
+          "README.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "configuration_state\\|configuration_report\\|configuration_state_from_setting",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".forgel/agent"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "engine reported",
+          "tests",
+          "forgel_code",
+          "README.md",
+          "docs"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "daemon: ",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact; samples=['the model key and endpoint pair does not work: the model key (model.api_key) or the model address (models.base_url) is specified incorrectly; address in use: http://127.0.0.1:4567/v1','model.api_key and models.base_url do not match: one of the two is specified incorrectly; the address in use is http://127.0.0.1:4567/v1','model.api_key = ******** (stored), models.base_url = http://127.0.0.1:4567/v1','the model key is set and the endpoint address is http://127.0.0.1:4567/v1; one of the two is specified incorrectly','model api_key: not the problem; models.base_url = http://127.0.0.1:4567/v1','key and endpoint: models.base_url is http://127.0.0.1:4567/v1','model key model.api_key with endpoint models.base_url at http://127.0.0.1:4567/v1 is specified incorrectly','api_key: present; endpoint: http://127.0.0.1:4567/v1']; [print('IN :', s, '\\nOUT:', redact(s), '\\n') for s in samples]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "display_text\\|def accept\\|history",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "discarded",
+          "forgel_code/transcript.py",
+          "forgel_code/interactive.py",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_config",
+          "tests.test_unconfigured",
+          "tests.test_slash",
+          "tests.test_session_commands",
+          "tests.test_interactive",
+          "tests.test_cli",
+          "tests.test_redact",
+          "tests.test_redact_descriptor",
+          "tests.test_redact_french_joined",
+          "tests.test_redact_french_spanish",
+          "tests.test_redact_quoted_bare"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact; samples=['model.api_key=******** models.base_url=https://api.example.invalid/v1','model.api_key: set, models.base_url: https://api.example.invalid/v1','the model key model.api_key and the model address models.base_url=https://api.example.invalid/v1 are specified incorrectly','the model key (model.api_key) or the endpoint (models.base_url) is specified incorrectly; the address in use: https://api.example.invalid/v1','the model key, api_key, and endpoint, base_url, do not work: https://api.example.invalid/v1 is in use','key: model.api_key, endpoint: models.base_url, in use: https://api.example.invalid/v1','model key setting model.api_key = ********; model address setting models.base_url = https://api.example.invalid/v1','the model key and endpoint pair does not work. model.api_key = ********; models.base_url = https://api.example.invalid/v1. One of the two is specified incorrectly.','the model key model.api_key is not accepted by models.base_url (https://api.example.invalid/v1): one of the two is specified incorrectly']; [print('IN :', s, '\\nOUT:', redact(s), '\\n') for s in samples]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "models.api_key\\|model.api_key\\|models.base_url\\|models.default\\|models.endpoint",
+          "README.md",
+          "docs",
+          "CHANGELOG.md",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "9b24e10",
+          "--",
+          "tests/settings_engine.py",
+          "tests/test_unconfigured.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "secret_prompt\\|cancel_secret_prompt\\|ask_secret",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "8c9da62",
+          "--",
+          "tests/settings_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "5a359ec:tests/settings_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "f5657bc",
+          "--",
+          "tests/test_config.py",
+          "tests/settings_engine.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "5a359ec:docs/engine-contract.md"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "8c9da62:tests/test_unconfigured.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "f5657bc",
+          "--",
+          "tests/test_unconfigured.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact; samples=['model.api_key is set; the model key and endpoint pair does not work: one of the two (model.api_key or models.base_url = http://127.0.0.1:4567/v1) is specified incorrectly','the model key and endpoint pair does not work: model.api_key is set, models.base_url = http://127.0.0.1:4567/v1; one of the two is specified incorrectly','the model key (model.api_key) and endpoint (models.base_url = http://127.0.0.1:4567/v1) do not work: one of the two is specified incorrectly','the model key and endpoint pair does not work: the address in use http://127.0.0.1:4567/v1 does not accept model.api_key; one of the two is specified incorrectly','model.api_key does not work with models.base_url (http://127.0.0.1:4567/v1): the model key and endpoint pair does not work; one of the two is specified incorrectly','the model key and endpoint pair does not work: model.api_key=http://127.0.0.1:4567/v1; one of the two is specified incorrectly']; [print('IN :', s, '\\nOUT:', redact(s), '\\n') for s in samples]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact; base='the model key and endpoint pair does not work: one of the two (model.api_key or models.base_url) is specified incorrectly'; tails=['; the address in use is http://127.0.0.1:4567/v1','; address in use: http://127.0.0.1:4567/v1',' (the address in use is http://127.0.0.1:4567/v1)','; model.api_key and models.base_url, address in use http://127.0.0.1:4567/v1','; the model address in use is http://127.0.0.1:4567/v1','; check model.api_key and models.base_url (address in use: http://127.0.0.1:4567/v1)']; [print('OUT:', redact(base+t), '\\n') for t in tails]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          "tests/engine",
+          "tests/_e2etrace"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "e2e\\|real-terminal\\|xterm\\|scenario",
+          "README.md",
+          "tests/test_release_audit_session.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def as_pasted",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "as_pasted",
+          "forgel_code"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact\nmsg='the model key and endpoint pair does not work: one of the two (model.api_key or models.base_url) is specified incorrectly; the address in use is http://127.0.0.1:4567/v1'\ntext='failed: the engine did not complete the request.\\nthe engine said: \"model_config_error: '+msg+'\"\\nnext step: the session is still open. Check the engine with `forgel-code status` and send the request again.'\nout=redact(text)\nprint(out)\nprint('SAME', out==text)\n"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "b380a31",
+          "--",
+          "tests/test_session_commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "b380a31",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "b380a31",
+          "--",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "unconfigured\\|settings-list\\|model.api_key",
+          "tests/test_session_commands.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "code_text\\|: the engine\\|unknown_project\\|=unknown",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); import tests.test_unconfigured as m, io, contextlib; from unittest import mock; from tests.fake_daemon import response_handler; case = m.BrokenPairTest('test_the_non_interactive_surface_carries_the_same_explanation'); case.setUp(); case.daemon.handler = response_handler({'project-for': {'ok': True, 'project': None}, 'settings-state': case.state.state_report(), 'settings-list': {'ok': True, 'settings': case.state.listing()}, 'say': {'ok': False, 'error': 'a model failure with unusual wording'}}); out, err = io.StringIO(), io.StringIO(); ctx = (contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)); ctx[0].__enter__(); ctx[1].__enter__(); p = mock.patch('sys.stdin', io.StringIO('')); p.start(); code = m.cli_main(['say', 'hello', '--json']); p.stop(); ctx[1].__exit__(None,None,None); ctx[0].__exit__(None,None,None); print('CODE', code); print('OUT', out.getvalue()); print('ERR', err.getvalue()); case.doCleanups()"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "malformed_reply\\|stderr.getvalue()\\|assertIn(.*stderr",
+          "tests/test_cli.py",
+          "tests/test_cli_extra.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "api_key\\|base_url",
+          "tests/test_redact.py",
+          "tests/test_redact_descriptor.py",
+          "tests/test_redact_french_joined.py",
+          "tests/test_redact_french_spanish.py",
+          "tests/test_redact_quoted_bare.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "SECRET_LABEL\\|_secret_label\\|LABELS =\\|SECRET_WORDS",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "def transcript_text",
+          "tests/test_config.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "tests.test_config",
+          "tests.test_slash",
+          "tests.test_session_commands",
+          "tests.test_interactive"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "unconfigured_notice_text\\|unconfigured_free_text_text\\|unconfigured_command_text",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 2
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "unconfigured_notice_text\\|unconfigured_free_text_text\\|unconfigured_command_text",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "tests.test_config",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_interactive",
+          "tests.test_localization",
+          "tests.test_live_work",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "not configured\\|unconfigured\\|model.api_key",
+          "tests/test_release_audit_session.py",
+          "tests/delivery_engine.py",
+          "tests/test_release_audit_installed.py"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "forgel_code/config.py",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code.interactive import redact; samples=['the model key (model.api_key) does not work with the model address (models.base_url): one of the two is specified incorrectly; address in use: http://127.0.0.1:4567/v1','the model key and endpoint pair does not work: model.api_key or models.base_url is specified incorrectly; the model address in use is http://127.0.0.1:4567/v1','the model key and endpoint pair does not work (model.api_key does not match models.base_url): one of the two is specified incorrectly; the address in use is http://127.0.0.1:4567/v1','model.api_key does not work with the endpoint at models.base_url (http://127.0.0.1:4567/v1): one of the two is specified incorrectly','the model key and endpoint pair does not work: one of the two settings (model.api_key, models.base_url) is specified incorrectly; the address in use is http://127.0.0.1:4567/v1','the model key and endpoint pair does not work: one of the two is specified incorrectly; model key: model.api_key; model address: models.base_url; address in use: http://127.0.0.1:4567/v1','the model key and endpoint pair does not work: one of the two is specified incorrectly. Model key: model.api_key. Model address: models.base_url. Address in use: http://127.0.0.1:4567/v1']; [print(redact(s)==s, '|', redact(s), '\\n') for s in samples]"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "\\[redacted\\]",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "request.error(",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "denied: password\\|hunter2",
+          "tests/test_session_stream.py",
+          "tests/test_release_audit_session.py",
+          "tests/test_release_audit_installed.py",
+          "tests/test_sent_message_visible.py",
+          "tests/test_live_work.py",
+          "tests/test_interactive.py",
+          "tests/test_localization.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "denied: password",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "ERROR",
+          "tests/test_redact.py",
+          "tests/test_retained_text.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "^import re\\|^from re\\|^import ",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "_TRAILING\\|_NOT_A_VALUE\\|REDACTED =\\|_VALUE_BRACKETS",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "grep",
+          "-rn",
+          "password: [A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*\\|token: [A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*\\|secret: [A-Za-z0-9_-]*\\.[A-Za-z0-9_-]*",
+          "tests"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "grep",
+          "-n",
+          "failure_statement",
+          "forgel_code/interactive.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured",
+          "tests.test_redact",
+          "tests.test_redact_descriptor",
+          "tests.test_redact_french_joined",
+          "tests.test_redact_french_spanish",
+          "tests.test_redact_quoted_bare",
+          "tests.test_retained_text"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_config",
+          "tests.test_session_commands",
+          "tests.test_interactive",
+          "tests.test_cli",
+          "tests.test_cli_extra",
+          "tests.test_localization",
+          "tests.test_live_work",
+          "tests.test_session_stream",
+          "tests.test_slash",
+          "tests.test_sent_message_visible"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_unconfigured"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said (0.140s)\nFORGEL_TEST_EVENT {\"duration\": 0.140219, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_a_broken_key_and_endpoint_pair_is_shown_as_the_engine_said\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_any_other_model_failure_keeps_the_engine_wording\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.BrokenPairTest.test_any_other_model_failure_keeps_the_engine_wording\npassed tests.test_unconfigured.BrokenPairTest.test_any_other_model_failure_keeps_the_engine_wording (0.508s)\nFORGEL_TEST_EVENT {\"duration\": 0.50849, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_any_other_model_failure_keeps_the_engine_wording\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_no_part_of_the_key_appears_after_the_explanation\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.BrokenPairTest.test_no_part_of_the_key_appears_after_the_explanation\npassed tests.test_unconfigured.BrokenPairTest.test_no_part_of_the_key_appears_after_the_explanation (0.127s)\nFORGEL_TEST_EVENT {\"duration\": 0.127002, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_no_part_of_the_key_appears_after_the_explanation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_setting_names_and_address_stay_visible_in_any_wording\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.BrokenPairTest.test_setting_names_and_address_stay_visible_in_any_wording\npassed tests.test_unconfigured.BrokenPairTest.test_setting_names_and_address_stay_visible_in_any_wording (0.085s)\nrunning tests.test_unconfigured.BrokenPairTest.test_the_explanation_with_the_address_in_use_survives_display\nFORGEL_TEST_EVENT {\"duration\": 0.085479, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_setting_names_and_address_stay_visible_in_any_wording\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_the_explanation_with_the_address_in_use_survives_display\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.BrokenPairTest.test_the_explanation_with_the_address_in_use_survives_display (0.074s)\nrunning tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation\nFORGEL_TEST_EVENT {\"duration\": 0.07356, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_the_explanation_with_the_address_in_use_survives_display\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation (0.445s)\nFORGEL_TEST_EVENT {\"duration\": 0.445158, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.BrokenPairTest.test_the_non_interactive_surface_carries_the_same_explanation\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation (0.098s)\nrunning tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour\nFORGEL_TEST_EVENT {\"duration\": 0.09808, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_broken_pair_explanation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour (0.134s)\nFORGEL_TEST_EVENT {\"duration\": 0.133527, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_engine_shows_the_same_unconfigured_behaviour\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation\npassed tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.064687, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.RemoteUnconfiguredTest.test_remote_non_interactive_say_carries_the_same_explanation\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_endpoint_is_shown_as_the_engine_reported_it\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_endpoint_is_shown_as_the_engine_reported_it\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_endpoint_is_shown_as_the_engine_reported_it (0.142s)\nFORGEL_TEST_EVENT {\"duration\": 0.1417, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_endpoint_is_shown_as_the_engine_reported_it\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_model_name_keeps_its_report\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_model_name_keeps_its_report\npassed tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_model_name_keeps_its_report (0.068s)\nFORGEL_TEST_EVENT {\"duration\": 0.068451, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.ReportedMissingSettingTest.test_an_unusable_model_name_keeps_its_report\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.ReportedMissingSettingTest.test_the_engine_report_decides_which_settings_are_named\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.ReportedMissingSettingTest.test_the_engine_report_decides_which_settings_are_named\npassed tests.test_unconfigured.ReportedMissingSettingTest.test_the_engine_report_decides_which_settings_are_named (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.059433, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.ReportedMissingSettingTest.test_the_engine_report_decides_which_settings_are_named\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart (0.091s)\nFORGEL_TEST_EVENT {\"duration\": 0.090913, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_discarded_message_is_not_delivered_after_a_restart\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input (0.095s)\nFORGEL_TEST_EVENT {\"duration\": 0.094639, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_a_key_set_elsewhere_is_noticed_on_the_next_input\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine (0.071s)\nFORGEL_TEST_EVENT {\"duration\": 0.07113, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_configuration_opens_the_panel_on_an_unconfigured_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable (0.129s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded\nFORGEL_TEST_EVENT {\"duration\": 0.128983, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_explanations_follow_every_message_and_the_session_stays_usable\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded (0.105s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine\nFORGEL_TEST_EVENT {\"duration\": 0.104638, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_free_text_is_explained_not_sent_and_discarded\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine (0.103s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back\nFORGEL_TEST_EVENT {\"duration\": 0.102845, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_only_configuration_help_and_exit_work_on_an_unconfigured_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back (0.103s)\nFORGEL_TEST_EVENT {\"duration\": 0.103255, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_removing_the_key_brings_the_unconfigured_state_back\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking (0.468s)\nFORGEL_TEST_EVENT {\"duration\": 0.468336, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_session_ending_words_and_end_of_input_leave_without_asking\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session (0.155s)\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine\nFORGEL_TEST_EVENT {\"duration\": 0.154918, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_setting_a_valid_key_ends_the_state_in_the_same_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine (0.057s)\nFORGEL_TEST_EVENT {\"duration\": 0.057017, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_suggestions_stay_full_on_an_unconfigured_engine\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language\npassed tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language (0.075s)\nFORGEL_TEST_EVENT {\"duration\": 0.075282, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredInteractionTest.test_unconfigured_explanations_follow_the_session_language\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_refresh_after_configured_keeps_messages_flowing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_refresh_after_configured_keeps_messages_flowing\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_refresh_after_configured_keeps_messages_flowing (0.084s)\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_state_report_without_a_listing_shows_the_failure\nFORGEL_TEST_EVENT {\"duration\": 0.083874, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_refresh_after_configured_keeps_messages_flowing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_state_report_without_a_listing_shows_the_failure\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_state_report_without_a_listing_shows_the_failure (0.058s)\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured\nFORGEL_TEST_EVENT {\"duration\": 0.057965, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failed_state_report_without_a_listing_shows_the_failure\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured (0.468s)\nFORGEL_TEST_EVENT {\"duration\": 0.46795, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_failing_engine_is_reported_and_never_called_unconfigured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_key_entry_without_presence_is_not_read_as_missing\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_key_entry_without_presence_is_not_read_as_missing\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_key_entry_without_presence_is_not_read_as_missing (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.058992, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_key_entry_without_presence_is_not_read_as_missing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report (0.060s)\nFORGEL_TEST_EVENT {\"duration\": 0.059702, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_answers_when_the_engine_has_no_separate_report\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_without_a_key_report_is_not_unconfigured\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_without_a_key_report_is_not_unconfigured\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_without_a_key_report_is_not_unconfigured (0.080s)\nFORGEL_TEST_EVENT {\"duration\": 0.079915, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_a_listing_without_a_key_report_is_not_unconfigured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_an_answer_without_configuration_state_is_never_unconfigured\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_an_answer_without_configuration_state_is_never_unconfigured\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_an_answer_without_configuration_state_is_never_unconfigured (0.080s)\nFORGEL_TEST_EVENT {\"duration\": 0.079607, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_an_answer_without_configuration_state_is_never_unconfigured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured (0.054s)\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state\nFORGEL_TEST_EVENT {\"duration\": 0.053535, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_an_unreachable_engine_is_reported_and_never_unconfigured\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.066194, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_environment_values_never_decide_the_configuration_state\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly (0.462s)\nFORGEL_TEST_EVENT {\"duration\": 0.461795, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_opening_against_an_unconfigured_engine_states_it_clearly\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state\npassed tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state (0.059s)\nFORGEL_TEST_EVENT {\"duration\": 0.059269, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.UnconfiguredStartupTest.test_the_engine_configuration_report_decides_the_state\", \"type\": \"test_finish\"}\nrunning tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000186, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_engine_configuration_state_comes_from_its_report\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_report_keeps_the_missing_settings_and_engine_explanation\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.WordingTest.test_the_report_keeps_the_missing_settings_and_engine_explanation\npassed tests.test_unconfigured.WordingTest.test_the_report_keeps_the_missing_settings_and_engine_explanation (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.0001, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_report_keeps_the_missing_settings_and_engine_explanation\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages\", \"type\": \"test_start\"}\nrunning tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages\npassed tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages (0.000s)\nrunning tests.test_unconfigured.WordingTest.test_the_wording_names_any_setting_the_engine_reports_missing\nFORGEL_TEST_EVENT {\"duration\": 0.000257, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_wording_follows_the_four_languages\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_wording_names_any_setting_the_engine_reports_missing\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.WordingTest.test_the_wording_names_any_setting_the_engine_reports_missing (0.000s)\nrunning tests.test_unconfigured.WordingTest.test_wording_without_a_reported_missing_setting_names_none\nFORGEL_TEST_EVENT {\"duration\": 0.000197, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_the_wording_names_any_setting_the_engine_reports_missing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_unconfigured.WordingTest.test_wording_without_a_reported_missing_setting_names_none\", \"type\": \"test_start\"}\npassed tests.test_unconfigured.WordingTest.test_wording_without_a_reported_missing_setting_names_none (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.00017, \"status\": \"passed\", \"test\": \"tests.test_unconfigured.WordingTest.test_wording_without_a_reported_missing_setting_names_none\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 39 tests in 5.086s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 39, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "A settings listing is read as the engine's own report only where its model key entry states presence; an absent entry or one that states no presence leaves the configuration state unknown.",
+      "The model key is still named in the session's wording only when the engine reports it as missing, or when the wording is asked without any engine report (the generic templates).",
+      "The place-preserving rule in masking applies only to the engine failure quote shown by the session: dotted setting names and http(s) addresses stay visible while all other secret-like values are masked exactly as before."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 157,
+      "estimated_input_tokens": 25743907,
+      "provider_input_tokens": 35536433,
+      "provider_output_tokens": 134554,
+      "cache_hit_tokens": 35285120,
+      "cache_miss_tokens": 251313,
+      "estimated_tokens": 256029,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "6694752f141955b556fbbcbedb9f95a359d38176",
+      "head": "296e9f31e98421352d31634502ee77dd7049c571",
+      "commit": "296e9f31e98421352d31634502ee77dd7049c571",
+      "commits": [
+        "296e9f31e98421352d31634502ee77dd7049c571"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20270101171659_explain-a-broken-model-key-and-endpoint-.md"
+  }
+}
