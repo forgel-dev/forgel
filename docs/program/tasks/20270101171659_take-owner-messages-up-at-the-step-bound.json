@@ -101,7 +101,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -118,11 +118,15 @@
     {
       "status": "running",
       "at": "2027-01-01T19:20:21+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T19:28:37+00:00"
     }
   ],
   "created_at": "2027-01-01T17:17:01+00:00",
   "started_at": "2027-01-01T18:43:23+00:00",
-  "finished_at": "2027-01-01T19:20:20+00:00",
+  "finished_at": "2027-01-01T19:28:36+00:00",
   "result": {
     "summary": "Closed the remaining gap in step-boundary uptake of owner messages and added the missing stage coverage for it.\n\n**Defect fixed (product code).** Work that an owner message itself starts — sizing, product description upkeep, planning, requirements writing and the planner's requirements gate — ran inline inside the message handling. The controller's handling counter stayed raised for that whole period, so a second owner message was refused at every step boundary until all of that work had finished. `preemption.background_work()` now marks the work a chosen action starts as ordinary background work, and the chat agent wraps its action dispatch with it; a waiting owner message is taken up at the next step boundary and the work resumes from the step it reached. The rule that two messages are handled one at a time is unchanged: the counter is only suspended for the work a decided action starts, not for the message handling itself.\n\n**Unit coverage.** `tests/test_every_stage_owner_message_uptake.py` now also exercises the agent roles that had no step-boundary coverage: the product description upkeep (`product.refresh`), the review verdict gate, the release finalizer (`prerelease.finalize_versions`), and the work a message itself starts.\n\n**Declared real-run coverage.** `tests/e2e/run_release_session_e2e.py` gains five release-session scenarios for the stages that had no scenario: `owner_message_sizing`, `owner_message_product`, `owner_message_requirements_gate`, `owner_message_review_gate`, `owner_message_selection`. Each starts from its own fresh home and project, drives the real daemon with the real forwarded client, and asserts that the message is taken up after the single held step and before the stage's next step, that the answer arrives while the stage runs, that the daemon records the step boundary and the resumption, and that the stage reaches its own outcome. The stage judgement gained an `any_agent` mode for the two scenarios whose stage is started by an earlier message, so the boundary itself is judged rather than the position of the first chat-agent call. The scenarios are declared in `environment.yaml` in the driver's declared order and documented in `tests/e2e/README.md`, `environment.yaml` and `docs/engine-behaviour.md`.\n\n**Verification.** `python3 -m unittest tests.test_every_stage_owner_message_uptake tests.test_owner_message_interruption tests.test_release_selection_gate` → 47 passed. The daemon/chat suites most exposed to the preemption change (`test_chat_runtime`, `test_chat_router`, `test_daemon`, `test_daemon_questions_interrupt`, `test_work_state`, `test_live_work_reporting`, `test_parallel_projects`, `test_supervisor_routing`, `test_current_release_roadmap_routing`) → 221 passed. The declared release-session run of the driver, all scenarios in both orders with the signature comparison, is green (73 checks, 0 failed); that run belongs to the release audit and is not part of the task test command.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
@@ -821,6 +825,15 @@
         "tag": "v0.27.0-alpha.9"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
