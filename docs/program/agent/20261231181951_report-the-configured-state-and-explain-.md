@@ -3,8 +3,8 @@
 - Task: `20261231181951_report-the-configured-state-and-explain-`
 - Status: `done`
 - Repository: `main`
-- Steps: 139
-- Finished: 2026-12-31T20:05:42+00:00
+- Steps: 184
+- Finished: 2027-01-01T05:10:57+00:00
 
 ## Requirements
 
@@ -20,9 +20,8 @@
 
 ## Assumptions
 
-- The configured-state report is exposed as the new settings-state daemon operation, with the engine-side logic in settings.configuration_report; settings-list keeps its version-1 result shape because docs/daemon-api.md states added result fields require a new contract version.
-- Existing doctor fixtures that represent a configured installation gained a model key so they remain configured under D-166 (configured means a model key is present).
-- The locally reachable endpoint in tests/model_endpoint_stub.py stands in only for the genuinely external model provider, and the engine's real urllib request path is exercised against it.
+- The sqlite-requirement doctor tests represent a configured engine with a stored model key, the same way tests/test_doctor.py does, without altering their storage-library checks.
+- Closing the refused HTTP response before raising the key/endpoint explanation is a resource-hygiene change only; failure wording, attempt count, retry behaviour and outcome are unchanged.
 
 ## Test Removals
 
@@ -33,11 +32,11 @@
 - Window limit: 1000000 tokens (usable 800000)
 - Sessions: 1
 - Handoffs: 0
-- Model calls: 139
-- Estimated input tokens (all calls): 25132938
-- Provider input/output tokens: 31432098 / 101903
-- Provider cache hit/miss tokens: 31162624 / 269474
-- Estimated prompt at the end: 280294 tokens
+- Model calls: 184
+- Estimated input tokens (all calls): 28059614
+- Provider input/output tokens: 34845945 / 117457
+- Provider cache hit/miss tokens: 34496128 / 349817
+- Estimated prompt at the end: 89783 tokens
 - State: not needed
 
 ## Specification (`docs/program/specs/20261231181951_report-the-configured-state-and-explain-.md`)
@@ -240,17 +239,12 @@ Against an engine with no model key the owner sees that the engine is not config
 
 ## Summary
 
-Implemented the engine's configured-state report and the broken model key/endpoint explanation from real model calls, with real local-endpoint proof and documentation.
+Addressed the reviewer's remaining failure and kept the task's finished work.
 
-- Added `settings.configuration_report` and `settings.usable_address`: reports `configured`, `missing` and per-requirement `satisfied`/`source`/`secret` for `model.api_key`, `models.base_url` and `models.default` without model calls or secret values.
-- Exposed it as the new `settings-state` daemon contract operation through `api_settings`, `daemon_api` and forwarding; kept the version-1 `settings-list` result unchanged.
-- Made `forgel doctor` use the same configuration report and name the same missing setting.
-- Classified real model-call failures caused by a refused credential (401/403), an address serving no model (404), or a present key with no usable address as a clear key/endpoint pair explanation naming both settings and the address, redacted, attempted once without retry and outside `ModelUnavailable`; other failures keep their wording and retry behaviour.
-- Added the recorded deterministic local model endpoint stub at `tests/model_endpoint_stub.py` and real-request tests for credential refusal (401), non-model address (404), streamed calls, corrected-pair recovery, unusable/absent addresses, redaction and unchanged other failures.
-- Added tests for the configured-state report, doctor agreement, local/remote parity, secret absence, and delivery through a failed client operation, failed task outcome and answer to a message.
-- Updated `docs/daemon-api.md`, `docs/engine-behaviour.md` and `docs/install.md`; no automated check reads documentation.
+- tests/test_sqlite_requirement.py: the doctor diagnostic tests now set up a configured engine under the accepted definition — `_doctor_environment` stores a `model.api_key` secret, matching how tests/test_doctor.py was reconciled. All storage-library assertions (OK/WARN sqlite lines, version, refusal message, no ledger created, exit codes) are unchanged.
+- src/forgel/model.py: the real HTTP error responses for refused-credential (401/403), non-model address (404), retryable and other HTTP failures are now closed before the explanation is raised, so no unclosed-socket/HTTPError ResourceWarning leaks from the new real-endpoint tests into other in-process tests (this had broken the recorded command-forwarding baseline when task tests ran in one process).
 
-Verified with the task tests below, plus the existing settings, doctor, daemon API, forwarding baseline and i18n checks and `python3 -m compileall` (lint).
+Verified with the task test command (54 tests, all pass), the affected model/contract/i18n modules (100 tests, all pass), and `compileall`. Also ran the whole main repository unit suite: 2925 tests, 2923 passed; the only 2 failures are environment-sensitive timing tests unrelated to this change (tests/test_client_remote_access.py::RemoteClientTest.test_remote_operation_streams_past_the_connect_wait and tests/test_watchdog.py::WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks), which fail identically in isolation and touch no code changed by this task. tests/test_sqlite_requirement.py and tests/test_doctor.py pass in full.
 
 ## Files Changed
 
@@ -274,6 +268,7 @@ This task's own work only; work another task recorded is not part of it.
 - `tests/test_daemon_api.py`
 - `tests/test_doctor.py`
 - `tests/test_key_endpoint_failure.py`
+- `tests/test_sqlite_requirement.py`
 
 ## Commands
 
@@ -301,6 +296,17 @@ This task's own work only; work another task recorded is not part of it.
 - `["python3", "-m", "unittest", "tests.test_key_endpoint_failure", "tests.test_configuration_state"]` → exit 0
 - `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
 - `["python3", "-m", "unittest", "tests.test_configuration_state", "tests.test_key_endpoint_failure", "tests.test_doctor", "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "tests.test_daemon_api.ContractSchemaTest", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_sqlite_requirement"]` → exit 0
+- `["python3", "-c", "import os; print([k for k in os.environ if 'FORGEL' in k])"]` → exit 0
+- `["python3", "-m", "unittest", "discover", "-s", "tests"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_sqlite_requirement"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_client_remote_access.RemoteClientTest.test_remote_operation_streams_past_the_connect_wait", "tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_configuration_state", "tests.test_key_endpoint_failure", "tests.test_doctor", "tests.test_sqlite_requirement", "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "tests.test_daemon_api.ContractSchemaTest", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 1
+- `["python3", "-m", "unittest", "tests.test_key_endpoint_failure", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_configuration_state", "tests.test_key_endpoint_failure", "tests.test_doctor", "tests.test_sqlite_requirement", "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "tests.test_daemon_api.ContractSchemaTest", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_model", "tests.test_model_adapters", "tests.test_model_output", "tests.test_daemon_api", "tests.test_i18n"]` → exit 0
+- `["python3", "-m", "compileall", "-q", "-x", "templates", "src", "tests"]` → exit 0
+- `["python3", "-m", "unittest", "tests.test_configuration_state", "tests.test_key_endpoint_failure", "tests.test_doctor", "tests.test_sqlite_requirement", "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "tests.test_daemon_api.ContractSchemaTest", "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline"]` → exit 0
 
 ## Final Test Output
 
@@ -308,449 +314,271 @@ This task's own work only; work another task recorded is not part of it.
 running tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address", "type": "test_start"}
 passed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address (0.002s)
-running tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name
-FORGEL_TEST_EVENT {"duration": 0.001567, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001563, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_environment_address_names_the_address", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name", "type": "test_start"}
+running tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name
 passed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000998, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address", "type": "test_start"}
 running tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address
-passed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001185, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000853, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_model_name_names_the_name", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address", "type": "test_start"}
+passed tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001989, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_a_key_with_an_unusable_stored_address_names_the_address", "type": "test_finish"}
 running tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call
-passed tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001225, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call", "type": "test_start"}
+passed tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call (0.002s)
+FORGEL_TEST_EVENT {"duration": 0.001889, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_key_present_is_configured_without_a_model_call", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key", "type": "test_start"}
 running tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key
 passed tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key (0.001s)
 running tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report
-FORGEL_TEST_EVENT {"duration": 0.000621, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001153, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_no_model_key_is_unconfigured_and_names_only_the_key", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report", "type": "test_start"}
 passed tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000593, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report", "type": "test_finish"}
-running tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part
+FORGEL_TEST_EVENT {"duration": 0.001102, "status": "passed", "test": "tests.test_configuration_state.ConfiguredStateReportTest.test_secret_value_never_appears_in_the_report", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part", "type": "test_start"}
-passed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part (0.201s)
-FORGEL_TEST_EVENT {"duration": 0.200777, "status": "passed", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part", "type": "test_finish"}
+running tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part
+passed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part (0.653s)
+FORGEL_TEST_EVENT {"duration": 0.652575, "status": "passed", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_names_an_unusable_address_as_the_missing_part", "type": "test_finish"}
 running tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report", "type": "test_start"}
-passed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report (0.036s)
-FORGEL_TEST_EVENT {"duration": 0.035779, "status": "passed", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting", "type": "test_start"}
+passed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report (0.069s)
+FORGEL_TEST_EVENT {"duration": 0.068628, "status": "passed", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_a_configured_engine_agreeing_with_the_report", "type": "test_finish"}
 running tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting
-passed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting (0.036s)
-FORGEL_TEST_EVENT {"duration": 0.036323, "status": "passed", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting", "type": "test_start"}
+passed tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting (0.049s)
+FORGEL_TEST_EVENT {"duration": 0.04858, "status": "passed", "test": "tests.test_configuration_state.DiagnosticAgreementTest.test_doctor_reports_unconfigured_with_the_same_missing_setting", "type": "test_finish"}
 running tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames", "type": "test_start"}
-passed tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames (0.034s)
-FORGEL_TEST_EVENT {"duration": 0.033845, "status": "passed", "test": "tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames", "type": "test_finish"}
-running tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely
+passed tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames (0.041s)
+FORGEL_TEST_EVENT {"duration": 0.040871, "status": "passed", "test": "tests.test_configuration_state.SettingsStateOperationTest.test_a_secret_value_never_appears_in_the_answer_or_frames", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely", "type": "test_start"}
-passed tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely (0.089s)
-FORGEL_TEST_EVENT {"duration": 0.089375, "status": "passed", "test": "tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely", "type": "test_finish"}
+running tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely
+passed tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely (0.062s)
+FORGEL_TEST_EVENT {"duration": 0.062478, "status": "passed", "test": "tests.test_configuration_state.SettingsStateOperationTest.test_the_configured_state_is_reported_locally_and_remotely", "type": "test_finish"}
 running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained", "type": "test_start"}
-passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained (0.033s)
-running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once
-FORGEL_TEST_EVENT {"duration": 0.033206, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained", "type": "test_finish"}
+passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained (0.037s)
+FORGEL_TEST_EVENT {"duration": 0.036799, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_address_serving_no_model_is_explained", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once", "type": "test_start"}
+running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once
 passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once (0.014s)
-running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure
-FORGEL_TEST_EVENT {"duration": 0.013518, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.013876, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_a_real_credential_refusal_is_explained_and_attempted_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure", "type": "test_start"}
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure (0.014s)
-FORGEL_TEST_EVENT {"duration": 0.014474, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it", "type": "test_start"}
+running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure
+passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure (0.016s)
+FORGEL_TEST_EVENT {"duration": 0.015962, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_corrected_pair_reaches_the_model_after_a_failure", "type": "test_finish"}
 running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it", "type": "test_start"}
 passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it (0.013s)
-FORGEL_TEST_EVENT {"duration": 0.012965, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once", "type": "test_start"}
 running tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once
-passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once (0.013s)
-FORGEL_TEST_EVENT {"duration": 0.0134, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.013335, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_key_never_appears_when_the_address_contains_it", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once", "type": "test_start"}
+passed tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.014402, "status": "passed", "test": "tests.test_key_endpoint_failure.BrokenPairFromRealEndpointTest.test_the_streamed_request_explains_the_broken_pair_once", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording", "type": "test_start"}
 running tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording
 passed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording (0.000s)
 running tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording
-FORGEL_TEST_EVENT {"duration": 0.00026, "status": "passed", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000229, "status": "passed", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_bad_request_keeps_its_single_attempt_and_wording", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording", "type": "test_start"}
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>
-  _warnings.warn(self.warn_message, ResourceWarning)
 passed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording (0.001s)
 running tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures
-FORGEL_TEST_EVENT {"duration": 0.000652, "status": "passed", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000693, "status": "passed", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_a_temporary_service_failure_keeps_its_retries_and_wording", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures", "type": "test_start"}
-passed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures (0.001s)
+passed tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.000476, "status": "passed", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures", "type": "test_finish"}
 running tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair
-FORGEL_TEST_EVENT {"duration": 0.000532, "status": "passed", "test": "tests.test_key_endpoint_failure.OtherFailureWordingTest.test_existing_redaction_stays_in_force_for_other_failures", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair", "type": "test_start"}
 passed tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000806, "status": "passed", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.0009, "status": "passed", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_present_key_with_an_unusable_address_explains_the_pair", "type": "test_finish"}
 running tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model", "type": "test_start"}
 passed tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model (0.002s)
-FORGEL_TEST_EVENT {"duration": 0.001574, "status": "passed", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.001586, "status": "passed", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_a_stored_empty_address_is_not_reported_as_no_model", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model", "type": "test_start"}
 running tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model
 passed tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.000672, "status": "passed", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.000806, "status": "passed", "test": "tests.test_key_endpoint_failure.UnusableAddressTest.test_an_absent_or_malformed_address_is_not_reported_as_no_model", "type": "test_finish"}
 running tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment", "type": "test_start"}
-passed tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment (0.011s)
-FORGEL_TEST_EVENT {"duration": 0.010979, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled", "type": "test_start"}
+passed tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment (0.013s)
+FORGEL_TEST_EVENT {"duration": 0.013471, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_description_names_local_installation_not_deployment", "type": "test_finish"}
 running tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled
-passed tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled (0.026s)
-FORGEL_TEST_EVENT {"duration": 0.026436, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled", "type": "test_start"}
+passed tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled (0.035s)
+FORGEL_TEST_EVENT {"duration": 0.034574, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_report_includes_sandbox_checks_when_enabled", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values", "type": "test_start"}
 running tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values
-passed tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values (0.028s)
-FORGEL_TEST_EVENT {"duration": 0.028162, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values", "type": "test_finish"}
+passed tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values (0.040s)
+FORGEL_TEST_EVENT {"duration": 0.040331, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_report_names_only_performed_checks_with_values", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_start"}
 running tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation
-passed tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation (0.030s)
-FORGEL_TEST_EVENT {"duration": 0.029787, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_start"}
+passed tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation (0.199s)
+FORGEL_TEST_EVENT {"duration": 0.198865, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_reports_a_configured_installation", "type": "test_finish"}
 running tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings
-passed tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings (0.024s)
-FORGEL_TEST_EVENT {"duration": 0.023787, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_start"}
+passed tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings (0.063s)
+FORGEL_TEST_EVENT {"duration": 0.063124, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_warns_without_model_and_ignores_former_bot_settings", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability", "type": "test_start"}
 running tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability
-passed tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability (0.001s)
-FORGEL_TEST_EVENT {"duration": 0.001145, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability", "type": "test_finish"}
+passed tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.003098, "status": "passed", "test": "tests.test_doctor.DoctorTest.test_doctor_wording_mentions_no_removed_capability", "type": "test_finish"}
+running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused", "type": "test_start"}
+passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused (0.000s)
+running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library
+FORGEL_TEST_EVENT {"duration": 0.000254, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_an_uncomparable_version_is_refused", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library", "type": "test_start"}
+passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000582, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_both_comparison_cases_hold_regardless_of_the_host_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action", "type": "test_start"}
+running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action
+passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.0002, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_the_refusal_names_the_version_the_minimum_and_the_action", "type": "test_finish"}
+running tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components", "type": "test_start"}
+passed tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components (0.000s)
+FORGEL_TEST_EVENT {"duration": 0.00034, "status": "passed", "test": "tests.test_sqlite_requirement.ComparisonBoundaryTest.test_versions_compare_by_numeric_release_components", "type": "test_finish"}
+running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use", "type": "test_start"}
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use (0.058s)
+FORGEL_TEST_EVENT {"duration": 0.05816, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use", "type": "test_finish"}
+running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database", "type": "test_start"}
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database (0.229s)
+FORGEL_TEST_EVENT {"duration": 0.228702, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_an_old_library_fails_the_report_without_touching_a_database", "type": "test_finish"}
+running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass", "type": "test_start"}
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass (0.148s)
+FORGEL_TEST_EVENT {"duration": 0.147983, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_newer_versions_with_more_digits_pass", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library", "type": "test_start"}
+running tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library
+passed tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library (0.066s)
+FORGEL_TEST_EVENT {"duration": 0.06648, "status": "passed", "test": "tests.test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_the_report_runs_locally_on_an_old_library", "type": "test_finish"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out", "type": "test_start"}
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out (0.032s)
+FORGEL_TEST_EVENT {"duration": 0.032462, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_a_compliant_library_carries_the_operation_out", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.000694, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_an_old_library_refuses_work_before_any_database_exists", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.030283, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_flag_only_invocations_stay_available_on_an_old_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs (0.014s)
+FORGEL_TEST_EVENT {"duration": 0.013631, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_starting_the_background_service_is_refused_before_it_runs", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library (0.001s)
+FORGEL_TEST_EVENT {"duration": 0.001384, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_identity_report_stays_available_on_an_old_library", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database", "type": "test_start"}
+running tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database
+FORGEL_TEST_EVENT {"duration": 0.000568, "status": "passed", "test": "tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database", "type": "test_finish"}
+passed tests.test_sqlite_requirement.EngineStartRefusalTest.test_the_ledger_refuses_to_create_or_open_a_database (0.001s)
+running tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal", "type": "test_start"}
+passed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal (0.003s)
+FORGEL_TEST_EVENT {"duration": 0.00275, "status": "passed", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_a_relayed_operation_surfaces_the_refusal", "type": "test_finish"}
+running tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal", "type": "test_start"}
+passed tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal (0.026s)
+FORGEL_TEST_EVENT {"duration": 0.02614, "status": "passed", "test": "tests.test_sqlite_requirement.RelayedOperationRefusalTest.test_the_invoking_command_surface_surfaces_the_same_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal", "type": "test_start"}
+running tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal
+passed tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal (0.030s)
+FORGEL_TEST_EVENT {"duration": 0.030132, "status": "passed", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_remote_daemon_is_reached_before_any_local_refusal", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library", "type": "test_start"}
+running tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library
+passed tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library (1.027s)
+FORGEL_TEST_EVENT {"duration": 1.026742, "status": "passed", "test": "tests.test_sqlite_requirement.RelayingClientLibraryTest.test_a_running_daemon_serves_a_client_with_an_old_local_library", "type": "test_finish"}
 running tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "type": "test_start"}
-passed tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer (0.033s)
-FORGEL_TEST_EVENT {"duration": 0.033336, "status": "passed", "test": "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "type": "test_finish"}
-running tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome
+passed tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer (0.047s)
+FORGEL_TEST_EVENT {"duration": 0.046513, "status": "passed", "test": "tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "type": "test_start"}
-passed tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome (0.610s)
-FORGEL_TEST_EVENT {"duration": 0.61001, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "type": "test_finish"}
+running tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome
+passed tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome (1.490s)
+FORGEL_TEST_EVENT {"duration": 1.489906, "status": "passed", "test": "tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome", "type": "test_finish"}
 running tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "type": "test_start"}
-passed tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation (0.253s)
-FORGEL_TEST_EVENT {"duration": 0.253039, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "type": "test_finish"}
+passed tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation (0.659s)
+FORGEL_TEST_EVENT {"duration": 0.658764, "status": "passed", "test": "tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation", "type": "test_finish"}
 running tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_start"}
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=4, family=2, type=1, proto=6>
-  long_option_strings.append(option_string)
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'Not Found'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=6, family=2, type=1, proto=6>
-  long_option_strings.append(option_string)
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=7, family=2, type=1, proto=6>
-  long_option_strings.append(option_string)
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 400: 'Bad Request'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Unavailable'>
-  _warnings.warn(self.warn_message, ResourceWarning)
-/usr/local/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py:1676: ResourceWarning: unclosed <socket.socket [closed] fd=24, family=2, type=1, proto=6>
-  long_option_strings.append(option_string)
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-passed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (0.583s)
-FORGEL_TEST_EVENT {"duration": 0.582742, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_finish"}
+passed tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result (2.407s)
 running tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line
+FORGEL_TEST_EVENT {"duration": 2.407203, "status": "passed", "test": "tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result", "type": "test_finish"}
 FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_start"}
-passed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.013s)
-FORGEL_TEST_EVENT {"duration": 0.012959, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_start"}
-FORGEL_TEST_EVENT {"duration": 7.4e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_finish"}
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_start"}
+passed tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line (0.033s)
 running tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract
+FORGEL_TEST_EVENT {"duration": 0.033468, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_a_structured_request_round_trips_a_command_line", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000168, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_start"}
+FORGEL_TEST_EVENT {"duration": 0.000127, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_finish"}
+FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_start"}
 passed tests.test_daemon_api.ContractSchemaTest.test_every_base_client_operation_is_in_the_contract (0.000s)
-FORGEL_TEST_EVENT {"duration": 4.8e-05, "status": "passed", "test": "tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one", "type": "test_finish"}
 running tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one
 passed tests.test_daemon_api.ContractSchemaTest.test_the_contract_version_is_one (0.000s)
 running tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline
-FORGEL_TEST_EVENT {"duration": 0.0, "status": "running", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_start"}
-passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (31.244s)
-FORGEL_TEST_EVENT {"duration": 31.244476, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
+passed tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline (89.678s)
+FORGEL_TEST_EVENT {"duration": 89.677682, "status": "passed", "test": "tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline", "type": "test_finish"}
 
 ----------------------------------------------------------------------
-Ran 36 tests in 33.355s
+Ran 54 tests in 97.325s
 
 OK
-FORGEL_TEST_EVENT {"failed": 0, "passed": 36, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
+FORGEL_TEST_EVENT {"failed": 0, "passed": 54, "skipped": 0, "status": "passed", "terminated": 0, "type": "summary"}
 
 ```
 
 ## Actions
 
-- run: ['git', 'log', '--oneline', '-15'] — See recent commits for context on the release's earlier tasks
-- run: ['wc', '-l', 'src/forgel/settings.py', 'src/forgel/api_settings.py', 'src/forgel/config_store.py', 'src/forgel/model.py', 'src/forgel/model_adapters.py', 'tests/test_settings_catalog.py', 'tests/test_settings.py'] — Size up the relevant files
-- search_files: configured|configured_report|missing|is_configured @ src/forgel — Locate configuration-state reporting code
-- search_files: model key|MODEL_API_KEY|api_key|endpoint|base_url @ src/forgel/model.py — Find model request and error handling
-- read_file: src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/model.py
-- read_file: src/forgel/api_settings.py
-- run: ["grep", "-n", "^def \\|^class \\|^@dataclass\\|^    def \\|^[A-Z_]* =", "src/forgel/settings.py"] — Outline settings.py
-- read_file: src/forgel/model.py
-- search_files: ^(def |class |@dataclass|[A-Z_]+ =) @ src/forgel/settings.py — Outline settings.py structure
-- search_files: def .*report|configuration_report|config_report|doctor @ src/forgel — Find configuration report / diagnostic report
-- search_files: models\.|model\.api_key|FORGEL_MODEL @ src/forgel/settings.py — Find model settings catalog entries
-- read_file: src/forgel/settings.py
-- read_file: src/forgel/settings.py
-- read_file: src/forgel/settings.py
-- read_file: src/forgel/api_settings.py
-- search_files: configured|configuration report|settings-list @ docs/daemon-api.md — Check documented settings/config behavior
-- read_file: docs/daemon-api.md
-- search_files: model request failed|no model|not configured|MODEL_API_KEY|base_url @ tests — Find existing expectations on model failures and configuration wording
-- read_file: tests/test_settings_catalog.py
-- read_file: tests/test_settings_catalog.py
-- read_file: tests/test_model.py
-- read_file: tests/test_model.py
-- read_file: src/forgel/cli.py
-- run: ['ls', 'docs/program'] — List program artifacts
-- search_files: configured|missing setting|key/endpoint|endpoint pair|diagnostic @ docs/program — Find plan context for configuration state
-- run: ['ls', 'docs/program/plans', 'docs/program/specs'] — List plans and specs
-- read_file: docs/program/plans/20261231164521_the-engine-owns-one-settings-catalog-cov.md
-- read_file: docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md
-- run: ['ls', 'docs/program/tasks'] — List task records to understand dependencies
-- search_files: configured|configured-state|settings-state|configuration report @ docs/program/specs — Find how other release specs name the configured-state query
-- run: ['cat', 'docs/program/tasks/20261231181951_report-the-configured-state-and-explain-.json'] — Read task record
-- context_page: obs-34 page 2 — Read the external dependency specification for the stub
-- run: ['ls', 'tests/model_endpoint_stub.py'] — Check whether the stub already exists
-- search_files: configured|missing @ docs/program/specs/20261231181951_expose-settings-list-get-set-and-unset-t.md — Check what the settings API task established
-- run: ["python3", "-c", "import json; d=json.load(open('docs/program/specs/../../tasks/20261231181951_expose-settings-list-get-set-and-unset-t.json')); print(json.dumps(d.get('requirements') and [], indent=1)); print([w['title'] for w in d['work_packages']])"] — Inspect the settings API task structure
-- bash: python3 - <<'PY'
-import json
-p='docs/program/tasks/20261231181951_expose-settings-list-get-set-and-unset-t.json'
-d=json.load(open(p))
-print([w['title'] for w in d['work_packages']])
-print(d.get('spec'))
-PY — Inspect the settings API task structure
-- read_file: docs/program/specs/20261231181951_expose-settings-list-get-set-and-unset-t.md
-- bash: grep -n -i "configured" docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md | head -60 — Find configured-state query expectations in the client library spec
-- bash: grep -n -i "configured\|missing" docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md | head -80 — Find what the client task expects from the engine's configuration report
-- search_files: configured|missing|settings-list @ docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md — Find configured-state query expectations in the client library spec
-- search_files: configured|missing|settings-list @ docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md — Find what the client task expects from the engine's configuration report
-- search_files: configur @ docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md — Search case-sensitively for configuration mentions
-- run: ['ls', '-l', 'docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md', 'docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md'] — Confirm spec files exist
-- search_files: Task Spec @ docs/program/specs — Test whether search_files searches spec files
-- read_file: docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md
-- read_file: docs/program/specs/20261231181951_show-the-unconfigured-engine-state-and-t.md
-- read_file: docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md
-- search_files: configured-state @ docs *.md — Locate configured-state mentions in docs to find the contract name
-- read_file: docs/program/tasks/20261231181951_add-the-settings-operations-to-the-clien.json
-- search_files: settings-list|settings-get|settings-set|settings-unset @ src — Locate settings operations wiring and supported operation lists
-- search_files: settings-list|settings-get|settings-set|settings-unset|HANDLED_OPERATIONS @ tests — Locate tests that pin the operation surface
-- read_file: src/forgel/daemon_api.py
-- read_file: tests/test_daemon_api.py
-- read_file: docs/program/specs/20261231181951_add-the-settings-operations-to-the-clien.md
-- read_file: src/forgel/settings.py
-- search_files: build_model_client @ src/forgel — Find how callers handle a missing client and model errors
-- search_files: no model is configured|no model configured|not configured @ src/forgel — Find all handling of unconfigured model paths
-- search_files: redact|secret_values|SECRET_KEYS @ src/forgel — Find existing secret redaction to keep in force
-- read_file: src/forgel/secrets.py
-- read_file: tests/test_settings_catalog.py
-- read_file: tests/test_settings_catalog.py
-- read_file: tests/test_daemon_api_settings.py
-- read_file: tests/test_daemon_api_settings.py
-- read_file: tests/test_daemon_api_settings.py
-- search_files: BASE_CLIENT_OPERATIONS|SETTINGS_OPERATIONS|CLIENT_OPERATIONS @ tests — See how tests pin the operation surface
-- search_files: settings|operation @ tests/e2e/run_daemon_api_e2e.py — Check e2e contract expectations around operations
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_daemon_api.py
-- read_file: docs/program/plans/20261231164521_the-engine-owns-one-settings-catalog-cov.md
-- search_files: not configured; free text disabled|cli_doctor_model_missing|WARN model @ tests — Find doctor output expectations
-- read_file: tests/test_doctor.py
-- search_files: daemon_command_baseline @ tests — Find how the doctor output baseline fixture is used
-- search_files: cli_doctor_model_missing @ src/forgel — Find doctor wording keys
-- read_file: tests/test_command_forwarding.py
-- read_file: src/forgel/settings.py
-- read_file: src/forgel/settings.py
-- read_file: src/forgel/settings.py
-- read_file: src/forgel/settings.py
-- search_files: model request failed|HTTP 401|HTTP 404|attempt\(s\)|key and endpoint|models\.base_url|model\.api_key @ tests — Find existing expectations about model failure text
-- search_files: model request failed|endpoint returned|model endpoint @ src/forgel — Find model failure wording in product code
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon.py
-- search_files: except (ModelError|.*ModelError) @ src/forgel — Find every model failure path delivered to callers
-- search_files: model call failed|model request failed|str\(exc\) @ src/forgel/coding_agent.py — Inspect task outcome model failure handling
-- read_file: src/forgel/coding_agent.py
-- read_file: src/forgel/protocol.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/agent.py
-- read_file: src/forgel/settings.py
-- search_files: api_settings|SETTINGS_OPERATIONS @ src/forgel — Find where settings operations are dispatched
-- search_files: settings-list|settings-unset|SETTINGS_OPERATIONS @ tests/test_daemon_api.py — Check contract tests that enumerate operations
-- read_file: src/forgel/forwarding.py
-- read_file: src/forgel/forwarding.py
-- read_file: tests/test_daemon_api_settings.py
-- read_file: tests/http_support.py
-- search_files: ModelConfig\( @ tests — Find existing client configs that could be affected by address validation
-- search_files: base_url|FORGEL_MODEL_BASE_URL @ tests/test_model.py — Check model test baseline URL usage
-- read_file: tests/test_model.py
-- read_file: tests/test_model.py
-- search_files: failure_kind|"infrastructure"|"configuration"|key_endpoint|broken.*pair @ src/forgel — Find failure classification vocabulary for a broken key/endpoint outcome
-- search_files: failure_kind|infrastructure|external @ src/forgel/daemon.py — Inspect failure classification in daemon
-- read_file: src/forgel/planner.py
-- read_file: src/forgel/specs.py
-- read_file: src/forgel/task_review.py
-- read_file: src/forgel/product.py
-- search_files: doctor|configured|model key|MODEL_API_KEY|diagnostic @ docs/engine-behaviour.md — Find documented configuration state and model failure reporting
-- search_files: doctor|MODEL_API_KEY|models.base_url|configured|model endpoint @ docs/install.md — Find documentation about configuration state
-- search_files: model @ docs/engine-behaviour.md — Test searching engine-behaviour docs
-- search_files: model @ docs — Search all docs for model behaviour
-- search_files: effective_view|def .*config|config.*report|show.*config|cli_config @ src/forgel — Find other engine diagnostic/configuration reports
-- search_files: doctor|model key|configured|configuration state|model failure @ README.md — Check user documentation about configuration state and model failures
-- read_file: src/forgel/settings.py
-- search_files: invalid model configuration|unusable model address|build_model_client\( @ tests — Find tests around model configuration errors and logging
-- search_files: ModelError\( @ tests — Find existing tests of model failure delivery to callers
-- search_files: model call failed|failed task outcome|Model call failed|answer.*ModelError|explain_failed @ tests — Find tests of failed task outcome and answer to message paths
-- read_file: tests/test_agent.py
-- search_files: model call failed|summary.*model|failure.*model @ tests/test_coding_agent.py — Find coding agent failed task outcome tests
-- search_files: ModelError|model call failed|failure.*kind|summary.*failed @ tests/test_coding_agent.py — Find coding agent task-failure tests to model our delivery test on
-- search_files: ModelError|model call failed|_answer_round|result.kind @ tests/test_agent.py — Find agent answer failure tests to extend for key/endpoint delivery
-- read_file: tests/test_coding_agent.py
-- read_file: tests/test_coding_agent.py
-- search_files: ^class  @ tests/test_agent.py — Find class containing model failure answer test
-- search_files: ^class |def _task\(|def setUp\( @ tests/test_coding_agent.py — Find fixture class for coding agent task failure test
-- search_files: ^class  @ tests/test_daemon_api.py — Find daemon API test classes for client operation failure test
-- read_file: tests/test_agent.py
-- read_file: tests/test_coding_agent.py
-- search_files: request_view|environ|os\.environ @ src/forgel/process_state.py — Check how request environment influences engine settings resolution
-- search_files: FORGEL_MODEL_BASE_URL|FORGEL_MODEL_API_KEY|build_model_client @ tests/test_daemon_api.py — See how daemon API tests supply model configuration
-- read_file: src/forgel/process_state.py
-- read_file: src/forgel/process_state.py
-- search_files: def cmd_say|def _say|"say":|operation == "say"|kind == "say" @ src/forgel — Find the say client operation model call path
-- search_files: def cmd_plan|handle_project_request|ProjectAgent\(|proxy\.handle|say\( @ src/forgel/daemon.py — Find daemon client operation handlers using the model
-- read_file: src/forgel/daemon.py
-- read_file: src/forgel/daemon_api.py
-- search_files: add_parser\(\s*"say"|cmd_say|def .*say|JSON_COMMANDS|CLIENT_COMMANDS @ src/forgel — Find the say operation implementation
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/client_cli.py
-- search_files: plan_project\(|PlanningError|ModelError @ tests/test_planner.py — Find planner failure test patterns for client operation delivery
-- search_files: def plan_project|raise PlanningError @ src/forgel/planner.py — Inspect planner public API for failure delivery
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_daemon_api.py
-- search_files: def plan\(|def _plan\(|plan_project @ src/forgel/client_cli.py — Inspect the plan client operation failure path
-- search_files: def fail\(|def envelope\( @ src/forgel/client_cli.py — Inspect client operation failure envelope
-- read_file: src/forgel/client_cli.py
-- read_file: src/forgel/planner.py
-- search_files: ^def _running_daemon|^def _exchange|^@contextlib.contextmanager @ tests/test_daemon_api.py — Find reusable daemon test helpers for delivery tests
-- read_file: tests/test_daemon_api.py
-- read_file: tests/test_coding_agent.py
-- search_files: doctor @ tests/test_command_forwarding.py — See how doctor output is compared with the baseline fixture
-- read_file: docs/engine-behaviour.md
-- read_file: docs/engine-behaviour.md
-- read_file: docs/install.md
-- read_file: README.md
-- read_file: docs/daemon-api.md
-- read_file: src/forgel/cli.py
-- search_files: not configured; free text disabled|cli_doctor_model_configured|set model.api_key @ tests — Find every doctor wording expectation to update
-- search_files: not configured; free text disabled @ . — Find all occurrences of the old doctor wording
-- edit_file: src/forgel/settings.py — Add URL parsing for usable-address validation
-- edit_file: src/forgel/settings.py — Name the settings that determine the configured state
-- edit_file: src/forgel/settings.py — Export the new configured-state report helpers
-- edit_file: src/forgel/settings.py — Export the usable-address helper
-- edit_file: src/forgel/settings.py — Add the configured-state report and usable address check
-- edit_file: src/forgel/model.py — Add the key/endpoint explanation wording
-- edit_file: src/forgel/model.py — Reject an unusable model address at call time with the pair explanation
-- edit_file: src/forgel/model.py — Classify credential refusal and non-model address answers on the request path
-- edit_file: src/forgel/model.py — Keep secret redaction in force for every model failure message
-- edit_file: src/forgel/model.py — Apply unusable-address handling to streamed calls too
-- edit_file: src/forgel/model.py — Classify the same pair failures on the streamed request path
-- edit_file: src/forgel/model.py — Keep redaction in force on streamed failure messages
-- edit_file: src/forgel/model.py — Keep a client for a present key with an unusable address so the call explains the pair
-- edit_file: src/forgel/cli.py — Make the configured-state report available to the diagnostic report
-- edit_file: src/forgel/cli.py — Make the doctor report the same configured state and missing settings
-- edit_file: src/forgel/locales/en.json — State the missing setting in the doctor report
-- edit_file: src/forgel/locales/ru.json — Keep the Russian doctor wording in agreement
-- read_file: src/forgel/locales/en.json
-- read_file: src/forgel/locales/ru.json
-- edit_file: src/forgel/locales/en.json — State the missing setting in the doctor report
-- edit_file: src/forgel/locales/ru.json — Keep the Russian doctor wording in agreement
-- edit_file: src/forgel/daemon_api.py — Add the configured-state query to the runtime settings operations
-- edit_file: src/forgel/daemon_api.py — Declare the parameters of the configured-state query
-- edit_file: src/forgel/api_settings.py — Describe the added configured-state operation
-- edit_file: src/forgel/api_settings.py — Handle the configured-state query in the daemon settings module
-- edit_file: src/forgel/api_settings.py — Carry the configured state in the settings configuration report
-- edit_file: src/forgel/api_settings.py — Add the configured-state operation implementation
-- edit_file: src/forgel/api_settings.py — Dispatch the configured-state query
-- write_file: tmp_extract_stub.py — Extract the recorded local endpoint stub exactly from the task record
-- run: ['python3', 'tmp_extract_stub.py'] — Write the recorded stub into tests/model_endpoint_stub.py
-- delete_file: tmp_extract_stub.py — Remove the temporary extraction helper
-- read_file: tests/model_endpoint_stub.py
-- run: ['python3', '-m', 'unittest', 'tests.test_model', 'tests.test_settings_catalog'] — Check the engine changes compile and existing model/settings tests pass
-- search_files: def _settings\( @ src/forgel/cli.py — Check how cmd_doctor builds settings paths for the test
-- read_file: src/forgel/cli.py
-- search_files: supports_tools|answers_local|self\.client\. @ src/forgel/coding_agent.py — Check what interface a fake client must offer the coding agent
-- search_files: supports_tools|self\.client\. @ src/forgel/agent.py — Check what interface a fake client must offer the project agent
-- write_file: tests/test_configuration_state.py — Add tests for the configured-state report, doctor agreement and daemon operation
-- edit_file: tests/test_configuration_state.py — Drop an unused import
-- edit_file: tests/test_configuration_state.py — Select the model check line rather than the model schedule line
-- write_file: tests/test_key_endpoint_failure.py — Add real-endpoint proof and classification tests for the key/endpoint pair
-- edit_file: tests/test_agent.py — Use the model failure type in the answer delivery test
-- edit_file: tests/test_agent.py — Prove the pair explanation reaches an answer to a message
-- edit_file: tests/test_coding_agent.py — Use the model failure type in the task outcome test
-- edit_file: tests/test_coding_agent.py — Prove the pair explanation reaches a failed task outcome
-- edit_file: tests/test_daemon_api.py — Use the local model endpoint in the failed client operation test
-- edit_file: tests/test_daemon_api.py — Prove the pair explanation reaches a failed client operation
-- search_files: from tests import http_support @ tests/test_daemon_api.py — Locate the duplicate import line before adding the stub import
-- read_file: tests/test_daemon_api.py
-- edit_file: tests/test_daemon_api.py — Import the local model endpoint at the top of the test module
-- search_files: set_secret\(home, "github.token" @ tests/test_doctor.py — Locate configured doctor setups to include a model key
-- edit_file: tests/test_doctor.py — Keep the configured installation fixture configured under D-166
-- edit_file: tests/test_doctor.py — Keep the configured doctor fixture configured under D-166
-- edit_file: tests/test_doctor.py — Keep the configured doctor fixture configured under D-166
-- edit_file: tests/fixtures/daemon_command_baseline.json — Bring the doctor baseline into line with the reported missing setting
-- read_file: tests/fixtures/daemon_command_baseline.json
-- edit_file: tests/fixtures/daemon_command_baseline.json — Bring the doctor baseline into line with the reported missing setting
-- run: ['python3', '-m', 'unittest', 'tests.test_key_endpoint_failure'] — Run the real endpoint proof and failure classification tests
-- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state'] — Run the configured-state, doctor and daemon operation tests
-- context_page: obs-220 page 2 — Read the failing doctor test traceback
-- edit_file: tests/test_configuration_state.py — Keep the real PATH so the doctor's git version check runs
-- edit_file: tests/test_configuration_state.py — Keep the real PATH so the doctor's git version check runs
-- edit_file: tests/test_configuration_state.py — Keep the real PATH so the doctor's git version check runs
-- edit_file: tests/test_configuration_state.py — Unpack the daemon helper's endpoint and log tuple
-- edit_file: tests/test_configuration_state.py — Unpack the daemon helper's endpoint and log tuple
-- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state'] — Re-run the configured-state tests after fixing the harness details
-- edit_file: tests/test_configuration_state.py — Pick the model check label rather than the model schedule label
-- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state'] — Confirm the configured-state tests pass
-- run: ['python3', '-m', 'unittest', 'tests.test_doctor'] — Check the updated doctor tests pass
-- edit_file: tests/test_configuration_state.py — Ignore unrelated doctor checks while asserting the model agreement
-- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state', 'tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer', 'tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome', 'tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation'] — Run the configured-state and caller-delivery tests
-- edit_file: docs/daemon-api.md — Document the configured-state query in the contract
-- edit_file: docs/daemon-api.md — Describe the configured-state fields and their guarantees
-- edit_file: docs/daemon-api.md — Document settings-state and the configured fields of settings-list
-- search_files: four runtime settings|four settings|settings-state|settings-list @ docs/daemon-api.md — Check remaining contract statements that enumerate settings operations
-- read_file: docs/daemon-api.md
-- edit_file: docs/daemon-api.md — Include settings-state in the operations served apart from project work
-- edit_file: docs/engine-behaviour.md — Document the configured state and the key/endpoint pair failure behaviour
-- edit_file: docs/engine-behaviour.md — Add the acceptance reading points for the new behaviour
-- edit_file: docs/install.md — Document the configuration state and pair failure in the installation guide
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api_settings'] — Verify the settings API tests still pass with the added operation and fields
-- run: ['python3', '-m', 'unittest', 'tests.test_command_forwarding'] — Verify the doctor baseline and forwarding tests after the wording change
-- run: ['python3', '-m', 'unittest', 'tests.test_daemon_api'] — Verify the daemon contract tests with the added settings-state operation
-- edit_file: tests/test_daemon_api.py — Include the configured-state query in the base operation contract check
-- edit_file: tests/test_daemon_api.py — Exercise settings-state as a base operation in the contract test
-- read_file: Makefile
-- search_files: settings @ docs/daemon-api.md — Check all contract documentation mentions of settings operations
-- read_file: docs/daemon-api.md
-- edit_file: src/forgel/api_settings.py — Keep the existing settings-list result unchanged under contract version 1
-- edit_file: docs/daemon-api.md — Attribute the configured-state fields to settings-state
-- edit_file: docs/daemon-api.md — Restore the documented settings-list result shape
-- edit_file: tests/test_configuration_state.py — Keep the settings-list contract check while testing settings-state for configured facts
-- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state', 'tests.test_key_endpoint_failure', 'tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer', 'tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome', 'tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation', 'tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result', 'tests.test_daemon_api.ContractSchemaTest'] — Run the task's tests after the contract shape correction
-- run: ['python3', '-m', 'unittest', 'tests.test_i18n'] — Check locale key parity after adding doctor wording
-- search_files: four (runtime )?settings|four structured operations|four settings operations|settings-state @ src — Find any remaining four-operation wording in product code
-- search_files: settings-state @ tests — Find tests referencing the new operation
-- search_files: four runtime settings|four settings operations|four structured @ docs — Check documentation for stale four-operation wording
-- search_files: cli_doctor_model_missing|cli_doctor_model_configured @ src/forgel — Confirm the doctor wording keys are used consistently
-- edit_file: src/forgel/settings.py — Keep the configured-state home resolution simple and clear
-- edit_file: tests/test_key_endpoint_failure.py — Prove the existing secret redaction remains on other failure messages
-- run: ['python3', '-m', 'unittest', 'tests.test_key_endpoint_failure', 'tests.test_configuration_state'] — Confirm the final test additions pass
-- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — Run the repository lint step
+- search_files: class DoctorStorageLibraryCheckTest @ tests/test_sqlite_requirement.py — locate the failing test class
+- read_file: tests/test_sqlite_requirement.py — read the failing test class
+- read_file: tests/test_doctor.py — see how doctor tests were reconciled to configure the engine
+- search_files: _doctor_environment @ tests/test_sqlite_requirement.py — read the doctor environment helper
+- read_file: tests/test_sqlite_requirement.py — read the doctor environment helper body
+- search_files: def configuration_report|def usable_address|model\.api_key @ src/forgel/settings.py — review configured-state computation
+- read_file: src/forgel/settings.py — read configuration_report implementation
+- search_files: def _environment_raw @ src/forgel/settings.py — check how empty environment value is treated
+- read_file: src/forgel/settings.py — read _environment_raw
+- search_files: _doctor_environment @ tests — find all usages of the helper
+- run: ['python3', '-m', 'unittest', 'tests.test_sqlite_requirement'] — reproduce the reported failures
+- search_files: cli_doctor_model @ src/forgel/cli.py — see how doctor decides the model check
+- read_file: src/forgel/cli.py — read the doctor model check code
+- search_files: def answers_supplied_locally|def build_model_client @ src/forgel/model.py — check local model path used by doctor
+- read_file: src/forgel/model.py — read local model detection and client construction
+- bash: env | grep -i forgel | sed -E 's/(KEY|TOKEN)=.*/\1=<redacted>/' — check ambient Forgel environment affecting the run
+- run: ['python3', '-c', "import os; print([k for k in os.environ if 'FORGEL' in k])"] — list ambient Forgel environment variables
+- search_files: def _build_model_client @ src/forgel/model.py — check script-mode client construction
+- read_file: src/forgel/model.py — read _build_model_client implementation
+- read_file: src/forgel/model.py — read rest of _build_model_client
+- search_files: key="models.mode" @ src/forgel/settings.py — check aliases for models.mode
+- read_file: src/forgel/settings.py — read models.mode setting definition
+- run: ['python3', '-m', 'unittest', 'discover', '-s', 'tests'] — run the full unit suite that the reviewer reported failing
+- search_files: def get_secret @ src/forgel/secrets.py — check empty environment handling for the model key
+- read_file: src/forgel/secrets.py — read get_secret
+- edit_file: tests/test_sqlite_requirement.py — set up a configured engine, a model key present, for the doctor tests
+- run: ['python3', '-m', 'unittest', 'tests.test_sqlite_requirement'] — verify the doctor tests pass with the configured engine
+- run: ['python3', '-m', 'unittest', 'tests.test_client_remote_access.RemoteClientTest.test_remote_operation_streams_past_the_connect_wait', 'tests.test_watchdog.WatchedCommandTest.test_fresh_evidence_prevents_a_false_hung_verdict_after_re_asks'] — check whether the two unrelated full-suite failures are timing flakes
+- read_file: tests/test_watchdog.py — inspect the unrelated watchdog failure
+- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state', 'tests.test_key_endpoint_failure', 'tests.test_doctor', 'tests.test_sqlite_requirement', 'tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer', 'tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome', 'tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation', 'tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result', 'tests.test_daemon_api.ContractSchemaTest', 'tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline'] — run the task tests including the fixed doctor suite
+- read_file: tests/model_endpoint_stub.py — inspect the stub server for unclosed resources
+- search_files: direct\[probe.id\]|def _direct_probe|daemon-status-json @ tests/test_command_forwarding.py — inspect how the baseline direct probe captures stderr
+- read_file: tests/test_command_forwarding.py — read the baseline comparison test
+- search_files: def _run_direct|def _snapshot @ tests/test_command_forwarding.py — inspect direct probe execution and stderr capture
+- read_file: tests/test_command_forwarding.py — read _run_direct and _snapshot
+- search_files: HTTPError|urlopen|def _request|def _post @ src/forgel/model.py — see how the model request path handles HTTP responses
+- read_file: src/forgel/model.py — read the request error handling
+- read_file: src/forgel/model.py — read the streaming request error handling
+- edit_file: src/forgel/model.py — release the refused HTTP response so no socket warning leaks into other tests
+- edit_file: src/forgel/model.py — release the refused streaming HTTP response as well
+- run: ['python3', '-m', 'unittest', 'tests.test_key_endpoint_failure', 'tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline'] — verify the refused response no longer leaks warnings into the baseline probe
+- run: ['python3', '-m', 'unittest', 'tests.test_configuration_state', 'tests.test_key_endpoint_failure', 'tests.test_doctor', 'tests.test_sqlite_requirement', 'tests.test_agent.AgentTest.test_a_key_endpoint_failure_reaches_the_message_answer', 'tests.test_coding_agent.CodingAgentTest.test_a_key_endpoint_failure_reaches_the_task_outcome', 'tests.test_daemon_api.ContractBehaviourTest.test_a_key_endpoint_failure_reaches_a_failed_client_operation', 'tests.test_daemon_api.ContractOperationsTest.test_every_base_operation_returns_a_structured_result', 'tests.test_daemon_api.ContractSchemaTest', 'tests.test_command_forwarding.ForwardingEntryTest.test_every_operation_matches_the_recorded_direct_baseline'] — run the full task test command after the fixes
+- run: ['python3', '-m', 'unittest', 'tests.test_model', 'tests.test_model_adapters', 'tests.test_model_output', 'tests.test_daemon_api', 'tests.test_i18n'] — verify the HTTP response close does not affect other model and contract tests
+- run: ['python3', '-m', 'compileall', '-q', '-x', 'templates', 'src', 'tests'] — run the repository lint check after edits
