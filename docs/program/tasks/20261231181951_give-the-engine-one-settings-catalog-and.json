@@ -95,7 +95,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -152,11 +152,15 @@
     {
       "status": "running",
       "at": "2027-01-01T04:01:33+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T04:10:49+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2027-01-01T00:08:46+00:00",
-  "finished_at": "2027-01-01T04:01:32+00:00",
+  "finished_at": "2027-01-01T04:10:49+00:00",
   "result": {
     "summary": "Fixed the remaining regressions from the settings catalog rewrite.\n\n- Restored the project's stored peak policy winning over the runtime/environment setting in `model_adapters.project_policy`: the project-scoped value is resolved through the catalog with no ambient environment applied, so `ProjectPolicyTest.test_project_config_wins` passes again even when the full suite has loaded the repository's local env file into the process.\n- Kept doctor's historical acceptance of local model driver modes: when the engine is not configured by a model key but answers are supplied locally (script/bridge/subagent with a usable client), doctor reports the model as configured instead of warning, matching the pre-catalog behaviour and the existing sqlite-doctor tests.\n- Verified the task test command (88 tests) plus the affected modules (settings, model adapters, doctor, sqlite requirement, configuration state, daemon lifecycle and others, 152 tests) all pass. Re-ran the whole repository unit suite: all previously failing tests (test_project_config_wins, both sqlite doctor tests) now pass; the only remaining full-suite failures were two unrelated timing-sensitive tests (test_client_remote_access streaming threshold and test_watchdog output growth) that both pass in isolation.",
     "files_changed": [
@@ -1192,7 +1196,7 @@
       "branch": "main",
       "detail": "",
       "control": null,
-      "attempts": 1,
+      "attempts": 2,
       "next_at": ""
     },
     "attempts": 0,
