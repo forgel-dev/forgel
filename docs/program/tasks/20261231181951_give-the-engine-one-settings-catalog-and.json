@@ -95,7 +95,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -148,6 +148,10 @@
     {
       "status": "done",
       "at": "2027-01-01T04:01:32+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T04:01:33+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
@@ -868,171 +872,181 @@
     },
     "review": {
       "status": "pass",
-      "summary": "The task delivers one engine-side settings catalog (`src/forgel/settings.py`) describing every runtime setting the engine reads — canonical key, value kind and validation rule, default or none, scope, readable description, secret flag, immediate-or-restart marker and the environment aliases the engine already honoured (verified against the pre-change readers, which genuinely read `DEEPSEEK_PEAK_HOURS`, and against the old `config.py`/`daemon_config.py`/`model.py`/`watchdog.py` constants, whose defaults the catalog reproduces exactly). Storage stays where it was (`config.toml`, `forgel.toml`, `secrets.toml`) and all existing readers now resolve through the catalog, so environment over stored over default, source reporting, override visibility, restart markers and alias addressing hold uniformly; refusals happen before any write, the secret store keeps its format and 0600 permissions, and no view or message returns or echoes a secret value. The README configuration section is rewritten as behaviour with no volatile implementation detail, and it is judged by review only. A substantial new unit suite (`tests/test_settings_catalog.py`) covers all fifteen acceptance criteria plus a static guard that no `FORGEL_*` runtime setting is read outside the catalog; no test was removed and no test reads documentation. Two non-blocking observations: the legacy console `/config set` reply shows the effective value but does not repeat the override sentence (the catalog-level answers do, and the settings-operation surface is a later task), and `_home_for_operation` in `settings.py` has an unreachable `None` branch.",
+      "summary": "The task delivers one engine-side settings catalog (src/forgel/settings.py) describing every runtime setting the engine reads — canonical key, value kind and validation rule, default or none, scope (engine/project/secret), readable description, secret flag, restart marker and the environment aliases the engine already honoured — plus a validated store (engine-wide in $FORGEL_HOME/config.toml, per project in forgel.toml, secrets in the secret store) that refuses anything outside the catalog and any invalid value without changing state, resolves environment over stored over default with source and environment-override reported, and supports removal back to the default or environment value. Every reader (config.py, daemon.py, daemon_config.py, model.py, secrets.py, project_config.py, config_store.py, tokens.py, watchdog.py, web_tools.py, adopt.py, providers/github_auth.py, task_review.py, release_train.py, coding_agent.py, chat.py) now resolves through the catalog, bootstrap/connection names and test-only markers stay outside it, and no existing test was modified or weakened while the new tests/test_settings_catalog.py covers each acceptance criterion. The README configuration section is rewritten as behaviour and stable interfaces only. Non-blocking observation: the console `/config set` reply prints the effective value, so under an environment override it shows the environment value and adds only a restart note; the override is named by the `/config` listing and by the store's own Change message, and the owner-visible configuration flow is explicitly a later task of this release.",
       "requirements": [
         {
           "requirement": "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
           "verdict": "pass",
-          "note": "settings.py defines one Setting table for engine, project and secret scopes with kind/rule/default/scope/description/secret/restart/aliases; Entry.as_dict exposes every field; tests assert completeness, readable descriptions, defaults that satisfy their own rules and uniqueness of keys and aliases."
+          "note": "settings.CATALOG enumerates ~60 settings; CatalogShapeTest asserts each field, unique keys and aliases, and that every declared default satisfies its own rule."
         },
         {
           "requirement": "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
           "verdict": "pass",
-          "note": "config.py, model.py, model_adapters.py, tokens.py, web_tools.py, watchdog.py, daemon.py, coding_agent.py, adopt.py, task_review.py, release_train.py and providers/github_auth.py resolve through settings.value/resolve with their own home or project control; a guard test scans the engine sources so no FORGEL_* runtime variable is read outside the catalog, leaving only bootstrap/connection names direct."
+          "note": "All readers were moved onto settings.value/resolve (config.from_env, daemon timings and poll cadence, model client, secrets, project_config, config_store, tokens, watchdog, web_tools, adopt, github_auth, review/audit context window, coding agent); a guard test scans engine sources for direct FORGEL_ environment reads and only bootstrap/connection names remain; behaviour is exercised in ApplyMarkerTest and WorkerThreadResolutionTest."
         },
         {
           "requirement": "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
           "verdict": "pass",
-          "note": "FORGEL_HOME, FORGEL_REGISTRY, FORGEL_JURISDICTIONS, FORGEL_INSTALL_ROOT, FORGEL_BIN_DIR, FORGEL_DAEMON_ADDRESS/TOKEN/CONNECT and the test event/scenario markers are absent; asserted by CatalogBoundaryTest, and explicitly documented as outside the catalog in the settings module."
+          "note": "FORGEL_HOME/REGISTRY/JURISDICTIONS, install/bin locations and the daemon address/token/connect names are absent; CatalogBoundaryTest asserts this for catalog names and for direct environment reads."
         },
         {
           "requirement": "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
           "verdict": "pass",
-          "note": "settings.find raises UnknownSettingError before any write; daemon_config, config_store and secrets translate it into their own unknown-setting errors; attempts leave config.toml, forgel.toml and secrets.toml unchanged and stored keys stay inside the catalog (StoreRefusalTest)."
+          "note": "find() raises UnknownSettingError for unknown names including environment-variable-shaped ones; set_value validates before any write; StoreRefusalTest checks the file bytes and effective values are unchanged and config.toml never gains a non-catalog name."
         },
         {
           "requirement": "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
           "verdict": "pass",
-          "note": "Parsing precedes every write and errors read '<key>: <rule>'; project writes are restored and verified by read-back; tests confirm no value change and that the message names the setting, the rule and never a secret value."
+          "note": "ValueKind.parse raises a readable rule; InvalidSettingError carries \"<key>: <rule>\"; refusal happens before the write (project write rolled back on failed read-back); covered by StoreRefusalTest."
         },
         {
           "requirement": "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
           "verdict": "pass",
-          "note": "Values persist in $FORGEL_HOME/config.toml, the project's forgel.toml and $FORGEL_HOME/secrets.toml; StorePersistenceTest re-reads them through fresh callers and a fresh Settings.from_env."
+          "note": "Values persist in config.toml / forgel.toml / secrets.toml and are re-read by a fresh Settings.from_env and by secrets.get_secret; test_a_stored_value_survives_a_restart covers engine-wide, project and secret values."
         },
         {
           "requirement": "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
           "verdict": "pass",
-          "note": "unset_value and remove_secret report 'nothing was stored for <key>' with removed=False and leave files untouched; otherwise they report whether the environment value or the default applies again."
+          "note": "unset_value/remove_secret return Change(changed=False, message=\"nothing was stored for <key>\") when absent and never create a file; otherwise the default or environment value applies; covered by StorePersistenceTest."
         },
         {
           "requirement": "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
           "verdict": "pass",
-          "note": "resolve() checks aliases first, then the stored value from the right store (secret, project, engine), then the declared default, reporting source environment/stored/default/none; tests cover all three layers and both engine-wide and per-project storage."
+          "note": "resolve() implements the order for engine, project and secret scopes; Entry/Resolved carry source, stored and override; covered by test_precedence_is_environment_over_stored_over_default."
         },
         {
           "requirement": "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
           "verdict": "pass",
-          "note": "Resolved.override, the Change message ('an environment value overrides the stored value') and config_store._source_label ('environment over project/daemon') state it, and list_entries reports both. Non-blocking: the legacy console `/config set` reply shows the effective value but does not repeat the override sentence; the settings-operation surface that carries that answer belongs to a later task of the release."
+          "note": "Resolved.override, Entry.override/stored_value, the Change message \"an environment value overrides the stored value\" and the listing label \"environment over <layer>\" report it. Non-blocking: the console `/config set` reply prints the effective value without that override note, while the listing and the store's Change message do name it and the owner-visible flow belongs to a later task of the release."
         },
         {
           "requirement": "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
           "verdict": "pass",
-          "note": "Only settings re-read at use (daemon.interval via _poll_seconds, daemon.max_projects, model client settings, watchdog and tokenizer values, github.org) are immediate; settings held in the daemon's Settings snapshot (sandbox, task pipeline, prices, peak hours, network access) are marked restart and the change message says 'restart the engine to apply it'. Making the CLI --interval default None lets the stored daemon.interval actually reach the loop."
+          "note": "Restart markers follow the real readers: per-operation reads (daemon.interval, daemon.max_projects, models.*, runtime.tokenizer, watchdog.*, model.api_key, project settings) are immediate, start-up-only reads (sandbox.*, task.*, product.agent, runtime.timezone, prices, network_access, heartbeat) need a restart; the daemon re-reads its poll cadence each cycle and the change message appends \"restart the engine to apply it\"; covered by ApplyMarkerTest."
         },
         {
           "requirement": "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
           "verdict": "pass",
-          "note": "find() maps every alias to the single Setting, set_value through an alias stores only the canonical key, and the catalog test asserts no name or alias is claimed by two settings."
+          "note": "find() resolves both, set_value stores the canonical key, and AliasAddressingTest checks read, write and every catalog alias."
         },
         {
           "requirement": "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
           "verdict": "pass",
-          "note": "Entry.value is the MASK placeholder when the secret is set and None when unset, the default is None for secrets, source reports environment/stored/none, and secret_aliases keeps the same six secret keys and environment names as before."
+          "note": "Secrets resolve to MASK (or None when unset) in Entry.value/stored_value/default; source reports environment/stored/none; set_value/remove_secret confirm without repeating the value; SecretViewTest serialises every view and asserts the secret never appears."
         },
         {
           "requirement": "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
           "verdict": "pass",
-          "note": "The secret store keeps its format, 0600 permissions and never returns values through catalog views; refusal messages carry only the key and the rule; tests assert the value is absent from every serialized answer, every change message and config.toml."
+          "note": "Secret validation errors name only the rule, write_secret never echoes the value, secrets live only in the 0600 secret store, and the console /secret set reply omits the value; covered by test_a_refused_value_never_repeats_the_secret and the masking tests."
         },
         {
           "requirement": "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
           "verdict": "pass",
-          "note": "secret_value() refuses empty values and any value containing a line break; unset/remove returns the state to the environment value or to unset (source 'none', value None)."
+          "note": "secret_value() rejects empty and any CR/LF; unset_value removes the secret and re-resolves to the environment alias or to none; covered by SecretViewTest."
         },
         {
           "requirement": "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged.",
           "verdict": "pass",
-          "note": "Defaults and validators match the pre-change readers; daemon_config now preserves unrelated config.toml content instead of rewriting the file, and project_config delegates every field and default to the catalog; existing suites (test_config_store, test_config, test_parallel_projects, test_daemon_remote_access) still hold and InstalledConfigurationTest covers loading an older install's configuration."
+          "note": "Catalog defaults match the previous engine defaults (daemon.interval 2.0, models.*, sandbox.*, watchdog.*, daemon timings, profile-derived model values, project defaults); model environment values keep their previous tolerant reading (ModelEnvironmentToleranceTest); engine-wide, project and environment configuration is exercised by InstalledConfigurationTest; no existing test file was modified or removed and the task test command passes."
+        },
+        {
+          "requirement": "Constraints: documentation is text judged by review and carries no volatile implementation detail; no test reads documentation; no unrelated, temporary, debug or generated file is committed.",
+          "verdict": "pass",
+          "note": "The README configuration section states behaviour and stable interfaces only (file locations, precedence, masking, restart marker) and no test reads documentation; the attributed change contains only engine source, the README text and the new unit test file."
         }
       ],
       "blocking": [],
       "report": "docs/program/agent/20261231181951_give-the-engine-one-settings-catalog-and.review.md",
       "returned": {
         "status": "pass",
-        "summary": "The task delivers one engine-side settings catalog (`src/forgel/settings.py`) describing every runtime setting the engine reads — canonical key, value kind and validation rule, default or none, scope, readable description, secret flag, immediate-or-restart marker and the environment aliases the engine already honoured (verified against the pre-change readers, which genuinely read `DEEPSEEK_PEAK_HOURS`, and against the old `config.py`/`daemon_config.py`/`model.py`/`watchdog.py` constants, whose defaults the catalog reproduces exactly). Storage stays where it was (`config.toml`, `forgel.toml`, `secrets.toml`) and all existing readers now resolve through the catalog, so environment over stored over default, source reporting, override visibility, restart markers and alias addressing hold uniformly; refusals happen before any write, the secret store keeps its format and 0600 permissions, and no view or message returns or echoes a secret value. The README configuration section is rewritten as behaviour with no volatile implementation detail, and it is judged by review only. A substantial new unit suite (`tests/test_settings_catalog.py`) covers all fifteen acceptance criteria plus a static guard that no `FORGEL_*` runtime setting is read outside the catalog; no test was removed and no test reads documentation. Two non-blocking observations: the legacy console `/config set` reply shows the effective value but does not repeat the override sentence (the catalog-level answers do, and the settings-operation surface is a later task), and `_home_for_operation` in `settings.py` has an unreachable `None` branch.",
+        "summary": "The task delivers one engine-side settings catalog (src/forgel/settings.py) describing every runtime setting the engine reads — canonical key, value kind and validation rule, default or none, scope (engine/project/secret), readable description, secret flag, restart marker and the environment aliases the engine already honoured — plus a validated store (engine-wide in $FORGEL_HOME/config.toml, per project in forgel.toml, secrets in the secret store) that refuses anything outside the catalog and any invalid value without changing state, resolves environment over stored over default with source and environment-override reported, and supports removal back to the default or environment value. Every reader (config.py, daemon.py, daemon_config.py, model.py, secrets.py, project_config.py, config_store.py, tokens.py, watchdog.py, web_tools.py, adopt.py, providers/github_auth.py, task_review.py, release_train.py, coding_agent.py, chat.py) now resolves through the catalog, bootstrap/connection names and test-only markers stay outside it, and no existing test was modified or weakened while the new tests/test_settings_catalog.py covers each acceptance criterion. The README configuration section is rewritten as behaviour and stable interfaces only. Non-blocking observation: the console `/config set` reply prints the effective value, so under an environment override it shows the environment value and adds only a restart note; the override is named by the `/config` listing and by the store's own Change message, and the owner-visible configuration flow is explicitly a later task of this release.",
         "requirements": [
           {
             "requirement": "**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.",
             "verdict": "pass",
-            "note": "settings.py defines one Setting table for engine, project and secret scopes with kind/rule/default/scope/description/secret/restart/aliases; Entry.as_dict exposes every field; tests assert completeness, readable descriptions, defaults that satisfy their own rules and uniqueness of keys and aliases."
+            "note": "settings.CATALOG enumerates ~60 settings; CatalogShapeTest asserts each field, unique keys and aliases, and that every declared default satisfies its own rule."
           },
           {
             "requirement": "**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.",
             "verdict": "pass",
-            "note": "config.py, model.py, model_adapters.py, tokens.py, web_tools.py, watchdog.py, daemon.py, coding_agent.py, adopt.py, task_review.py, release_train.py and providers/github_auth.py resolve through settings.value/resolve with their own home or project control; a guard test scans the engine sources so no FORGEL_* runtime variable is read outside the catalog, leaving only bootstrap/connection names direct."
+            "note": "All readers were moved onto settings.value/resolve (config.from_env, daemon timings and poll cadence, model client, secrets, project_config, config_store, tokens, watchdog, web_tools, adopt, github_auth, review/audit context window, coding agent); a guard test scans engine sources for direct FORGEL_ environment reads and only bootstrap/connection names remain; behaviour is exercised in ApplyMarkerTest and WorkerThreadResolutionTest."
           },
           {
             "requirement": "**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.",
             "verdict": "pass",
-            "note": "FORGEL_HOME, FORGEL_REGISTRY, FORGEL_JURISDICTIONS, FORGEL_INSTALL_ROOT, FORGEL_BIN_DIR, FORGEL_DAEMON_ADDRESS/TOKEN/CONNECT and the test event/scenario markers are absent; asserted by CatalogBoundaryTest, and explicitly documented as outside the catalog in the settings module."
+            "note": "FORGEL_HOME/REGISTRY/JURISDICTIONS, install/bin locations and the daemon address/token/connect names are absent; CatalogBoundaryTest asserts this for catalog names and for direct environment reads."
           },
           {
             "requirement": "**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.",
             "verdict": "pass",
-            "note": "settings.find raises UnknownSettingError before any write; daemon_config, config_store and secrets translate it into their own unknown-setting errors; attempts leave config.toml, forgel.toml and secrets.toml unchanged and stored keys stay inside the catalog (StoreRefusalTest)."
+            "note": "find() raises UnknownSettingError for unknown names including environment-variable-shaped ones; set_value validates before any write; StoreRefusalTest checks the file bytes and effective values are unchanged and config.toml never gains a non-catalog name."
           },
           {
             "requirement": "**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.",
             "verdict": "pass",
-            "note": "Parsing precedes every write and errors read '<key>: <rule>'; project writes are restored and verified by read-back; tests confirm no value change and that the message names the setting, the rule and never a secret value."
+            "note": "ValueKind.parse raises a readable rule; InvalidSettingError carries \"<key>: <rule>\"; refusal happens before the write (project write rolled back on failed read-back); covered by StoreRefusalTest."
           },
           {
             "requirement": "**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.",
             "verdict": "pass",
-            "note": "Values persist in $FORGEL_HOME/config.toml, the project's forgel.toml and $FORGEL_HOME/secrets.toml; StorePersistenceTest re-reads them through fresh callers and a fresh Settings.from_env."
+            "note": "Values persist in config.toml / forgel.toml / secrets.toml and are re-read by a fresh Settings.from_env and by secrets.get_secret; test_a_stored_value_survives_a_restart covers engine-wide, project and secret values."
           },
           {
             "requirement": "**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.",
             "verdict": "pass",
-            "note": "unset_value and remove_secret report 'nothing was stored for <key>' with removed=False and leave files untouched; otherwise they report whether the environment value or the default applies again."
+            "note": "unset_value/remove_secret return Change(changed=False, message=\"nothing was stored for <key>\") when absent and never create a file; otherwise the default or environment value applies; covered by StorePersistenceTest."
           },
           {
             "requirement": "**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.",
             "verdict": "pass",
-            "note": "resolve() checks aliases first, then the stored value from the right store (secret, project, engine), then the declared default, reporting source environment/stored/default/none; tests cover all three layers and both engine-wide and per-project storage."
+            "note": "resolve() implements the order for engine, project and secret scopes; Entry/Resolved carry source, stored and override; covered by test_precedence_is_environment_over_stored_over_default."
           },
           {
             "requirement": "**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.",
             "verdict": "pass",
-            "note": "Resolved.override, the Change message ('an environment value overrides the stored value') and config_store._source_label ('environment over project/daemon') state it, and list_entries reports both. Non-blocking: the legacy console `/config set` reply shows the effective value but does not repeat the override sentence; the settings-operation surface that carries that answer belongs to a later task of the release."
+            "note": "Resolved.override, Entry.override/stored_value, the Change message \"an environment value overrides the stored value\" and the listing label \"environment over <layer>\" report it. Non-blocking: the console `/config set` reply prints the effective value without that override note, while the listing and the store's Change message do name it and the owner-visible flow belongs to a later task of the release."
           },
           {
             "requirement": "**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.",
             "verdict": "pass",
-            "note": "Only settings re-read at use (daemon.interval via _poll_seconds, daemon.max_projects, model client settings, watchdog and tokenizer values, github.org) are immediate; settings held in the daemon's Settings snapshot (sandbox, task pipeline, prices, peak hours, network access) are marked restart and the change message says 'restart the engine to apply it'. Making the CLI --interval default None lets the stored daemon.interval actually reach the loop."
+            "note": "Restart markers follow the real readers: per-operation reads (daemon.interval, daemon.max_projects, models.*, runtime.tokenizer, watchdog.*, model.api_key, project settings) are immediate, start-up-only reads (sandbox.*, task.*, product.agent, runtime.timezone, prices, network_access, heartbeat) need a restart; the daemon re-reads its poll cadence each cycle and the change message appends \"restart the engine to apply it\"; covered by ApplyMarkerTest."
           },
           {
             "requirement": "**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.",
             "verdict": "pass",
-            "note": "find() maps every alias to the single Setting, set_value through an alias stores only the canonical key, and the catalog test asserts no name or alias is claimed by two settings."
+            "note": "find() resolves both, set_value stores the canonical key, and AliasAddressingTest checks read, write and every catalog alias."
           },
           {
             "requirement": "**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.",
             "verdict": "pass",
-            "note": "Entry.value is the MASK placeholder when the secret is set and None when unset, the default is None for secrets, source reports environment/stored/none, and secret_aliases keeps the same six secret keys and environment names as before."
+            "note": "Secrets resolve to MASK (or None when unset) in Entry.value/stored_value/default; source reports environment/stored/none; set_value/remove_secret confirm without repeating the value; SecretViewTest serialises every view and asserts the secret never appears."
           },
           {
             "requirement": "**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.",
             "verdict": "pass",
-            "note": "The secret store keeps its format, 0600 permissions and never returns values through catalog views; refusal messages carry only the key and the rule; tests assert the value is absent from every serialized answer, every change message and config.toml."
+            "note": "Secret validation errors name only the rule, write_secret never echoes the value, secrets live only in the 0600 secret store, and the console /secret set reply omits the value; covered by test_a_refused_value_never_repeats_the_secret and the masking tests."
           },
           {
             "requirement": "**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.",
             "verdict": "pass",
-            "note": "secret_value() refuses empty values and any value containing a line break; unset/remove returns the state to the environment value or to unset (source 'none', value None)."
+            "note": "secret_value() rejects empty and any CR/LF; unset_value removes the secret and re-resolves to the environment alias or to none; covered by SecretViewTest."
           },
           {
             "requirement": "**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged.",
             "verdict": "pass",
-            "note": "Defaults and validators match the pre-change readers; daemon_config now preserves unrelated config.toml content instead of rewriting the file, and project_config delegates every field and default to the catalog; existing suites (test_config_store, test_config, test_parallel_projects, test_daemon_remote_access) still hold and InstalledConfigurationTest covers loading an older install's configuration."
+            "note": "Catalog defaults match the previous engine defaults (daemon.interval 2.0, models.*, sandbox.*, watchdog.*, daemon timings, profile-derived model values, project defaults); model environment values keep their previous tolerant reading (ModelEnvironmentToleranceTest); engine-wide, project and environment configuration is exercised by InstalledConfigurationTest; no existing test file was modified or removed and the task test command passes."
+          },
+          {
+            "requirement": "Constraints: documentation is text judged by review and carries no volatile implementation detail; no test reads documentation; no unrelated, temporary, debug or generated file is committed.",
+            "verdict": "pass",
+            "note": "The README configuration section states behaviour and stable interfaces only (file locations, precedence, masking, restart marker) and no test reads documentation; the attributed change contains only engine source, the README text and the new unit test file."
           }
         ],
         "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The returned pass verdict is consistent with the recorded evidence: QA passed, the task test command passed, and all fifteen acceptance criteria are marked met with supporting notes; the two noted observations are explicitly non-blocking and do not contradict a blocking finding or failed check.",
+        "reason": "The returned pass verdict is consistent with the recorded evidence: QA and the task test command passed, and all acceptance criteria are supported, with the console `/config set` override note correctly treated as a non-blocking surface gap already covered by the store's Change message and the listing.",
         "errors": [],
         "findings": [],
         "retained_findings": [],
@@ -1074,7 +1088,7 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: The catalog the engine reports describes every runtime setting the engine reads: each entry carries the canonical name, accepted value kind and validation, default or the statement that it has none, scope, description, secret flag, immediate-or-restart marker and aliases, every description is readable text, and no two entries describe the same setting.'; \"**AC-2**: For every setting the engine reads today, the value the engine actually behaves with is the value the catalog resolves, so changing the effective value through the catalog changes the engine's behaviour and no runtime setting is read anywhere else.\"; '**AC-3**: The catalog the engine reports contains no setting that exists only to drive tests and none of the bootstrap or connection settings that decide which engine or daemon a client talks to or where the engine is installed.'; '**AC-4**: An attempt to store or change a setting outside the catalog — including a name shaped like an environment variable — is refused with a clear message, the stored settings and effective values are unchanged afterwards, and stored settings contain no name outside the catalog.'; '**AC-5**: An invalid value for a catalog setting is refused with a message naming the setting and the rejected rule, and both the stored and the effective value remain unchanged.'; '**AC-6**: A valid stored value, and a stored secret, are still in effect after the engine restarts.'; '**AC-7**: Removing a stored value returns the effective value to the default or to the environment value, and removing a value that is not stored reports that nothing was stored and changes nothing.'; '**AC-8**: With an environment value, a stored value and a default all present for a setting, the effective value is the environment value and its reported source names the environment; with no environment value the stored value wins over the default; with neither the default applies.'; '**AC-9**: When an environment value overrides a stored value, the answer names the environment override and the stored value beneath it, so a stored change that has no effect is explained.'; '**AC-10**: Setting an immediately applied setting changes the value the engine uses in its subsequent work without a restart, while setting a restart-requiring setting reports that a restart is needed and the running engine keeps its previous value until it restarts.'; '**AC-11**: Reading or setting a setting through one of its environment-variable aliases and through its canonical name yields the same setting, the same effective value and the same source.'; '**AC-12**: No answer about a secret — listing, reading, setting, removing or an error — contains any part of the secret value, and the listing shows a masked placeholder together with whether the secret is set and from where.'; '**AC-13**: After a secret is stored and used, its value appears in no error message, conversation transcript, input history, engine record or report.'; '**AC-14**: A secret with an empty or a multi-line value is refused with a clear message, and removing a stored secret returns the effective state to the environment value or to unset.'; '**AC-15**: Configuration already present in an installation — engine-wide configuration, per-project configuration and existing environment values — produces the same effective values and the same engine behaviour as before this change, and existing checks covering that configuration and behaviour still hold unchanged.'"
           ],
-          "at": "2026-12-31T19:11:24+00:00",
+          "at": "2027-01-01T04:09:24+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -1110,9 +1124,9 @@
         },
         {
           "decision": "agree",
-          "reason": "The returned pass verdict is consistent with the recorded evidence: QA passed, the task test command passed, and all fifteen acceptance criteria are marked met with supporting notes; the two noted observations are explicitly non-blocking and do not contradict a blocking finding or failed check.",
+          "reason": "The returned pass verdict is consistent with the recorded evidence: QA and the task test command passed, and all acceptance criteria are supported, with the console `/config set` override note correctly treated as a non-blocking surface gap already covered by the store's Change message and the listing.",
           "errors": [],
-          "at": "2026-12-31T19:11:56+00:00",
+          "at": "2027-01-01T04:10:18+00:00",
           "verdict": "pass",
           "findings": 0,
           "retained_findings": [],
@@ -1160,15 +1174,15 @@
       "retryable": false
     },
     "prerelease": {
-      "version": "0.27.0-alpha.1",
-      "tag": "v0.27.0-alpha.1",
+      "version": "0.27.0-alpha.5",
+      "tag": "v0.27.0-alpha.5",
       "files": [
         "pyproject.toml"
       ],
       "push": {
         "status": "pushed",
         "branch": "main",
-        "tag": "v0.27.0-alpha.1"
+        "tag": "v0.27.0-alpha.5"
       },
       "status": "pushed"
     },

@@ -16,7 +16,8 @@
     "20261231181951_add-the-forgel-code-configuration-comman",
     "20261231181951_add-a-working-help-command-and-an-exit-c",
     "20261231181951_show-the-unconfigured-engine-state-and-t",
-    "20261231181951_prove-configuration-from-the-client-and-"
+    "20261231181951_prove-configuration-from-the-client-and-",
+    "20270101000844_prove-the-forgel-code-configuration-surf"
   ],
   "repos": {
     "main": {
@@ -60,16 +61,732 @@
     }
   },
   "audit": {
-    "rounds": 0,
-    "verdict": "",
-    "summary": "",
-    "report": "",
-    "task_ids": []
+    "rounds": 1,
+    "verdict": "fail",
+    "summary": "The release delivers the bounded scope (engine settings catalog and validated store, the settings operations on the daemon API for local and remote engines, the SDK operations, the Forgel Code configuration command, the unconfigured state and the broken key/endpoint explanation), and all eight declared end-to-end runs pass, including the two new real-terminal scenarios configuration_lifecycle and broken_key_endpoint against a real engine and the real installed client. It cannot pass the audit: the main repository's unit suite (a required check, part of this release's own evidence) exits 1 with four failures in two areas — an existing project-scope model policy test now gets the default 'off_peak' instead of the project's 'always', and the existing storage-library diagnostics tests fail because the doctor now reports the model as unconfigured for a home without a key. In addition the client's unconfigured state ignores the engine's reported missing settings and always claims no model key is set, which gives a wrong explanation whenever the key is present but the address or model name is the missing part. Finally, the two configuration surfaces that the owner asked for besides the interactive text subcommands — the /config panel with edit and reset, and the client's non-interactive configuration command — are proven only in client unit tests against a stand-in engine; no declared end-to-end run exercises them on the real stack. The recorded requirement coverage matrix claims a passing main unit suite and cites real-terminal coverage that does not include the panel; the corrected matrix is returned below.",
+    "report": "docs/program/releases/20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev/audit.md",
+    "task_ids": [
+      "20261231181951_add-a-working-help-command-and-an-exit-c",
+      "20261231181951_add-the-forgel-code-configuration-comman",
+      "20261231181951_add-the-settings-operations-to-the-clien",
+      "20261231181951_expose-settings-list-get-set-and-unset-t",
+      "20261231181951_give-the-engine-one-settings-catalog-and",
+      "20261231181951_prove-configuration-from-the-client-and-",
+      "20261231181951_report-the-configured-state-and-explain-",
+      "20261231181951_show-the-unconfigured-engine-state-and-t"
+    ],
+    "revisions": {
+      "20261231181951_add-a-working-help-command-and-an-exit-c": "done|b380a31ea692a427b469009d110e37677bec6da3|0",
+      "20261231181951_add-the-forgel-code-configuration-comman": "done|09dae2399e06e21acff1ff0768c2f68343b138d6|0",
+      "20261231181951_add-the-settings-operations-to-the-clien": "done|8987fbab9a56e9086c2c9ae5166e2291a4e57ea3|0",
+      "20261231181951_expose-settings-list-get-set-and-unset-t": "done|b9e23c307caba840605e86a10a1d185ae2672a6a|0",
+      "20261231181951_give-the-engine-one-settings-catalog-and": "done|49838246931a93f8614c3086213bbdfd0d4515be|0",
+      "20261231181951_prove-configuration-from-the-client-and-": "done|0ffec6d5615108ea80b26a95d05162862e785238|0",
+      "20261231181951_report-the-configured-state-and-explain-": "done|b16ca10da488d8ad43cd5f96e421e22299cb3b71|0",
+      "20261231181951_show-the-unconfigured-engine-state-and-t": "done|f5657bc2d1d45e611374cf16907d4b92d4a5cef8|0"
+    },
+    "at": "2027-01-01T00:08:42+00:00",
+    "phase": "done",
+    "calls": 37,
+    "verdict_gate_history": [
+      {
+        "decision": "agree",
+        "reason": "The fail verdict is consistent with the recorded evidence (a required unit check exited 1 with four failures) and all four findings are supported with usable actions.",
+        "errors": [],
+        "at": "2027-01-01T00:08:39+00:00",
+        "verdict": "fail",
+        "findings": 4,
+        "retained_findings": [
+          {
+            "index": 1,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "task_id": "20261231181951_give-the-engine-one-settings-catalog-and",
+              "issue": "The main unit suite fails because the existing project-configuration test test_model_adapters.ProjectPolicyTest.test_project_config_wins receives the default 'off_peak' instead of the project's configured 'always'.",
+              "evidence": "output:unit:1 tail (page 210): FAIL test_model_adapters.ProjectPolicyTest.test_project_config_wins at tests/test_model_adapters.py:93, assertion 'off_peak' != 'always'; run exit 1, Ran 2925 tests, FAILED (failures=4). src/forgel/model_adapters.py and src/forgel/project_config.py were rewritten by this release's catalog task (task index 4 files_changed), and the project-scoped model policy is no longer honoured from the project configuration.",
+              "suggestion": "Make the project-scoped model setting resolve from existing project configuration files again and keep the whole main unit suite green.",
+              "action": "rework",
+              "feedback": [
+                "The main unit suite at head is red: tests/test_model_adapters.py::ProjectPolicyTest::test_project_config_wins gets 'off_peak' (the default) instead of the project's 'always'.",
+                "Find why the project-scoped model policy setting is no longer read from the project configuration after the catalog and store rewrite (reader/writer key mismatch or a project-scope resolution path that falls back to the default) and restore the project value winning for the project.",
+                "Re-run the whole main repository unit suite (not only the new settings tests) and leave it green; do not weaken or delete the existing test's assertion."
+              ]
+            },
+            "text": "The main unit suite fails because the existing project-configuration test test_model_adapters.ProjectPolicyTest.test_project_config_wins receives the default 'off_peak' instead of the project's configured 'always'.",
+            "supported": true,
+            "reason": "The main unit suite genuinely fails at head with this exact assertion, so the finding is a real blocking defect in the main repository.",
+            "evidence": "output:unit:1 page 209: 'FAIL: test_project_config_wins (test_model_adapters.ProjectPolicyTest.test_project_config_wins)' with 'AssertionError: off_peak != always' at tests/test_model_adapters.py:93; run exit 1, 'Ran 2925 tests', 'FAILED (failures=4)'."
+          },
+          {
+            "index": 2,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "main",
+              "task_id": "20261231181951_report-the-configured-state-and-explain-",
+              "issue": "The main unit suite fails because the doctor's model check now reports 'not configured; set model.api_key' and exits 1 in the existing storage-library diagnostic tests, which expect a healthy diagnostic report.",
+              "evidence": "output:unit:1 (pages 209-210): FAIL test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use and test_newer_versions_with_more_digits_pass (both subtests) with 'AssertionError: 1 != 0' and doctor output 'WARN model   not configured; set model.api_key' / 'RESULT: ISSUES (model)'. src/forgel/cli.py cmd_doctor was changed by task index 6 to derive the model line from settings_store.configuration_report; tests/test_doctor.py was adapted with a model key but tests/test_sqlite_requirement.py was not, so the suite is red (FAILED (failures=4)).",
+              "suggestion": "Bring the diagnostic's model line and the existing storage-library diagnostic tests into agreement under the accepted definition of a configured engine, keeping every storage-library assertion intact.",
+              "action": "rework",
+              "feedback": [
+                "The main repository unit suite fails at head: tests/test_sqlite_requirement.py::DoctorStorageLibraryCheckTest (2 test methods, 3 of the 4 failures) now gets exit 1 from `forgel doctor` because the doctor reports the model as not configured in those tests' fresh home.",
+                "Reconcile the doctor change with the existing diagnostic tests the same way tests/test_doctor.py was reconciled in this task (the tests must set up a configured engine under the accepted definition, i.e. a model key present), without weakening or deleting any storage-library assertion.",
+                "Re-run the whole main repository unit suite and leave it green; tests/test_sqlite_requirement.py must pass unchanged in its storage-library checks."
+              ]
+            },
+            "text": "The main unit suite fails because the doctor's model check now reports 'not configured; set model.api_key' and exits 1 in the existing storage-library diagnostic tests, which expect a healthy diagnostic report.",
+            "supported": true,
+            "reason": "The storage-library diagnostic tests fail because the doctor now reports the model unconfigured and exits 1, and the diff confirms the doctor change without the corresponding test setup.",
+            "evidence": "output:unit:1 pages 209-210: DoctorStorageLibraryCheckTest failures with 'AssertionError: 1 != 0', doctor output 'WARN model not configured; set model.api_key' and 'RESULT: ISSUES (model)'; diff:main cli.py cmd_doctor uses settings_store.configuration_report, tests/test_doctor.py adds a model key, tests/test_sqlite_requirement.py is unchanged."
+          },
+          {
+            "index": 3,
+            "finding": {
+              "kind": "code_defect",
+              "severity": "major",
+              "repo_id": "code",
+              "task_id": "20261231181951_show-the-unconfigured-engine-state-and-t",
+              "issue": "The client's unconfigured state hardcodes 'no model key is set' and names only model.api_key, discarding the engine's reported missing settings, so when the key is present but the model address or name is the missing part the owner is told the wrong thing.",
+              "evidence": "forgel_code/interactive.py MESSAGES['unconfigured_notice'], ['unconfigured_free_text'] and ['unconfigured_command'] always state 'no model key is set' and interpolate config.MODEL_KEY; forgel_code/config.py configuration_state() returns only the boolean payload['configured'] from settings-state and drops 'missing' and 'requirements'. The engine deliberately reports configured=False with missing=['models.base_url'] when a key is present with an unusable address (src/forgel/settings.py configuration_report; tests/test_configuration_state.py::test_a_key_with_an_unusable_environment_address_names_the_address, tests/test_daemon_api_settings.py unusable case), and ConfigurationReport.describe() names models.base_url, which the client never shows.",
+              "suggestion": "Let the unconfigured state display the engine's own reported missing settings and explanation so the minimal data and commands named are the ones actually missing.",
+              "action": "rework",
+              "feedback": [
+                "The unconfigured notice, the free-text explanation and the refused-command explanation in forgel_code/interactive.py always say no model key is set and name model.api_key, while the engine's settings-state reports the actually missing settings (for example models.base_url or models.default when the key is present but the address or name is unusable/empty).",
+                "Stop discarding the engine's 'missing'/'requirements' report and its explanation text in forgel_code/config.py; show the setting(s) the engine reports as missing in the state notice and explanations instead of a fixed model-key message.",
+                "Cover the case where the engine reports a missing setting other than the model key (a key present with an unusable or missing address or name) in the client's unconfigured tests, keeping the existing tests intact."
+              ]
+            },
+            "text": "The client's unconfigured state hardcodes 'no model key is set' and names only model.api_key, discarding the engine's reported missing settings, so when the key is present but the model address or name is the missing part the owner is told the wrong thing.",
+            "supported": true,
+            "reason": "The client keeps only the engine's configured boolean and hardcodes a model-key message, while the engine can report unconfigured with a different missing setting, so the displayed minimal data is wrong for that state.",
+            "evidence": "diff:code config.py configuration_state() returns only payload['configured'], dropping 'missing'/'requirements'; interactive.py unconfigured_notice/unconfigured_free_text/unconfigured_command always state 'no model key is set' and interpolate config.MODEL_KEY; diff:main tests/test_daemon_api.py asserts settings-state returns configured=False, missing=['models.base_url'] for a key present with an unusable address."
+          },
+          {
+            "index": 4,
+            "finding": {
+              "kind": "requirement_gap",
+              "severity": "major",
+              "repo_id": "main",
+              "issue": "The /config panel (grouped settings, masked secrets, edit and reset) and the client's non-interactive configuration command are verified only against a stand-in engine in client unit tests, with no declared end-to-end run on the full stack.",
+              "behavior": "The owner asked for configuration in Forgel Code as a /config panel with edit and reset and as the equivalent non-interactive client command, all going through the client library to the real engine. The release proves only the interactive text subcommands on the real stack; the panel's rendering, masking, edit and reset and the non-interactive command against a real engine remain unproven end-to-end, and the coverage matrix cites real-terminal scenarios that do not exercise them.",
+              "evidence": "Coverage row '/config panel' cites task 4 acceptance 1, whose evidence is client repository tests (tests/test_config.py PanelTest) against tests/settings_engine.py, a stand-in daemon; and the declared configuration_lifecycle scenario only issues /config get, /config set and /config unset text commands and never opens the panel (src/forgel/tests/e2e/run_client_terminal_e2e.py added steps, output:e2e:6 pages 30-31 list no panel check). The non-interactive configuration command appears in no declared end-to-end run (output:e2e:2 and output:e2e:6).",
+              "suggestion": "Add a declared end-to-end proof on the full stack for the panel and the non-interactive configuration surface, starting from fresh state and exercising read, change and reset against a real engine.",
+              "action": "new_task",
+              "task": {
+                "title": "Prove the Forgel Code configuration surfaces on the full stack",
+                "request": "The configuration surfaces the owner uses besides the interactive text subcommands must be proven end-to-end on the real product stack, from a fresh state, against a real engine and the installed client: the interactive configuration panel and the client's non-interactive configuration surface. The proof must show that the panel presents settings grouped with their key, effective value, source and description, shows a secret only masked, changes a setting through the engine and resets a stored setting so the engine's own state no longer holds it, and returns to a usable session; and that the non-interactive surface lists, reads, changes and removes a setting on the running engine with the same answers. Both must give the same result alone or in any order with the other end-to-end scenarios and fail naming the broken property on regression.",
+                "acceptance": [
+                  "A declared end-to-end scenario on the real terminal and a real engine opens the configuration panel, shows grouped settings with key, effective value, source and description, masks a secret, changes a setting and resets a stored setting, and the engine's own state reflects both changes while the session stays usable.",
+                  "A declared end-to-end check on the installed client's non-interactive configuration surface performs list, read, change and remove against the real running engine and reports the engine's own answers, exit status and refusal on an unknown setting.",
+                  "Both start from fully reset state, are selectable by name like the other end-to-end scenarios, give the same outcome alone or in any order, and fail naming the broken property on regression."
+                ],
+                "repo_id": "main"
+              }
+            },
+            "text": "The /config panel (grouped settings, masked secrets, edit and reset) and the client's non-interactive configuration command are verified only against a stand-in engine in client unit tests, with no declared end-to-end run on the full stack.",
+            "supported": true,
+            "reason": "The panel and the non-interactive client configuration command are not exercised by any declared end-to-end run, only by client unit tests against a stand-in engine, so a required user surface lacks real-stack evidence.",
+            "evidence": "output:e2e:6 pages 30-31: configuration_lifecycle only issues /config text subcommands (set/get/unset) and /help, never the panel; output:e2e:2 and output:e2e:6 show no non-interactive config command; the auditor's coverage rows admit client unit tests against tests/settings_engine.py; diff:code tests/test_config.py CliCase shows the one-shot 'config' command exists and is unit-tested only."
+          }
+        ],
+        "rejected_findings": [],
+        "evidence": {
+          "required_checks": [
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 1
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests",
+              "exit_code": 0
+            },
+            {
+              "kind": "unit",
+              "command": "python3 -m unittest discover -s tests -t . -v",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+              "exit_code": 0
+            },
+            {
+              "kind": "e2e",
+              "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+              "exit_code": 0
+            }
+          ],
+          "tasks": [
+            {
+              "id": "20261231181951_add-a-working-help-command-and-an-exit-c",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_add-the-forgel-code-configuration-comman",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_add-the-settings-operations-to-the-clien",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_expose-settings-list-get-set-and-unset-t",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_give-the-engine-one-settings-catalog-and",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_prove-configuration-from-the-client-and-",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_report-the-configured-state-and-explain-",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            },
+            {
+              "id": "20261231181951_show-the-unconfigured-engine-state-and-t",
+              "status": "done",
+              "acceptance": [],
+              "qa_status": "pass",
+              "review_status": "pass"
+            }
+          ],
+          "known_repos": [
+            "main",
+            "code",
+            "sdk"
+          ]
+        }
+      }
+    ],
+    "scope": {},
+    "verdict_gate": {
+      "decision": "agree",
+      "reason": "The fail verdict is consistent with the recorded evidence (a required unit check exited 1 with four failures) and all four findings are supported with usable actions.",
+      "errors": [],
+      "at": "2027-01-01T00:08:39+00:00",
+      "calls": 13,
+      "retained_findings": [
+        {
+          "index": 1,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "task_id": "20261231181951_give-the-engine-one-settings-catalog-and",
+            "issue": "The main unit suite fails because the existing project-configuration test test_model_adapters.ProjectPolicyTest.test_project_config_wins receives the default 'off_peak' instead of the project's configured 'always'.",
+            "evidence": "output:unit:1 tail (page 210): FAIL test_model_adapters.ProjectPolicyTest.test_project_config_wins at tests/test_model_adapters.py:93, assertion 'off_peak' != 'always'; run exit 1, Ran 2925 tests, FAILED (failures=4). src/forgel/model_adapters.py and src/forgel/project_config.py were rewritten by this release's catalog task (task index 4 files_changed), and the project-scoped model policy is no longer honoured from the project configuration.",
+            "suggestion": "Make the project-scoped model setting resolve from existing project configuration files again and keep the whole main unit suite green.",
+            "action": "rework",
+            "feedback": [
+              "The main unit suite at head is red: tests/test_model_adapters.py::ProjectPolicyTest::test_project_config_wins gets 'off_peak' (the default) instead of the project's 'always'.",
+              "Find why the project-scoped model policy setting is no longer read from the project configuration after the catalog and store rewrite (reader/writer key mismatch or a project-scope resolution path that falls back to the default) and restore the project value winning for the project.",
+              "Re-run the whole main repository unit suite (not only the new settings tests) and leave it green; do not weaken or delete the existing test's assertion."
+            ]
+          },
+          "text": "The main unit suite fails because the existing project-configuration test test_model_adapters.ProjectPolicyTest.test_project_config_wins receives the default 'off_peak' instead of the project's configured 'always'.",
+          "supported": true,
+          "reason": "The main unit suite genuinely fails at head with this exact assertion, so the finding is a real blocking defect in the main repository.",
+          "evidence": "output:unit:1 page 209: 'FAIL: test_project_config_wins (test_model_adapters.ProjectPolicyTest.test_project_config_wins)' with 'AssertionError: off_peak != always' at tests/test_model_adapters.py:93; run exit 1, 'Ran 2925 tests', 'FAILED (failures=4)'."
+        },
+        {
+          "index": 2,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "main",
+            "task_id": "20261231181951_report-the-configured-state-and-explain-",
+            "issue": "The main unit suite fails because the doctor's model check now reports 'not configured; set model.api_key' and exits 1 in the existing storage-library diagnostic tests, which expect a healthy diagnostic report.",
+            "evidence": "output:unit:1 (pages 209-210): FAIL test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use and test_newer_versions_with_more_digits_pass (both subtests) with 'AssertionError: 1 != 0' and doctor output 'WARN model   not configured; set model.api_key' / 'RESULT: ISSUES (model)'. src/forgel/cli.py cmd_doctor was changed by task index 6 to derive the model line from settings_store.configuration_report; tests/test_doctor.py was adapted with a model key but tests/test_sqlite_requirement.py was not, so the suite is red (FAILED (failures=4)).",
+            "suggestion": "Bring the diagnostic's model line and the existing storage-library diagnostic tests into agreement under the accepted definition of a configured engine, keeping every storage-library assertion intact.",
+            "action": "rework",
+            "feedback": [
+              "The main repository unit suite fails at head: tests/test_sqlite_requirement.py::DoctorStorageLibraryCheckTest (2 test methods, 3 of the 4 failures) now gets exit 1 from `forgel doctor` because the doctor reports the model as not configured in those tests' fresh home.",
+              "Reconcile the doctor change with the existing diagnostic tests the same way tests/test_doctor.py was reconciled in this task (the tests must set up a configured engine under the accepted definition, i.e. a model key present), without weakening or deleting any storage-library assertion.",
+              "Re-run the whole main repository unit suite and leave it green; tests/test_sqlite_requirement.py must pass unchanged in its storage-library checks."
+            ]
+          },
+          "text": "The main unit suite fails because the doctor's model check now reports 'not configured; set model.api_key' and exits 1 in the existing storage-library diagnostic tests, which expect a healthy diagnostic report.",
+          "supported": true,
+          "reason": "The storage-library diagnostic tests fail because the doctor now reports the model unconfigured and exits 1, and the diff confirms the doctor change without the corresponding test setup.",
+          "evidence": "output:unit:1 pages 209-210: DoctorStorageLibraryCheckTest failures with 'AssertionError: 1 != 0', doctor output 'WARN model not configured; set model.api_key' and 'RESULT: ISSUES (model)'; diff:main cli.py cmd_doctor uses settings_store.configuration_report, tests/test_doctor.py adds a model key, tests/test_sqlite_requirement.py is unchanged."
+        },
+        {
+          "index": 3,
+          "finding": {
+            "kind": "code_defect",
+            "severity": "major",
+            "repo_id": "code",
+            "task_id": "20261231181951_show-the-unconfigured-engine-state-and-t",
+            "issue": "The client's unconfigured state hardcodes 'no model key is set' and names only model.api_key, discarding the engine's reported missing settings, so when the key is present but the model address or name is the missing part the owner is told the wrong thing.",
+            "evidence": "forgel_code/interactive.py MESSAGES['unconfigured_notice'], ['unconfigured_free_text'] and ['unconfigured_command'] always state 'no model key is set' and interpolate config.MODEL_KEY; forgel_code/config.py configuration_state() returns only the boolean payload['configured'] from settings-state and drops 'missing' and 'requirements'. The engine deliberately reports configured=False with missing=['models.base_url'] when a key is present with an unusable address (src/forgel/settings.py configuration_report; tests/test_configuration_state.py::test_a_key_with_an_unusable_environment_address_names_the_address, tests/test_daemon_api_settings.py unusable case), and ConfigurationReport.describe() names models.base_url, which the client never shows.",
+            "suggestion": "Let the unconfigured state display the engine's own reported missing settings and explanation so the minimal data and commands named are the ones actually missing.",
+            "action": "rework",
+            "feedback": [
+              "The unconfigured notice, the free-text explanation and the refused-command explanation in forgel_code/interactive.py always say no model key is set and name model.api_key, while the engine's settings-state reports the actually missing settings (for example models.base_url or models.default when the key is present but the address or name is unusable/empty).",
+              "Stop discarding the engine's 'missing'/'requirements' report and its explanation text in forgel_code/config.py; show the setting(s) the engine reports as missing in the state notice and explanations instead of a fixed model-key message.",
+              "Cover the case where the engine reports a missing setting other than the model key (a key present with an unusable or missing address or name) in the client's unconfigured tests, keeping the existing tests intact."
+            ]
+          },
+          "text": "The client's unconfigured state hardcodes 'no model key is set' and names only model.api_key, discarding the engine's reported missing settings, so when the key is present but the model address or name is the missing part the owner is told the wrong thing.",
+          "supported": true,
+          "reason": "The client keeps only the engine's configured boolean and hardcodes a model-key message, while the engine can report unconfigured with a different missing setting, so the displayed minimal data is wrong for that state.",
+          "evidence": "diff:code config.py configuration_state() returns only payload['configured'], dropping 'missing'/'requirements'; interactive.py unconfigured_notice/unconfigured_free_text/unconfigured_command always state 'no model key is set' and interpolate config.MODEL_KEY; diff:main tests/test_daemon_api.py asserts settings-state returns configured=False, missing=['models.base_url'] for a key present with an unusable address."
+        },
+        {
+          "index": 4,
+          "finding": {
+            "kind": "requirement_gap",
+            "severity": "major",
+            "repo_id": "main",
+            "issue": "The /config panel (grouped settings, masked secrets, edit and reset) and the client's non-interactive configuration command are verified only against a stand-in engine in client unit tests, with no declared end-to-end run on the full stack.",
+            "behavior": "The owner asked for configuration in Forgel Code as a /config panel with edit and reset and as the equivalent non-interactive client command, all going through the client library to the real engine. The release proves only the interactive text subcommands on the real stack; the panel's rendering, masking, edit and reset and the non-interactive command against a real engine remain unproven end-to-end, and the coverage matrix cites real-terminal scenarios that do not exercise them.",
+            "evidence": "Coverage row '/config panel' cites task 4 acceptance 1, whose evidence is client repository tests (tests/test_config.py PanelTest) against tests/settings_engine.py, a stand-in daemon; and the declared configuration_lifecycle scenario only issues /config get, /config set and /config unset text commands and never opens the panel (src/forgel/tests/e2e/run_client_terminal_e2e.py added steps, output:e2e:6 pages 30-31 list no panel check). The non-interactive configuration command appears in no declared end-to-end run (output:e2e:2 and output:e2e:6).",
+            "suggestion": "Add a declared end-to-end proof on the full stack for the panel and the non-interactive configuration surface, starting from fresh state and exercising read, change and reset against a real engine.",
+            "action": "new_task",
+            "task": {
+              "title": "Prove the Forgel Code configuration surfaces on the full stack",
+              "request": "The configuration surfaces the owner uses besides the interactive text subcommands must be proven end-to-end on the real product stack, from a fresh state, against a real engine and the installed client: the interactive configuration panel and the client's non-interactive configuration surface. The proof must show that the panel presents settings grouped with their key, effective value, source and description, shows a secret only masked, changes a setting through the engine and resets a stored setting so the engine's own state no longer holds it, and returns to a usable session; and that the non-interactive surface lists, reads, changes and removes a setting on the running engine with the same answers. Both must give the same result alone or in any order with the other end-to-end scenarios and fail naming the broken property on regression.",
+              "acceptance": [
+                "A declared end-to-end scenario on the real terminal and a real engine opens the configuration panel, shows grouped settings with key, effective value, source and description, masks a secret, changes a setting and resets a stored setting, and the engine's own state reflects both changes while the session stays usable.",
+                "A declared end-to-end check on the installed client's non-interactive configuration surface performs list, read, change and remove against the real running engine and reports the engine's own answers, exit status and refusal on an unknown setting.",
+                "Both start from fully reset state, are selectable by name like the other end-to-end scenarios, give the same outcome alone or in any order, and fail naming the broken property on regression."
+              ],
+              "repo_id": "main"
+            }
+          },
+          "text": "The /config panel (grouped settings, masked secrets, edit and reset) and the client's non-interactive configuration command are verified only against a stand-in engine in client unit tests, with no declared end-to-end run on the full stack.",
+          "supported": true,
+          "reason": "The panel and the non-interactive client configuration command are not exercised by any declared end-to-end run, only by client unit tests against a stand-in engine, so a required user surface lacks real-stack evidence.",
+          "evidence": "output:e2e:6 pages 30-31: configuration_lifecycle only issues /config text subcommands (set/get/unset) and /help, never the panel; output:e2e:2 and output:e2e:6 show no non-interactive config command; the auditor's coverage rows admit client unit tests against tests/settings_engine.py; diff:code tests/test_config.py CliCase shows the one-shot 'config' command exists and is unit-tested only."
+        }
+      ],
+      "rejected_findings": [],
+      "evidence": {
+        "required_checks": [
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests",
+            "exit_code": 1
+          },
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests",
+            "exit_code": 0
+          },
+          {
+            "kind": "unit",
+            "command": "python3 -m unittest discover -s tests -t . -v",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_self_hosting_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env FORGEL_MODEL_MODE=script PYTHONPATH=src python tests/e2e/run_client_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_session_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_control_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_release_session_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_daemon_api_e2e.py",
+            "exit_code": 0
+          },
+          {
+            "kind": "e2e",
+            "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_planner_gates_native_e2e.py",
+            "exit_code": 0
+          }
+        ],
+        "tasks": [
+          {
+            "id": "20261231181951_add-a-working-help-command-and-an-exit-c",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_add-the-forgel-code-configuration-comman",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_add-the-settings-operations-to-the-clien",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_expose-settings-list-get-set-and-unset-t",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_give-the-engine-one-settings-catalog-and",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_prove-configuration-from-the-client-and-",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_report-the-configured-state-and-explain-",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          },
+          {
+            "id": "20261231181951_show-the-unconfigured-engine-state-and-t",
+            "status": "done",
+            "acceptance": [],
+            "qa_status": "pass",
+            "review_status": "pass"
+          }
+        ],
+        "known_repos": [
+          "main",
+          "code",
+          "sdk"
+        ]
+      }
+    },
+    "errors": 0,
+    "findings": [
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "task_id": "20261231181951_give-the-engine-one-settings-catalog-and",
+        "issue": "The main unit suite fails because the existing project-configuration test test_model_adapters.ProjectPolicyTest.test_project_config_wins receives the default 'off_peak' instead of the project's configured 'always'.",
+        "evidence": "output:unit:1 tail (page 210): FAIL test_model_adapters.ProjectPolicyTest.test_project_config_wins at tests/test_model_adapters.py:93, assertion 'off_peak' != 'always'; run exit 1, Ran 2925 tests, FAILED (failures=4). src/forgel/model_adapters.py and src/forgel/project_config.py were rewritten by this release's catalog task (task index 4 files_changed), and the project-scoped model policy is no longer honoured from the project configuration.",
+        "suggestion": "Make the project-scoped model setting resolve from existing project configuration files again and keep the whole main unit suite green.",
+        "action": "rework",
+        "feedback": [
+          "The main unit suite at head is red: tests/test_model_adapters.py::ProjectPolicyTest::test_project_config_wins gets 'off_peak' (the default) instead of the project's 'always'.",
+          "Find why the project-scoped model policy setting is no longer read from the project configuration after the catalog and store rewrite (reader/writer key mismatch or a project-scope resolution path that falls back to the default) and restore the project value winning for the project.",
+          "Re-run the whole main repository unit suite (not only the new settings tests) and leave it green; do not weaken or delete the existing test's assertion."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "main",
+        "task_id": "20261231181951_report-the-configured-state-and-explain-",
+        "issue": "The main unit suite fails because the doctor's model check now reports 'not configured; set model.api_key' and exits 1 in the existing storage-library diagnostic tests, which expect a healthy diagnostic report.",
+        "evidence": "output:unit:1 (pages 209-210): FAIL test_sqlite_requirement.DoctorStorageLibraryCheckTest.test_a_compliant_library_passes_with_the_version_in_use and test_newer_versions_with_more_digits_pass (both subtests) with 'AssertionError: 1 != 0' and doctor output 'WARN model   not configured; set model.api_key' / 'RESULT: ISSUES (model)'. src/forgel/cli.py cmd_doctor was changed by task index 6 to derive the model line from settings_store.configuration_report; tests/test_doctor.py was adapted with a model key but tests/test_sqlite_requirement.py was not, so the suite is red (FAILED (failures=4)).",
+        "suggestion": "Bring the diagnostic's model line and the existing storage-library diagnostic tests into agreement under the accepted definition of a configured engine, keeping every storage-library assertion intact.",
+        "action": "rework",
+        "feedback": [
+          "The main repository unit suite fails at head: tests/test_sqlite_requirement.py::DoctorStorageLibraryCheckTest (2 test methods, 3 of the 4 failures) now gets exit 1 from `forgel doctor` because the doctor reports the model as not configured in those tests' fresh home.",
+          "Reconcile the doctor change with the existing diagnostic tests the same way tests/test_doctor.py was reconciled in this task (the tests must set up a configured engine under the accepted definition, i.e. a model key present), without weakening or deleting any storage-library assertion.",
+          "Re-run the whole main repository unit suite and leave it green; tests/test_sqlite_requirement.py must pass unchanged in its storage-library checks."
+        ]
+      },
+      {
+        "kind": "code_defect",
+        "severity": "major",
+        "repo_id": "code",
+        "task_id": "20261231181951_show-the-unconfigured-engine-state-and-t",
+        "issue": "The client's unconfigured state hardcodes 'no model key is set' and names only model.api_key, discarding the engine's reported missing settings, so when the key is present but the model address or name is the missing part the owner is told the wrong thing.",
+        "evidence": "forgel_code/interactive.py MESSAGES['unconfigured_notice'], ['unconfigured_free_text'] and ['unconfigured_command'] always state 'no model key is set' and interpolate config.MODEL_KEY; forgel_code/config.py configuration_state() returns only the boolean payload['configured'] from settings-state and drops 'missing' and 'requirements'. The engine deliberately reports configured=False with missing=['models.base_url'] when a key is present with an unusable address (src/forgel/settings.py configuration_report; tests/test_configuration_state.py::test_a_key_with_an_unusable_environment_address_names_the_address, tests/test_daemon_api_settings.py unusable case), and ConfigurationReport.describe() names models.base_url, which the client never shows.",
+        "suggestion": "Let the unconfigured state display the engine's own reported missing settings and explanation so the minimal data and commands named are the ones actually missing.",
+        "action": "rework",
+        "feedback": [
+          "The unconfigured notice, the free-text explanation and the refused-command explanation in forgel_code/interactive.py always say no model key is set and name model.api_key, while the engine's settings-state reports the actually missing settings (for example models.base_url or models.default when the key is present but the address or name is unusable/empty).",
+          "Stop discarding the engine's 'missing'/'requirements' report and its explanation text in forgel_code/config.py; show the setting(s) the engine reports as missing in the state notice and explanations instead of a fixed model-key message.",
+          "Cover the case where the engine reports a missing setting other than the model key (a key present with an unusable or missing address or name) in the client's unconfigured tests, keeping the existing tests intact."
+        ]
+      },
+      {
+        "kind": "requirement_gap",
+        "severity": "major",
+        "repo_id": "main",
+        "issue": "The /config panel (grouped settings, masked secrets, edit and reset) and the client's non-interactive configuration command are verified only against a stand-in engine in client unit tests, with no declared end-to-end run on the full stack.",
+        "behavior": "The owner asked for configuration in Forgel Code as a /config panel with edit and reset and as the equivalent non-interactive client command, all going through the client library to the real engine. The release proves only the interactive text subcommands on the real stack; the panel's rendering, masking, edit and reset and the non-interactive command against a real engine remain unproven end-to-end, and the coverage matrix cites real-terminal scenarios that do not exercise them.",
+        "evidence": "Coverage row '/config panel' cites task 4 acceptance 1, whose evidence is client repository tests (tests/test_config.py PanelTest) against tests/settings_engine.py, a stand-in daemon; and the declared configuration_lifecycle scenario only issues /config get, /config set and /config unset text commands and never opens the panel (src/forgel/tests/e2e/run_client_terminal_e2e.py added steps, output:e2e:6 pages 30-31 list no panel check). The non-interactive configuration command appears in no declared end-to-end run (output:e2e:2 and output:e2e:6).",
+        "suggestion": "Add a declared end-to-end proof on the full stack for the panel and the non-interactive configuration surface, starting from fresh state and exercising read, change and reset against a real engine.",
+        "action": "new_task",
+        "task": {
+          "title": "Prove the Forgel Code configuration surfaces on the full stack",
+          "request": "The configuration surfaces the owner uses besides the interactive text subcommands must be proven end-to-end on the real product stack, from a fresh state, against a real engine and the installed client: the interactive configuration panel and the client's non-interactive configuration surface. The proof must show that the panel presents settings grouped with their key, effective value, source and description, shows a secret only masked, changes a setting through the engine and resets a stored setting so the engine's own state no longer holds it, and returns to a usable session; and that the non-interactive surface lists, reads, changes and removes a setting on the running engine with the same answers. Both must give the same result alone or in any order with the other end-to-end scenarios and fail naming the broken property on regression.",
+          "acceptance": [
+            "A declared end-to-end scenario on the real terminal and a real engine opens the configuration panel, shows grouped settings with key, effective value, source and description, masks a secret, changes a setting and resets a stored setting, and the engine's own state reflects both changes while the session stays usable.",
+            "A declared end-to-end check on the installed client's non-interactive configuration surface performs list, read, change and remove against the real running engine and reports the engine's own answers, exit status and refusal on an unknown setting.",
+            "Both start from fully reset state, are selectable by name like the other end-to-end scenarios, give the same outcome alone or in any order, and fail naming the broken property on regression."
+          ],
+          "repo_id": "main"
+        }
+      }
+    ],
+    "coverage": [
+      {
+        "requirement": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases it already understands",
+        "tasks": [
+          4,
+          3
+        ],
+        "acceptance": [
+          "Task 4: the catalog describes every runtime setting the engine reads with canonical name, kind and validation, default, scope, description, secret flag, restart marker and aliases, and no duplicate entries; Task 3: listing returns every catalog setting with its catalog facts, effective value and source"
+        ],
+        "evidence": "Main unit tests tests/test_settings_catalog.py (88 tests) and tests/test_daemon_api_settings.py passed in the tasks' own gates; review verdicts pass; daemon e2e contract_errors/protocol_version passed. The main unit suite as a whole is red at audit (see findings), so the 'main unit suite' evidence cited for this row is only partially present."
+      },
+      {
+        "requirement": "Only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed",
+        "tasks": [
+          4,
+          3
+        ],
+        "acceptance": [
+          "Task 4: an unknown name or an environment-variable-shaped name is refused and nothing outside the catalog is stored; the catalog lists no test-only, bootstrap or connection setting",
+          "Task 3: storing or removing an arbitrary name or an alias name is refused with a documented structured error and leaves stored configuration unchanged"
+        ],
+        "evidence": "tests/test_settings_catalog.py, tests/test_daemon_api_settings.py (unknown settings and override names refused, no test-only or bootstrap setting listed), task 3 review pass, daemon e2e contract_errors passed."
+      },
+      {
+        "requirement": "The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike",
+        "tasks": [
+          3,
+          2
+        ],
+        "acceptance": [
+          "Task 3: through the published daemon contract a client lists, reads, stores and removes a setting with one structured result naming the contract version, identically locally and remotely",
+          "Task 2: the SDK's published surface carries the four settings operations and the configured-state query with the contract's parameters and outcome fields"
+        ],
+        "evidence": "run_daemon_api_e2e.py passed (16 scenario runs, incl. contract_errors, protocol_version, http_local_access, http_remote_token_access; output:e2e:7); tests/test_daemon_api_settings.py incl. remote parity passed; sdk unit suite 167 tests OK (output:unit:3)."
+      },
+      {
+        "requirement": "Precedence stays environment variable over stored value over default, and an overriding environment variable is visible to the user",
+        "tasks": [
+          4,
+          3,
+          2,
+          1,
+          5
+        ],
+        "acceptance": [
+          "Task 4: effective value comes from environment over stored over default and the answer names the override and the stored value beneath it",
+          "Task 5: the real terminal shows the outside value as effective with the environment source above the stored value, and the stored value and source again once the outside value is gone"
+        ],
+        "evidence": "configuration_lifecycle scenario of run_client_terminal_e2e.py passed on the real terminal (output:e2e:6 pages 30-31: environment source in force, precedence over stored value, stored value restored; reset returns default); tests/test_settings_catalog.py SourceVisibilityTest and client tests passed."
+      },
+      {
+        "requirement": "A restart-requiring setting says so",
+        "tasks": [
+          4,
+          3,
+          2,
+          1
+        ],
+        "acceptance": [
+          "Task 4: setting a restart-requiring setting reports the restart requirement and the running engine keeps its previous value until it restarts",
+          "Task 3/2/1: the outcome of a change carries the immediate-or-restart notice"
+        ],
+        "evidence": "tests/test_settings_catalog.py ApplyMarkerTest, tests/test_daemon_api_settings.py (restart-requiring setting says so), sdk tests/test_settings.py and client tests all passed in their gates."
+      },
+      {
+        "requirement": "Secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for its value without echo",
+        "tasks": [
+          4,
+          3,
+          1,
+          7,
+          5
+        ],
+        "acceptance": [
+          "Task 4/3: no answer, error, record or log about a secret contains any part of its value",
+          "Task 1: giving a secret asks without echo and no character is drawn; the value is absent from answers, kept conversation and input history",
+          "Task 5: the real terminal proves no character drawn and the secret absent from screens, answers, stored conversation and input history"
+        ],
+        "evidence": "configuration_lifecycle passed (output:e2e:6 page 31: no character echoed; secret absent from 33 screens, model prompts, client home files and project files; key stored in the engine's secrets store while the client holds no copy); client tests/test_config.py SecretTest, tests/test_unconfigured.py and sdk tests/test_settings.py passed."
+      },
+      {
+        "requirement": "Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset)",
+        "tasks": [
+          1
+        ],
+        "acceptance": [
+          "Task 1: the panel is drawn with grouped settings showing name, effective value, origin and description, secrets shown only as a mask, and a change and a reset from the panel take effect through the engine and return to a usable input"
+        ],
+        "evidence": "Client repository unit tests only (tests/test_config.py PanelTest against the tests/settings_engine.py stand-in). Not verified on the real stack: the declared configuration_lifecycle scenario uses only the text subcommands and never opens the panel (finding)."
+      },
+      {
+        "requirement": "Forgel Code offers list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment",
+        "tasks": [
+          2,
+          1
+        ],
+        "acceptance": [
+          "Task 1: the four configuration operations reach the engine's runtime settings operations inside the session and outside it, readable as text and as one structured answer",
+          "Task 1: every configuration operation creates or changes no configuration file and sets nothing in the client's process environment"
+        ],
+        "evidence": "The text subcommands are proven in configuration_lifecycle on the real stack (stored setting, override, reset to default) and in client tests; the non-interactive configuration command is verified only against the stand-in engine in client unit tests (finding); sdk boundary tests (no configuration file, no environment change, no engine command) passed."
+      },
+      {
+        "requirement": "Bootstrap and connection settings stay with the CLI and installer and no connection command is added",
+        "tasks": [
+          4,
+          3,
+          2,
+          1,
+          7
+        ],
+        "acceptance": [
+          "Task 4/3: the catalog and the settings operations contain no bootstrap or connection setting and none can be changed",
+          "Task 1/7: the client offers no setting for reaching an engine and adds no connection option"
+        ],
+        "evidence": "tests/test_settings_catalog.py, tests/test_daemon_api_settings.py, sdk tests, client tests/test_config.py CliCase (connection settings not offered, no connection option added) passed."
+      },
+      {
+        "requirement": "An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable",
+        "tasks": [
+          0,
+          7,
+          5
+        ],
+        "acceptance": [
+          "Task 7: opening the session against an engine reporting it is not configured shows that state, the minimal data and the commands to use; only configuration, help and exit are carried out; free text is explained as not sent and the session stays usable",
+          "Task 5: the real terminal proves the state, the help listing with one listed action exercised, the refused forwarded action, the free-text explanation and the session still usable"
+        ],
+        "evidence": "configuration_lifecycle passed on the real terminal (output:e2e:6 pages 30-31); client tests/test_unconfigured.py passed. Defect: the client's notice always says no model key is set and names model.api_key, ignoring the engine's reported missing settings (finding)."
+      },
+      {
+        "requirement": "Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure",
+        "tasks": [
+          6,
+          7,
+          5
+        ],
+        "acceptance": [
+          "Task 6: the configured state is reported from key presence without a model call; a real credential refusal or an address serving no model yields the engine's pair explanation naming model.api_key, models.base_url and the address, attempted once, with no key value, and not as model-service unavailability",
+          "Task 7/5: the owner sees that explanation in the session and on the non-interactive path, and the run shows the address really received and refused the request"
+        ],
+        "evidence": "broken_key_endpoint passed on the real terminal: the local stand-in for the external model service really received the engine's request and answered 401 and the screen carried the pair explanation (output:e2e:6 page 32); tests/test_key_endpoint_failure.py and tests/test_configuration_state.py passed. The main unit suite is red because the doctor diagnostic change broke existing diagnostic tests (finding)."
+      },
+      {
+        "requirement": "Working help and exit commands (listing commands with syntax and description, every listed command works; exit ends the session), usable on an unconfigured engine",
+        "tasks": [
+          0,
+          5
+        ],
+        "acceptance": [
+          "Task 0: help lists the session's commands with syntax and description and every named command can be invoked; exit ends the session like the session-ending words and asks nothing of the engine",
+          "Task 5: in the real unconfigured session the help listing appears, one listed action is exercised successfully and /exit ends the session"
+        ],
+        "evidence": "tests/test_session_commands.py 16 tests OK; configuration_lifecycle help listing and /exit checks passed in output:e2e:6 page 31."
+      },
+      {
+        "requirement": "Documentation is brought into line with the delivered behaviour and judged by review; no automated test reads a documentation file",
+        "tasks": [
+          4,
+          3,
+          2,
+          1,
+          7,
+          5
+        ],
+        "acceptance": [
+          "Review of the README, daemon API, engine-behaviour, install and engine-contract text confirms the delivered behaviour and interface; no documentation-reading test is added"
+        ],
+        "evidence": "Review verdicts pass for the documentation changes of each task; the diffs add no documentation-reading test."
+      }
+    ]
   },
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 3,
+  "revision": 8,
   "state_history": [
     {
       "status": "planned",
@@ -85,5 +802,6 @@
     "functionality": "The engine owns one settings catalog covering every runtime setting it reads: canonical key, value type and validation, default, scope (engine-wide, project, secret), description, secret flag, immediate-or-restart, and the environment-variable aliases the engine already understands; only catalog settings can be set and arbitrary environment variables are rejected; test-only internal variables are not listed. The engine exposes list (catalog, effective values, source, masked secrets), get, set (validate, persist, apply) and unset through its normal daemon interface, for local and remote engines alike; precedence stays environment variable over stored value over default, an overriding environment variable is visible to the user, and a restart-requiring setting says so; secrets live in the engine secret store and are never returned, echoed or written to transcript or input history; setting a secret from Forgel Code asks for the value without echo. Forgel Code offers a /config panel (grouped settings, key/value/source/description, masked secrets, edit and reset) and list/get/set/unset text subcommands plus the equivalent CLI command, all through the client library, never reading or writing configuration files or setting its own process environment; bootstrap and connection settings stay with the CLI and installer and no connection command is added. An unconfigured engine (no model key) shows a clear state — not configured, the minimal data to set, which commands to use — and only /config, /help and /exit work, other free text gets an explanation that it was not sent to the model and the client stays usable. Configured means a model key is present, with defaults or stored values for endpoint and model name; a key/endpoint pair that does not work produces a clear explanation naming the broken pair from a real failing model call, not a generic failure.",
     "index": 1
   },
-  "next_at": ""
+  "next_at": "",
+  "error_retries": 0
 }
