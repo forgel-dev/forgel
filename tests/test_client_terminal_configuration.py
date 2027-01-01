@@ -1,13 +1,15 @@
-"""The configuration and broken-pair scenarios of the real-terminal gate.
+"""The configuration scenarios of the real-terminal gate.
 
-These checks keep the two new scenarios declared and executable, keep the
+These checks keep the configuration scenarios declared and executable, keep the
 locally reachable stand-in answering the engine's request with a real
-credential refusal, and keep the observed setting window reading the value row
-beside its closing notice.
+credential refusal, keep the observed setting window reading the value row
+beside its closing notice, and keep the settings panel and the configuration
+command readings naming the broken property when a behaviour regresses.
 """
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import unittest
 import urllib.error
@@ -18,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests" / "e2e"))
 
+from forgel import settings as settings_store  # noqa: E402
 from forgel.environment import load_environment  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from run_client_terminal_e2e import (  # noqa: E402
@@ -27,6 +30,51 @@ from run_client_terminal_e2e import (  # noqa: E402
     RefusingModelEndpoint,
     Steps,
     scenario_selection,
+)
+from terminal_driver import GateError  # noqa: E402
+
+# One screen of the panel as the installed client draws it: the client's own
+# state and dialog areas, its fixed panel heading, the engine's group heading
+# and the rows of two settings with their description and scope.
+PANEL_SCREEN = "\n".join(
+    [
+        "── state ─────────────────────────────────────────────",
+        "project: demo",
+        "── dialog ────────────────────────────────────────────",
+        "── settings ──────────────────────────────────────────",
+        "── engine ────────────────────────────────────────────",
+        "❯ daemon.interval = 2.0 (source: default)",
+        "  description: how long the daemon waits between control cycles, in seconds",
+        "  scope: engine; secret: no; restart: no",
+        "  models.retries = 5 (source: stored)",
+        "  description: how many times a failed model request is tried again",
+        "  scope: engine; secret: no; restart: no",
+        "↑/↓ move · enter change · r reset · esc close",
+    ]
+)
+
+# The same panel scrolled into its last group, with the engine's own answer
+# printed below the list and above the panel's key hints.
+ANSWERED_SCREEN = "\n".join(
+    [
+        "── settings ──────────────────────────────────────────",
+        "  models.retries = 5 (source: default)",
+        "  description: how many times a failed model request is tried again",
+        "  scope: engine; secret: no; restart: no",
+        "── secret ────────────────────────────────────────────",
+        "❯ github.token = ******** (source: stored)",
+        "  description: a GitHub personal access token",
+        "  scope: secret; secret: yes; restart: no",
+        "github.token = ******** (source: stored)",
+        "description: a GitHub personal access token",
+        "scope: secret; secret: yes; restart: no",
+        "stored in the engine secret store",
+        "the setting was changed",
+        "↑/↓ move · enter change · r reset · esc close",
+        "┌──────────────────────────────────────────────────────┐",
+        "│ forgel>                                              │",
+        "└──────────────────────────────────────────────────────┘",
+    ]
 )
 
 
@@ -64,6 +112,256 @@ class ConfigurationScenarioDeclarationTest(unittest.TestCase):
     def test_the_configuration_scenario_manages_its_daemon_lifecycle(self) -> None:
         self.assertIn("configuration_lifecycle", ISOLATED_DAEMON_SCENARIOS)
         self.assertNotIn("broken_key_endpoint", ISOLATED_DAEMON_SCENARIOS)
+
+
+class ConfigurationSurfacesScenarioTest(unittest.TestCase):
+    """Both configuration surfaces are named, selectable and executable."""
+
+    def _declared(self) -> tuple[str, ...]:
+        environment = load_environment(ProjectLayout.detect(ROOT))
+        self.assertIsNotNone(environment)
+        assert environment is not None
+        declared: list[str] = []
+        for command in environment.commands("e2e"):
+            if "run_client_terminal_e2e.py" in str(command):
+                declared.extend(environment.scenarios(str(command)))
+        return tuple(declared)
+
+    def test_both_surfaces_are_declared_scenarios_of_the_gate(self) -> None:
+        declared = self._declared()
+        for name in ("settings_panel", "configuration_commands"):
+            with self.subTest(scenario=name):
+                self.assertIn(name, SCENARIOS)
+                self.assertIn(name, declared)
+                self.assertTrue(callable(getattr(Steps, name, None)))
+
+    def test_each_surface_is_selected_by_name_alone_and_in_another_order(self) -> None:
+        self.assertEqual(scenario_selection("settings_panel"), ["settings_panel"])
+        self.assertEqual(
+            scenario_selection("configuration_commands"),
+            ["configuration_commands"],
+        )
+        self.assertEqual(
+            scenario_selection("configuration_commands,settings_panel"),
+            ["configuration_commands", "settings_panel"],
+        )
+        with self.assertRaises(Exception):
+            scenario_selection("settings")
+
+
+class PanelReadingTest(unittest.TestCase):
+    """The panel readings name the broken property when a behaviour regresses."""
+
+    SCOPES = ("engine", "project", "secret")
+
+    def test_a_panel_row_reads_its_key_its_value_and_its_source(self) -> None:
+        row = Steps._panel_highlighted(PANEL_SCREEN)
+        self.assertEqual(
+            Steps._panel_row_parts(row),
+            ("daemon.interval", "2.0", "default"),
+        )
+        self.assertEqual(
+            Steps._panel_row_parts("  models.base_url = https://host/v1?x=1 (source: environment)"),
+            ("models.base_url", "https://host/v1?x=1", "environment"),
+        )
+        self.assertEqual(
+            Steps._panel_row_parts(
+                "❯ github.token = ******** (source: stored)"
+            ),
+            ("github.token", "********", "stored"),
+        )
+        self.assertEqual(Steps._panel_row_parts("no row here"), ("", "", ""))
+
+    def test_a_panel_row_is_read_for_its_own_key_only(self) -> None:
+        self.assertIn(
+            "daemon.interval = 2.0 (source: default)",
+            Steps._panel_row(PANEL_SCREEN, "daemon.interval"),
+        )
+        self.assertEqual(Steps._panel_row(PANEL_SCREEN, "daemon.intervals"), "")
+        self.assertEqual(Steps._panel_row(PANEL_SCREEN, "models.retry"), "")
+
+    def test_the_group_is_the_heading_the_engine_groups_by(self) -> None:
+        self.assertEqual(
+            Steps._panel_group(PANEL_SCREEN, self.SCOPES), "engine"
+        )
+        self.assertEqual(
+            Steps._panel_group(ANSWERED_SCREEN, self.SCOPES), "secret"
+        )
+        # A panel that draws no group heading above the setting tells nothing
+        # about grouping, so no group is read from it.
+        bare = "\n".join(
+            [
+                "── settings ────────────────────────────────────",
+                "❯ github.token = ******** (source: stored)",
+                "  description: a GitHub personal access token",
+            ]
+        )
+        self.assertEqual(Steps._panel_group(bare, self.SCOPES), "")
+        self.assertFalse(
+            Steps._panel_open(
+                bare, "github.token", "secret", self.SCOPES
+            )
+        )
+
+    def test_the_panel_is_open_at_its_first_setting_under_its_first_group(self) -> None:
+        screen = PANEL_SCREEN
+        self.assertTrue(
+            Steps._panel_open(screen, "daemon.interval", "engine", self.SCOPES)
+        )
+        self.assertFalse(
+            Steps._panel_open(screen, "daemon.interval", "project", self.SCOPES)
+        )
+        self.assertFalse(
+            Steps._panel_open(screen, "models.retries", "engine", self.SCOPES)
+        )
+
+    def test_the_answer_rows_are_read_below_the_list(self) -> None:
+        self.assertEqual(
+            Steps._panel_answer(PANEL_SCREEN),
+            [],
+        )
+        self.assertEqual(
+            Steps._panel_answer(ANSWERED_SCREEN),
+            ["stored in the engine secret store", "the setting was changed"],
+        )
+
+
+class PresentedValueTest(unittest.TestCase):
+    """A presented value is accepted only when the engine reports it."""
+
+    @staticmethod
+    def _entry(key: str, **overrides: object) -> settings_store.Entry:
+        fields: dict[str, object] = {
+            "key": key,
+            "kind": "string",
+            "rule": "a line of text",
+            "scope": settings_store.ENGINE,
+            "description": "a setting",
+            "secret": False,
+            "restart": False,
+            "aliases": (),
+            "default": None,
+            "has_default": False,
+            "value": None,
+            "source": settings_store.DEFAULT,
+            "stored": False,
+            "override": False,
+            "stored_value": None,
+            "present": True,
+        }
+        fields.update(overrides)
+        return settings_store.Entry(**fields)  # type: ignore[arg-type]
+
+    def test_the_engine_value_is_recognised_in_the_form_the_panel_draws(self) -> None:
+        cases = [
+            (self._entry("a", value=2.0), "2.0"),
+            (self._entry("a", value=2.0), "2"),
+            (self._entry("a", value=5), "5"),
+            (self._entry("a", value=True), "true"),
+            (self._entry("a", value="bridge"), "bridge"),
+            (self._entry("a", value=(1.0, 3.0, 9.0)), "1.0, 3.0, 9.0"),
+            (self._entry("a", value=(1, 5, 15)), "1, 5, 15"),
+            (self._entry("a", value=""), ""),
+            (self._entry("a", value=()), ""),
+            (self._entry("a", value=None), "(not set)"),
+            (self._entry("a", secret=True, value="********"), "********"),
+            (self._entry("a", secret=True, value=None), "(not set)"),
+        ]
+        for entry, presented in cases:
+            with self.subTest(entry=entry, presented=presented):
+                self.assertTrue(
+                    Steps._presented_value_matches(presented, entry)
+                )
+
+    def test_a_value_the_engine_does_not_report_is_refused(self) -> None:
+        cases = [
+            (self._entry("a", value=2.0), "3.0"),
+            (self._entry("a", value="bridge"), "provider"),
+            (self._entry("a", value=(1, 5, 15)), "1, 5"),
+            (self._entry("a", value=""), "set"),
+            (self._entry("a", secret=True, value="********"), "sk-real-secret"),
+            (self._entry("a", secret=True, value="********"), "stored"),
+            (self._entry("a", value=True), "false"),
+        ]
+        for entry, presented in cases:
+            with self.subTest(entry=entry, presented=presented):
+                self.assertFalse(
+                    Steps._presented_value_matches(presented, entry)
+                )
+
+
+class OfferedValueTest(unittest.TestCase):
+    """The scenario offers an engine setting a value the engine accepts."""
+
+    def test_the_offered_setting_takes_a_value_that_differs_and_the_engine_accepts(
+        self,
+    ) -> None:
+        offered = [
+            setting
+            for setting in settings_store.catalog()
+            if setting.scope == settings_store.ENGINE
+            and not setting.secret
+            and not setting.restart
+            and setting.has_default
+        ]
+        self.assertTrue(offered)
+        offerable = 0
+        for setting in offered:
+            with self.subTest(setting=setting.key):
+                try:
+                    text = Steps._different_valid_value(
+                        setting, setting.default
+                    )
+                except GateError:
+                    continue
+                offerable += 1
+                parsed = setting.value.parse(text)
+                self.assertNotEqual(str(parsed), str(setting.default))
+                self.assertTrue(
+                    Steps._presented_value_matches(
+                        config_value(parsed),
+                        PresentedValueTest._entry(setting.key, value=parsed),
+                    )
+                )
+        self.assertGreaterEqual(
+            offerable,
+            2,
+            "the scenarios need at least two engine settings that can take a "
+            "different value",
+        )
+
+
+def config_value(value: object) -> str:
+    """A value as the client's settings panel presents it."""
+
+    from forgel.config_store import format_value
+
+    return format_value(value)
+
+
+class ConfigurationCommandOutcomeTest(unittest.TestCase):
+    """The command outcomes are read from the client's own answer."""
+
+    @staticmethod
+    def _completed(exit_code: int) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            args=["forgel-code"], returncode=exit_code, stdout="", stderr=""
+        )
+
+    def test_a_success_needs_the_command_result_and_its_outcome(self) -> None:
+        success = {"command": "config", "ok": True, "result": {"ok": True}}
+        failed = {"command": "config", "ok": False, "error": "refused"}
+        self.assertTrue(Steps._client_success(self._completed(0), success))
+        self.assertFalse(Steps._client_failure(self._completed(0), success))
+        self.assertTrue(Steps._client_failure(self._completed(1), failed))
+        self.assertFalse(Steps._client_success(self._completed(1), failed))
+        # An outcome that disagrees with the exit code is neither.
+        self.assertFalse(Steps._client_success(self._completed(0), failed))
+        self.assertFalse(Steps._client_success(self._completed(1), success))
+        self.assertFalse(Steps._client_failure(self._completed(0), failed))
+        self.assertFalse(
+            Steps._client_success(self._completed(0), {"command": "config"})
+        )
 
 
 class RefusingEndpointTest(unittest.TestCase):

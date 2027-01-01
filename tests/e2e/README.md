@@ -653,6 +653,32 @@ the scenarios whose subject is not the unconfigured state still run against an
 engine that counts as configured, while the model answers of the run still come
 from outside the stack through the file bridge.
 
+The same run proves the two configuration surfaces the owner uses besides the
+interactive setting subcommands. The `settings_panel` scenario starts one
+continuous interactive session of the installed client against a really running
+engine from freshly reset state and opens the client's configuration panel: the
+panel presents the engine's settings grouped as the engine groups them, and for
+every setting its key, the effective value, the source of that value and what
+the setting is for; every setting whose value is secret appears only in the
+masked form the engine reports, and the secret the scenario put into the
+engine's own secret store appears on no terminal screen and in no observation
+the check records. From the panel one setting is given a new value and one
+stored setting is reset; the panel reports the engine's own answer for each
+action, the engine's own state read outside the client holds the new value and
+no stored value for the reset setting, and after the panel closes the session
+still handles a further command without a restart. The `configuration_commands`
+scenario drives the installed client's non-interactive configuration surface in
+the folder the owner works in against the really running engine and exercises
+listing the settings, reading one setting, giving a setting a value and removing
+a stored value, each reporting the engine's own answer together with a success
+outcome; naming a setting the engine does not know is reported as the engine's
+own refusal with a failure outcome and a clear explanation while the engine's
+state stays unchanged; and no secret value appears in the check's output or in
+any observation it records. Both scenarios start from fully reset state of their
+own, run against the installed client and the really running engine, give the
+same outcome alone or in any order with the other scenarios, and fail naming the
+broken property on regression.
+
 Every declared scenario runs in isolation: the prepared fixture projects are
 restored to their recorded state, the daemon serving the run's home is stopped
 so each scenario begins with no daemon, and the scenario opens its own real
@@ -679,7 +705,8 @@ names each scenario, so a task can run only the scenarios its change affects,
 and a selection is executed in the order it names so the same set can be
 exercised in a different order; the driver selects scenarios by the
 comma-separated `FORGEL_E2E_SCENARIOS` variable, including the two new
-scenarios by their names `configuration_lifecycle` and `broken_key_endpoint`,
+scenarios by their names `configuration_lifecycle`, `broken_key_endpoint`,
+`settings_panel` and `configuration_commands`,
 and refuses an unknown name instead of skipping it. A step that reads output it would otherwise
 depend on opens that output through the session's own interface first, so it is
 exercised on a real terminal even when it runs alone. A step that cannot be

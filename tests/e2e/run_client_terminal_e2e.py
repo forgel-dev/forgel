@@ -96,7 +96,8 @@ from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
 from forgel import conversation  # noqa: E402
-from forgel import daemon_config, daemon_http  # noqa: E402
+from forgel import api_settings, config_store, daemon_config, daemon_http  # noqa: E402
+from forgel import daemon_api  # noqa: E402
 from forgel import settings as settings_store  # noqa: E402
 from forgel import project_resolution  # noqa: E402
 from forgel import questions as question_store  # noqa: E402
@@ -499,6 +500,13 @@ CONFIG_OVERLAY_FILE = "configuration-outside-env.json"
 # whose model call the locally reachable endpoint really answers with a refusal.
 BROKEN_SECRET = "M4K9T2V7X3Q8P5R1"
 BROKEN_MESSAGE = "Describe the fixture with a key that does not work."
+# The interactive settings panel scenario: the secret it puts into the engine's
+# own secret store, so the panel has a secret to present only masked.
+PANEL_SECRET = "J5V8N2K6M9Q3T7W1"
+# The non-interactive configuration scenario: the secret it puts into the
+# engine's own secret store and a setting name the engine does not know.
+COMMAND_SECRET = "B3H7L1P5X9C2F6D4"
+COMMAND_UNKNOWN = "configuration.commands.absent"
 # Scenarios that manage their engine daemon themselves rather than leaving the
 # whole scenario to the client's single start: the pick-up scenarios start a
 # daemon of their own in an isolated home, the configuration-lifecycle scenario
@@ -582,6 +590,8 @@ SCENARIOS: tuple[str, ...] = (
     "status_answers",
     "configuration_lifecycle",
     "broken_key_endpoint",
+    "settings_panel",
+    "configuration_commands",
 )
 # The gate's stated duration budget and the share of it the state reset may
 # take; a reset that dominates the run would have to be replaced by a cheaper
@@ -10559,6 +10569,340 @@ class Steps:
         script.write_text(text.replace(marker, addition, 1), encoding="utf-8")
         return launcher
 
+    # -- the interactive settings panel and the configuration commands -----
+    def _engine_entries(
+        self, home: Path, values: Mapping[str, str]
+    ) -> dict[str, settings_store.Entry]:
+        """Every catalog setting as the engine itself reports it now."""
+
+        return {
+            item.key: item
+            for item in settings_store.list_entries(
+                home=home,
+                control=self.fixture.selected_layout.control,
+                environ=values,
+            )
+        }
+
+    @staticmethod
+    def _different_valid_value(
+        setting: settings_store.Setting, current: Any
+    ) -> str:
+        """A value the setting accepts that differs from the one in force."""
+
+        candidates: list[str] = [
+            str(choice)
+            for choice in setting.value.choices
+            if str(choice) != str(current)
+        ]
+        if setting.kind == "boolean" or isinstance(current, bool):
+            candidates.append("false" if current else "true")
+        elif isinstance(current, (int, float)):
+            for step in (1, 2, 3, 5, 10, 100):
+                if isinstance(current, int):
+                    candidates.append(str(current + step))
+                else:
+                    candidates.append("%g" % (current + step))
+        elif current not in (None, ""):
+            candidates.append(str(current) + "-two")
+        else:
+            candidates.append("one")
+        for candidate in candidates:
+            try:
+                parsed = setting.value.parse(candidate)
+            except ValueError:
+                continue
+            if str(parsed) == str(current):
+                continue
+            return candidate
+        raise GateError(
+            "the setting %r accepts no value other than the one in force (%r)"
+            % (setting.key, current)
+        )
+
+    @staticmethod
+    def _engine_change_messages(key: str, value: str) -> tuple[str, str]:
+        """What the engine itself answers for storing and for removing a value."""
+
+        with tempfile.TemporaryDirectory(prefix="forgel-engine-answer-") as raw:
+            scratch = Path(raw)
+            stored = settings_store.set_value(
+                key, value, home=scratch, environ={}
+            )
+            removed = settings_store.unset_value(
+                key, home=scratch, environ={}
+            )
+        return stored.message, removed.message
+
+    @staticmethod
+    def _engine_refusal(home: Path, name: str) -> dict[str, str]:
+        """What the engine itself answers for a setting name it does not know."""
+
+        try:
+            api_settings.get_setting(home, {"key": name})
+        except daemon_api.ApiError as error:
+            return {
+                "code": str(error.code),
+                "message": str(error.message),
+                "reason": str(error.details.get("reason") or ""),
+            }
+        return {"code": "", "message": "", "reason": ""}
+
+    # -- what one screen of the settings panel holds ----------------------
+    @staticmethod
+    def _panel_highlighted(screen: str) -> str:
+        """The row the open panel presents as its highlighted setting."""
+
+        for row in screen_lines(screen):
+            if "❯" in row:
+                return row.strip()
+        return ""
+
+    @classmethod
+    def _panel_headings(cls, screen: str) -> list[str]:
+        """The panel's headings drawn above its highlighted setting."""
+
+        names: list[str] = []
+        for row in screen_lines(screen):
+            if "❯" in row:
+                break
+            stripped = row.strip()
+            if stripped.startswith("── ") and stripped.endswith("─"):
+                name = stripped.strip("─ ").strip()
+                if name:
+                    names.append(name)
+        return names
+
+    @classmethod
+    def _panel_group(cls, screen: str, scopes: Sequence[str]) -> str:
+        """The settings group the panel draws above its highlighted setting.
+
+        The panel draws its other areas — the state and the dialog — as ruled
+        headings of their own, so a group heading is the heading that names one
+        of the groups the engine itself reports.
+        """
+
+        wanted = {scope.casefold(): scope for scope in scopes}
+        for name in reversed(cls._panel_headings(screen)):
+            if name.casefold() in wanted:
+                return wanted[name.casefold()]
+        return ""
+
+    @classmethod
+    def _panel_open(
+        cls, screen: str, key: str, group: str, scopes: Sequence[str]
+    ) -> bool:
+        """Whether the panel is open at its first setting under its first group."""
+
+        row = cls._panel_highlighted(screen)
+        if not row:
+            return False
+        shown_key, _value, source = cls._panel_row_parts(row)
+        return (
+            shown_key == key
+            and bool(source)
+            and cls._panel_group(screen, scopes) == group
+        )
+
+    @staticmethod
+    def _panel_row_parts(row: str) -> tuple[str, str, str]:
+        """The key, the presented value and the source a panel row states."""
+
+        text = row.replace("❯", " ").strip()
+        if " = " not in text or "(source: " not in text:
+            return "", "", ""
+        key, rest = text.split(" = ", 1)
+        value, source = rest.rsplit("(source: ", 1)
+        return key.strip(), value.strip(), source.rstrip(")").strip()
+
+    @staticmethod
+    def _panel_row(screen: str, key: str) -> str:
+        """The panel's row for one setting, or an empty string."""
+
+        for row in screen_lines(screen):
+            stripped = row.replace("❯", " ").strip()
+            if not stripped.startswith(key + " = "):
+                continue
+            if "(source: " in stripped and stripped.endswith(")"):
+                return stripped
+        return ""
+
+    @staticmethod
+    def _panel_answer(screen: str) -> list[str]:
+        """The rows the panel prints below its list as the engine's own answer."""
+
+        rows = [row.strip() for row in screen_lines(screen)]
+        last = -1
+        for index, row in enumerate(rows):
+            if row.startswith("scope: "):
+                last = index
+        if last < 0:
+            return []
+        block: list[str] = []
+        for row in rows[last + 1 :]:
+            if not row:
+                continue
+            if row.startswith(("┌", "│", "└", "↑/↓")):
+                break
+            block.append(row)
+        return block
+
+    @staticmethod
+    def _presented_value_matches(
+        presented: str, entry: settings_store.Entry
+    ) -> bool:
+        """Whether a presented value text is the value the engine reports."""
+
+        if entry.secret:
+            expected = (
+                settings_store.MASK if entry.value is not None else "(not set)"
+            )
+            return presented == expected
+        value = entry.value
+        if isinstance(value, (list, tuple)):
+            expected_parts = [str(item) for item in value]
+        elif value in (None, ""):
+            expected_parts = []
+        elif isinstance(value, bool):
+            return presented.casefold() == str(value).casefold()
+        else:
+            expected_parts = [str(value)]
+        if not expected_parts:
+            return presented in {"", "(not set)"}
+        shown_parts = [
+            part.strip() for part in presented.strip("()[]").split(",")
+        ]
+        if len(shown_parts) != len(expected_parts):
+            return False
+        for shown, wanted in zip(shown_parts, expected_parts):
+            if shown == wanted or shown.casefold() == wanted.casefold():
+                continue
+            try:
+                same = float(shown) == float(wanted)
+            except ValueError:
+                return False
+            if not same:
+                return False
+        return True
+
+    def _panel_walk(
+        self,
+        terminal: Terminal,
+        observed: list[str],
+        scopes: Sequence[str],
+        limit: int,
+    ) -> tuple[list[str], dict[str, str], dict[str, str]]:
+        """Walk the open panel from its first setting to its last.
+
+        The panel draws a window of the engine's settings that scrolls as the
+        highlight moves, so every setting is read on the screen that highlights
+        it: the rows drawn for it and the group heading drawn above it.
+        """
+
+        order: list[str] = []
+        groups: dict[str, str] = {}
+        screens: dict[str, str] = {}
+        current = ""
+        screen = terminal.screen()
+        observed.append(screen)
+        last_row = ""
+        stalled = 0
+        for _ in range(limit):
+            row = self._panel_highlighted(screen)
+            if row:
+                key = self._panel_row_parts(row)[0]
+                if key and key not in order:
+                    order.append(key)
+                    screens[key] = screen
+                    shown = self._panel_group(screen, scopes)
+                    if shown:
+                        current = shown
+                    groups[key] = shown or current
+                stalled = stalled + 1 if row == last_row else 0
+                last_row = row
+            if stalled >= 2:
+                break
+            terminal.press("Down")
+            time.sleep(0.08)
+            screen = terminal.screen()
+            observed.append(screen)
+        return order, groups, screens
+
+    def _panel_move_to(
+        self,
+        terminal: Terminal,
+        observed: list[str],
+        key: str,
+        limit: int,
+        upward: bool = False,
+    ) -> str:
+        """Move the panel's highlight to one setting and return the screen."""
+
+        screen = terminal.screen()
+        for _ in range(limit):
+            row = self._panel_highlighted(screen)
+            if self._panel_row_parts(row)[0] == key:
+                return screen
+            terminal.press("Up" if upward else "Down")
+            time.sleep(0.06)
+            screen = terminal.screen()
+            observed.append(screen)
+        raise GateError(
+            "the settings panel did not highlight %r within %d moves; the "
+            "highlighted row is %r"
+            % (key, limit, self._panel_highlighted(screen))
+        )
+
+    # -- what the installed client's configuration commands answer --------
+    def _client_command(
+        self,
+        values: Mapping[str, str],
+        argv: Sequence[str],
+        recordings: list[str],
+    ) -> subprocess.CompletedProcess[str]:
+        """Run one installed-client command in the folder the owner works in."""
+
+        completed = subprocess.run(
+            [str(self.launcher), *argv],
+            env=dict(values),
+            cwd=str(self.repo),
+            capture_output=True,
+            text=True,
+            timeout=240,
+            check=False,
+        )
+        recordings.append(str(completed.stdout or ""))
+        recordings.append(str(completed.stderr or ""))
+        return completed
+
+    @staticmethod
+    def _client_success(
+        completed: subprocess.CompletedProcess[str],
+        payload: Mapping[str, Any],
+    ) -> bool:
+        """Whether an installed-client command reported a success outcome."""
+
+        result = payload.get("result")
+        return (
+            completed.returncode == 0
+            and payload.get("ok") is True
+            and isinstance(result, Mapping)
+            and bool(result.get("ok"))
+        )
+
+    @staticmethod
+    def _client_failure(
+        completed: subprocess.CompletedProcess[str],
+        payload: Mapping[str, Any],
+    ) -> bool:
+        """Whether an installed-client command reported a failure outcome."""
+
+        return (
+            completed.returncode != 0
+            and payload.get("ok") is False
+            and not payload.get("result")
+        )
+
     def configuration_lifecycle(self) -> None:
         """The client configures a fresh engine and shows every setting origin.
 
@@ -11334,6 +11678,781 @@ class Steps:
                 if stored.exists():
                     stored.unlink()
             shutil.rmtree(client_home, ignore_errors=True)
+
+    def settings_panel(self) -> None:
+        """The installed client opens the engine's settings panel in a session.
+
+        One real interactive session of the installed client runs against a
+        really running engine of this repository from freshly reset state: the
+        configuration panel is opened with the client's own command, presents
+        the engine's settings grouped as the engine groups them with the key,
+        the effective value, the source of that value and what each setting is
+        for, presents a secret setting only in the masked form the engine
+        reports, gives one setting a new value and resets one stored setting
+        with the engine's own answer for each action and the engine's own state
+        reflecting both, and after the panel closes the session still handles a
+        further command without a restart. The secret's value appears on no
+        terminal screen and in no observation the check records.
+        """
+
+        home = Path(self.values["FORGEL_HOME"])
+        values = self._configuration_values("settings-panel")
+        client_home = Path(values["FORGEL_CODE_HOME"])
+        control = self.fixture.selected_layout.control
+        catalog = settings_store.catalog()
+        observed: list[str] = []
+        terminal: Terminal | None = None
+        try:
+            fresh = (
+                not (home / "config.toml").exists()
+                and not (home / "secrets.toml").exists()
+            )
+            before = self._engine_entries(home, values)
+            scopes: list[str] = []
+            for setting in catalog:
+                if setting.scope not in scopes:
+                    scopes.append(setting.scope)
+            secret_setting = next(
+                (
+                    item
+                    for item in catalog
+                    if item.secret
+                    and before[item.key].source == settings_store.UNSET
+                ),
+                None,
+            )
+            offerable: list[tuple[settings_store.Setting, str]] = []
+            for item in catalog:
+                if (
+                    item.scope != settings_store.ENGINE
+                    or item.secret
+                    or item.restart
+                    or not item.has_default
+                    or before[item.key].source != settings_store.DEFAULT
+                ):
+                    continue
+                try:
+                    text = self._different_valid_value(
+                        item, before[item.key].value
+                    )
+                except GateError:
+                    continue
+                offerable.append((item, text))
+            if secret_setting is None or len(offerable) < 2:
+                raise GateError(
+                    "the engine's settings catalog offers no secret setting to "
+                    "store and no two engine settings to change and reset"
+                )
+            change_setting, change_text = offerable[0]
+            reset_setting, reset_text = offerable[1]
+            change_value = change_setting.value.parse(change_text)
+            change_message, _unused = self._engine_change_messages(
+                change_setting.key, change_text
+            )
+            _stored, reset_message = self._engine_change_messages(
+                reset_setting.key, reset_text
+            )
+            # The scenario's own setup, in the engine's own state outside the
+            # client: one secret in the engine's secret store and one stored
+            # value for the panel to reset.
+            settings_store.set_value(
+                secret_setting.key, PANEL_SECRET, home=home
+            )
+            settings_store.set_value(reset_setting.key, reset_text, home=home)
+            expected = self._engine_entries(home, values)
+
+            terminal = self._session(values, self.repo, rows=50, columns=200)
+            observed.append(self._still(terminal))
+            first_key, first_group = catalog[0].key, scopes[0]
+            self._submit_typed(terminal, "/config")
+            screen = terminal.wait_for(
+                lambda value: self._panel_open(
+                    value, first_key, first_group, scopes
+                ),
+                timeout=60.0,
+            )
+            observed.append(screen)
+            self._add(
+                "settings panel: the installed client opens the configuration "
+                "panel in its real terminal session against a really running "
+                "engine from freshly reset state",
+                fresh
+                and PROMPT in screen
+                and self._panel_open(screen, first_key, first_group, scopes),
+                "expected the engine home to hold no stored configuration when "
+                "the scenario begins and the panel to open on the engine's first "
+                "setting %r under the engine's group %r; the engine home held "
+                "stored configuration: %s; the screen shows: %s"
+                % (
+                    first_key,
+                    first_group,
+                    not fresh,
+                    tail(screen, 1200),
+                ),
+            )
+
+            order, groups, screens = self._panel_walk(
+                terminal, observed, scopes, len(catalog) * 2 + 8
+            )
+            catalog_keys = [setting.key for setting in catalog]
+            scope_of = {
+                key: (
+                    settings_store.BY_KEY[key].scope
+                    if key in settings_store.BY_KEY
+                    else ""
+                )
+                for key in order
+            }
+            runs: list[str] = []
+            for key in order:
+                if not runs or runs[-1] != scope_of[key]:
+                    runs.append(scope_of[key])
+            wrong_group = [
+                "%s drawn under %r, the engine groups it as %r"
+                % (key, groups.get(key, ""), scope_of[key])
+                for key in order
+                if groups.get(key, "") != scope_of[key]
+            ]
+            first_keys: dict[str, str] = {}
+            for key in order:
+                first_keys.setdefault(scope_of[key], key)
+            missing_heading = [
+                scope
+                for scope, key in first_keys.items()
+                if self._panel_group(screens[key], scopes) != scope
+            ]
+            self._add(
+                "settings panel: the settings are grouped as the engine groups "
+                "them",
+                len(order) == len(catalog_keys)
+                and sorted(order) == sorted(catalog_keys)
+                and runs == [scope for scope in scopes if scope in runs]
+                and not wrong_group
+                and not missing_heading,
+                "expected the panel to present each of the engine's %d settings "
+                "exactly once, each under a heading naming the group the engine "
+                "reports for it and in the engine's own group order %s; the panel "
+                "presented %d settings (%s), the groups it drew in order were %s, "
+                "settings drawn under another group: %s, groups whose first "
+                "setting was drawn without its heading: %s"
+                % (
+                    len(catalog_keys),
+                    ", ".join(scopes),
+                    len(order),
+                    ", ".join(order) or "none",
+                    ", ".join(runs) or "none",
+                    "; ".join(wrong_group) or "none",
+                    ", ".join(missing_heading) or "none",
+                ),
+            )
+
+            missing_rows: list[str] = []
+            wrong_value: list[str] = []
+            wrong_source: list[str] = []
+            missing_description: list[str] = []
+            for key in catalog_keys:
+                screen_for = screens.get(key, "")
+                row = self._panel_row(screen_for, key)
+                _shown_key, presented, source = self._panel_row_parts(row)
+                entry = expected[key]
+                if not row:
+                    missing_rows.append(key)
+                    continue
+                if not self._presented_value_matches(presented, entry):
+                    wrong_value.append(
+                        "%s shows %r, the engine reports %r"
+                        % (key, presented, entry.value)
+                    )
+                if source != entry.source:
+                    wrong_source.append(
+                        "%s shows %r, the engine reports %r"
+                        % (key, source, entry.source)
+                    )
+                collapsed = " ".join(screen_for.split())
+                if " ".join(entry.description.split()) not in collapsed:
+                    missing_description.append(key)
+            last_screen = tail(observed[-1] if observed else "", 1000)
+            self._add(
+                "settings panel: every setting the engine reports is presented "
+                "under its own key",
+                not missing_rows,
+                "expected each of the engine's %d settings to be presented under "
+                "its own key; settings with no row of their own: %s; the panel "
+                "last showed: %s"
+                % (
+                    len(catalog_keys),
+                    ", ".join(missing_rows) or "none",
+                    last_screen,
+                ),
+            )
+            self._add(
+                "settings panel: every setting shows the effective value the "
+                "engine reports",
+                not wrong_value,
+                "expected each setting's presented value to be the effective value "
+                "the engine reports; values that differ: %s; the panel last "
+                "showed: %s"
+                % ("; ".join(wrong_value) or "none", last_screen),
+            )
+            self._add(
+                "settings panel: every setting shows the source the engine "
+                "reports for its value",
+                not wrong_source,
+                "expected each setting's presented source to be the source the "
+                "engine reports; sources that differ: %s; the panel last showed: "
+                "%s"
+                % ("; ".join(wrong_source) or "none", last_screen),
+            )
+            self._add(
+                "settings panel: every setting shows what the setting is for",
+                not missing_description,
+                "expected each setting's description to be presented with it; "
+                "settings whose description is missing: %s; the panel last "
+                "showed: %s"
+                % (", ".join(missing_description) or "none", last_screen),
+            )
+
+            masked_wrong: list[str] = []
+            for setting in catalog:
+                if not setting.secret:
+                    continue
+                row = self._panel_row(screens.get(setting.key, ""), setting.key)
+                _key, presented, _source = self._panel_row_parts(row)
+                if not self._presented_value_matches(presented, expected[setting.key]):
+                    masked_wrong.append(
+                        "%s shows %r, the engine reports %r"
+                        % (setting.key, presented, expected[setting.key].value)
+                    )
+            secret_state = expected[secret_setting.key]
+            self._add(
+                "settings panel: a setting whose value is secret is presented "
+                "only in the masked form the engine reports",
+                not masked_wrong
+                and secret_state.value == settings_store.MASK
+                and secret_state.source == settings_store.STORED,
+                "expected every secret setting to appear only in the value the "
+                "engine reports for it and the secret this scenario stored to be "
+                "reported masked by the engine; the engine reports %r for %r with "
+                "source %r; rows that differ: %s"
+                % (
+                    secret_state.value,
+                    secret_setting.key,
+                    secret_state.source,
+                    "; ".join(masked_wrong) or "none",
+                ),
+            )
+
+            self._panel_move_to(
+                terminal,
+                observed,
+                change_setting.key,
+                len(catalog) + 8,
+                upward=True,
+            )
+            terminal.press("Return")
+            asked = terminal.wait_for(
+                lambda value: PROMPT in value
+                and not self._panel_highlighted(value)
+                and change_setting.key in value,
+                timeout=30.0,
+            )
+            observed.append(asked)
+            terminal.type(change_text, delay=0.02)
+            time.sleep(0.4)
+            terminal.press("Return")
+            screen = terminal.wait_for(
+                lambda value: bool(self._panel_highlighted(value))
+                and change_message in self._panel_answer(value),
+                timeout=60.0,
+            )
+            observed.append(screen)
+            changed_state = settings_store.entry(
+                change_setting.key, home=home, control=control, environ=values
+            )
+            changed_row = self._panel_row(screen, change_setting.key)
+            _key, presented, source = self._panel_row_parts(changed_row)
+            self._add(
+                "settings panel: giving a setting a new value from the panel is "
+                "held in the engine's own state and the panel reports the "
+                "engine's own answer",
+                changed_state.source == settings_store.STORED
+                and str(changed_state.value) == str(change_value)
+                and self._presented_value_matches(presented, changed_state)
+                and source == settings_store.STORED
+                and change_message in self._panel_answer(screen),
+                "expected the engine's own state to hold %r for %s and the panel "
+                "to answer with the engine's own answer %r; the engine reports "
+                "value %r source %r; the panel's answer rows are %r; the screen "
+                "shows: %s"
+                % (
+                    change_value,
+                    change_setting.key,
+                    change_message,
+                    changed_state.value,
+                    changed_state.source,
+                    self._panel_answer(screen),
+                    tail(screen, 1200),
+                ),
+            )
+
+            downward = order.index(reset_setting.key) > order.index(change_setting.key)
+            self._panel_move_to(
+                terminal,
+                observed,
+                reset_setting.key,
+                len(catalog) + 8,
+                upward=not downward,
+            )
+            terminal.press("r")
+            screen = terminal.wait_for(
+                lambda value: bool(self._panel_highlighted(value))
+                and reset_message in self._panel_answer(value),
+                timeout=60.0,
+            )
+            observed.append(screen)
+            reset_state = settings_store.entry(
+                reset_setting.key, home=home, control=control, environ=values
+            )
+            reset_row = self._panel_row(screen, reset_setting.key)
+            _key, presented, source = self._panel_row_parts(reset_row)
+            self._add(
+                "settings panel: resetting a stored setting from the panel leaves "
+                "the engine holding no stored value for it and the panel reports "
+                "the engine's own answer",
+                reset_state.source == settings_store.DEFAULT
+                and not reset_state.stored
+                and reset_state.stored_value is None
+                and self._presented_value_matches(presented, reset_state)
+                and source == settings_store.DEFAULT
+                and reset_message in self._panel_answer(screen),
+                "expected the engine to hold no stored value for %s afterwards and "
+                "the panel to answer with the engine's own answer %r; the engine "
+                "reports source %r stored %s stored value %r value %r; the "
+                "panel's answer rows are %r; the screen shows: %s"
+                % (
+                    reset_setting.key,
+                    reset_message,
+                    reset_state.source,
+                    reset_state.stored,
+                    reset_state.stored_value,
+                    reset_state.value,
+                    self._panel_answer(screen),
+                    tail(screen, 1200),
+                ),
+            )
+
+            terminal.press("Escape")
+            closed = terminal.wait_for(
+                lambda value: PROMPT in value
+                and not self._panel_highlighted(value),
+                timeout=30.0,
+            )
+            observed.append(closed)
+            before_help = _text(closed)
+            self._submit_typed(terminal, "/help")
+            screen = terminal.wait_for(
+                lambda value: PROMPT in value
+                and _text(value) != before_help
+                and "/config" in value
+                and "/help" in value,
+                timeout=40.0,
+            )
+            observed.append(screen)
+            self._add(
+                "settings panel: after the panel closes the session still handles "
+                "a further command without a restart",
+                PROMPT in screen
+                and "/config" in screen
+                and "/help" in screen
+                and not terminal.ended(timeout=0.2),
+                "expected the session to keep its prompt and answer the next "
+                "command in the same session; the screen shows: %s"
+                % tail(screen, 1000),
+            )
+
+            client_texts = self._tree_texts(client_home)
+            self._add(
+                "settings panel: the secret's value appears on no terminal screen "
+                "and in no observation recorded by the check",
+                not secret_appears(observed, PANEL_SECRET)
+                and not secret_appears(client_texts, PANEL_SECRET),
+                "expected the secret to appear on none of the %d terminal screens "
+                "the check recorded and in none of the %d files of the client's "
+                "own home; the last screen shows: %s"
+                % (
+                    len(observed),
+                    len(client_texts),
+                    tail(observed[-1] if observed else "", 700),
+                ),
+            )
+        finally:
+            if terminal is not None:
+                terminal.close()
+            for stored_name in ("config.toml", "secrets.toml"):
+                stored = home / stored_name
+                if stored.exists():
+                    stored.unlink()
+            shutil.rmtree(client_home, ignore_errors=True)
+
+    def configuration_commands(self) -> None:
+        """The installed client's configuration commands answer from the engine.
+
+        The installed client's non-interactive configuration surface runs in the
+        folder the owner works in against the really running engine: it lists
+        the engine's settings, reads one setting, gives a setting a value and
+        removes a stored value, each reporting the engine's own answer together
+        with a success outcome, and it reports the engine's own refusal with a
+        failure outcome and a clear explanation when it names a setting the
+        engine does not know, leaving the engine's state unchanged. Every answer
+        comes from the running engine, the client holds no configuration copy of
+        its own, and no secret value appears in the check's output or in any
+        observation it records.
+        """
+
+        home = Path(self.values["FORGEL_HOME"])
+        values = self._configuration_values("configuration-commands")
+        client_home = Path(values["FORGEL_CODE_HOME"])
+        catalog = settings_store.catalog()
+        recordings: list[str] = []
+        fresh = (
+            not (home / "config.toml").exists()
+            and not (home / "secrets.toml").exists()
+        )
+        before = self._engine_entries(home, values)
+        secret_setting = next(
+            (
+                item
+                for item in catalog
+                if item.secret
+                and before[item.key].source == settings_store.UNSET
+            ),
+            None,
+        )
+        target: settings_store.Setting | None = None
+        held_text = ""
+        for item in catalog:
+            if (
+                item.scope != settings_store.ENGINE
+                or item.secret
+                or item.restart
+                or not item.has_default
+                or before[item.key].source != settings_store.DEFAULT
+            ):
+                continue
+            try:
+                candidate = self._different_valid_value(
+                    item, before[item.key].value
+                )
+            except GateError:
+                continue
+            target = item
+            held_text = candidate
+            break
+        if secret_setting is None or target is None:
+            raise GateError(
+                "the engine's settings catalog offers no secret setting to store "
+                "and no engine setting to configure"
+            )
+        # The scenario's own setup, in the engine's own state outside the
+        # client: one secret in the engine's secret store and one stored value
+        # of the engine's own, so the client's answers can only come from the
+        # running engine.
+        settings_store.set_value(secret_setting.key, COMMAND_SECRET, home=home)
+        settings_store.set_value(target.key, held_text, home=home)
+        held_value = target.value.parse(held_text)
+        given_text = self._different_valid_value(target, held_value)
+        given_value = target.value.parse(given_text)
+        change_message, removal_message = self._engine_change_messages(
+            target.key, given_text
+        )
+        try:
+            listed = self._client_command(
+                values, ("config", "list", "--json"), recordings
+            )
+            listing = self._engine_json(listed)
+            listed_result = listing.get("result")
+            listing_text = ""
+            reported: dict[str, Mapping[str, Any]] = {}
+            if isinstance(listed_result, Mapping):
+                listing_text = str(listed_result.get("text") or "")
+                for item in listed_result.get("settings") or []:
+                    if isinstance(item, Mapping):
+                        reported[str(item.get("key"))] = item
+            engine_now = self._engine_entries(home, values)
+            differing = [
+                key
+                for key in engine_now
+                if key not in reported
+                or (
+                    engine_now[key].scope
+                    in {settings_store.ENGINE, settings_store.SECRET}
+                    and (
+                        config_store.format_value(reported[key].get("value"))
+                        != config_store.format_value(engine_now[key].value)
+                        or str(reported[key].get("source"))
+                        != engine_now[key].source
+                    )
+                )
+            ]
+            self._add(
+                "configuration commands: listing the settings reports the "
+                "engine's own settings with a success outcome",
+                fresh
+                and self._client_success(listed, listing)
+                and not differing
+                and all(key in listing_text for key in engine_now),
+                "expected the installed client's configuration listing to start "
+                "from freshly reset state, to report a success outcome and to name "
+                "every one of the engine's %d settings with the effective value and "
+                "source the engine itself reports; the engine home held stored "
+                "configuration: %s; the client reported %d settings; settings that "
+                "differ: %s; the client printed: %s"
+                % (
+                    len(engine_now),
+                    not fresh,
+                    len(reported),
+                    ", ".join(differing) or "none",
+                    tail(str(listed.stdout or "") + " " + str(listed.stderr or ""), 1200),
+                ),
+            )
+
+            read = self._client_command(
+                values, ("config", "get", target.key, "--json"), recordings
+            )
+            reading = self._engine_json(read)
+            read_result = reading.get("result")
+            read_result = read_result if isinstance(read_result, Mapping) else {}
+            read_setting = read_result.get("setting")
+            read_setting = read_setting if isinstance(read_setting, Mapping) else {}
+            secret_read = self._client_command(
+                values,
+                ("config", "get", secret_setting.key, "--json"),
+                recordings,
+            )
+            secret_payload = self._engine_json(secret_read)
+            secret_result = secret_payload.get("result")
+            secret_result = secret_result if isinstance(secret_result, Mapping) else {}
+            secret_reported = secret_result.get("setting")
+            secret_reported = (
+                secret_reported if isinstance(secret_reported, Mapping) else {}
+            )
+            engine_read = self._engine_entries(home, values)
+            expected_read = engine_read[target.key]
+            expected_secret = engine_read[secret_setting.key]
+            read_text = "%s = %s (%s)" % (
+                target.key,
+                config_store.format_value(expected_read.value),
+                expected_read.source,
+            )
+            secret_text = "%s = %s (%s)" % (
+                secret_setting.key,
+                config_store.format_value(expected_secret.value),
+                expected_secret.source,
+            )
+            self._add(
+                "configuration commands: reading one setting reports the engine's "
+                "effective value, the source of that value and a masked secret "
+                "with a success outcome",
+                self._client_success(read, reading)
+                and self._client_success(secret_read, secret_payload)
+                and expected_read.source == settings_store.STORED
+                and config_store.format_value(expected_read.value)
+                == config_store.format_value(held_value)
+                and config_store.format_value(read_setting.get("value"))
+                == config_store.format_value(expected_read.value)
+                and str(read_setting.get("source")) == expected_read.source
+                and read_text in str(read_result.get("text") or "")
+                and expected_secret.value == settings_store.MASK
+                and config_store.format_value(secret_reported.get("value"))
+                == settings_store.MASK
+                and str(secret_reported.get("source")) == expected_secret.source
+                and secret_text in str(secret_result.get("text") or ""),
+                "expected the engine's own answer, its effective value and source "
+                "for %s (the engine holds %r with source %r) and the masked value "
+                "the engine reports for %s; the client reported %r with source %r "
+                "and %r with source %r; the client printed: %s"
+                % (
+                    target.key,
+                    expected_read.value,
+                    expected_read.source,
+                    secret_setting.key,
+                    read_setting.get("value"),
+                    read_setting.get("source"),
+                    secret_reported.get("value"),
+                    secret_reported.get("source"),
+                    tail(str(read.stdout or "") + " " + str(secret_read.stdout or ""), 1200),
+                ),
+            )
+
+            given = self._client_command(
+                values,
+                ("config", "set", target.key, given_text, "--json"),
+                recordings,
+            )
+            given_payload = self._engine_json(given)
+            given_result = given_payload.get("result")
+            given_result = given_result if isinstance(given_result, Mapping) else {}
+            given_setting = given_result.get("setting")
+            given_setting = given_setting if isinstance(given_setting, Mapping) else {}
+            after_set = self._engine_entries(home, values)[target.key]
+            self._add(
+                "configuration commands: giving a setting a value stores it in the "
+                "engine's own state and reports the engine's own answer with a "
+                "success outcome",
+                self._client_success(given, given_payload)
+                and after_set.source == settings_store.STORED
+                and config_store.format_value(after_set.value)
+                == config_store.format_value(given_value)
+                and config_store.format_value(given_setting.get("value"))
+                == config_store.format_value(given_value)
+                and str(given_setting.get("source")) == settings_store.STORED
+                and change_message in str(given_result.get("text") or ""),
+                "expected the engine's own state to hold %r for %s afterwards and "
+                "the client to report the engine's own answer %r with a success "
+                "outcome; the engine reports value %r source %r; the client "
+                "reported %r with source %r and answer %r; the client printed: %s"
+                % (
+                    given_value,
+                    target.key,
+                    change_message,
+                    after_set.value,
+                    after_set.source,
+                    given_setting.get("value"),
+                    given_setting.get("source"),
+                    given_result.get("text"),
+                    tail(str(given.stdout or "") + " " + str(given.stderr or ""), 1200),
+                ),
+            )
+
+            removed = self._client_command(
+                values, ("config", "unset", target.key, "--json"), recordings
+            )
+            removed_payload = self._engine_json(removed)
+            removed_result = removed_payload.get("result")
+            removed_result = removed_result if isinstance(removed_result, Mapping) else {}
+            removed_setting = removed_result.get("setting")
+            removed_setting = (
+                removed_setting if isinstance(removed_setting, Mapping) else {}
+            )
+            after_unset = self._engine_entries(home, values)[target.key]
+            self._add(
+                "configuration commands: removing a stored value leaves the engine "
+                "holding none and reports the engine's own answer with a success "
+                "outcome",
+                self._client_success(removed, removed_payload)
+                and after_unset.source == settings_store.DEFAULT
+                and not after_unset.stored
+                and after_unset.stored_value is None
+                and config_store.format_value(after_unset.value)
+                == config_store.format_value(target.default)
+                and config_store.format_value(removed_setting.get("value"))
+                == config_store.format_value(after_unset.value)
+                and str(removed_setting.get("source")) == after_unset.source
+                and removal_message in str(removed_result.get("text") or ""),
+                "expected the engine to hold no stored value for %s afterwards "
+                "and the client to report the engine's own answer %r with a "
+                "success outcome; the engine reports source %r stored %s stored "
+                "value %r value %r; the client reported %r with source %r and "
+                "answer %r; the client printed: %s"
+                % (
+                    target.key,
+                    removal_message,
+                    after_unset.source,
+                    after_unset.stored,
+                    after_unset.stored_value,
+                    after_unset.value,
+                    removed_setting.get("value"),
+                    removed_setting.get("source"),
+                    removed_result.get("text"),
+                    tail(str(removed.stdout or "") + " " + str(removed.stderr or ""), 1200),
+                ),
+            )
+
+            refusal = self._engine_refusal(home, COMMAND_UNKNOWN)
+            state_before = self._engine_entries(home, values)
+            stored_before = self._stored_bytes(home)
+            refused = self._client_command(
+                values,
+                ("config", "get", COMMAND_UNKNOWN, "--json"),
+                recordings,
+            )
+            refused_payload = self._engine_json(refused)
+            state_after = self._engine_entries(home, values)
+            stored_after = self._stored_bytes(home)
+            reported_error = str(refused_payload.get("error") or "")
+            refusal_text = str(refused.stderr or "") or reported_error
+            engine_error = refused_payload.get("engine_error")
+            engine_error = engine_error if isinstance(engine_error, Mapping) else {}
+            self._add(
+                "configuration commands: naming a setting the engine does not know "
+                "is refused with the engine's own refusal, a failure outcome and a "
+                "clear explanation, and the engine's state stays unchanged",
+                bool(refusal["message"])
+                and self._client_failure(refused, refused_payload)
+                and refusal["message"] in reported_error
+                and refusal["message"] in refusal_text
+                and str(engine_error.get("reason") or "") == refusal["reason"]
+                and COMMAND_UNKNOWN in refusal_text
+                and "config list" in refusal_text
+                and state_before == state_after
+                and stored_before == stored_after,
+                "expected the engine's own refusal %r for %r with a failure outcome "
+                "and an explanation naming the setting and how to see the settings, "
+                "and no change to the engine's state; the engine's refusal is "
+                "message %r reason %r; the client exited %s, reported ok=%r and "
+                "engine error reason %r, printed: %s; the engine's settings "
+                "changed: %s; the engine's stored files changed: %s"
+                % (
+                    refusal["message"],
+                    COMMAND_UNKNOWN,
+                    refusal["message"],
+                    refusal["reason"],
+                    refused.returncode,
+                    refused_payload.get("ok"),
+                    engine_error.get("reason"),
+                    tail(refusal_text, 900),
+                    state_before != state_after,
+                    stored_before != stored_after,
+                ),
+            )
+
+            client_texts = self._tree_texts(client_home)
+            client_config = [
+                item
+                for item in client_home.rglob("*")
+                if item.is_file() and item.name in {"config.toml", "secrets.toml"}
+            ]
+            self._add(
+                "configuration commands: no secret value appears in the output of "
+                "the check or in any observation it records",
+                not secret_appears(recordings, COMMAND_SECRET)
+                and not secret_appears(client_texts, COMMAND_SECRET)
+                and not client_config,
+                "expected the secret to appear in none of the %d outputs of the "
+                "client's commands and in no file of the client's own home; the "
+                "client home holds configuration files: %s; it holds the secret: %s"
+                % (
+                    len(recordings),
+                    ", ".join(str(item) for item in client_config) or "none",
+                    secret_appears(client_texts, COMMAND_SECRET),
+                ),
+            )
+        finally:
+            for stored_name in ("config.toml", "secrets.toml"):
+                stored = home / stored_name
+                if stored.exists():
+                    stored.unlink()
+            shutil.rmtree(client_home, ignore_errors=True)
+
+    @staticmethod
+    def _stored_bytes(home: Path) -> dict[str, bytes]:
+        """The engine's own stored configuration files as they are now."""
+
+        files: dict[str, bytes] = {}
+        for name in ("config.toml", "secrets.toml"):
+            path = home / name
+            files[name] = path.read_bytes() if path.is_file() else b""
+        return files
 
     def remote_daemon(self) -> None:
         """The installed client on a real terminal reaches a daemon addressed
