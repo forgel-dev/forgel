@@ -287,6 +287,20 @@ or the set in another order:
 - `owner_message_release_finalization` — a message sent while release
   finalization decides the uncommitted files is taken up after that single step
   and before the release is published;
+- `owner_message_sizing` — a request handed to work is sized in the background
+  and a message sent while sizing runs is taken up after that single step and
+  before planning starts, with the sizing and the plan completed;
+- `owner_message_product` — the same for the product description upkeep, whose
+  single step finishes before the message is taken up and sizing follows;
+- `owner_message_requirements_gate` — a message sent while the planner's
+  requirements gate judges the plan is taken up after that single step and
+  before the release's tasks are worked;
+- `owner_message_review_gate` — a message sent while the review verdict gate
+  judges a returned review is taken up after that single step and before the
+  release moves on to its audit;
+- `owner_message_selection` — a message sent while the selection agent chooses
+  between offered candidates is taken up after that single step and before
+  planning starts;
 - `owner_message_task_respec` — requests to change the current and a queued
   task's requirements rewrite both, keep the queued task queued and let the
   current task continue;

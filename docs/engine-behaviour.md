@@ -162,7 +162,10 @@ verification, review, the release audit together with its separate review parts,
 and release finalization together with its per-repository and per-file
 decisions. It never waits for a handover between agents, for a task to end, for
 a stage to end or for a release to end, and no agent and no stage is exempt at
-its own step boundaries. Background work is suspended while the chat agent
+its own step boundaries. Work that a message itself starts is background work
+in exactly the same way: a message arriving while that work runs is taken up at
+its next step boundary and answered before the work takes its next step.
+Background work is suspended while the chat agent
 handles the message, and then resumes from the step it reached: the step in
 progress always finishes and keeps its effect, the task is neither abandoned,
 failed, cancelled nor restarted, and no completed step is lost, repeated or

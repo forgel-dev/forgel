@@ -2002,7 +2002,22 @@ class CommandRouter:
     def _execute_action(
         self, chat_id: int, actor: str, result: Any
     ) -> Reply:
-        """Run a control action chosen by the model from the whitelist."""
+        """Run a control action chosen by the model from the whitelist.
+
+        The owner message is handled once the action is chosen: the work the
+        action starts is background work, so a waiting owner message is taken
+        up at the next step boundary instead of waiting for that work to end.
+        """
+
+        from . import preemption
+
+        with preemption.background_work():
+            return self._carry_out_action(chat_id, actor, result)
+
+    def _carry_out_action(
+        self, chat_id: int, actor: str, result: Any
+    ) -> Reply:
+        """Carry out one chosen action and answer the owner."""
 
         def combine(reply: Reply) -> Reply:
             text = str(getattr(result, "text", "") or "").strip()

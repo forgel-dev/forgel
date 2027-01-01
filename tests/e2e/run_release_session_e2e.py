@@ -7615,12 +7615,29 @@ def _owner_stage_facts(
     code: int,
     daemon_log: str,
     answer: str,
+    any_agent: bool = False,
 ) -> dict[str, bool]:
-    """The facts shared by every stage's step-level uptake scenario."""
+    """The facts shared by every stage's step-level uptake scenario.
+
+    With ``any_agent`` the message may be handled by any chat-agent step of
+    the scenario: a stage that was started by an earlier owner message already
+    has one, so only the step boundary itself is judged.
+    """
 
     before = [index for index, role in enumerate(roles) if role == before_role]
     after = [index for index, role in enumerate(roles) if role == after_role]
     agents = [index for index, role in enumerate(roles) if role == "agent"]
+    if any_agent:
+        taken_in_between = bool(before) and bool(after) and any(
+            before[0] < index < after[0] for index in agents
+        )
+    else:
+        taken_in_between = (
+            bool(before)
+            and bool(agents)
+            and bool(after)
+            and before[0] < agents[0] < after[0]
+        )
     data = dict(result.get("data") or {})
     return {
         "the message reached the running daemon": (
@@ -7632,12 +7649,7 @@ def _owner_stage_facts(
             and code == 0
         ),
         f"{label or before_role}: the message was taken up after one step "
-        "and before the next step of the stage": (
-            bool(before)
-            and bool(agents)
-            and bool(after)
-            and before[0] < agents[0] < after[0]
-        ),
+        "and before the next step of the stage": taken_in_between,
         "the message was answered while the stage ran": bool(answer.strip()),
         "the daemon recorded the step boundary and the resumption": (
             "an owner message was taken up at a step boundary" in daemon_log
@@ -8049,6 +8061,300 @@ def scenario_owner_message_release_finalization() -> dict[str, Any]:
                 )
                 or ""
             ),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def _owner_handed_to_work(
+    run: OwnerMessageRun, request: str, after_role: str
+) -> tuple[dict[str, Any], int, bool, bool, str]:
+    """Hand one owner request to sizing and planning and hold the given role.
+
+    The request is answered first and the background work it starts runs while
+    the daemon keeps serving; a status question is then sent while the held
+    role works, and the run stops once the next role has started.
+    """
+
+    process = run.start_daemon(once=False)
+    _wait_for(
+        lambda: forwarding.endpoint_record_path(run.home).exists()
+        or process.poll() is not None,
+        30.0,
+        interval=0.02,
+    )
+    handed = _start_say(run.home, run.project_id, request, run.repo)
+    started = _wait_for(lambda: run.bridge.started.is_set(), 180.0)
+    client = _start_say(run.home, run.project_id, STATUS_REQUEST, run.repo)
+    waiting = _client_waiting(client)
+    run.bridge.release.set()
+    result = _say_result(client, timeout=240.0)
+    _say_result(handed, timeout=240.0)
+    _wait_for(
+        lambda: after_role in list(run.bridge.roles)
+        or process.poll() is not None,
+        180.0,
+    )
+    code, daemon_log = run.stop_daemon(process)
+    return result, code, bool(started), waiting, daemon_log
+
+
+def scenario_owner_message_sizing() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_sizing", hold_role="sizing")
+    try:
+        _owner_product_state(run.layout)
+        result, code, started, waiting, daemon_log = _owner_handed_to_work(
+            run, OWNER_NEW_REQUEST, "planner"
+        )
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        roles = list(run.bridge.roles)
+        sized = product_layer.load(run.layout).get("sizing") or {}
+        facts = _owner_stage_facts(
+            run,
+            roles,
+            before_role="sizing",
+            after_role="planner",
+            label="sizing",
+            started=started,
+            waiting=waiting,
+            result=result,
+            code=code,
+            daemon_log=daemon_log,
+            answer=answer,
+            any_agent=True,
+        )
+        facts["sizing carried on to its own outcome"] = (
+            str(sized.get("kind") or "") == "one_release"
+        )
+        _owner_stage_check(checks, "sizing", facts, roles)
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "sizing_kind": str(sized.get("kind") or ""),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_product() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_product", hold_role="product")
+    try:
+        _owner_product_state(run.layout)
+        result, code, started, waiting, daemon_log = _owner_handed_to_work(
+            run, OWNER_NEW_REQUEST, "sizing"
+        )
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        roles = list(run.bridge.roles)
+        facts = _owner_stage_facts(
+            run,
+            roles,
+            before_role="product",
+            after_role="sizing",
+            label="product description upkeep",
+            started=started,
+            waiting=waiting,
+            result=result,
+            code=code,
+            daemon_log=daemon_log,
+            answer=answer,
+            any_agent=True,
+        )
+        facts["product description upkeep carried on to its own outcome"] = bool(
+            run.bridge.product_prompts
+        )
+        _owner_stage_check(checks, "product description upkeep", facts, roles)
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "product_prompts": len(run.bridge.product_prompts),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_requirements_gate() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun(
+        "owner_message_requirements_gate", hold_role="gate"
+    )
+    try:
+        _owner_product_state(
+            run.layout,
+            [("Show the recent commands", CONFINED_REPLAN_ADDED)],
+        )
+        process = run.start_daemon(once=False)
+        _wait_for(
+            lambda: forwarding.endpoint_record_path(run.home).exists()
+            or process.poll() is not None,
+            30.0,
+            interval=0.02,
+        )
+        started = _wait_for(lambda: run.bridge.started.is_set(), 180.0)
+        client = _start_say(
+            run.home, run.project_id, STATUS_REQUEST, run.repo
+        )
+        waiting = _client_waiting(client)
+        run.bridge.release.set()
+        result = _say_result(client, timeout=240.0)
+        _wait_for(
+            lambda: "coding" in list(run.bridge.roles)
+            or process.poll() is not None,
+            180.0,
+        )
+        code, daemon_log = run.stop_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        roles = list(run.bridge.roles)
+        report = recorded(run.layout)
+        facts = _owner_stage_facts(
+            run,
+            roles,
+            before_role="gate",
+            after_role="coding",
+            label="the release requirements gate",
+            started=bool(started),
+            waiting=waiting,
+            result=result,
+            code=code,
+            daemon_log=daemon_log,
+            answer=answer,
+        )
+        facts["the planner gate carried on to its own outcome"] = (
+            bool(report["releases"]) and len(report["tasks"]) >= 1
+        )
+        _owner_stage_check(checks, "the release requirements gate", facts, roles)
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "task_count": len(report["tasks"]),
+            "release_count": len(report["releases"]),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_review_gate() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_review_gate", hold_role="verdict_gate")
+    try:
+        _owner_product_state(run.layout)
+        task = _owner_task(
+            run,
+            OWNER_TASK_ID,
+            "Owner gate reviewed task",
+            OWNER_RELEASE_ID,
+            requirement="Deliver the owner gate reviewed task.",
+        )
+        _owner_release(
+            run, OWNER_RELEASE_ID, "Owner gate reviewed release", [task]
+        )
+        process = run.start_daemon(once=False)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 120.0)
+        client = _start_say(
+            run.home, run.project_id, STATUS_REQUEST, run.repo
+        )
+        waiting = _client_waiting(client)
+        run.bridge.release.set()
+        result = _say_result(client, timeout=240.0)
+        _wait_for(
+            lambda: str(
+                _owner_release_after(run.layout, OWNER_RELEASE_ID).get(
+                    "status"
+                )
+                or ""
+            )
+            in {"tagged", "released"}
+            or process.poll() is not None,
+            180.0,
+        )
+        code, daemon_log = run.stop_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        roles = list(run.bridge.roles)
+        task_after = _owner_task_after(run.layout, OWNER_TASK_ID)
+        facts = _owner_stage_facts(
+            run,
+            roles,
+            before_role="verdict_gate",
+            after_role="audit",
+            label="the review verdict gate",
+            started=bool(started),
+            waiting=waiting,
+            result=result,
+            code=code,
+            daemon_log=daemon_log,
+            answer=answer,
+        )
+        review = (task_after.get("result") or {}).get("review") or {}
+        facts["the review and its gate carried on to their own outcome"] = (
+            str(task_after.get("status") or "") == "done"
+            and str(review.get("status") or "") == "pass"
+        )
+        _owner_stage_check(checks, "the review verdict gate", facts, roles)
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "task_status": str(task_after.get("status") or ""),
+        }
+    finally:
+        run.close()
+    return _result(checks, signature, run.reset_seconds)
+
+
+def scenario_owner_message_selection() -> dict[str, Any]:
+    checks: list[tuple[str, bool, str]] = []
+    run = OwnerMessageRun("owner_message_selection", hold_role="selection")
+    try:
+        _owner_product_state(
+            run.layout,
+            [
+                ("Later release", "Later release functionality."),
+                ("Another later release", "Another later functionality."),
+            ],
+        )
+        process = run.start_daemon(once=True)
+        started = _wait_for(lambda: run.bridge.started.is_set(), 180.0)
+        client = _start_say(
+            run.home, run.project_id, STATUS_REQUEST, run.repo
+        )
+        waiting = _client_waiting(client)
+        run.bridge.release.set()
+        result = _say_result(client, timeout=240.0)
+        code, daemon_log = run.wait_daemon(process)
+        data = dict(result.get("data") or {})
+        answer = str(data.get("text") or "")
+        roles = list(run.bridge.roles)
+        report = recorded(run.layout)
+        facts = _owner_stage_facts(
+            run,
+            roles,
+            before_role="selection",
+            after_role="planner",
+            label="next-release selection",
+            started=bool(started),
+            waiting=waiting,
+            result=result,
+            code=code,
+            daemon_log=daemon_log,
+            answer=answer,
+        )
+        facts["next-release selection carried on to its own outcome"] = (
+            bool(report["releases"]) and len(report["tasks"]) >= 1
+        )
+        _owner_stage_check(checks, "next-release selection", facts, roles)
+        signature = {
+            "facts": {key: bool(value) for key, value in facts.items()},
+            "roles": roles,
+            "release_count": len(report["releases"]),
+            "task_count": len(report["tasks"]),
         }
     finally:
         run.close()
@@ -9645,6 +9951,13 @@ SCENARIO_RUNNERS: dict[str, Callable[[], dict[str, Any]]] = {
     "owner_message_release_finalization": (
         scenario_owner_message_release_finalization
     ),
+    "owner_message_sizing": scenario_owner_message_sizing,
+    "owner_message_product": scenario_owner_message_product,
+    "owner_message_requirements_gate": (
+        scenario_owner_message_requirements_gate
+    ),
+    "owner_message_review_gate": scenario_owner_message_review_gate,
+    "owner_message_selection": scenario_owner_message_selection,
     "owner_message_task_respec": scenario_owner_message_task_respec,
     "owner_message_confined_replan": scenario_owner_message_confined_replan,
     "owner_message_roadmap_request": scenario_owner_message_roadmap_request,

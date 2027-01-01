@@ -479,6 +479,28 @@ def serving_request() -> bool:
 
 
 @contextlib.contextmanager
+def background_work() -> Iterator[None]:
+    """Let a waiting owner message interrupt work an owner message started.
+
+    Once the chat agent has decided the action and the runtime carries it
+    out, the message is handled: the work it started is ordinary background
+    work, and a waiting owner message is taken up at its next step boundary
+    instead of waiting for that work to end.
+    """
+
+    controller = _controller()
+    if controller is None:
+        yield
+        return
+    held = controller.handling
+    controller.handling = 0
+    try:
+        yield
+    finally:
+        controller.handling = held
+
+
+@contextlib.contextmanager
 def owner_message_guard() -> Iterator[None]:
     """Keep an owner message from interrupting its own handling."""
 

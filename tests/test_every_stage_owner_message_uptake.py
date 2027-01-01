@@ -23,11 +23,13 @@ from unittest import mock
 from forgel import (
     planner,
     preemption,
+    prerelease,
     product,
     release_train,
     selection,
     specs,
     task_qa,
+    task_review,
 )
 from forgel.artifacts import write_text
 from forgel.config import Settings
@@ -74,6 +76,7 @@ ROLE_MARKERS: tuple[tuple[str, str], ...] = (
     ("You review one release audit result before", "audit_gate"),
     ("You are the completion step, not the coding agent", "completion"),
     ("You are the selection agent.", "selection"),
+    ("You are Forgel's release finalizer.", "finalizer"),
 )
 
 
@@ -950,6 +953,291 @@ class EveryStageUptakeTest(unittest.TestCase):
         self.assertTrue(outcome["changed"], outcome)
         self.assertEqual(order[:3], ["model:selection", "message", "model:planner"])
         self.assertIn("release_id", outcome["chosen"])
+
+    # ------------------------------------------- product description upkeep
+
+    def _product_state(self, goal: str) -> None:
+        product.save(
+            self.layout,
+            {
+                "goal": goal,
+                "stacks": [],
+                "repositories": [],
+                "decisions": [],
+                "roadmap": {"milestones": []},
+                "sizing": {},
+                "request_digest": product._digest(
+                    goal, product._conversation(self.layout)
+                ),
+            },
+        )
+
+    def test_product_description_upkeep_takes_a_message_between_its_steps(
+        self,
+    ) -> None:
+        goal = "Add a widget to the tool."
+        self._product_state(goal)
+        order: list[str] = []
+        server = QueueServer(order)
+        client = StageClient(
+            order,
+            server,
+            arm_role="product",
+            answers={
+                "product": [
+                    json.dumps(
+                        {
+                            "action": "list_files",
+                            "repo_id": "web",
+                            "path": ".",
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "goal": goal,
+                            "stacks": [{"name": "Python", "parts": ["web"]}],
+                            "repositories": [
+                                {
+                                    "id": "web",
+                                    "role": "application",
+                                    "function": "the tool",
+                                }
+                            ],
+                            "decisions": [
+                                {
+                                    "id": "D-001",
+                                    "decision": "The tool stays local.",
+                                    "source": "owner message",
+                                }
+                            ],
+                            "roadmap": {"milestones": []},
+                            "question": None,
+                            "reason": "recorded",
+                        }
+                    ),
+                ]
+            },
+        )
+        with self.working(client, server) as wrapped:
+            updated = product.refresh(
+                self.settings,
+                self.ledger,
+                self.project,
+                goal,
+                wrapped,
+                log=self.logs.append,
+            )
+        self.assertEqual(
+            [item["id"] for item in updated.get("decisions") or []], ["D-001"]
+        )
+        self.assertEqual(order[:2], ["model:product", "message"])
+        self.assertEqual(order.count("model:product"), 2)
+        self.assertTrue(
+            any(
+                "an owner message was taken up at a step boundary" in line
+                for line in self.logs
+            ),
+            self.logs,
+        )
+
+    # ------------------------------------------- work a message itself starts
+
+    def test_work_a_message_starts_yields_to_a_waiting_message(self) -> None:
+        class WorkServer(QueueServer):
+            def execute_request(
+                self, connection: Any, reader: Any, request: Any
+            ) -> bool:
+                self.served.append(dict(request))
+                text = str((request.get("params") or {}).get("text") or "")
+                self.order.append(f"handle:{text}")
+                if text == "start the work":
+                    with preemption.background_work():
+                        preemption.checkpoint()
+                    self.order.append("end:start the work")
+                return False
+
+        order: list[str] = []
+        server = WorkServer(order)
+        server.arm("start the work")
+        server.arm("where does the work stand?")
+        logs: list[str] = []
+        with preemption.daemon_scope(
+            self.settings, self.ledger, logs.append, server=server
+        ) as controller:
+            with preemption.worker_scope(
+                controller, project_id=str(self.project["id"])
+            ):
+                preemption.checkpoint()
+        self.assertEqual(
+            order,
+            [
+                "handle:start the work",
+                "handle:where does the work stand?",
+                "end:start the work",
+            ],
+        )
+        self.assertEqual(len(server.served), 2)
+
+    # ------------------------------------------------------- review gate
+
+    def test_the_review_verdict_gate_takes_a_message_between_its_steps(
+        self,
+    ) -> None:
+        settings = Settings(
+            home=self.home,
+            registry_path=REPO_ROOT / "registry" / "recipes.json",
+            templates_path=REPO_ROOT / "src" / "forgel" / "templates",
+            jurisdiction_path=REPO_ROOT / "jurisdiction",
+            qa_runtime="local",
+            sandbox="local",
+            task_qa=False,
+            task_review=True,
+            peak_policy="always",
+        )
+        task = create_task(
+            self.layout,
+            "Add a widget",
+            ["The widget exists"],
+            ["The widget is rendered"],
+            repo_id="web",
+        )
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        update_task(
+            self.layout,
+            str(task["id"]),
+            status="done",
+            result={
+                "summary": "implemented",
+                "files_changed": ["README.md"],
+                "git": {"base": sha, "head": sha},
+            },
+        )
+        stored = get_task(self.layout, str(task["id"]))
+        assert stored is not None
+        order: list[str] = []
+        server = QueueServer(order)
+        client = StageClient(
+            order,
+            server,
+            arm_role="review_gate",
+            answers={
+                "review": [
+                    json.dumps(
+                        {
+                            "verdict": "pass",
+                            "summary": "The change implements the requirements.",
+                            "requirements": [
+                                {
+                                    "requirement": "The widget is rendered",
+                                    "verdict": "pass",
+                                    "note": "",
+                                }
+                            ],
+                            "blocking": [],
+                        }
+                    )
+                ],
+                "review_gate": [
+                    json.dumps(
+                        {
+                            "decision": "agree",
+                            "reason": "The review verdict is correct.",
+                            "findings": [],
+                            "errors": [],
+                        }
+                    )
+                ],
+            },
+        )
+        with self.working(client, server) as wrapped:
+            result = task_review.run_task_review(
+                settings,
+                self.ledger,
+                self.project,
+                stored,
+                wrapped,
+                log=self.logs.append,
+            )
+        self.assertEqual(result.status, "pass")
+        self.assertEqual(
+            order, ["model:review", "model:review_gate", "message"]
+        )
+        stored_after = get_task(self.layout, str(task["id"]))
+        assert stored_after is not None
+        self.assertEqual(stored_after["status"], "done")
+        self.assertEqual(
+            (stored_after["result"].get("review") or {}).get("status"), "pass"
+        )
+
+    # ------------------------------------------------- release finalizer
+
+    def test_the_release_finalizer_takes_a_message_between_its_steps(
+        self,
+    ) -> None:
+        write_text(
+            self.repo / "pyproject.toml",
+            '[project]\nversion = "0.27.0-alpha.8"\n',
+        )
+        self._git(self.repo, "add", "-A")
+        self._git(
+            self.repo,
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "alpha",
+        )
+        release = {
+            "id": "20261120120000_widget",
+            "title": "Add a widget",
+            "repos": {"web": {"version": "0.27.0-alpha.8"}},
+        }
+        order: list[str] = []
+        server = QueueServer(order)
+        client = StageClient(
+            order,
+            server,
+            arm_role="finalizer",
+            answers={
+                "finalizer": [
+                    json.dumps(
+                        {
+                            "replacements": [
+                                {
+                                    "repo": "web",
+                                    "path": "pyproject.toml",
+                                    "from": "0.27.0-alpha.8",
+                                    "to": "0.27.0",
+                                }
+                            ]
+                        }
+                    )
+                ]
+            },
+        )
+        with self.working(client, server) as wrapped:
+            prerelease.finalize_versions(
+                self.settings,
+                self.layout,
+                self.project,
+                release,
+                wrapped,
+                log=self.logs.append,
+            )
+        self.assertEqual(order, ["model:finalizer", "message"])
+        self.assertTrue(release.get("versions_finalized"))
+        text = (self.repo / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("0.27.0", text)
+        self.assertNotIn("alpha", text)
 
 
 if __name__ == "__main__":
