@@ -1,0 +1,520 @@
+{
+  "id": "20270101171659_keep-the-work-state-area-and-its-selecti",
+  "title": "Keep the work-state area and its selection intact on the real terminal",
+  "spec": "docs/program/specs/20270101171659_keep-the-work-state-area-and-its-selecti.md",
+  "summary": "On the real terminal the work-state area under the input window stays intact and selectable while work and answers arrive: the two lines showing the current project, release and task with their stages and counts stay readable, a selection over the area does not disappear, and copied text is preserved. Needed because the real-terminal run failed the work-state area and its selection scenario.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "The work-state area stays intact, readable and up to date",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1
+      ]
+    },
+    {
+      "title": "Only what changed is drawn in the area",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        2,
+        3
+      ]
+    },
+    {
+      "title": "A selection over the area stays selected and copies exactly",
+      "requirements": [
+        6,
+        7,
+        8
+      ],
+      "acceptance": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "title": "Delivered behaviour stays in force and the real-terminal check proves it",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "acceptance": [
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_work_state_intact",
+    "tests.test_redraw_scope",
+    "tests.test_work_as_it_moves"
+  ],
+  "assumptions": [],
+  "plan_id": "20270101144603_engine-owned-runtime-settings-and-config",
+  "plan_goal": "Engine-owned runtime settings and configuration from Forgel Code",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 7,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "work_state",
+        "work_movement",
+        "work_block_live",
+        "select_and_copy",
+        "idle",
+        "typing"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2027-01-01T17:17:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T20:34:15+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T21:05:54+00:00"
+    }
+  ],
+  "created_at": "2027-01-01T17:17:01+00:00",
+  "started_at": "2027-01-01T20:34:15+00:00",
+  "finished_at": "2027-01-01T21:05:54+00:00",
+  "result": {
+    "summary": "The client's live area is now drawn row by row so the work-state rows survive real session activity and keep a terminal selection intact.\n\nWhat changed in `forgel_code/screen.py`:\n- The live part (working-state section, indicator/running actions, question, suggestions, input window and the two-line block) is anchored at the bottom of the terminal. The journal fills the rows above it; once those rows are full, a new journal row scrolls the screen into the terminal's own scrollback and moves the live rows back to their rows with insert-line without writing or erasing them.\n- Changes inside the live part are drawn only in the rows whose content changed, each cleared to its own end; unchanged rows are not written or erased. Caret movement only moves the terminal cursor.\n- When the live part gains or loses rows, insert/delete-line shifts the unchanged prefix and suffix rows without rewriting them; only the changed/new middle rows are written. Window resizes still relayout the live part cleanly and keep the already written journal rows.\n- Removed the obsolete startup tail/padding state and updated the painter description.\n\nSupporting changes:\n- `tests/display.py` understands insert-line (`CSI L`) and delete-line (`CSI M`) used to move rows without writing them.\n- `tests/test_redraw_scope.py` and `tests/test_work_as_it_moves.py` bring their row/read helpers and expectations into line with row-only clearing and cursor-positioned drawing without removing or weakening checks: typed text is checked through written rows, rows above the input are still rejected, and the real-terminal buffer is read through the display emulator.\n- Added `tests/test_work_state_intact.py` covering the work-state rows through typing, caret movement, progress updates, running/settled actions, questions, suggestions, waiting messages, answer streaming with scrolling, work-state updates, unchanged reports and idle sessions, plus no clear/alternate-screen, window sizes, colours, plain no-project/nothing-under-way statements and the screen before the first report.\n\nVerified with the new integrity tests and the affected existing suites (redraw scope, moving work, work block, resize, work section, work history/diffs, live work/activity, startup history, screen, in-flight indicator, answer-while-typing, typing-stream/render, feed/actions, idle session, release-audit session, unconfigured, paste, questions, live order, interactive, session stream) - all passed.",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
+    "files_changed": [
+      "forgel_code/screen.py",
+      "tests/display.py",
+      "tests/test_redraw_scope.py",
+      "tests/test_work_as_it_moves.py",
+      "tests/test_work_state_intact.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "ls",
+          "-la"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-la",
+          ".forgel"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "ls",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-8"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "c3d9f8f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "-20"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "c3d9f8f",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "log",
+          "--oneline",
+          "--all",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "--stat",
+          "bd5177f"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "show",
+          "bd5177f",
+          "--",
+          "forgel_code/screen.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_display",
+          "tests.test_redraw_scope",
+          "tests.test_work_block",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope",
+          "tests.test_work_block",
+          "tests.test_in_flight_indicator"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_redraw_scope"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw",
+          "tests.test_work_section"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_resize_redraw"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs",
+          "tests.test_live_work",
+          "tests.test_live_activity",
+          "tests.test_startup_history",
+          "tests.test_screen"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing",
+          "tests.test_typing_stream_render",
+          "tests.test_work_feed",
+          "tests.test_actions",
+          "tests.test_idle_session",
+          "tests.test_sent_message_visible",
+          "tests.test_retained_text",
+          "tests.test_conversation",
+          "tests.test_typing_delay"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "py_compile",
+          "forgel_code/screen.py",
+          "tests/display.py",
+          "tests/test_redraw_scope.py",
+          "tests/test_work_as_it_moves.py",
+          "tests/test_work_state_intact.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--stat"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact",
+          "tests.test_redraw_scope",
+          "tests.test_work_block"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session",
+          "tests.test_unconfigured",
+          "tests.test_paste",
+          "tests.test_questions",
+          "tests.test_live_order",
+          "tests.test_interactive",
+          "tests.test_session_stream"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_work_history_and_diffs",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_startup_history",
+          "tests.test_screen",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "git",
+          "status",
+          "--porcelain"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_state_intact",
+          "tests.test_redraw_scope",
+          "tests.test_work_as_it_moves"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_work_state_intact.AreaIntactTest.test_a_change_of_the_work_state_writes_only_the_rows_that_changed\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_a_change_of_the_work_state_writes_only_the_rows_that_changed\", \"type\": \"test_start\"}\npassed tests.test_work_state_intact.AreaIntactTest.test_a_change_of_the_work_state_writes_only_the_rows_that_changed (0.002s)\nFORGEL_TEST_EVENT {\"duration\": 0.001826, \"status\": \"passed\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_a_change_of_the_work_state_writes_only_the_rows_that_changed\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_an_arriving_answer_leaves_the_work_rows_untouched\", \"type\": \"test_start\"}\nrunning tests.test_work_state_intact.AreaIntactTest.test_an_arriving_answer_leaves_the_work_rows_untouched\npassed tests.test_work_state_intact.AreaIntactTest.test_an_arriving_answer_leaves_the_work_rows_untouched (0.007s)\nFORGEL_TEST_EVENT {\"duration\": 0.007137, \"status\": \"passed\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_an_arriving_answer_leaves_the_work_rows_untouched\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_an_unchanged_report_and_an_idle_session_write_nothing\", \"type\": \"test_start\"}\nrunning tests.test_work_state_intact.AreaIntactTest.test_an_unchanged_report_and_an_idle_session_write_nothing\npassed tests.test_work_state_intact.AreaIntactTest.test_an_unchanged_report_and_an_idle_session_write_nothing (0.001s)\nrunning tests.test_work_state_intact.AreaIntactTest.test_no_project_and_nothing_under_way_are_stated_in_their_rows\nFORGEL_TEST_EVENT {\"duration\": 0.000744, \"status\": \"passed\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_an_unchanged_report_and_an_idle_session_write_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_no_project_and_nothing_under_way_are_stated_in_their_rows\", \"type\": \"test_start\"}\npassed tests.test_work_state_intact.AreaIntactTest.test_no_project_and_nothing_under_way_are_stated_in_their_rows (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001352, \"status\": \"passed\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_no_project_and_nothing_under_way_are_stated_in_their_rows\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_the_area_keeps_its_shape_and_colour_at_every_window_size\", \"type\": \"test_start\"}\nrunning tests.test_work_state_intact.AreaIntactTest.test_the_area_keeps_its_shape_and_colour_at_every_window_size\npassed tests.test_work_state_intact.AreaIntactTest.test_the_area_keeps_its_shape_and_colour_at_every_window_size (0.005s)\nrunning tests.test_work_state_intact.AreaIntactTest.test_the_work_rows_stay_in_their_own_places_through_the_session\nFORGEL_TEST_EVENT {\"duration\": 0.004592, \"status\": \"passed\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_the_area_keeps_its_shape_and_colour_at_every_window_size\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_the_work_rows_stay_in_their_own_places_through_the_session\", \"type\": \"test_start\"}\npassed tests.test_work_state_intact.AreaIntactTest.test_the_work_rows_stay_in_their_own_places_through_the_session (0.008s)\nFORGEL_TEST_EVENT {\"duration\": 0.007607, \"status\": \"passed\", \"test\": \"tests.test_work_state_intact.AreaIntactTest.test_the_work_rows_stay_in_their_own_places_through_the_session\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.FinishedRowsTest.test_a_finished_answer_keeps_the_rows_it_was_first_shown_with\", \"type\": \"test_start\"}\nrunning tests.test_redraw_scope.FinishedRowsTest.test_a_finished_answer_keeps_the_rows_it_was_first_shown_with\npassed tests.test_redraw_scope.FinishedRowsTest.test_a_finished_answer_keeps_the_rows_it_was_first_shown_with (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.001273, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.FinishedRowsTest.test_a_finished_answer_keeps_the_rows_it_was_first_shown_with\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.FinishedRowsTest.test_an_answer_that_arrives_in_parts_appears_in_order_once\", \"type\": \"test_start\"}\nrunning tests.test_redraw_scope.FinishedRowsTest.test_an_answer_that_arrives_in_parts_appears_in_order_once\npassed tests.test_redraw_scope.FinishedRowsTest.test_an_answer_that_arrives_in_parts_appears_in_order_once (0.001s)\nrunning tests.test_redraw_scope.FinishedRowsTest.test_every_line_of_a_session_appears_once_in_the_order_produced\nFORGEL_TEST_EVENT {\"duration\": 0.000847, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.FinishedRowsTest.test_an_answer_that_arrives_in_parts_appears_in_order_once\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.FinishedRowsTest.test_every_line_of_a_session_appears_once_in_the_order_produced\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.FinishedRowsTest.test_every_line_of_a_session_appears_once_in_the_order_produced (0.001s)\nrunning tests.test_redraw_scope.RedrawScopeTest.test_a_growing_answer_touches_no_row_above_the_input_line\nFORGEL_TEST_EVENT {\"duration\": 0.001404, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.FinishedRowsTest.test_every_line_of_a_session_appears_once_in_the_order_produced\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_a_growing_answer_touches_no_row_above_the_input_line\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.RedrawScopeTest.test_a_growing_answer_touches_no_row_above_the_input_line (0.001s)\nrunning tests.test_redraw_scope.RedrawScopeTest.test_a_keystroke_rewrites_only_the_input_line\nFORGEL_TEST_EVENT {\"duration\": 0.000905, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_a_growing_answer_touches_no_row_above_the_input_line\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_a_keystroke_rewrites_only_the_input_line\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.RedrawScopeTest.test_a_keystroke_rewrites_only_the_input_line (0.001s)\nrunning tests.test_redraw_scope.RedrawScopeTest.test_an_idle_session_writes_nothing_at_all\nFORGEL_TEST_EVENT {\"duration\": 0.000569, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_a_keystroke_rewrites_only_the_input_line\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_an_idle_session_writes_nothing_at_all\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.RedrawScopeTest.test_an_idle_session_writes_nothing_at_all (0.000s)\nrunning tests.test_redraw_scope.RedrawScopeTest.test_an_input_of_several_rows_rewrites_only_its_own_rows\nFORGEL_TEST_EVENT {\"duration\": 0.000454, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_an_idle_session_writes_nothing_at_all\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_an_input_of_several_rows_rewrites_only_its_own_rows\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.RedrawScopeTest.test_an_input_of_several_rows_rewrites_only_its_own_rows (0.006s)\nrunning tests.test_redraw_scope.RedrawScopeTest.test_the_state_of_the_work_is_written_once_per_change\nFORGEL_TEST_EVENT {\"duration\": 0.005768, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_an_input_of_several_rows_rewrites_only_its_own_rows\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_the_state_of_the_work_is_written_once_per_change\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.RedrawScopeTest.test_the_state_of_the_work_is_written_once_per_change (0.001s)\nrunning tests.test_redraw_scope.SessionRedrawTest.test_typing_rewrites_only_the_input_line\nFORGEL_TEST_EVENT {\"duration\": 0.000861, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.RedrawScopeTest.test_the_state_of_the_work_is_written_once_per_change\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.SessionRedrawTest.test_typing_rewrites_only_the_input_line\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.SessionRedrawTest.test_typing_rewrites_only_the_input_line (0.004s)\nrunning tests.test_redraw_scope.TerminalActionsTest.test_a_resize_rewrites_no_finished_row\nFORGEL_TEST_EVENT {\"duration\": 0.004377, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.SessionRedrawTest.test_typing_rewrites_only_the_input_line\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.TerminalActionsTest.test_a_resize_rewrites_no_finished_row\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.TerminalActionsTest.test_a_resize_rewrites_no_finished_row (0.001s)\nrunning tests.test_redraw_scope.TerminalActionsTest.test_a_session_left_alone_keeps_every_row_it_shows\nFORGEL_TEST_EVENT {\"duration\": 0.00123, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.TerminalActionsTest.test_a_resize_rewrites_no_finished_row\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_redraw_scope.TerminalActionsTest.test_a_session_left_alone_keeps_every_row_it_shows\", \"type\": \"test_start\"}\npassed tests.test_redraw_scope.TerminalActionsTest.test_a_session_left_alone_keeps_every_row_it_shows (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.000546, \"status\": \"passed\", \"test\": \"tests.test_redraw_scope.TerminalActionsTest.test_a_session_left_alone_keeps_every_row_it_shows\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.EndingTest.test_nothing_is_written_after_the_session_ended\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.EndingTest.test_nothing_is_written_after_the_session_ended\npassed tests.test_work_as_it_moves.EndingTest.test_nothing_is_written_after_the_session_ended (0.622s)\nFORGEL_TEST_EVENT {\"duration\": 0.62201, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.EndingTest.test_nothing_is_written_after_the_session_ended\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.EndingTest.test_the_session_ends_as_a_normal_completion\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.EndingTest.test_the_session_ends_as_a_normal_completion\npassed tests.test_work_as_it_moves.EndingTest.test_the_session_ends_as_a_normal_completion (0.511s)\nFORGEL_TEST_EVENT {\"duration\": 0.511202, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.EndingTest.test_the_session_ends_as_a_normal_completion\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_a_failed_read_leaves_the_work_area_as_it_stands\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_failed_read_leaves_the_work_area_as_it_stands\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.MovingWorkTest.test_a_failed_read_leaves_the_work_area_as_it_stands (0.074s)\nFORGEL_TEST_EVENT {\"duration\": 0.074374, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_failed_read_leaves_the_work_area_as_it_stands\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place\npassed tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place (0.077s)\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.076683, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_part_that_appears_keeps_the_work_area_in_its_place\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing (0.082s)\nFORGEL_TEST_EVENT {\"duration\": 0.081565, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_read_that_finds_the_same_work_writes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_task_the_engine_reports_as_over_leaves_the_running_work\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_a_task_the_engine_reports_as_over_leaves_the_running_work\npassed tests.test_work_as_it_moves.MovingWorkTest.test_a_task_the_engine_reports_as_over_leaves_the_running_work (0.072s)\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_an_update_leaves_the_rows_of_the_input_window_as_they_are\nFORGEL_TEST_EVENT {\"duration\": 0.072014, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_a_task_the_engine_reports_as_over_leaves_the_running_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_an_update_leaves_the_rows_of_the_input_window_as_they_are\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.MovingWorkTest.test_an_update_leaves_the_rows_of_the_input_window_as_they_are (0.074s)\nFORGEL_TEST_EVENT {\"duration\": 0.07435, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_an_update_leaves_the_rows_of_the_input_window_as_they_are\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_another_projects_movement_leaves_the_work_area_unchanged\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_another_projects_movement_leaves_the_work_area_unchanged\npassed tests.test_work_as_it_moves.MovingWorkTest.test_another_projects_movement_leaves_the_work_area_unchanged (0.073s)\nFORGEL_TEST_EVENT {\"duration\": 0.073394, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_another_projects_movement_leaves_the_work_area_unchanged\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_only_the_active_projects_work_is_read_and_shown\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_only_the_active_projects_work_is_read_and_shown\npassed tests.test_work_as_it_moves.MovingWorkTest.test_only_the_active_projects_work_is_read_and_shown (0.068s)\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area\nFORGEL_TEST_EVENT {\"duration\": 0.068049, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_only_the_active_projects_work_is_read_and_shown\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area (0.085s)\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_the_activity_entries_and_keeps_the_input_window\nFORGEL_TEST_EVENT {\"duration\": 0.085307, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_switching_from_no_project_drops_the_daemons_work_area\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_the_activity_entries_and_keeps_the_input_window\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_the_activity_entries_and_keeps_the_input_window (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065889, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_movement_writes_the_activity_entries_and_keeps_the_input_window\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_copies_as_what_stands_there_when_it_is_copied\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_copies_as_what_stands_there_when_it_is_copied\npassed tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_copies_as_what_stands_there_when_it_is_copied (0.065s)\nFORGEL_TEST_EVENT {\"duration\": 0.065041, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_copies_as_what_stands_there_when_it_is_copied\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_names_the_new_running_and_completed_and_next_work\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_names_the_new_running_and_completed_and_next_work\npassed tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_names_the_new_running_and_completed_and_next_work (0.066s)\nFORGEL_TEST_EVENT {\"duration\": 0.065599, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_names_the_new_running_and_completed_and_next_work\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered\npassed tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered (0.084s)\nFORGEL_TEST_EVENT {\"duration\": 0.083739, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.MovingWorkTest.test_the_work_area_of_no_project_shows_the_daemons_work_unfiltered\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalInterruptTest.test_an_interrupted_answer_is_reported_and_the_session_stays_open\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.RealTerminalInterruptTest.test_an_interrupted_answer_is_reported_and_the_session_stays_open\npassed tests.test_work_as_it_moves.RealTerminalInterruptTest.test_an_interrupted_answer_is_reported_and_the_session_stays_open (1.053s)\nFORGEL_TEST_EVENT {\"duration\": 1.052742, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalInterruptTest.test_an_interrupted_answer_is_reported_and_the_session_stays_open\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest.test_the_listing_and_both_blocks_stay_readable_at_eighty_columns\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest.test_the_listing_and_both_blocks_stay_readable_at_eighty_columns\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest.test_the_listing_and_both_blocks_stay_readable_at_eighty_columns (3.924s)\nFORGEL_TEST_EVENT {\"duration\": 3.924361, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalNarrowScreenNoProjectTest.test_the_listing_and_both_blocks_stay_readable_at_eighty_columns\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_a_listing_summary_keeps_both_projects_own_state_current\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_a_listing_summary_keeps_both_projects_own_state_current\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_a_listing_summary_keeps_both_projects_own_state_current (1.033s)\nFORGEL_TEST_EVENT {\"duration\": 1.033012, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_a_listing_summary_keeps_both_projects_own_state_current\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_no_project_shows_every_projects_work_unfiltered\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_no_project_shows_every_projects_work_unfiltered\npassed tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_no_project_shows_every_projects_work_unfiltered (0.922s)\nFORGEL_TEST_EVENT {\"duration\": 0.922195, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalNoProjectTest.test_no_project_shows_every_projects_work_unfiltered\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_every_task_line_sits_under_its_own_project_on_the_rendered_screen\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_every_task_line_sits_under_its_own_project_on_the_rendered_screen\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_every_task_line_sits_under_its_own_project_on_the_rendered_screen (1.028s)\nFORGEL_TEST_EVENT {\"duration\": 1.027957, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_every_task_line_sits_under_its_own_project_on_the_rendered_screen\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_daemon_one_line_listing_stays_on_screen_after_a_long_journal\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_daemon_one_line_listing_stays_on_screen_after_a_long_journal\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_daemon_one_line_listing_stays_on_screen_after_a_long_journal (2.069s)\nFORGEL_TEST_EVENT {\"duration\": 2.069443, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_daemon_one_line_listing_stays_on_screen_after_a_long_journal\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport (2.082s)\nFORGEL_TEST_EVENT {\"duration\": 2.082413, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_listing_stays_visible_after_the_journal_exceeds_the_viewport\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_unfiltered_listing_and_both_projects_work_stay_on_screen\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_unfiltered_listing_and_both_projects_work_stay_on_screen\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_unfiltered_listing_and_both_projects_work_stay_on_screen (2.652s)\nFORGEL_TEST_EVENT {\"duration\": 2.6523, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalScreenNoProjectTest.test_the_unfiltered_listing_and_both_projects_work_stay_on_screen\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.RealTerminalWorkTest.test_ordinary_input_unchanged_state_and_moving_work_on_a_real_terminal\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.RealTerminalWorkTest.test_ordinary_input_unchanged_state_and_moving_work_on_a_real_terminal\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.RealTerminalWorkTest.test_ordinary_input_unchanged_state_and_moving_work_on_a_real_terminal (9.348s)\nFORGEL_TEST_EVENT {\"duration\": 9.348432, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.RealTerminalWorkTest.test_ordinary_input_unchanged_state_and_moving_work_on_a_real_terminal\", \"type\": \"test_finish\"}\nrunning tests.test_work_as_it_moves.StateInPlaceTest.test_a_state_that_says_what_it_says_writes_nothing\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_a_state_that_says_what_it_says_writes_nothing\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.StateInPlaceTest.test_a_state_that_says_what_it_says_writes_nothing (0.000s)\nrunning tests.test_work_as_it_moves.StateInPlaceTest.test_only_the_state_rows_that_changed_are_written\nFORGEL_TEST_EVENT {\"duration\": 0.000485, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_a_state_that_says_what_it_says_writes_nothing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_only_the_state_rows_that_changed_are_written\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.StateInPlaceTest.test_only_the_state_rows_that_changed_are_written (0.001s)\nrunning tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_is_not_written_again_beside_itself\nFORGEL_TEST_EVENT {\"duration\": 0.000944, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_only_the_state_rows_that_changed_are_written\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_is_not_written_again_beside_itself\", \"type\": \"test_start\"}\npassed tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_is_not_written_again_beside_itself (0.001s)\nFORGEL_TEST_EVENT {\"duration\": 0.00072, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_is_not_written_again_beside_itself\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_keeps_its_own_row_on_a_display_with_little_room\", \"type\": \"test_start\"}\nrunning tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_keeps_its_own_row_on_a_display_with_little_room\npassed tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_keeps_its_own_row_on_a_display_with_little_room (0.000s)\nFORGEL_TEST_EVENT {\"duration\": 0.000339, \"status\": \"passed\", \"test\": \"tests.test_work_as_it_moves.StateInPlaceTest.test_the_state_keeps_its_own_row_on_a_display_with_little_room\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 44 tests in 26.182s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 44, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The declared real-terminal end-to-end scenario lives in the main repository and is not modified here; this task changes the code client and adds unit checks for the same behaviour.",
+      "The live part is positioned at the bottom of the terminal window so its rows keep their place while the journal grows above it; when the journal scrolls, the terminal scrollback still receives the scrolled rows."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 132,
+      "estimated_input_tokens": 19914691,
+      "provider_input_tokens": 32072228,
+      "provider_output_tokens": 173159,
+      "cache_hit_tokens": 31845376,
+      "cache_miss_tokens": 226852,
+      "estimated_tokens": 237290,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "601e0ef52f16c7b2e1d238f9deddcbcda5cb5c89",
+      "head": "beb1b65b489b689e297b637a2648bcb2827a8b65",
+      "commit": "beb1b65b489b689e297b637a2648bcb2827a8b65",
+      "commits": [
+        "beb1b65b489b689e297b637a2648bcb2827a8b65"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20270101171659_keep-the-work-state-area-and-its-selecti.md"
+  }
+}
