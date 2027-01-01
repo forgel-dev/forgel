@@ -64,8 +64,9 @@ standing role description, the task's requirements or, when the task has one,
 its specification, the project and repository instruction files, the recorded
 product decisions, the runtime process model, the repository and its test
 commands, the carry-over of a superseded task, and the feedback of a previous
-attempt. All of it is delivered whole; nothing in it is shortened without
-saying so.
+attempt. The carry-over of a superseded task arrives as the summary described
+in section 7. Everything else is delivered whole; nothing in it is shortened
+without saying so.
 
 Three lists travel inside the prompt. Each says where it is bounded, in the
 same prompt:
@@ -247,10 +248,39 @@ tail instead of passing or skipping. This behaviour never depends on cutting
 command output at a character count or on losing its end; such a loss is a
 reported failure, never normal behaviour.
 
+## 7. Every model request fits the model's context window
+
+Before any role sends a model request, the engine measures it against the
+context window of the model it addresses and keeps room for the reply. A request
+that fits is sent as built. Material larger than the window is condensed before
+the request is sent: the earlier progress of a long session is compacted into
+one summary that keeps the role's instructions, the task or request it works
+on, the decisions and constraints in force, the progress reached and the work
+still outstanding, and an oversized part — a diff, command output, transcript,
+observation or specification — is shortened to its head and its tail with a
+statement of its full size, its page count and where its full text stays.
+
+Nothing condensed away is lost: the full text stays stored and any part of it,
+including the end of a long text, is read with the `context_page` action, and
+reading a page never repeats the step that produced it. This holds for every
+role that uses a model. Fitting is not a gate: it never blocks, pauses, cancels
+or reworks work, and the role continues from the condensed material until it
+reaches its result. A request that cannot be fitted at all fails naming the
+oversized part and its measured size instead of the model service's rejection.
+
+A task that continues work carried over from superseded tasks reaches the role
+with a usable summary of that work, produced when the request is built: it names
+which earlier tasks were superseded, the files carried into the task's change
+set, the state reached, the actions taken and the work that remains, and it
+never pastes the earlier specification, recorded state or diff whole. Material
+it leaves out stays stored in full and is readable page by page.
+
 ## Keeping this statement and the engine in agreement
 
-The five areas above are the whole of what this statement declares. The text is
-kept in agreement with the engine by reading it against the delivered behaviour:
+The five areas above describe what the agent that works a task is shown and may
+write, and section 7 states how every model request of every role fits the
+model's context window. The text is kept in agreement with the engine by reading
+it against the delivered behaviour:
 an agent whose view is bounded is told so in the same turn, the same input
 produces the same view, any single observation of a step that exceeds one page
 reaches the working agent page by page through the standard pagination

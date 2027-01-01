@@ -57,6 +57,7 @@ from .model import (
 from .pricing import token_cost
 from .program_manifest import entries as manifest_entries
 from .coding_tools import TOOL_NAMES, TOOL_SPECS
+from .carry_over import carry_over_summary
 from .context_window import (
     CONTEXT_ACTION,
     PAGE_CHARS,
@@ -3263,21 +3264,9 @@ class CodingAgent:
             else ""
         )
         carry_over = dict(task.get("carry_over") or {})
-        carry_section = ""
-        if carry_over:
-            carry_files = "\n".join(
-                f"- {item}" for item in (carry_over.get("files") or [])
-            ) or "- none"
-            carry_section = (
-                "\n## Carry-over from a superseded task\n\n"
-                "This work is already partially done. Continue it; do not "
-                "start from scratch, and do not discard the existing changes.\n\n"
-                f"Superseded task(s): {', '.join(carry_over.get('from_tasks') or []) or '—'}\n\n"
-                f"Changed files:\n{carry_files}\n\n"
-                f"Old specification:\n{carry_over.get('spec') or '—'}\n\n"
-                f"Old state:\n{carry_over.get('state') or '—'}\n\n"
-                f"Current diff:\n{carry_over.get('diff') or '—'}\n"
-            )
+        carry_section = (
+            carry_over_summary(carry_over) if carry_over else ""
+        )
         test_command = task.get("test_command") or []
         repository_entry = next(
             (

@@ -15,6 +15,7 @@ its other read actions.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -52,6 +53,26 @@ def page_text(text: str, page: int, size: int = PAGE_CHARS) -> str:
     return text[start : start + size]
 
 
+# Material condensed out of a model request stays stored here in full, under a
+# key derived from its own content. Every role reaches it page by page through
+# the context_page path it already uses: asking for a part never repeats the
+# step that produced it.
+_CONDENSED: dict[str, Item] = {}
+
+
+def remember(text: str, title: str, key: str = "") -> str:
+    """Store the full text of condensed material and return its key."""
+
+    if not key:
+        digest = hashlib.sha1(
+            text.encode("utf-8", "replace")
+        ).hexdigest()[:12]
+        key = f"condensed-{digest}"
+    if key not in _CONDENSED:
+        _CONDENSED[key] = Item(key, title, text)
+    return key
+
+
 class ContextWindow:
     """A paged view over named artifacts."""
 
@@ -62,6 +83,14 @@ class ContextWindow:
 
     def keys(self) -> list[str]:
         return list(self._items)
+
+    def _item(self, key: str) -> Item | None:
+        """The item named by ``key``, including stored condensed material."""
+
+        item = self._items.get(key)
+        if item is not None:
+            return item
+        return _CONDENSED.get(key)
 
     def manifest(self) -> str:
         lines = [
@@ -146,7 +175,7 @@ class ContextWindow:
     def section(self, key: str) -> str:
         """One item's first and tail pages, with the way to every page."""
 
-        item = self._items.get(key)
+        item = self._item(key)
         if item is None:
             raise KeyError(
                 f"unknown context {key!r}; known: "
@@ -171,7 +200,7 @@ class ContextWindow:
         return "\n".join(lines)
 
     def read(self, key: str, page: int) -> str:
-        item = self._items.get(key)
+        item = self._item(key)
         if item is None:
             raise KeyError(
                 f"unknown context {key!r}; known: "
@@ -205,7 +234,7 @@ class ContextWindow:
         return self.deliver(f"{prefix}-{index}", title, text)
 
     def has(self, key: str) -> bool:
-        return key in self._items
+        return self._item(key) is not None
 
 
 def read_page(

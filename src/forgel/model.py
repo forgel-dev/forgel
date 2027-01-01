@@ -310,6 +310,32 @@ class ModelClient(Protocol):
     ) -> str: ...
 
 
+def _request_window(model: str | None, home: Path | None) -> int:
+    """The context window of the model a request addresses."""
+
+    from .model_fit import context_window_for
+
+    return context_window_for(model or DEFAULT_MODEL, home=home)
+
+
+def _fit_request(
+    messages: Sequence[ModelMessage],
+    model: str | None,
+    home: Path | None,
+    tools: Sequence[Mapping[str, Any]] | None = None,
+) -> list[ModelMessage]:
+    """The request condensed to fit the window of the model it addresses."""
+
+    from .model_fit import fit_messages
+
+    return fit_messages(
+        messages,
+        model=model or DEFAULT_MODEL,
+        tools=tools,
+        window=_request_window(model, home),
+    )
+
+
 class OpenAICompatibleClient:
     supports_tools = True
     # This client asks the model provider itself, so its answers are paid work.
@@ -320,12 +346,14 @@ class OpenAICompatibleClient:
         config: ModelConfig,
         opener: Callable[..., Any] | None = None,
         budget: CallBudget | None = None,
+        home: Path | None = None,
     ) -> None:
         self.config = config
         self._opener = opener or urllib.request.urlopen
         self.last_usage: dict[str, Any] | None = None
         self.last_stream_whole = False
         self.budget = budget or CallBudget(config.total_timeout)
+        self.home = home
 
     def renew_deadline(self) -> None:
         """Extend the budget after a successful liveness verdict."""
@@ -388,6 +416,7 @@ class OpenAICompatibleClient:
         model: str | None = None,
         tools: Sequence[Mapping[str, Any]] | None = None,
     ) -> dict[str, Any]:
+        messages = _fit_request(messages, model, self.home, tools)
         payload: dict[str, Any] = {
             "model": model or DEFAULT_MODEL,
             "messages": [
@@ -562,6 +591,7 @@ class OpenAICompatibleClient:
         """
 
         self.budget.start()
+        messages = _fit_request(messages, model, self.home)
         if not settings_store.usable_address(self.config.base_url):
             raise ModelError(
                 self._redact(
@@ -766,6 +796,7 @@ class BridgeModelClient:
         directory: Path,
         timeout: float | None = None,
         poll_interval: float = 0.05,
+        home: Path | None = None,
     ) -> None:
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -774,6 +805,7 @@ class BridgeModelClient:
         )
         self.poll_interval = poll_interval
         self.last_stream_whole = False
+        self.home = home
 
     def renew_deadline(self) -> None:
         """Extend the budget after a successful liveness verdict."""
@@ -842,6 +874,7 @@ class BridgeModelClient:
         messages: Sequence[ModelMessage],
         model: str | None = None,
     ) -> str:
+        messages = _fit_request(messages, model, self.home)
         request_id = (
             datetime_stamp()
             + "-"
@@ -935,6 +968,7 @@ class BridgeModelClient:
         messages: Sequence[ModelMessage],
         model: str | None = None,
     ) -> Iterator[str]:
+        messages = _fit_request(messages, model, self.home)
         request_id = datetime_stamp() + "-" + uuid.uuid4().hex[:8]
         request = {
             "id": request_id,
@@ -1124,16 +1158,19 @@ class ScriptedModelClient:
         self,
         responses: Sequence[str],
         classification: str = "question",
+        home: Path | None = None,
     ) -> None:
         self._responses = list(responses)
         self.classification = classification
         self.requests: list[list[ModelMessage]] = []
+        self.home = home
 
     def complete(
         self,
         messages: Sequence[ModelMessage],
         model: str | None = None,
     ) -> str:
+        messages = _fit_request(messages, model, self.home)
         self.requests.append(list(messages))
         if (
             messages
@@ -1261,7 +1298,7 @@ def _build_model_client(
                 log(f"[model] invalid model setting: {exc}")
             return None
         directory = Path(bridge) if bridge else home / "model-bridge"
-        return BridgeModelClient(directory)
+        return BridgeModelClient(directory, home=home)
     if mode == "script":
         path = home / "model-script.json"
         if not path.exists():
@@ -1279,7 +1316,9 @@ def _build_model_client(
             if log:
                 log(f"[model] {path} must contain a list of responses")
             return None
-        return ScriptedModelClient([str(item) for item in responses])
+        return ScriptedModelClient(
+            [str(item) for item in responses], home=home
+        )
 
     key = get_secret(home, "model.api_key", env)
     if not key:
@@ -1308,7 +1347,8 @@ def _build_model_client(
             api_key=key,
             retries=retries,
             retry_backoff=tuple(backoff) or (1.0,),
-        )
+        ),
+        home=home,
     )
 
 

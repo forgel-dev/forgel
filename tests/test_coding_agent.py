@@ -36,6 +36,7 @@ from forgel.model import (
     ScriptedModelClient,
     ToolCall,
 )
+from forgel.model_fit import request_tokens, usable_tokens
 from forgel.planner import plan_project
 from forgel.project_config import render_project_config
 from forgel.repo_tools import read_text_page
@@ -1710,6 +1711,68 @@ class CodingAgentTest(unittest.TestCase):
         self.assertIn("OLD-STATE", prompt)
         self.assertIn("OLD-DIFF", prompt)
         self.assertIn("carry.py", prompt)
+
+    def test_a_huge_carry_over_reaches_the_first_answer_inside_the_window(
+        self,
+    ) -> None:
+        task = self._task()
+        record = {
+            "from_tasks": ["old-task", "older-task"],
+            "files": ["calc.py", "tests/test_calc.py"],
+            "spec": "SPEC-BEGIN\n"
+            + ("Earlier requirement text.\n" * 60_000)
+            + "SPEC-END\n",
+            "state": (
+                "# Session State: the superseded work\n\n"
+                "- Status: in progress\n\n"
+                "## Actions\n\n"
+                "- edited calc.py\n"
+                "- ran the unit tests\n\n"
+                "## Next Step\n\n"
+                "- finish tests/test_calc.py\n"
+            ),
+            "diff": "DIFF-BEGIN\n"
+            + ("diff line of the earlier work\n" * 120_000)
+            + "DIFF-END\n",
+        }
+        stored = update_task(
+            self.layout, str(task["id"]), carry_over=record
+        )
+        self.assertGreater(len(json.dumps(stored["carry_over"])), 3_000_000)
+        client = ScriptedModelClient(self._responses())
+        window = 32_768
+        with patch.dict(
+            os.environ,
+            {
+                "FORGEL_CONTEXT_WINDOW": str(window),
+                "FORGEL_TOKENIZER": "heuristic",
+            },
+        ):
+            result = CodingAgent(self.settings, self.ledger, client).run(
+                self.project, stored, log=lambda _m: None
+            )
+        self.assertEqual(result.status, "done", result.summary)
+        self.assertTrue(client.requests)
+        for request in client.requests:
+            self.assertLessEqual(
+                request_tokens(request), usable_tokens(window)
+            )
+        prompt = client.requests[0][1].content
+        self.assertIn("old-task", prompt)
+        self.assertIn("older-task", prompt)
+        self.assertIn("calc.py", prompt)
+        self.assertIn("tests/test_calc.py", prompt)
+        self.assertIn("edited calc.py", prompt)
+        self.assertIn("finish tests/test_calc.py", prompt)
+        self.assertIn("in progress", prompt)
+        self.assertIn("DIFF-BEGIN", prompt)
+        self.assertIn("DIFF-END", prompt)
+        self.assertNotIn("diff line of the earlier work\n" * 20, prompt)
+        self.assertNotIn("Earlier requirement text.\n" * 20, prompt)
+        self.assertIn("condensed-", prompt)
+        after = get_task(self.layout, task["id"])
+        assert after is not None
+        self.assertEqual(after["carry_over"], record)
 
     def test_agent_implements_a_task(self) -> None:
         task = self._task()
