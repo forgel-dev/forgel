@@ -116,7 +116,7 @@
   "e2e": [],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -173,11 +173,15 @@
     {
       "status": "running",
       "at": "2027-01-01T05:30:02+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T05:35:44+00:00"
     }
   ],
   "created_at": "2026-12-31T18:19:51+00:00",
   "started_at": "2027-01-01T05:18:11+00:00",
-  "finished_at": "2027-01-01T05:30:00+00:00",
+  "finished_at": "2027-01-01T05:35:44+00:00",
   "result": {
     "summary": "Fixed the unconfigured state to show what the engine reports as missing instead of a fixed model-key message. forgel_code/config.py now keeps the engine's settings-state report as a ConfigurationState with the reported missing settings and the engine's own requirements/explanation text (tolerating plain-string, list and mapping forms), while the settings listing remains a fallback only when the engine sends no state report. forgel_code/interactive.py stores that reported state on the session, refreshes it through settings-state on session open, on every message/command and after every configuration change (including changes to settings other than the model key, in the command and panel paths), and builds the unconfigured notice, free-text explanation and unavailable-command explanation from the reported missing settings and the engine's explanation in all four session languages, with the model-key wording as the default when the engine names nothing else. Because the listing is no longer used to overwrite the richer report, a key present with an unusable address or name no longer reads as configured. The settings stand-in (tests/settings_engine.py) now treats the model key, model endpoint and model name as required, reports every missing or empty one in settings-state with its explanation text, and tests/test_unconfigured.py adds unit and session tests for a missing endpoint and model name (key present), for the engine's report deciding which settings are named, and for the wording naming reported settings in every language; existing tests were kept intact, and README.md and docs/engine-contract.md were updated to describe the delivered behaviour. Verified with tests.test_unconfigured, tests.test_config, tests.test_slash and tests.test_session_commands, plus tests.test_localization, tests.test_interactive, tests.test_remote_target and tests.test_stub_contract (all passing).",
     "files_changed": [
