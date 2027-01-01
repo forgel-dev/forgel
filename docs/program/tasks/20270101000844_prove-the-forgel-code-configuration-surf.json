@@ -1,0 +1,96 @@
+{
+  "id": "20270101000844_prove-the-forgel-code-configuration-surf",
+  "title": "Prove the Forgel Code configuration surfaces on the full stack",
+  "spec": "docs/program/specs/20270101000844_prove-the-forgel-code-configuration-surf.md",
+  "summary": "The configuration surfaces the owner uses besides the interactive text subcommands must be proven end-to-end on the real product stack, from a fresh state, against a real engine and the installed client: the interactive configuration panel and the client's non-interactive configuration surface. The proof must show that the panel presents settings grouped with their key, effective value, source and description, shows a secret only masked, changes a setting through the engine and resets a stored setting so the engine's own state no longer holds it, and returns to a usable session; and that the non-interactive surface lists, reads, changes and removes a setting on the running engine with the same answers. Both must give the same result alone or in any order with the other end-to-end scenarios and fail naming the broken property on regression.",
+  "requirements": [
+    "Package 1 (interactive settings panel) R0: The declared end-to-end set contains a check, selectable by name like every other declared scenario, that drives the installed client's real interactive terminal session against a really running engine of this product, with no substitute for the engine, the client session or the terminal, and opens the configuration panel from a fully reset state.",
+    "Package 1 (interactive settings panel) R1: Opening the panel presents the engine's settings grouped as the engine groups them, and for every setting its key, the effective value, where that value comes from and what the setting is for; a setting whose value is secret is presented only in the masked form the engine reports, and the secret's value appears nowhere on the terminal screen or in any observation recorded by the check.",
+    "Package 1 (interactive settings panel) R2: From the panel one setting is given a new value and one stored setting is reset; the panel reports the engine's own answer for each action, the engine's own state holds the new value afterwards and no stored value for the reset setting, and after the panel closes the session still handles a further message or command without a restart.",
+    "Package 2 (non-interactive configuration surface) R3: The declared end-to-end set contains a check, selectable by name like every other declared scenario, that drives the installed client's non-interactive configuration surface against the really running engine and performs the four configuration operations — listing settings, reading one setting, giving a setting a value and removing a stored value — with every answer coming from the running engine rather than from any configuration the client keeps for itself.",
+    "Package 2 (non-interactive configuration surface) R4: Each successful operation reports the engine's own answer — the effective value, where it comes from, and a masked value where the setting is secret — together with a success outcome; naming a setting the engine does not know is reported as the engine's own refusal with a failure outcome and a clear explanation, and leaves the engine's state unchanged.",
+    "Package 2 (non-interactive configuration surface) R5: No secret value appears in the output of that check or in any observation it records, and when a secret's value is asked for interactively it is asked for without being echoed.",
+    "Package 3 (isolation, selection and regression signal) R6: Both checks belong to the declared end-to-end set, are selectable by name like every other declared scenario, start from fully reset state of their own, give the same outcome alone as with the rest of the declared set in any order, and leave no engine process or state of their own behind.",
+    "Package 3 (isolation, selection and regression signal) R7: Both checks judge the product's real behaviour only and fail naming the broken property when it regresses; no criterion is replaced by a substitute, a recorded screen or an assumption, and no existing check is weakened, skipped or removed."
+  ],
+  "acceptance": [
+    "Package 1 (interactive settings panel) A0 — the panel check, started on its own from fully reset state, opens the configuration panel against a really running engine and shows the settings grouped as the engine groups them, each with its key, effective value, source and description. Judged by: the declared end-to-end run of that scenario reports each of these properties under its own name, with the observed session recorded against them.",
+    "Package 1 (interactive settings panel) A1 — the secret setting appears only in the masked form the engine reports, and its value appears on no terminal screen and in no observation recorded by the check. Judged by: the declared end-to-end run asserts the masked presentation and the absence of the secret's value from every recorded observation.",
+    "Package 1 (interactive settings panel) A2 — a setting given a new value from the panel and a stored setting reset from the panel are both reflected in the engine's own state, the panel shows the engine's answer for each action, and after the panel closes the session still handles a further message or command without a restart. Judged by: the declared end-to-end run inspects the engine's own report outside the client for both actions and exercises a further interaction in the same session.",
+    "Package 2 (non-interactive configuration surface) A3 — the non-interactive check performs listing, reading, giving a value and removing a stored value against the really running engine and reports the engine's own answer for each with a success outcome. Judged by: the declared end-to-end run of that scenario reports each operation's answer and outcome under its own named property.",
+    "Package 2 (non-interactive configuration surface) A4 — naming a setting the engine does not know is refused with the engine's own refusal and a failure outcome, with a clear explanation, and the engine's state is unchanged afterwards. Judged by: the declared end-to-end run asserts the refusal content, the failure outcome and the unchanged engine state.",
+    "Package 2 (non-interactive configuration surface) A5 — no secret value appears in that check's output or recorded observations. Judged by: the declared end-to-end run inspects every recorded output of the check for the secret's value.",
+    "Package 3 (isolation, selection and regression signal) A6 — each check can be selected by name on its own, starts from fully reset state, gives the same outcome alone as with the rest of the declared set in any order, and leaves nothing running behind. Judged by: the declared run of each scenario alone and within the declared set produces the same result and leaves no running work of its own.",
+    "Package 3 (isolation, selection and regression signal) A7 — a regression in grouping, in the shown key, value, source or description, in the masked secret, in the engine-reflected change or reset, or in any of the four configuration operations turns the corresponding check red naming the broken property. Judged by: the declared runs fail with the property name when that behaviour is broken, judged from the runs and by review of the checks.",
+    "Package 3 (isolation, selection and regression signal) A8 — the repository's own unit and declared end-to-end checks pass, nothing existing is weakened, skipped or deleted to pass, and documentation is judged by review of its text only. Judged by: the repository's own gates plus review of the documentation text."
+  ],
+  "work_packages": [
+    {
+      "title": "Interactive settings panel proven in a real terminal session",
+      "requirements": [
+        0,
+        1,
+        2
+      ],
+      "acceptance": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "title": "Non-interactive configuration surface proven against a running engine",
+      "requirements": [
+        3,
+        4,
+        5
+      ],
+      "acceptance": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "title": "Isolated, name-selectable checks with a named regression signal",
+      "requirements": [
+        6,
+        7
+      ],
+      "acceptance": [
+        6,
+        7,
+        8
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "main",
+  "test_command": [],
+  "assumptions": [],
+  "plan_id": "",
+  "plan_goal": "Engine-owned runtime settings and configuration from Forgel Code",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 0,
+  "external_dependencies": [],
+  "e2e": [],
+  "language": "",
+  "carry_over": {},
+  "status": "running",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2027-01-01T00:08:44+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T05:36:20+00:00"
+    }
+  ],
+  "created_at": "2027-01-01T00:08:44+00:00",
+  "started_at": "2027-01-01T05:36:20+00:00",
+  "finished_at": "",
+  "result": {},
+  "request": ""
+}
