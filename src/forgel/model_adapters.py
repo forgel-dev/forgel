@@ -309,18 +309,20 @@ def status_text(
 
 
 def project_policy(settings: object, control: object) -> str:
-    """The project's policy: environment over project over runtime default."""
+    """The project's policy: the project configuration over the runtime one."""
 
     from . import settings as settings_store
 
     fallback = str(getattr(settings, "peak_policy", "always"))
     try:
         resolved = settings_store.resolve(
-            "models.peak_policy", control=control  # type: ignore[arg-type]
+            "models.peak_policy",
+            control=control,  # type: ignore[arg-type]
+            environ={},
         )
     except settings_store.SettingsError:
         return fallback
-    if resolved.source == settings_store.DEFAULT:
+    if resolved.source != settings_store.STORED:
         return fallback
     return str(resolved.value)
 

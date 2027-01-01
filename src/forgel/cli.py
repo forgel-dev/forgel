@@ -1654,7 +1654,17 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         report("sandbox", _say("cli_doctor_local"))
 
     configured = settings_store.configuration_report(home=settings.home)
+    local_model = False
     if not configured.configured:
+        # A local model driver supplies the answers itself and needs no key.
+        from .model import answers_supplied_locally
+
+        local_model = (
+            answers_supplied_locally()
+            and build_model_client(settings.home, log=lambda _m: None)
+            is not None
+        )
+    if not configured.configured and not local_model:
         report(
             "model",
             _say(
