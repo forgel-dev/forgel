@@ -1,0 +1,536 @@
+{
+  "id": "20270101171659_keep-forgel-code-typing-responsive-in-ev",
+  "title": "Keep Forgel Code typing responsive in every session condition",
+  "spec": "docs/program/specs/20270101171659_keep-forgel-code-typing-responsive-in-ev.md",
+  "summary": "Typing in Forgel Code stays responsive in every session condition: each typed character appears within the owner's latency bound even beside a long, fast stream of an arriving answer and on a full screen, and the client's unit suite and the real-terminal typing scenario pass without weakening the bound. Needed because the client repository's unit suite fails the latency bound beside a long stream.",
+  "requirements": [],
+  "acceptance": [],
+  "work_packages": [
+    {
+      "title": "Typing stays responsive under arriving work",
+      "requirements": [
+        0,
+        1,
+        3
+      ],
+      "acceptance": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "title": "Responsiveness does not depend on how much is displayed or on an update under way",
+      "requirements": [
+        2,
+        5
+      ],
+      "acceptance": [
+        2,
+        5
+      ]
+    },
+    {
+      "title": "Arriving work still lands beside typing and the proof stays honest",
+      "requirements": [
+        4,
+        6,
+        7
+      ],
+      "acceptance": [
+        4,
+        6,
+        7
+      ]
+    }
+  ],
+  "constraints": [],
+  "repo_id": "code",
+  "test_command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tests.test_typing_stream_render",
+    "tests.test_answer_while_typing",
+    "tests.test_typing_delay"
+  ],
+  "assumptions": [],
+  "plan_id": "20270101144603_engine-owned-runtime-settings-and-config",
+  "plan_goal": "Engine-owned runtime settings and configuration from Forgel Code",
+  "release_id": "20261231164412301846_the-engine-owns-one-settings-catalog-covering-ev",
+  "release_class": "minor",
+  "order": 6,
+  "external_dependencies": [],
+  "e2e": [
+    {
+      "command": "python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+      "scenarios": [
+        "typing"
+      ]
+    }
+  ],
+  "language": "en",
+  "carry_over": {},
+  "status": "done",
+  "state_history": [
+    {
+      "status": "pending",
+      "at": "2027-01-01T17:17:01+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-01T19:59:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T20:28:32+00:00"
+    }
+  ],
+  "created_at": "2027-01-01T17:17:01+00:00",
+  "started_at": "2027-01-01T19:59:51+00:00",
+  "finished_at": "2027-01-01T20:28:32+00:00",
+  "result": {
+    "summary": "Kept Forgel Code typing responsive beside a long answer that keeps arriving. The client's live-answer renderer re-rendered and re-parsed the whole growing answer on every arriving piece, so the work done per piece grew with the length of the answer and contended with the input path, pushing echo latency toward and past the 100 ms bound beside a long fast stream. The in-place journal renderer now keeps the rows it already rendered and works only on the lines and blocks that arrived since the last drawing, while producing exactly the same rows as the full arriving renderer (verified by deterministic parity tests over marked-up answers and seeded random documents in raw, markup and colour styles). Block parsing now records each block's source line span and reports where a growing paragraph ends (including table and file-change line pairs). Added a unit test for bounded render work per arriving piece (a piece joining a 2000-line answer renders no more than a piece joining a 20-line one) and a session test typing beside a 4000-row marked-up answer that keeps streaming pieces; the existing typing, answer-while-typing, work-area, session and real-terminal session checks still pass with ECHO_BOUND unchanged at 0.1 s and no check removed, skipped or loosened. Recorded the behaviour in CHANGELOG.md.",
+    "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
+    "files_changed": [
+      "CHANGELOG.md",
+      "forgel_code/markup.py",
+      "forgel_code/screen.py",
+      "tests/test_answer_while_typing.py",
+      "tests/test_typing_stream_render.py"
+    ],
+    "commands": [
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "ls",
+          "-lt",
+          "forgel_code",
+          "tests"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "date"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys; sys.path.insert(0,'.'); from forgel_code import screen,markup; text='\\n'.join('row %05d of a long answer with *markdown* and `code`' % i for i in range(3000)); t=time.monotonic(); rows=screen.arriving_lines(text,80,markup.COLOUR); print('render',time.monotonic()-t,len(rows)); t=time.monotonic(); blocks=markup.parse(text); print('parse',time.monotonic()-t,len(blocks)); t=time.monotonic(); screen.reply_lines(text,80,markup.COLOUR); print('reply',time.monotonic()-t)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys; sys.path.insert(0,'.'); from forgel_code import screen; text='\\n'.join('row %05d of a long answer with plain words and code' % i for i in range(3000)); t=time.monotonic(); r=screen.plain_lines(text,80); print('plain',time.monotonic()-t,len(r)); t=time.monotonic(); r=screen.reply_lines(text,80,'raw'); print('replyraw',time.monotonic()-t,len(r)); t=time.monotonic(); r=screen.arriving_lines(text,80,'raw'); print('arriveraw',time.monotonic()-t,len(r))"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import sys; sys.path.insert(0,'.'); from forgel_code import screen,markup; s='# Heading\\n\\nA paragraph with *emphasis* and `code`.\\n\\n- one\\n- two\\n  continued\\n- three\\n'; live=screen._Arriving(); prev=None\nfor e in range(1,len(s)+1):\n p=s[:e]; g=live.rows_for(p,80,markup.MARKUP); w=screen.arriving_lines(p,80,markup.MARKUP)\n if g!=w:\n  print('MISMATCH',e,repr(p[-20:])); print('got',g); print('want',w); print('block',live.block.kind if live.block else None,'start',live.block_start,'end',live.block_end,'tail',live.tail_line,'lines',live.lines); break"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_parity",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_scratch_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-c",
+          "import time,sys; sys.path.insert(0,'.'); from forgel_code import screen,markup; text='\\n'.join('row %05d of a long answer with *markdown* and `code`' % i for i in range(3000)); live=screen._Arriving(); t=time.monotonic(); live.rows_for(text,80,markup.COLOUR); print('first',time.monotonic()-t); t=time.monotonic();\nfor i in range(100): live.rows_for(text+'\\npiece %d %s' % (i,'w'*120),80,markup.COLOUR)\nprint('avg grow',(time.monotonic()-t)/100)"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/scratch_bench.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "tests/scratch_bench.py"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay",
+          "tests.test_answer_while_typing",
+          "tests.test_markup",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_redraw_scope",
+          "tests.test_input",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay.BackgroundRepaintTest",
+          "-v"
+        ],
+        "exit_code": 1
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay",
+          "tests.test_answer_while_typing",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_markup",
+          "tests.test_screen",
+          "tests.test_prompt_echo",
+          "tests.test_redraw_scope",
+          "tests.test_input",
+          "tests.test_resize_redraw",
+          "tests.test_paste",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_as_it_moves",
+          "tests.test_live_work",
+          "tests.test_live_order",
+          "tests.test_live_activity",
+          "tests.test_work_feed",
+          "tests.test_conversation",
+          "tests.test_session_stream",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_work_history_and_diffs",
+          "tests.test_work_section",
+          "tests.test_work_block",
+          "tests.test_actions",
+          "tests.test_in_flight_indicator",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_interactive",
+          "tests.test_idle_session",
+          "tests.test_startup_history",
+          "tests.test_regions",
+          "tests.test_retained_text",
+          "tests.test_sent_message_visible",
+          "tests.test_proposal",
+          "tests.test_task_list_view",
+          "tests.test_extras",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_stream_render",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_answer_while_typing.ColourAnswerWhileTypingCase",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_delay",
+          "tests.test_answer_while_typing",
+          "tests.test_typing_stream_render",
+          "tests.test_release_audit_session.WholeSessionProofTest.test_one_session_shows_every_owner_visible_behaviour",
+          "-v"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_stream_render",
+          "tests.test_answer_while_typing",
+          "tests.test_typing_delay"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "python3",
+          "-m",
+          "unittest",
+          "tests.test_typing_stream_render",
+          "tests.test_answer_while_typing",
+          "tests.test_typing_delay"
+        ],
+        "exit_code": 0,
+        "final_test": true
+      }
+    ],
+    "test_output": "running tests.test_typing_stream_render.BoundedWorkTest.test_a_growing_answer_keeps_its_rows_and_adds_the_new_ones\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_stream_render.BoundedWorkTest.test_a_growing_answer_keeps_its_rows_and_adds_the_new_ones\", \"type\": \"test_start\"}\npassed tests.test_typing_stream_render.BoundedWorkTest.test_a_growing_answer_keeps_its_rows_and_adds_the_new_ones (0.125s)\nrunning tests.test_typing_stream_render.BoundedWorkTest.test_a_piece_joining_a_long_answer_renders_only_that_piece\nFORGEL_TEST_EVENT {\"duration\": 0.125461, \"status\": \"passed\", \"test\": \"tests.test_typing_stream_render.BoundedWorkTest.test_a_growing_answer_keeps_its_rows_and_adds_the_new_ones\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_stream_render.BoundedWorkTest.test_a_piece_joining_a_long_answer_renders_only_that_piece\", \"type\": \"test_start\"}\npassed tests.test_typing_stream_render.BoundedWorkTest.test_a_piece_joining_a_long_answer_renders_only_that_piece (0.213s)\nFORGEL_TEST_EVENT {\"duration\": 0.213347, \"status\": \"passed\", \"test\": \"tests.test_typing_stream_render.BoundedWorkTest.test_a_piece_joining_a_long_answer_renders_only_that_piece\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_stream_render.MatchingRowsTest.test_every_prefix_of_marked_up_answers_matches\", \"type\": \"test_start\"}\nrunning tests.test_typing_stream_render.MatchingRowsTest.test_every_prefix_of_marked_up_answers_matches\npassed tests.test_typing_stream_render.MatchingRowsTest.test_every_prefix_of_marked_up_answers_matches (0.278s)\nFORGEL_TEST_EVENT {\"duration\": 0.277585, \"status\": \"passed\", \"test\": \"tests.test_typing_stream_render.MatchingRowsTest.test_every_prefix_of_marked_up_answers_matches\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_stream_render.MatchingRowsTest.test_random_documents_grown_by_pieces_match\", \"type\": \"test_start\"}\nrunning tests.test_typing_stream_render.MatchingRowsTest.test_random_documents_grown_by_pieces_match\npassed tests.test_typing_stream_render.MatchingRowsTest.test_random_documents_grown_by_pieces_match (0.619s)\nFORGEL_TEST_EVENT {\"duration\": 0.618859, \"status\": \"passed\", \"test\": \"tests.test_typing_stream_render.MatchingRowsTest.test_random_documents_grown_by_pieces_match\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing\", \"type\": \"test_start\"}\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing (2.079s)\nFORGEL_TEST_EVENT {\"duration\": 2.079095, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_full_screen_arriving_answer_keeps_coming_while_typing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving\", \"type\": \"test_start\"}\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving (2.116s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types\nFORGEL_TEST_EVENT {\"duration\": 2.115939, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_long_fast_stream_keeps_both_typing_and_the_answer_moving\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types (1.100s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten\nFORGEL_TEST_EVENT {\"duration\": 1.099893, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_a_one_piece_answer_arrives_while_the_owner_types\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten (1.833s)\nFORGEL_TEST_EVENT {\"duration\": 1.832729, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_arriving_rows_above_the_input_window_are_not_rewritten\", \"type\": \"test_finish\"}\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back (1.464s)\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives\nFORGEL_TEST_EVENT {\"duration\": 1.464091, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_continuous_fast_typing_never_holds_the_answer_back\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives (2.094s)\nFORGEL_TEST_EVENT {\"duration\": 2.094317, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_editing_and_pasting_while_the_answer_arrives\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing\", \"type\": \"test_start\"}\nrunning tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing\npassed tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing (3.368s)\nFORGEL_TEST_EVENT {\"duration\": 3.368077, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.AnswerWhileTypingCase.test_the_answer_keeps_arriving_while_the_owner_keeps_typing\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types\", \"type\": \"test_start\"}\nrunning tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types\npassed tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types (2.316s)\nrunning tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_typing_beside_a_long_answer_that_keeps_arriving_meets_the_bound\nFORGEL_TEST_EVENT {\"duration\": 2.315694, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_a_marked_up_answer_keeps_arriving_while_the_owner_types\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_typing_beside_a_long_answer_that_keeps_arriving_meets_the_bound\", \"type\": \"test_start\"}\npassed tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_typing_beside_a_long_answer_that_keeps_arriving_meets_the_bound (2.709s)\nFORGEL_TEST_EVENT {\"duration\": 2.709332, \"status\": \"passed\", \"test\": \"tests.test_answer_while_typing.ColourAnswerWhileTypingCase.test_typing_beside_a_long_answer_that_keeps_arriving_meets_the_bound\", \"type\": \"test_finish\"}\nrunning tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open (0.013s)\nrunning tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held\nFORGEL_TEST_EVENT {\"duration\": 0.013495, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_repaint_is_held_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.013927, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.BackgroundRepaintTest.test_typing_is_displayed_while_a_background_state_update_is_held\", \"type\": \"test_finish\"}\nrunning tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open (0.087s)\nFORGEL_TEST_EVENT {\"duration\": 0.086695, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.BackgroundStateReadTest.test_typing_is_displayed_while_a_state_read_is_held_open\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound\npassed tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound (0.014s)\nFORGEL_TEST_EVENT {\"duration\": 0.014022, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_keystroke_in_an_idle_session_is_displayed_under_the_bound\", \"type\": \"test_finish\"}\nrunning tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order\", \"type\": \"test_start\"}\npassed tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order (0.016s)\nFORGEL_TEST_EVENT {\"duration\": 0.016024, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.IdleTypingTest.test_a_sentence_typed_quickly_is_echoed_whole_and_in_order\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound\npassed tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound (0.801s)\nFORGEL_TEST_EVENT {\"duration\": 0.801171, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_beside_a_long_live_answer_meets_the_bound\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows\npassed tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows (0.116s)\nFORGEL_TEST_EVENT {\"duration\": 0.115584, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.LongTranscriptTest.test_typing_on_a_full_screen_does_not_grow_with_the_rows\", \"type\": \"test_finish\"}\nFORGEL_TEST_EVENT {\"duration\": 0.0, \"status\": \"running\", \"test\": \"tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound\", \"type\": \"test_start\"}\nrunning tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound\npassed tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound (0.487s)\nFORGEL_TEST_EVENT {\"duration\": 0.48742, \"status\": \"passed\", \"test\": \"tests.test_typing_delay.StreamingAndLiveWorkTest.test_typing_during_a_streaming_reply_and_live_events_meets_the_bound\", \"type\": \"test_finish\"}\n\n----------------------------------------------------------------------\nRan 21 tests in 21.865s\n\nOK\nFORGEL_TEST_EVENT {\"failed\": 0, \"passed\": 21, \"skipped\": 0, \"status\": \"passed\", \"terminated\": 0, \"type\": \"summary\"}\n",
+    "assumptions": [
+      "The incremental render path grows plain and marked-up prose (paragraph lines) piece by piece; other constructs (lists, fences, tables, quotes) are read again from their own start when their text changes, which keeps the declared conditions and existing answer forms intact.",
+      "The first drawing of an answer still uses the full renderer; every later piece grows the rendered rows."
+    ],
+    "context": {
+      "window": 1000000,
+      "usable": 800000,
+      "sessions": 1,
+      "compactions": 0,
+      "model_calls": 117,
+      "estimated_input_tokens": 15180632,
+      "provider_input_tokens": 22099988,
+      "provider_output_tokens": 140899,
+      "cache_hit_tokens": 21910016,
+      "cache_miss_tokens": 189972,
+      "estimated_tokens": 207412,
+      "state": ""
+    },
+    "test_removals": [],
+    "spec_issues": [],
+    "escalated": [],
+    "git": {
+      "base": "296e9f31e98421352d31634502ee77dd7049c571",
+      "head": "c3d9f8fcd127d721a3f0cfd5c469504eea5b5821",
+      "commit": "c3d9f8fcd127d721a3f0cfd5c469504eea5b5821",
+      "commits": [
+        "c3d9f8fcd127d721a3f0cfd5c469504eea5b5821"
+      ]
+    },
+    "failure": {},
+    "report": "docs/program/agent/20270101171659_keep-forgel-code-typing-responsive-in-ev.md"
+  }
+}
