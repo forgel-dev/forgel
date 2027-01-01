@@ -71,7 +71,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -88,11 +88,15 @@
     {
       "status": "running",
       "at": "2027-01-01T20:28:32+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T20:33:43+00:00"
     }
   ],
   "created_at": "2027-01-01T17:17:01+00:00",
   "started_at": "2027-01-01T19:59:51+00:00",
-  "finished_at": "2027-01-01T20:28:32+00:00",
+  "finished_at": "2027-01-01T20:33:43+00:00",
   "result": {
     "summary": "Kept Forgel Code typing responsive beside a long answer that keeps arriving. The client's live-answer renderer re-rendered and re-parsed the whole growing answer on every arriving piece, so the work done per piece grew with the length of the answer and contended with the input path, pushing echo latency toward and past the 100 ms bound beside a long fast stream. The in-place journal renderer now keeps the rows it already rendered and works only on the lines and blocks that arrived since the last drawing, while producing exactly the same rows as the full arriving renderer (verified by deterministic parity tests over marked-up answers and seeded random documents in raw, markup and colour styles). Block parsing now records each block's source line span and reports where a growing paragraph ends (including table and file-change line pairs). Added a unit test for bounded render work per arriving piece (a piece joining a 2000-line answer renders no more than a piece joining a 20-line one) and a session test typing beside a 4000-row marked-up answer that keeps streaming pieces; the existing typing, answer-while-typing, work-area, session and real-terminal session checks still pass with ECHO_BOUND unchanged at 0.1 s and no check removed, skipped or loosened. Recorded the behaviour in CHANGELOG.md.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
