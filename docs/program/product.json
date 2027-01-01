@@ -1102,6 +1102,13 @@
   "roadmap": {
     "milestones": [
       {
+        "title": "UX gate stage: user-experience review of a release before the audit",
+        "status": "recorded later release",
+        "release": "",
+        "functionality": "Add a new stage to the work on a release: a UX gate that runs after every task of the release is finalized and before the audit (never after unit tests). Its job is to find user-experience problems from the end user's point of view; code quality and code errors are out of scope and belong to the audit. It judges the correctness and convenience of new functionality for the user — an open list: visibility and distinguishability of interface elements, correct behaviour under screen size (everything fits or is truncated or compressed correctly within reasonable minimum and maximum supported sizes), text readability, and whether the text is understandable to the user without internal jargon (limited use is acceptable only where it is the only way to describe something and cannot be rephrased). The UX gate produces one of three verdicts: Pass — the change passed the user-experience check; Rework — rework is needed with concrete findings naming the problems, and the work goes back to the existing tasks responsible for the affected part, or new tasks are created when the owner cannot be identified, as the audit does; Skip — the change does not touch any user-facing surface (the same verdict is used when the product has no user-facing surfaces at all). On a Rework verdict the release returns to work before the audit starts, so the audit does not run in that case. The UX gate uses the same facilities as end-to-end verification — real user interfaces: browsers, simulators, emulators, real devices, real terminal windows — and bases its verdict on reproducing a real user's behaviour in the real interface; code analysis is only a supporting tool for choosing scenarios to check and possible problem spots. Permissions of the UX gate: read the release and task documentation, read project files, run scenarios on the end-to-end stand; writing files is allowed only to generate temporary user-scenario scripts in a dedicated ignored area of the end-to-end space, and the runtime removes every scenario from that area after the release finishes.",
+        "request_digest": ""
+      },
+      {
         "title": "Forgel Code command surface, model-handled secrets and real-terminal proof",
         "status": "recorded later release",
         "release": "",
