@@ -88,7 +88,7 @@
   ],
   "language": "en",
   "carry_over": {},
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -125,11 +125,15 @@
     {
       "status": "running",
       "at": "2027-01-01T21:23:51+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-01T21:31:51+00:00"
     }
   ],
   "created_at": "2027-01-01T17:17:01+00:00",
   "started_at": "2027-01-01T21:13:43+00:00",
-  "finished_at": "2027-01-01T21:23:51+00:00",
+  "finished_at": "2027-01-01T21:31:51+00:00",
   "result": {
     "summary": "Fixed the real-terminal regression behind the failing `work_block_live` and `typing` e2e scenarios: the new row-by-row drawing sent the erase-to-end-of-row sequence *after* each written row, and on a real terminal a full-width row leaves the cursor on the last column with a pending wrap, so that erase wiped the last cell of every full-width row — the input frame's right border (`┐`, `│`, `┘`) and full-width journal lines. The screen excerpt in both failures showed the frame rows ending without their right border, which broke the scenarios' input-window detection, block placement judgement and selection-based input read-back.\n\nChanges in this attempt:\n- `forgel_code/screen.py`: `ScreenPainter._write_row` now clears the row (cursor to column 1, erase in line) *before* writing the content instead of after it, so a full-width row keeps its last cell; unchanged rows are still never touched.\n- `tests/display.py`: the display model now models the real terminal's pending wrap after the last column, so an erase from a pending-wrap cursor reaches the last cell exactly as it does in a real terminal; previously it advanced past the last column and hid this class of defect.\n- `tests/test_work_state_intact.py`: added a regression test that the input frame keeps its full width (both corners and side borders) after the first drawing and after a work-state update on a wrapping terminal.\n\nVerification: the task unit command (`tests.test_work_state_intact`, `tests.test_redraw_scope`, `tests.test_work_as_it_moves`) passes (45 tests), and all 616 tests in the 25 other modules that use the shared display model also pass, confirming the corrected wrap model and the erase-before-write drawing change cause no regressions. Carried over from the earlier attempt: the live part anchored at the bottom, row-only updates with insert/delete-line keeping the work-state area and its selection intact, and the supporting tests.",
     "plan_note": "the respec correction failed: the requirements writer failed on model call 250: model request failed after 1 attempt(s): HTTP 400; research: read_file:tests/e2e/run_release_session_e2e.py, search_files:, search_files:docs, read_file:tests/e2e/README.md, search_files:tests, search_files:tests, search_files:src/forgel, search_files:src",
