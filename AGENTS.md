@@ -269,6 +269,12 @@ model of the product.
   the approach must change instead of the cost being accepted. This rule
   binds every plan, specification, acceptance criterion, implementation,
   verification, review and release audit.
+- No duration or time budget or limit may ever be introduced anywhere — in
+  requirements, acceptance criteria, specifications, checks, gates or code —
+  because duration protection is already provided by the runtime's existing
+  liveness supervision and any new duration limit is redundant and harmful.
+  This rule binds every plan, specification, acceptance criterion,
+  implementation, verification, review and release audit.
 
 These rules are delivered to every agent role through
 `src/forgel/runtime_model.py` and are enforced by the planner, the

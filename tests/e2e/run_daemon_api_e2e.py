@@ -89,9 +89,6 @@ SCENARIO_ORDER: tuple[str, ...] = (
     "sqlite_version_refusal",
 )
 
-# How much of the scenario time the fresh-state setup and teardown may take.
-RESET_SHARE_LIMIT = 0.75
-
 # The bounded time within which a forwarded client operation must finish or
 # be refused, including process start and daemon start on a loaded machine.
 FORWARD_BOUND_SECONDS = 20.0
@@ -10998,16 +10995,11 @@ def _run_scenarios(
                     f"{replay[name]}",
                 )
             )
-        allowed = max(2.0, scenario_seconds * RESET_SHARE_LIMIT)
-        checks.append(
-            (
-                "state reset: every scenario starts from a fresh engine home "
-                "and the reset stays proportionate",
-                reset_seconds <= allowed,
-                f"the scenarios ran {len(selected)} time(s) in two orders "
-                f"taking {scenario_seconds:.1f}s and their fresh-state reset "
-                f"took {reset_seconds:.2f}s (limit {allowed:.2f}s)",
-            )
+        print(
+            "INFO state reset: the scenarios ran in two orders taking "
+            f"{scenario_seconds:.1f}s and their fresh-state reset took "
+            f"{reset_seconds:.2f}s (observation only)",
+            flush=True,
         )
     coverage = progress_coverage_facts(selected, _REPORTED)
     missing = [name for name, held in coverage.items() if not held]

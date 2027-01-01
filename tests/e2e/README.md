@@ -725,8 +725,14 @@ from freshly reset state, closes every terminal it opened — including the
 sessions working-state, decision and remote-daemon steps open beside their main
 session — and waits until no display or terminal process it started remains
 before the next scenario begins; the run judges that per scenario and reports
-that no such process remains afterwards. The whole declared set stays within its
-stated duration budget and the reset between scenarios within its share.
+that no such process remains afterwards. No duration or time budget or limit is
+imposed on the declared set or on the reset between scenarios: the reset's cost
+stays proportionate to the goal it serves, without a numeric threshold, and its
+timing, where shown, is information only. No duration or time budget or limit
+may ever be introduced anywhere — in requirements, acceptance criteria,
+specifications, checks, gates or code — because duration protection is already
+provided by the runtime's existing liveness supervision and any new duration
+limit is redundant and harmful.
 
 Two no-project scenarios are not declared and not run: `no_project` (a session
 with no project selected showing the daemon's work for every project) and

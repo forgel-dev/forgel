@@ -343,6 +343,12 @@ E2E_RULES: tuple[str, ...] = (
     "proportion to that goal, the approach must change instead of the cost "
     "being accepted. This rule binds every plan, specification, acceptance "
     "criterion, implementation, verification, review and release audit.",
+    "No duration or time budget or limit may ever be introduced anywhere — in "
+    "requirements, acceptance criteria, specifications, checks, gates or code "
+    "— because duration protection is already provided by the runtime's "
+    "existing liveness supervision and any new duration limit is redundant and "
+    "harmful. This rule binds every plan, specification, acceptance "
+    "criterion, implementation, verification, review and release audit.",
 )
 
 # Test progress is started through one wrapper on every stage. The rule is

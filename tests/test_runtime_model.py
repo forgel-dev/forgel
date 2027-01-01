@@ -47,6 +47,15 @@ STATE_ISOLATION_FRAGMENTS = (
     E2E_BINDING_REACH,
 )
 
+NO_DURATION_BUDGET_FRAGMENTS = (
+    "No duration or time budget or limit may ever be introduced anywhere",
+    "requirements, acceptance criteria, specifications, checks, gates or code",
+    "duration protection is already provided by the runtime's existing "
+    "liveness supervision",
+    "any new duration limit is redundant and harmful",
+    E2E_BINDING_REACH,
+)
+
 EXISTING_E2E_FRAGMENTS = (
     "real user experience on the full product stack",
     "never replaced by a stub",
@@ -107,6 +116,7 @@ class RuntimeModelTest(unittest.TestCase):
             for fragment in (
                 DETERMINISTIC_OUTCOME_FRAGMENTS
                 + STATE_ISOLATION_FRAGMENTS
+                + NO_DURATION_BUDGET_FRAGMENTS
             ):
                 self.assertIn(fragment, text, role)
 
@@ -135,6 +145,24 @@ class RuntimeModelTest(unittest.TestCase):
         rules = " ".join(E2E_RULES)
         for fragment in STATE_ISOLATION_FRAGMENTS:
             self.assertIn(fragment, rules)
+
+    def test_rules_forbid_duration_and_time_budgets(self) -> None:
+        rules = " ".join(E2E_RULES)
+        for fragment in NO_DURATION_BUDGET_FRAGMENTS:
+            self.assertIn(fragment, rules)
+
+    def test_every_role_receives_each_e2e_rule_unchanged(self) -> None:
+        for role in (DEFAULT_ROLE, *ROLES):
+            text = process_model(self.layout, {"id": "demo"}, role=role)
+            for rule in E2E_RULES:
+                self.assertIn(rule, text, role)
+            for fragment in (
+                NO_DURATION_BUDGET_FRAGMENTS
+                + STATE_ISOLATION_FRAGMENTS
+                + DETERMINISTIC_OUTCOME_FRAGMENTS
+                + EXISTING_E2E_FRAGMENTS
+            ):
+                self.assertIn(fragment, text, role)
 
     def test_named_roles_receive_both_obligations_intact(self) -> None:
         for role in E2E_BOUND_ROLES:

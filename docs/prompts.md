@@ -55,7 +55,11 @@ pass. The same rules require every scenario's end-to-end outcome to be
 deterministic and reliably verifiable — changing the criterion, or removing
 the scenario with a recorded justification when that is impossible — and
 state to be fully reset between scenarios or related groups at a cost
-proportionate to the goal. The block also states the project's `e2e.enabled`
+proportionate to the goal. It forbids introducing any duration or time budget
+or limit anywhere — in requirements, acceptance criteria, specifications,
+checks, gates or code — because duration protection is already provided by the
+runtime's existing liveness supervision and any new duration limit is redundant
+and harmful. The block also states the project's `e2e.enabled`
 setting: it is on by default, is turned off only by an explicit owner command
 or an explicit owner decision in chat, and when it is off the e2e step is
 skipped and the process works without it.

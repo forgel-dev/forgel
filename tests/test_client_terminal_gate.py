@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests" / "e2e"))
 
+import run_client_terminal_e2e as client_terminal_driver  # noqa: E402
 import terminal_driver  # noqa: E402
 from forgel.environment import load_environment  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
@@ -626,6 +627,16 @@ class MissingCapabilityTest(unittest.TestCase):
             with self.assertRaises(GateError) as caught:
                 terminal_driver.x_libraries()
         self.assertIn("X11", str(caught.exception))
+
+
+class NoDurationBudgetTest(unittest.TestCase):
+    """The real-terminal gate defines no duration budget or reset-share limit."""
+
+    def test_the_driver_has_no_duration_budget_or_reset_share_limit(self) -> None:
+        self.assertFalse(
+            hasattr(client_terminal_driver, "GATE_BUDGET_SECONDS")
+        )
+        self.assertFalse(hasattr(client_terminal_driver, "RESET_SHARE_LIMIT"))
 
 
 if __name__ == "__main__":

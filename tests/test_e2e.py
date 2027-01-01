@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from forgel.adopt import adopt_repository
 from forgel.approvals import record_approval
@@ -1146,6 +1147,46 @@ class ReleaseSessionFixtureTest(unittest.TestCase):
                 )
             finally:
                 ledger.close()
+
+
+class ReleaseSessionDurationObservationTest(unittest.TestCase):
+    """A slow state reset is reported as information, never judged."""
+
+    def setUp(self) -> None:
+        self.driver = _driver("run_release_session_e2e")
+
+    def test_a_long_state_reset_adds_no_failing_check(self) -> None:
+        def runner() -> dict[str, Any]:
+            return {
+                "checks": [("the scenario behaved", True, "")],
+                "signature": {"outcome": "same"},
+                "reset_seconds": 1_000_000.0,
+                "elapsed": 0.001,
+            }
+
+        with mock.patch.object(
+            self.driver,
+            "SCENARIO_RUNNERS",
+            {"first": runner, "second": runner},
+        ), mock.patch.object(
+            self.driver, "scenario_progress", mock.Mock()
+        ):
+            stream = io.StringIO()
+            with contextlib.redirect_stdout(stream):
+                checks, failure, _transcript = self.driver._run_scenarios(
+                    ["first", "second"]
+                )
+        self.assertEqual(failure, "")
+        self.assertTrue(checks)
+        self.assertTrue(all(ok for _name, ok, _detail in checks))
+        self.assertFalse(
+            any(
+                word in name.lower()
+                for name, _ok, _detail in checks
+                for word in ("reset", "duration", "budget", "share")
+            )
+        )
+        self.assertIn("observation only", stream.getvalue())
 
 
 if __name__ == "__main__":
