@@ -9,6 +9,7 @@
   "created_at": "2026-12-31T18:19:51+00:00",
   "status": "running",
   "tasks": [
+    "20270101000844_prove-the-forgel-code-configuration-surf",
     "20261231181951_give-the-engine-one-settings-catalog-and",
     "20261231181951_expose-settings-list-get-set-and-unset-t",
     "20261231181951_report-the-configured-state-and-explain-",
@@ -16,8 +17,7 @@
     "20261231181951_add-the-forgel-code-configuration-comman",
     "20261231181951_add-a-working-help-command-and-an-exit-c",
     "20261231181951_show-the-unconfigured-engine-state-and-t",
-    "20261231181951_prove-configuration-from-the-client-and-",
-    "20270101000844_prove-the-forgel-code-configuration-surf"
+    "20261231181951_prove-configuration-from-the-client-and-"
   ],
   "repos": {
     "main": {
@@ -786,7 +786,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "",
-  "revision": 8,
+  "revision": 9,
   "state_history": [
     {
       "status": "planned",

@@ -27,7 +27,7 @@ The engine owns one settings catalog covering every runtime setting it reads: ca
 - `20261231181951_add-the-forgel-code-configuration-comman` — Add the Forgel Code configuration command: panel, text subcommands and CLI command (code, done)
 - `20261231181951_add-the-settings-operations-to-the-clien` — Add the settings operations to the client library (sdk, done)
 - `20261231181951_expose-settings-list-get-set-and-unset-t` — Expose settings list, get, set and unset through the daemon API (main, done)
-- `20261231181951_give-the-engine-one-settings-catalog-and` — Give the engine one settings catalog and a validated settings store (main, pending)
+- `20261231181951_give-the-engine-one-settings-catalog-and` — Give the engine one settings catalog and a validated settings store (main, done)
 - `20261231181951_prove-configuration-from-the-client-and-` — Prove configuration from the client and the broken key/endpoint explanation in declared real-terminal scenarios (main, done)
 - `20261231181951_report-the-configured-state-and-explain-` — Report the configured state and explain a broken key/endpoint pair from a real model call (main, pending)
 - `20261231181951_show-the-unconfigured-engine-state-and-t` — Show the unconfigured engine state and the broken key/endpoint explanation in Forgel Code (code, pending)
