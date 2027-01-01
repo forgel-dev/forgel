@@ -35,6 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def _doctor_environment(home: Path) -> dict[str, str]:
     set_secret(home, "github.token", "ghp_test")
+    set_secret(home, "model.api_key", "sk-test")
     (home / "model-script.json").write_text(
         '{"responses": []}', encoding="utf-8"
     )

@@ -440,6 +440,7 @@ class OpenAICompatibleClient:
                             progress.mark_read(len(data))
                     body = json.loads(data.decode("utf-8"))
             except urllib.error.HTTPError as exc:
+                exc.close()
                 if exc.code in {401, 403}:
                     raise ModelError(
                         self._redact(
@@ -655,6 +656,7 @@ class OpenAICompatibleClient:
                             self.last_stream_whole = whole
                             yield content
             except urllib.error.HTTPError as exc:
+                exc.close()
                 if exc.code in {401, 403}:
                     raise ModelError(
                         self._redact(
